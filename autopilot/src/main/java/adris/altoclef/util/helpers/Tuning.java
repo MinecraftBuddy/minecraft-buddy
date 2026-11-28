@@ -648,6 +648,9 @@ public final class Tuning {
             // rest of the gold to the piglins at hand, the first search or wait ending it; a cream drop is then a core drop for
             // the bag's room (RouteRules.tradeRest, FireResTrade, StorageHelper)
             java.util.Map.entry("route_trade_rest_noball", 0.0),
+            // (steering 212, 28 Nov 2026: orders from a stocked base) seconds of fire resistance in the bag at the order's start that
+            // skip the trade, the wart, the cream and the brew (RouteRules.baseFireDone, CollectBlazeRodsTask.tradeFireDone)
+            java.util.Map.entry("route_base_fire", 900.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

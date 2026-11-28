@@ -581,6 +581,19 @@ public final class RouteRules {
         return potions >= Math.max(1, target);
     }
 
+    // ---- Tuning route_base_fire (seconds, 900 by default; steering 212 of 28 Nov 2026: orders are fetched from a stocked base,
+    // the base first, the world second): fire resistance in the bag at the order's start that covers this skips the trade,
+    // the wart, the cream and the brew, as route_trade_fire does after a trade. heel's runs a median of 2.3 game min in phase
+    // 4 and 5.8 in phase 6 (p75 3.8 and 11.3); a base's three long potions hold 24 min. 0 off
+    public static int baseFireTicks() {
+        return (int) Math.max(0, Tuning.get("route_base_fire", 900)) * 20;
+    }
+
+    // fireAtStart: the bag's fire resistance at the order's first tick (ticks, -1 not read yet); target: baseFireTicks
+    public static boolean baseFireDone(int fireAtStart, int target) {
+        return target > 0 && fireAtStart >= target;
+    }
+
     // ---- Tuning route_trade_rest_noball (off; E1128-2105.1, 28 Nov 2026): with the trade's potions in the bag and no slime
     // ball and no magma cream, the rest of the gold goes to the piglins still at hand. three heel runs in four reached the
     // nether without a ball and brewed in one of six; phase 6 with no brew and no potion let 10 of 32 runs out, with a potion

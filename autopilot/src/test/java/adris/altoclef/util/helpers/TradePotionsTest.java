@@ -42,4 +42,18 @@ public class TradePotionsTest {
         assertFalse(RouteRules.tradeRest(true, true, 34));
         assertFalse(RouteRules.tradeRest(true, false, 0));
     }
+
+    // route_base_fire (steering 212): the bag's fire at the order's start skips the trade, the wart and the brew
+    @Test
+    public void baseFireOnByDefaultAt15Minutes() {
+        assertEquals(900 * 20, RouteRules.baseFireTicks());
+    }
+
+    @Test
+    public void baseFireDoneOnlyWhenTheStartCoversTheTarget() {
+        assertTrue(RouteRules.baseFireDone(3 * 8 * 60 * 20, 900 * 20));
+        assertFalse(RouteRules.baseFireDone(2 * 3 * 60 * 20, 900 * 20));
+        assertFalse(RouteRules.baseFireDone(-1, 900 * 20));
+        assertFalse(RouteRules.baseFireDone(3 * 8 * 60 * 20, 0));
+    }
 }

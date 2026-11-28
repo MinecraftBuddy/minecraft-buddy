@@ -114,7 +114,19 @@ public class CollectBlazeRodsTask extends ResourceTask {
     // (Tuning route_trade_fire) the trade ended with the fire for every rod: kept for the order, said once
     private boolean _tradeFireDone;
 
+    // (Tuning route_base_fire) the fire resistance in the bag at the order's first tick, as ticks of the effect; -1 not read yet
+    private int _baseFire = -1;
+
     private boolean tradeFireDone(AltoClef mod) {
+        // (Tuning route_base_fire, seconds, 900 by default; steering 212 of 28 Nov 2026: an order from a stocked base takes the
+        // base's potions along) with that much fire resistance in the bag at the order's start: no trade, no wart, no cream, no
+        // brew, every rod under the bag's potions, as route_trade_fire after a trade
+        if (!_tradeFireDone && adris.altoclef.util.helpers.RouteRules.baseFireDone(_baseFire, adris.altoclef.util.helpers.RouteRules.baseFireTicks())) {
+            _tradeFireDone = true;
+            Debug.logInternal("route: fire resistance for " + adris.altoclef.util.helpers.RouteRules.clock(_baseFire)
+                    + " in the bag at the order's start (at least " + adris.altoclef.util.helpers.RouteRules.clock(adris.altoclef.util.helpers.RouteRules.baseFireTicks())
+                    + "): no trade, no wart, no cream, no brew");
+        }
         if (!_tradeFireDone && _frTrade != null && _frTrade.fireEnough()) {
             _tradeFireDone = true;
             Debug.logInternal("route: the trade gave fire resistance for " + adris.altoclef.util.helpers.RouteRules.clock(_frTrade.fireAtEnd())
@@ -479,6 +491,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
 
     @Override
     protected Task onTick(AltoClef mod) {
+        // (route_base_fire: the bag's fire resistance read once, at the order's first tick, before any drink)
+        if (_baseFire < 0 && mod.getPlayer() != null) _baseFire = FireResTrade.fireTicks(mod);
         _rodWatch.tick(mod);
         rushTick(mod);
         reserveStandStone(mod);
