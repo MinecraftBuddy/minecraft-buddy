@@ -1982,6 +1982,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
                         + " in " + _errandNoPaths + " searches, given up after " + secs(_errandPointTicks) + " s (errand_nopath_skip)");
                 _errandPoint++;
                 next = true;
+                // (rim_trail_back) given up from a rim: off it now, not after a quiet second that the next point's searches never
+                // leave (RimRetreat.urge)
+                _errandOffRim.urge();
             }
         }
         long tick = mod.getWorld().getGameTime();

@@ -66,6 +66,19 @@ public final class Trail {
         return null;
     }
 
+    // (rim_trail_back, 28 Nov 2026) the way back to the newest point at least min from the feet, no older than maxAge ticks,
+    // that fit takes: every point from the newest to that one, newest first, as {x, y, z}. null for none
+    public java.util.List<int[]> wayBackFit(int x, int y, int z, double min, long maxAge, long now, java.util.function.Predicate<Point> fit) {
+        java.util.ArrayList<int[]> way = new java.util.ArrayList<>();
+        for (Iterator<Point> it = points.descendingIterator(); it.hasNext(); ) {
+            Point p = it.next();
+            if (now < p.at || now - p.at > maxAge) return null;
+            way.add(new int[]{p.x, p.y, p.z});
+            if (dist(p, x, y, z) >= min && fit.test(p)) return way;
+        }
+        return null;
+    }
+
     public void clear() {
         points.clear();
     }

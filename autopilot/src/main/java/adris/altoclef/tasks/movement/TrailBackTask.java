@@ -19,6 +19,8 @@ public class TrailBackTask extends Task {
     public static final long CAP = 12000;
 
     private final List<int[]> _way;
+    // what the walk is for, in its lines: the way back up a dig (pickless_way_out) or off a rim (rim_trail_back)
+    private final String _tag;
     private int _next;
     private int _misses;
     private boolean _failed;
@@ -28,7 +30,13 @@ public class TrailBackTask extends Task {
 
     // the way from DownTrail.wayBack: newest first, the open cell last
     public TrailBackTask(List<int[]> way) {
+        this(way, "pickless_way_out");
+    }
+
+    // (rim_trail_back) the same walk along any way, its lines tagged
+    public TrailBackTask(List<int[]> way, String tag) {
         _way = way;
+        _tag = tag;
     }
 
     public boolean failed() {
@@ -68,14 +76,14 @@ public class TrailBackTask extends Task {
         }
         if (now < _since || now - _since > CELL_STUCK) {
             _misses++;
-            Debug.logInternal("way back up: the cell " + cell.toShortString() + " not reached in " + CELL_STUCK / 20 + " s, "
-                    + (_misses >= MISSES ? MISSES + " in a row, the way back given up" : "the one before it") + " (pickless_way_out)");
+            Debug.logInternal("way back: the cell " + cell.toShortString() + " not reached in " + CELL_STUCK / 20 + " s, "
+                    + (_misses >= MISSES ? MISSES + " in a row, the way back given up" : "the one before it") + " (" + _tag + ")");
             _next++;
             _target = null;
             if (_misses >= MISSES) _failed = true;
             return null;
         }
-        setDebugState("Back up the way down, " + left() + " cells to go");
+        setDebugState("Back the way came, " + left() + " cells to go");
         return _walk;
     }
 
@@ -105,6 +113,6 @@ public class TrailBackTask extends Task {
 
     @Override
     protected String toDebugString() {
-        return "Back up the way down (" + left() + " cells)";
+        return "Back the way came (" + left() + " cells, " + _tag + ")";
     }
 }

@@ -1424,7 +1424,11 @@ public final class Tuning {
             // his yes of 28 Nov 2026 (steering 211): a fight by a magma cube on a rim with no step off walks back along the way it
             // came to ground with no lava near (AbstractDoToEntityTask.cubeTrailBack); a cube's landing knocked the buddy into lava
             // from such a rim twice in a night
-            java.util.Map.entry("cube_trail_back", 1.0));
+            java.util.Map.entry("cube_trail_back", 1.0),
+            // a fix of 28 Nov 2026: a ring point given up from a rim backs off at once, and with no firm ground within 64 back
+            // along the way came (RimRetreat); the brew errand stood three minutes at the tip of a 75-block bridge of its own
+            // till a ghast's ball knocked the buddy into the lava sea
+            java.util.Map.entry("rim_trail_back", 1.0));
 
     private static Path file;
     private static Properties props = new Properties();

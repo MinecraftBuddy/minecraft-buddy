@@ -180,6 +180,12 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         return feet == null ? null : trail.backFit(feet.x, feet.y, feet.z, min, maxAge, tickCount, fit);
     }
 
+    // the way back along the trail to the newest such block that fit takes, newest first (Trail.wayBackFit); null for none
+    public java.util.List<int[]> trailWayBackFit(double min, long maxAge, java.util.function.Predicate<Trail.Point> fit) {
+        BetterBlockPos feet = ctx.playerFeet();
+        return feet == null ? null : trail.wayBackFit(feet.x, feet.y, feet.z, min, maxAge, tickCount, fit);
+    }
+
     // (the buddy's fork, Tuning station_no_step_ban, a fix of 14 Nov 2026, on) the last search that ended "couldn't get more than 0.0
     // blocks": its start, its goal's text and when; noStepHere asks whether that was this goal from the block the buddy stands on
     private volatile BetterBlockPos noStepStart;

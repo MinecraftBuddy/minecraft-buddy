@@ -74,6 +74,22 @@ public class SpotFailsTest {
         assertNull(trail.backFit(21, 64, 0, 2, 30, 210, pt -> pt.x() <= 16));
     }
 
+    // (rim_trail_back) the way back along a bridge: every point from the newest to the first fit one, newest first
+    @Test
+    public void theWayBackAlongABridgeEndsAtTheFirstFitPoint() {
+        Trail trail = new Trail();
+        // land up to x 10, then a bridge out to x 90 over the sea
+        for (int x = 0; x <= 90; x += 2) trail.note(x, 74, 0, x * 10L);
+        java.util.List<int[]> way = trail.wayBackFit(90, 74, 0, 3, 6000, 1000, pt -> pt.x() <= 10);
+        assertNotNull(way);
+        assertEquals(90, way.get(0)[0]);
+        assertEquals(10, way.get(way.size() - 1)[0]);
+        assertEquals(41, way.size());
+        // no fit point, or the land older than the age: none
+        assertNull(trail.wayBackFit(90, 74, 0, 3, 6000, 1000, pt -> false));
+        assertNull(trail.wayBackFit(90, 74, 0, 3, 500, 1000, pt -> pt.x() <= 10));
+    }
+
     @Test
     public void aPointIsKeptOnlyStepsApart() {
         Trail trail = new Trail();
