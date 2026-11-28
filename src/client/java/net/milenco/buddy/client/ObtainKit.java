@@ -120,6 +120,36 @@ final class ObtainKit {
 		return k;
 	}
 
+	/**
+	 * What an order from a stocked base takes from its chests before it sets out (the stocking pass, Alto.pack): the kit of
+	 * the order's deepest leg, at least the deep's (armour and a sword on every leg), with the stocks for a whole trip (32
+	 * food, 64 blocks); for the nether also what the overworld route still asks before the portal (a diamond pickaxe, the
+	 * frame's obsidian, a bed, the nether's sticks, a slime ball for the cream) and the fire resistance potions, which skip
+	 * the trade and the brew (the autopilot's route_base_fire). Any potion counts: the pass cannot tell a fire resistance
+	 * potion from a water bottle.
+	 */
+	static List<Need> loadout(Danger d, int sticks) {
+		Danger at = d.ordinal() < Danger.DEEP.ordinal() ? Danger.DEEP : d;
+		List<Need> out = new ArrayList<>();
+		for (Need n : kit(at)) {
+			int c = switch (n.name()) {
+				case "food" -> 32;
+				case "more blocks" -> 64;
+				default -> n.count();
+			};
+			out.add(c == n.count() ? n : new Need(n.name(), n.any(), c));
+		}
+		if (at.ordinal() >= Danger.NETHER.ordinal()) {
+			out.add(new Need("diamond pickaxe", tiers("pickaxe", "diamond", "netherite"), 1));
+			out.add(new Need("obsidian", List.of("obsidian"), 10));
+			out.add(new Need("bed", VanillaData.tag("item", "beds"), 1));
+			if (sticks > 0) out.add(new Need("sticks", List.of("stick"), sticks));
+			out.add(new Need("slime ball", List.of("slime_ball"), 1));
+			out.add(new Need("fire resistance", List.of("potion"), 4));
+		}
+		return out;
+	}
+
 	/** How dangerous a step is: where it takes the buddy. */
 	static Danger of(ObtainPlan.Step s, Nature.Dim here) {
 		Nature.Dim dim = here;

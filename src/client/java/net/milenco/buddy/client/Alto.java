@@ -531,6 +531,15 @@ final class Alto {
 	}
 
 	/**
+	 * As knows, with the gate left out: the autopilot plays this order whole, also while its gate is shut for a moment (the
+	 * panel's hands, another server). An order from a base waits for it then, rather than ending away from the bed.
+	 */
+	static boolean playsWhole(String item) {
+		return present() && AfkConfig.get().obtainAltoSurvival && AfkConfig.get().obtainSopranoFirst && !gone()
+			&& adris.altoclef.TaskCatalogue.taskExists(item);
+	}
+
+	/**
 	 * The route through the nether (the autopilot's RouteRules): an order of blaze rods that the autopilot plays whole is not
 	 * done with its count in the bag while the buddy is still in the nether; its rods task goes back through a portal first.
 	 * Done all the same once that way out is given up (no portal known, or its cap). Out of the nether the arrival is said
@@ -572,6 +581,70 @@ final class Alto {
 	static Run homeForFood() {
 		return new Run("home for food", 30 * 60_000,
 			() -> new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD));
+	}
+
+	static final String PACK = "pack from the base", BASE_HOME = "home to the base";
+
+	/** The autopilot's base_pack switch (steering 212, on): an order that carries its base packs from it first; off without the autopilot. */
+	static boolean packOn() {
+		return present() && adris.altoclef.util.helpers.BasePack.on();
+	}
+
+	/** The pass under way or last run, for its outcome (packResult). */
+	private static adris.altoclef.tasks.container.PackFromBaseTask packTask;
+
+	/**
+	 * The stocking pass (steering 212): every chest of the base looked into, then the loadout of the order's deepest leg
+	 * (ObtainKit.loadout) taken line by line, the best tier first, the bag counted again after each take (the autopilot's
+	 * PackFromBaseTask). The bag is counted as the buddy's kit counts it: carried and worn, worn-out pieces not.
+	 */
+	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg) {
+		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
+		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted()))
+			lines.add(new adris.altoclef.util.helpers.BasePack.Line(n.name(), n.any(), n.count()));
+		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
+			var p = net.minecraft.client.Minecraft.getInstance().player;
+			if (p == null) return id -> 0;
+			Obtain.GameHave gh = new Obtain.GameHave(p);
+			return id -> gh.inv(id) + gh.worn(id);
+		};
+		var task = new adris.altoclef.tasks.container.PackFromBaseTask(chests, lines, bag);
+		packTask = task;
+		// (eight game minutes: six chests looked into and some 25 takes)
+		return new Run(PACK, 8 * 60_000L, () -> task);
+	}
+
+	/**
+	 * What the last pass took (item to count), which lines of the loadout the bag still lacks (what the base did not have),
+	 * and how many chests it looked into and passed over.
+	 */
+	static java.util.Map<String, Object> packResult(net.minecraft.client.player.LocalPlayer p) {
+		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+		var t = packTask;
+		if (t == null) return out;
+		out.put("took", new java.util.TreeMap<>(t.took()));
+		java.util.List<String> missing = t.missing();
+		if (missing == null) {
+			// cut short (its time, the gate): the lines short now
+			Obtain.GameHave gh = new Obtain.GameHave(p);
+			missing = adris.altoclef.util.helpers.BasePack.missing(t.lines(), id -> gh.inv(id) + gh.worn(id));
+		}
+		out.put("missing", missing);
+		out.put("looked", t.looked());
+		out.put("skipped", t.skipped());
+		return out;
+	}
+
+	/**
+	 * Home to the base's bed (steering 212): from another dimension the autopilot's way to the overworld (the portal it came
+	 * by, as homeForFood), in the overworld a walk to within three blocks of the bed (a bed is no cell to stand in).
+	 */
+	static Run baseHome(net.minecraft.core.BlockPos bed, boolean overworld) {
+		// (two returns, not one ?: of two task types: the verifier would load their common supertype to link this class)
+		return new Run(BASE_HOME, 30 * 60_000L, () -> {
+			if (overworld) return new adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask(bed, 3);
+			return new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD);
+		});
 	}
 
 	/** In the nether, eatable food under this sends it home for more: two or three minutes of a blaze fight's healing. */
@@ -1882,6 +1955,12 @@ final class Alto {
 		boolean home() { return what.equals("home for food"); }
 
 		boolean boat() { return what.equals("get 1 boat"); }
+
+		/** The stocking pass of an order from a stocked base (Alto.pack). */
+		boolean pack() { return what.equals(PACK); }
+
+		/** The walk home to the base with the goods (Alto.baseHome). */
+		boolean baseHome() { return what.equals(BASE_HOME); }
 
 		boolean kit() { return what.startsWith("equip ") || what.startsWith("kit "); }
 

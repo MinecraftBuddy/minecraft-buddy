@@ -651,6 +651,9 @@ public final class Tuning {
             // (steering 212, 28 Nov 2026: orders from a stocked base) seconds of fire resistance in the bag at the order's start that
             // skip the trade, the wart, the cream and the brew (RouteRules.baseFireDone, CollectBlazeRodsTask.tradeFireDone)
             java.util.Map.entry("route_base_fire", 900.0),
+            // (steering 212, 28 Nov 2026) an order that carries its base looks into every chest of the base and takes the loadout
+            // of its deepest leg before the planner starts (PackFromBaseTask, BasePack); an order without a base never does
+            java.util.Map.entry("base_pack", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

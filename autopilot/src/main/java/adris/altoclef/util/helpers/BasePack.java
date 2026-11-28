@@ -1,0 +1,96 @@
+package adris.altoclef.util.helpers;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.function.ToIntFunction;
+
+// the stocking pass of an order from a stocked base (steering 212, PackFromBaseTask): which line of the loadout is taken
+// next, and of which item. pure, so the choice is tested without a game. a line is met by anything of its list in the bag
+// or worn, so one diamond sword meets every sword line after it; of a line not met, the best tier the base's chests hold
+// is taken, never the list's order (the kit's helmet and boots lists end on golden pieces, after netherite). the bag and
+// the chests are counted again before each take
+public final class BasePack {
+    private BasePack() {}
+
+    // one line of the loadout: any of these items, this many in all (carried or worn)
+    public record Line(String name, List<String> any, int count) {}
+
+    // one take: of this line, this item, this many more in the bag
+    public record Take(String line, String id, int count) {}
+
+    // a line of this count or more is a stock (food, blocks, torches, arrows): those wait while the bag is nearly full
+    public static final int STOCK = 8;
+    // free bag slots under which no stock is taken: the order's junk throw starts at three free (Obtain), and a full bag
+    // would throw the loadout's own stocks out again
+    public static final int STOCK_FREE = 6;
+
+    // (base_pack, on) the pass runs only for an order that carries its base; this turns it off for a block
+    public static boolean on() {
+        return Tuning.get("base_pack", 0) > 0;
+    }
+
+    // netherite over diamond over iron over golden and copper over stone over wooden; 0 for an item of no tier
+    public static int tier(String id) {
+        String i = plain(id);
+        if (i.startsWith("netherite_")) return 6;
+        if (i.startsWith("diamond_")) return 5;
+        if (i.startsWith("iron_")) return 4;
+        if (i.startsWith("golden_") || i.startsWith("copper_") || i.startsWith("chainmail_")) return 3;
+        if (i.startsWith("stone_")) return 2;
+        if (i.startsWith("wooden_") || i.startsWith("leather_")) return 1;
+        return 0;
+    }
+
+    // the line's items, best tier first; within a tier (food, wood, blocks) the list's own order
+    public static List<String> ranked(List<String> any) {
+        List<String> out = new ArrayList<>(any);
+        out.sort(Comparator.comparingInt((String id) -> -tier(id)));
+        return out;
+    }
+
+    // how much of the line the bag and the worn pieces hold
+    public static int have(Line l, ToIntFunction<String> bag) {
+        int n = 0;
+        for (String id : l.any()) n += bag.applyAsInt(plain(id));
+        return n;
+    }
+
+    // the next take, or null when every line is met or has nothing left to take from. bag: carried and worn, by id; cached:
+    // what the base's chests hold, by id; tried: the pairs (key) whose take brought nothing, passed over from then on (the
+    // caller marks them; a take that brought some is asked again while the chests hold more, so a stock split over two
+    // chests is taken from both); freeSlots: the bag's empty slots now
+    public static Take next(List<Line> lines, ToIntFunction<String> bag, ToIntFunction<String> cached, Set<String> tried, int freeSlots) {
+        for (Line l : lines) {
+            int have = have(l, bag);
+            if (have >= l.count()) continue;
+            if (l.count() >= STOCK && freeSlots <= STOCK_FREE) continue;
+            for (String id : ranked(l.any())) {
+                String i = plain(id);
+                if (tried.contains(key(l.name(), i))) continue;
+                int c = cached.applyAsInt(i);
+                if (c <= 0) continue;
+                return new Take(l.name(), i, Math.min(l.count() - have, c));
+            }
+        }
+        return null;
+    }
+
+    // the pair a take is of, for the tried set
+    public static String key(String line, String id) {
+        return line + "|" + plain(id);
+    }
+
+    // the lines the bag does not meet: what the base did not have, for the pass's event
+    public static List<String> missing(List<Line> lines, ToIntFunction<String> bag) {
+        List<String> out = new ArrayList<>();
+        for (Line l : lines) if (have(l, bag) < l.count()) out.add(l.name());
+        return out;
+    }
+
+    // an item id without its namespace, as the bag counts it
+    public static String plain(String id) {
+        return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
+    }
+}

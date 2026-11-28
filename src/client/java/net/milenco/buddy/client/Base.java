@@ -7,9 +7,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 
@@ -96,6 +98,29 @@ final class Base {
 		}
 		Follow.stand();
 		return false;
+	}
+
+	/**
+	 * The single chests within this many blocks of the bed, in the loaded chunks: the stock an order from the base packs from
+	 * (Alto.pack). Double chests, barrels and shulker boxes are left out for now: a double's two halves are one inventory, and
+	 * neither a barrel's menu nor a shulker box's inside has been tried with the autopilot's container memory. A chest that
+	 * does not open as it stands (a block or a cat on its lid) is left out too: the autopilot would break the block above it.
+	 */
+	static java.util.List<BlockPos> containers(Level level, BlockPos bed, int radius) {
+		java.util.List<BlockPos> found = new java.util.ArrayList<>();
+		for (int cx = (bed.getX() - radius) >> 4; cx <= (bed.getX() + radius) >> 4; cx++)
+			for (int cz = (bed.getZ() - radius) >> 4; cz <= (bed.getZ() + radius) >> 4; cz++) {
+				if (!level.hasChunk(cx, cz)) continue;
+				for (BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
+					if (!(be instanceof ChestBlockEntity)) continue;
+					BlockPos q = be.getBlockPos();
+					var st = level.getBlockState(q);
+					if (!st.hasProperty(ChestBlock.TYPE) || st.getValue(ChestBlock.TYPE) != ChestType.SINGLE) continue;
+					if (ChestBlock.isChestBlockedAt(level, q)) continue;
+					if (Vec3.atCenterOf(q).distanceTo(Vec3.atCenterOf(bed)) <= radius) found.add(q.immutable());
+				}
+			}
+		return found;
 	}
 
 	/** A chest or barrel of the base the buddy does not know: tried as one of the owner's. */

@@ -27,7 +27,18 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 - **The exchange file**: `{"cmd":"obtain","item":"diamond_block","count":4,"by":"Steve"}` fetches for Steve (without
   `by` the buddy keeps the items), `{"cmd":"obtain","stop":true}` stops, `{"cmd":"obtain"}` asks for the current
   order (an `obtain` event, `status`), and `"plan":true` only works the steps out (an `obtain` event, `plan`, with the
-  steps).
+  steps). `"base":[x,y,z]` names the bed of a stocked base (see below).
+
+**From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
+single chest within 16 blocks of the bed, then takes what the order's deepest leg needs: the best armour, sword and
+pickaxes the chests hold, a shield, food, blocks, torches, a water bucket, a bow and arrows, flint and steel, and for the
+nether also obsidian, a bed, sticks, a slime ball and up to four potions (any potion counts as fire resistance). The
+autopilot's plan starts from that bag. With the count in the bag the buddy goes back to the bed, through the portal it
+came by when needed, and the order is done once it stands within six blocks of the bed. Food or blocks of the order used
+on the way are got again. After three walks home that end without it (away from the bed, short of the count, or the
+goods lost), the order ends where the count is in the bag. The bed is the order's only: it does not become the buddy's
+base. A chest with a block on its lid, double chests, barrels and shulker boxes are not looked into yet. Without `base`
+nothing of this happens.
 
 A count runs from 1 to 2304 (a full inventory). Only the panel's trusted players and the bridge's admins can order.
 
@@ -39,7 +50,10 @@ An order is kept in `obtain.json` in the exchange folder and taken up again afte
 the list of what can be ordered, written once at every start.
 
 Events of type `obtain`: `start`, `resumed`, `step` (what is being done now), `step done`, `failed` (a step that did
-not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`. The autopilot's own lines come as
+not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base also `base`, `pack`
+(`took` and `missing`: what the pass took and the lines the base lacked), `got` (the count in the bag), `home` (at the
+bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`
+(the walk given up). The autopilot's own lines come as
 events of type `alto` and go to the panel's Activity tab.
 
 ## What the mode may use, and what it will not do

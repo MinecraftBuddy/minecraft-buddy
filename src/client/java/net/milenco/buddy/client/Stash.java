@@ -1142,6 +1142,8 @@ final class Stash {
 	static void wearBest(Minecraft mc, LocalPlayer p) {
 		// not while carrying a dead player's things: one of them would go on
 		if (Corpse.holding()) return;
+		// nor during an order's pass of the base's chests: a piece put on leaves the bag, and the pass would take another
+		if (Obtain.packing()) return;
 		long now = System.currentTimeMillis();
 		if (now < nextWear || mc.gameMode == null || p.containerMenu != p.inventoryMenu || AfkHelperClient.isEating()) return;
 		// a chest or a crafting table clicked a moment ago may open any tick: a click on the armour now would be lost
