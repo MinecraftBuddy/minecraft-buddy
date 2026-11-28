@@ -28,4 +28,18 @@ public class TradePotionsTest {
         assertFalse(RouteRules.tradePotionsEnough(0, 0));
         assertTrue(RouteRules.tradePotionsEnough(1, 0));
     }
+
+    // route_trade_rest_noball (off): past the potions only with no slime ball and no cream, and gold left
+    @Test
+    public void restOffByDefault() {
+        assertFalse(RouteRules.tradeRestOn());
+    }
+
+    @Test
+    public void restOnlyWithThePotionsNoBallNoCreamAndGold() {
+        assertTrue(RouteRules.tradeRest(true, false, 34));
+        assertFalse(RouteRules.tradeRest(false, false, 34));
+        assertFalse(RouteRules.tradeRest(true, true, 34));
+        assertFalse(RouteRules.tradeRest(true, false, 0));
+    }
 }

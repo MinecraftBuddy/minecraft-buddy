@@ -644,6 +644,10 @@ public final class Tuning {
             java.util.Map.entry("cave_notch_cover", 0.0),
             // (his word, steering 182, 13 Nov 2026: the trade goes on to a second fire resistance potion before the fortress)
             java.util.Map.entry("route_trade_potions", 2.0),
+            // (off; E1128-2105.1, asked of him 28 Nov 21:50) with those potions and no slime ball or magma cream in the bag, the
+            // rest of the gold to the piglins at hand, the first search or wait ending it; a cream drop is then a core drop for
+            // the bag's room (RouteRules.tradeRest, FireResTrade, StorageHelper)
+            java.util.Map.entry("route_trade_rest_noball", 0.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

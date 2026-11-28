@@ -412,8 +412,11 @@ public class StorageHelper {
             // (the buddy's fork, Tuning potion_room, on, a fix: a fire resistance potion is a core drop, it pushes a stack worth
             // less out of a full bag. the trade's barter fills the bag, and the potions a piglin threw at ingots 98 and 154
             // were left lying, "nothing in the bag may go" (box 2's drankjes smoke, 10 Nov 2026: 192 ingots, one potion kept))
+            // (route_trade_rest_noball: the rest of the gold fills the bag with barter, and magma cream is what those runs lack:
+            // with it on, a cream drop is a core drop too)
             boolean core = ItemValue.isCore(drop.getItem())
-                    || (Tuning.get("potion_room", 1) > 0 && FireResTradeRules.form(drop) != FireResTradeRules.Form.NONE);
+                    || (Tuning.get("potion_room", 1) > 0 && FireResTradeRules.form(drop) != FireResTradeRules.Form.NONE)
+                    || (drop.getItem() == Items.MAGMA_CREAM && RouteRules.tradeRestOn());
             DropRoom.Decision d = DropRoom.decide(false, _pick, _pick >= 0 && dropIsNext(drop), lastResort.isPresent(), core,
                     core ? victims() : List.of());
             if (d.kind() != DropRoom.Kind.EVICT) {

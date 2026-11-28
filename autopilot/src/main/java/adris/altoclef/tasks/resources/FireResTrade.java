@@ -112,6 +112,9 @@ public final class FireResTrade {
     private long _piglinSeenAt;
     private boolean _piglinNear;
     private boolean _piglinLogged;
+    // (Tuning route_trade_rest_noball) the rest of the gold under way, and its "would" line said once in the off arm
+    private boolean _resting;
+    private boolean _restWouldLogged;
     private boolean _searchLogged;
     private boolean _yieldLogged;
     private boolean _yielding;
@@ -451,14 +454,40 @@ public final class FireResTrade {
         if (!blazeNear) _blazeOnLogged = false;
         boolean worn = PiglinAi.isWearingSafeArmor(player);
         Item piece = goldPieceInBag(mod);
+        // (Tuning route_trade_rest_noball, off: the potions reached with no slime ball and no cream, the rest of the gold to the
+        // piglins at hand, RouteRules.tradeRest; the ball and the cream read each tick)
+        boolean ballOrCream = mod.getItemStorage().getItemCount(Items.SLIME_BALL) + mod.getItemStorage().getItemCount(Items.MAGMA_CREAM) > 0;
+        boolean rest = routeOn() && fireTarget <= 0 && RouteRules.tradeRest(enough, ballOrCream, gold);
+        if (rest && !RouteRules.tradeRestOn()) {
+            if (!_restWouldLogged) {
+                _restWouldLogged = true;
+                Debug.logInternal(String.format(Locale.ROOT, "strategy trade: would trade the rest: %d potions, no slime ball or cream, %d gold left,"
+                        + " a piglin %s (route_trade_rest_noball off)", drink + thrown, gold, _piglinNear || admiring ? "at hand" : "not at hand"));
+            }
+            rest = false;
+        }
+        if (rest && !_resting) {
+            _resting = true;
+            Debug.logInternal(String.format(Locale.ROOT, "strategy trade: %d potions, no slime ball or cream: the rest of the gold (%d) to the piglins at hand",
+                    drink + thrown, gold));
+        }
         // (Tuning route_trade: no give-up on the search's clock, the cap or the fortress; only all the gold handed, or the dead end)
         FireResTradeRules.Verdict verdict = routeOn()
-                ? FireResTradeRules.decideRoute(enough, gold, pending, worn || piece != null, _goldOutAt < 0 ? Long.MAX_VALUE : now - _goldOutAt,
+                ? FireResTradeRules.decideRoute(enough && !rest, gold, pending, worn || piece != null, _goldOutAt < 0 ? Long.MAX_VALUE : now - _goldOutAt,
                 now - _handedAt, _noneKnown, _piglinNear, held != null, _yielding, knownOn(),
                 FireResTradeRules.deadWithWastes(deadTicks(), _noneKnownAtWastes, wastesGraceTicks()), stallTicks())
                 : FireResTradeRules.decide(potion, gold, pending, worn || piece != null, now - _begunAt,
                 _goldOutAt < 0 ? Long.MAX_VALUE : now - _goldOutAt, now - _piglinSeenAt, _piglinNear, atFortress, _yielding,
                 searchTicks(), maxTicks());
+        // (route_trade_rest_noball: the rest goes on only while a piglin is at hand; any other step ends it with what it got)
+        if (rest && verdict.step() != FireResTradeRules.Step.TRADE) {
+            Debug.logInternal(String.format(Locale.ROOT, "strategy trade: the rest of the gold ends (%s%s): %d potions, %d gold left",
+                    verdict.step().name().toLowerCase(Locale.ROOT), verdict.reason() == null ? "" : ", " + verdict.reason(), drink + thrown, gold));
+            verdict = new FireResTradeRules.Verdict(FireResTradeRules.Step.DONE, null);
+        } else if (_resting && !rest && enough) {
+            Debug.logInternal(String.format(Locale.ROOT, "strategy trade: the rest of the gold ends (%s): %d potions, %d gold left",
+                    gold <= 0 ? "all the gold handed" : "a slime ball or cream in the bag", drink + thrown, gold));
+        }
         if (given >= _progressLogged + PROGRESS_EVERY && verdict.step() != FireResTradeRules.Step.DONE) {
             _progressLogged = given - given % PROGRESS_EVERY;
             Debug.logInternal(String.format(Locale.ROOT, "strategy trade: %d ingots given, %d left, %d piglins in sight, %s s",

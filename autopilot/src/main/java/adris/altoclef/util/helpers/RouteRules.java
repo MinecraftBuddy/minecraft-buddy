@@ -581,6 +581,23 @@ public final class RouteRules {
         return potions >= Math.max(1, target);
     }
 
+    // ---- Tuning route_trade_rest_noball (off; E1128-2105.1, 28 Nov 2026): with the trade's potions in the bag and no slime
+    // ball and no magma cream, the rest of the gold goes to the piglins still at hand. three heel runs in four reached the
+    // nether without a ball and brewed in one of six; phase 6 with no brew and no potion let 10 of 32 runs out, with a potion
+    // 71% (heel-258 to 261); the trade stopped at its 2 potions with a median 34 gold left, which the route has no later use
+    // for (every barter draws from one table). only while an ingot is admired, a potion lies near or a piglin free to take
+    // gold is in sight: the first search, wait, yield or bound ends it with what it got (a search for more piglins would run
+    // the cube hunt meanwhile, up to 600-1200 s). the ball and the cream are read each tick, so one picked up ends it too
+    public static boolean tradeRestOn() {
+        return Tuning.get("route_trade_rest_noball", 0) > 0;
+    }
+
+    // whether the trade goes on past its potions: enough (the potions reached), no ball nor cream in the bag, gold left. on
+    // apart, so the off arm can log what it would have done
+    public static boolean tradeRest(boolean enough, boolean ballOrCream, int gold) {
+        return enough && !ballOrCream && gold > 0;
+    }
+
     // m:ss for the lines
     public static String clock(int ticks) {
         int s = Math.max(0, ticks) / 20;
