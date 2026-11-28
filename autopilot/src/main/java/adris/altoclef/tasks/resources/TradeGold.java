@@ -160,7 +160,7 @@ final class TradeGold {
     // the step ended for a reason another round cannot change: the pickaxes kept for the way on, or the cap of all the rounds;
     // (gold_round_still) or the no-ore clock while it held in place all round, with no ore and no search point to go to
     boolean deadEnd() {
-        return _overWhy != null && (_overWhy.startsWith("the pickaxes kept") || _overWhy.startsWith("the cap")
+        return _overWhy != null && (_overWhy.startsWith("the pickaxes kept") || _overWhy.startsWith("the cap") || _overWhy.equals(TradeGoldRules.RIM_HOLD_END)
                 || TradeGoldRules.stillEnd(TradeGoldRules.roundStillOn(), _overWhy, _searchHoldSaid, _anyTarget || _anyWalk));
     }
 
@@ -818,6 +818,24 @@ final class TradeGold {
                         _searchHoldSaid = true;
                         Debug.logInternal("trade gold: no search point left, holding here till ore shows or the step's no-ore clock ends it (gold_search_recentre)");
                     }
+                    // (gold_hold_off_rim) not on a rim: off it to firm ground to hold there, else the step ends now
+                    if (TradeGoldRules.holdOffRimOn()) {
+                        _holdOffRim.urge();
+                        Task off = _holdOffRim.next(mod);
+                        if (off != null) {
+                            if (off != _holdOffRimWalk) {
+                                _holdOffRimWalk = off;
+                                Debug.logInternal("trade gold: the hold on a rim: " + _holdOffRim.what() + " (gold_hold_off_rim)");
+                            }
+                            _hud = "Off the rim to wait for gold ore";
+                            return off;
+                        }
+                        if (adris.altoclef.util.helpers.RimRetreat.unsafeHere(mod)) {
+                            over(mod, now, TradeGoldRules.RIM_HOLD_END, mod.getItemStorage().getItemCount(Items.GOLD_INGOT),
+                                    mod.getItemStorage().getItemCount(Items.GOLD_NUGGET));
+                            return null;
+                        }
+                    }
                     _hud = "Waiting for gold ore in sight";
                     if (!(_searchWalk instanceof adris.altoclef.tasks.movement.IdleTask)) _searchWalk = new adris.altoclef.tasks.movement.IdleTask();
                     return _searchWalk;
@@ -843,6 +861,9 @@ final class TradeGold {
     private BlockPos _searchCentre;
     private int _recentres;
     private boolean _searchHoldSaid;
+    // (gold_hold_off_rim) the walk off a rim before the hold, and the last one said
+    private final adris.altoclef.util.helpers.RimRetreat _holdOffRim = new adris.altoclef.util.helpers.RimRetreat();
+    private Task _holdOffRimWalk;
     // (gold_round_still) an ore was picked to go to, or a search point walked to, at some time this round
     private boolean _anyTarget;
     private boolean _anyWalk;

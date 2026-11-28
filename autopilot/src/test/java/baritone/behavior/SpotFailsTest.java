@@ -88,6 +88,11 @@ public class SpotFailsTest {
         // no fit point, or the land older than the age: none
         assertNull(trail.wayBackFit(90, 74, 0, 3, 6000, 1000, pt -> false));
         assertNull(trail.wayBackFit(90, 74, 0, 3, 500, 1000, pt -> pt.x() <= 10));
+        // through a portal: the overworld's points lie far off, the way back ends at the gap
+        Trail through = new Trail();
+        for (int x = 0; x <= 20; x += 2) through.note(x * 8, 64, 0, x * 10L);
+        for (int x = 0; x <= 10; x += 2) through.note(200 + x, 74, 0, 300 + x * 10L);
+        assertNull(through.wayBackFit(210, 74, 0, 3, 6000, 500, pt -> pt.x() < 200));
     }
 
     @Test

@@ -1428,7 +1428,10 @@ public final class Tuning {
             // a fix of 28 Nov 2026: a ring point given up from a rim backs off at once, and with no firm ground within 64 back
             // along the way came (RimRetreat); the brew errand stood three minutes at the tip of a 75-block bridge of its own
             // till a ghast's ball knocked the buddy into the lava sea
-            java.util.Map.entry("rim_trail_back", 1.0));
+            java.util.Map.entry("rim_trail_back", 1.0),
+            // a fix of 28 Nov 2026: the gold step's hold with no search point left walks off a rim first, and ends the step at
+            // once with nowhere firm to go (TradeGold, TradeGoldRules.RIM_HOLD_END): 12 of 94 holds on a rim died in the hold
+            java.util.Map.entry("gold_hold_off_rim", 1.0));
 
     private static Path file;
     private static Properties props = new Properties();

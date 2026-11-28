@@ -213,6 +213,17 @@ public final class TradeGoldRules {
         return Tuning.get("gold_search_recentre", 0) > 0;
     }
 
+    // (Tuning gold_hold_off_rim, a fix of 28 Nov 2026, on) the hold with no search point left stood on a rim or over the lava
+    // sea in 94 of 201 holds of 26-28 Nov, and 12 of those 94 died before the hold ended (5 of the other 107); a ghast's ball
+    // knocked the buddy off the arrival ledge at y 73 into the sea (heel-261-mc2 r5). his rule 55: never stand where a hit can
+    // throw the buddy into lava. with it on the hold walks off the rim first (RimRetreat: firm ground in reach, else back the
+    // way came); with nowhere firm to go the step ends at once, as the no-ore clock would have ended it 5 minutes later
+    public static final String RIM_HOLD_END = "no search point left, on a rim with no firm ground to hold on";
+
+    public static boolean holdOffRimOn() {
+        return Tuning.get("gold_hold_off_rim", 0) > 0;
+    }
+
     public static boolean recentreDue(boolean on, int done, double fromCentre) {
         return on && done < RECENTRE_MAX && fromCentre >= RECENTRE_AWAY;
     }

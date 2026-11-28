@@ -107,8 +107,10 @@ public final class RimRetreat {
         if (_rimSince < 0 || now < _rimSince) _rimSince = now;
         if (!urged && now - _rimSince < RIM_TICKS) return null;
         // (firm ground a step or two off is no retreat: walked there and back to the rim in a second, twenty times a minute,
-        // on a cliff's edge in the lavasea drill, 4 Nov 2026)
-        if (_firm == null || _firm.distSqr(feet) <= NEAR * NEAR || !_firm.closerToCenterThan(player.position(), RANGE)) {
+        // on a cliff's edge in the lavasea drill, 4 Nov 2026; urged, the caller stays put after, so the step is taken)
+        boolean near = _firm != null && _firm.distSqr(feet) <= NEAR * NEAR;
+        if (near && !urged) return null;
+        if (_firm == null || !_firm.closerToCenterThan(player.position(), RANGE)) {
             if (!trailBackOn()) return null;
             java.util.List<int[]> way = mod.getClientBaritone().getPathingBehavior().trailWayBackFit(NEAR + 1, TRAIL_AGE,
                     p -> !unsafe(cells, p.x(), p.y(), p.z()));
@@ -126,6 +128,13 @@ public final class RimRetreat {
         _backTicks = WALK_TICKS;
         _backSince = now;
         return _back;
+    }
+
+    // (gold_hold_off_rim) the feet stand where a knock ends in lava or a fall, in the nether (where the drops end in lava)
+    public static boolean unsafeHere(AltoClef mod) {
+        if (mod.getPlayer() == null || WorldHelper.getCurrentDimension() != Dimension.NETHER || !mod.getPlayer().onGround()) return false;
+        BlockPos feet = mod.getPlayer().blockPosition();
+        return unsafe(cells(mod), feet.getX(), feet.getY(), feet.getZ());
     }
 
     // a knock from some side of this cell ends in lava or a fall that hurts (SafeStand), or a drop is near (CliffAvoidance)
