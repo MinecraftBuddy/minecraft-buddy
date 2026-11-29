@@ -38,6 +38,16 @@ class ObtainKitNetherOrderTest {
 	}
 
 	@Test
+	void theFireResistanceLineTakesOnlyFireResistance() {
+		List<ObtainKit.Need> nether = ObtainKit.loadout(ObtainKit.Danger.NETHER, 0);
+		ObtainKit.Need fire = nether.stream().filter(n -> n.name().equals("fire resistance")).findFirst().orElseThrow();
+		assertEquals(4, fire.count());
+		// the item alone is a water bottle as well: every id names its potion
+		assertTrue(fire.any().stream().allMatch(id -> id.matches("(splash_|lingering_)?potion\\{(long_)?fire_resistance\\}")), fire.any().toString());
+		assertEquals("potion{long_fire_resistance}", fire.any().get(0), "the long ones first");
+	}
+
+	@Test
 	void theGoldPieceIsTheBootsFirst() {
 		Map<String, Integer> both = Map.of("golden_boots", 1, "golden_helmet", 1);
 		assertEquals("golden_boots", ObtainKit.goldPiece(id -> both.getOrDefault(id, 0)));

@@ -33,8 +33,8 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 chest and barrel within 16 blocks of the bed (a double chest once), the nearest first, and takes from each one as it
 goes what the order's deepest leg needs (a better piece found later is taken then, the worse one may stay in the bag): the
 best armour, sword and pickaxes the chests hold, a shield, food, blocks, torches, a water bucket, a bow and arrows,
-flint and steel, and for the nether also golden boots, obsidian, a bed, sticks, a slime ball and up to four potions (any
-potion counts as fire resistance). An item the autopilot fetches in the nether (glowstone dust, quartz, soul sand, nether
+flint and steel, and for the nether also golden boots, obsidian, a bed, sticks, a slime ball and up to four potions of
+fire resistance (drunk, splash or lingering, the long ones first; water bottles and other potions are not taken for them). An item the autopilot fetches in the nether (glowstone dust, quartz, soul sand, nether
 wart, magma cream, blaze rods, netherrack, nether bricks, basalt, blackstone, the nether woods, shroomlight, ancient
 debris, and what is made of them) counts as a nether order, whatever other way there is to it. When none of those is fire resistance, it also takes a magma cream, a nether wart, a blaze powder,
 redstone and glass bottles, and brews up to three potions of fire resistance at a brewing stand within 16 blocks of the

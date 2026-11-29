@@ -125,8 +125,8 @@ final class ObtainKit {
 	 * the order's deepest leg, at least the deep's (armour and a sword on every leg), with the stocks for a whole trip (32
 	 * food, 64 blocks); for the nether also what the overworld route still asks before the portal (a diamond pickaxe, the
 	 * frame's obsidian, a bed, the nether's sticks, a slime ball for the cream) and the fire resistance potions, which skip
-	 * the trade and the brew (the autopilot's route_base_fire). Any potion counts: the pass cannot tell a fire resistance
-	 * potion from a water bottle.
+	 * the trade and the brew (the autopilot's route_base_fire). Only potions of fire resistance count (FIRE_RES): the line
+	 * of any potion took the base's water bottles.
 	 */
 	static List<Need> loadout(Danger d, int sticks) {
 		return loadout(d, sticks, false);
@@ -155,7 +155,7 @@ final class ObtainKit {
 			out.add(new Need("bed", VanillaData.tag("item", "beds"), 1));
 			if (sticks > 0) out.add(new Need("sticks", List.of("stick"), sticks));
 			out.add(new Need("slime ball", List.of("slime_ball"), 1));
-			out.add(new Need("fire resistance", List.of("potion"), 4));
+			out.add(new Need("fire resistance", FIRE_RES, 4));
 		}
 		if (creepers) {
 			if (out.stream().noneMatch(n -> n.name().equals("bow"))) out.add(new Need("bow", List.of("bow"), 1));
@@ -166,6 +166,14 @@ final class ObtainKit {
 		}
 		return out;
 	}
+
+	/**
+	 * The fire resistance line's potions, the long ones first: each the item and its potion in braces, as the autopilot's
+	 * stocking pass names a potion of a kind (BasePack.kind). The item alone is a water bottle as well.
+	 */
+	static final List<String> FIRE_RES = List.of("potion{long_fire_resistance}", "potion{fire_resistance}",
+		"splash_potion{long_fire_resistance}", "splash_potion{fire_resistance}",
+		"lingering_potion{long_fire_resistance}", "lingering_potion{fire_resistance}");
 
 	/** The arrows packed for a creeper hunt. */
 	static final int CREEPER_ARROWS = 64;

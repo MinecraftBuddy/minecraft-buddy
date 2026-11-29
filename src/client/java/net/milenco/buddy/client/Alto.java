@@ -630,8 +630,7 @@ final class Alto {
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;
 			if (p == null) return id -> 0;
-			Obtain.GameHave gh = new Obtain.GameHave(p);
-			return id -> gh.inv(id) + gh.worn(id);
+			return packBag(p);
 		};
 		// (base_brew_home) after the loadout, for an order into the nether whose bag then holds no fire resistance: the brew's
 		// makings (HomeBrew.makings), brewed at the base's stand before the order sets out (Obtain.brewTick)
@@ -659,13 +658,21 @@ final class Alto {
 		java.util.List<String> missing = t.missing();
 		if (missing == null) {
 			// cut short (its time, the gate): the lines short now
-			Obtain.GameHave gh = new Obtain.GameHave(p);
-			missing = adris.altoclef.util.helpers.BasePack.missing(t.lines(), id -> gh.inv(id) + gh.worn(id));
+			missing = adris.altoclef.util.helpers.BasePack.missing(t.lines(), packBag(p));
 		}
 		out.put("missing", missing);
 		out.put("looked", t.looked());
 		out.put("skipped", t.skipped());
 		return out;
+	}
+
+	/**
+	 * The bag as the stocking pass counts it, by item id: carried and worn, worn-out pieces not; a potion of a kind
+	 * ("potion{fire_resistance}", BasePack.kind) by the potion in it.
+	 */
+	static java.util.function.ToIntFunction<String> packBag(net.minecraft.client.player.LocalPlayer p) {
+		Obtain.GameHave gh = new Obtain.GameHave(p);
+		return id -> adris.altoclef.util.helpers.BasePack.kind(id) ? adris.altoclef.util.helpers.PotionHelper.countKind(p, id) : gh.inv(id) + gh.worn(id);
 	}
 
 	/** The autopilot's base_brew_home switch (on): an order into the nether from a stocked base brews at the base's stand; off without the autopilot. */
