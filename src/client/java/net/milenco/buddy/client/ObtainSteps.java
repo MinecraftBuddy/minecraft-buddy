@@ -98,12 +98,30 @@ final class ObtainSteps {
 
 	// ---------- the inventory ----------
 
+	/** The item ids each of the autopilot's general names stands for ("log": every kind of log), filled at first use. */
+	private static final Map<String, Set<String>> KINDS = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/**
+	 * The ids that count for an order's item: the item itself, or for a general name of the autopilot's catalogue that is no
+	 * item id ("log", "wool"; a player orders "logs", not "oak logs") every item the catalogue takes for it. Before 29 Nov
+	 * 2026 such an order was refused at once ("no way known to log") and the buddy stood at the base unpacked.
+	 */
+	static Set<String> kinds(String item) {
+		return KINDS.computeIfAbsent(item, it -> {
+			if (BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.withDefaultNamespace(it)) || !Alto.present()) return Set.of(it);
+			Set<String> ids = new HashSet<>();
+			for (net.minecraft.world.item.Item m : adris.altoclef.TaskCatalogue.getItemMatches(it)) ids.add(BuiltInRegistries.ITEM.getKey(m).getPath());
+			return ids.isEmpty() ? Set.of(it) : Set.copyOf(ids);
+		});
+	}
+
 	static int count(LocalPlayer p, String item) {
+		Set<String> ids = kinds(item);
 		int n = 0;
 		var in = p.getInventory();
-		for (int i = 0; i < 36; i++) { ItemStack s = in.getItem(i); if (!s.isEmpty() && AfkHelperClient.itemId(s).equals(item)) n += s.getCount(); }
+		for (int i = 0; i < 36; i++) { ItemStack s = in.getItem(i); if (!s.isEmpty() && ids.contains(AfkHelperClient.itemId(s))) n += s.getCount(); }
 		ItemStack o = p.getOffhandItem();
-		if (!o.isEmpty() && AfkHelperClient.itemId(o).equals(item)) n += o.getCount();
+		if (!o.isEmpty() && ids.contains(AfkHelperClient.itemId(o))) n += o.getCount();
 		return n;
 	}
 

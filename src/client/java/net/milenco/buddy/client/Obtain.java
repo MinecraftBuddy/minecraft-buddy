@@ -252,7 +252,9 @@ final class Obtain {
 		int n = o.has("count") ? Math.max(1, Math.min(64 * 36, o.get("count").getAsInt())) : 1;
 		if (it == null || it.isEmpty()) { Exchange.emit("obtain", "action", "status", "item", item, "count", count, "step", step == null ? null : step.toString()); return; }
 		if (!VanillaData.present()) { Exchange.emit("error", "msg", "obtain: the game's data is not on the classpath"); return; }
-		if (!ObtainPlan.known(it)) { Exchange.emit("error", "msg", "obtain: no way known to " + it); return; }
+		// (a general name of the autopilot's catalogue, "log" or "wool", is no recipe or drop of the buddy's own planner: the
+		// autopilot plays it, and ObtainSteps.count counts its kinds)
+		if (!ObtainPlan.known(it) && !Alto.knows(it) && !Alto.playsWhole(it)) { Exchange.emit("error", "msg", "obtain: no way known to " + it); return; }
 		if (o.has("plan") && o.get("plan").getAsBoolean()) {
 			LocalPlayer p = AfkHelperClient.mc().player;
 			ObtainPlan.Plan pl = ObtainPlan.plan(it, n, p == null ? new ObtainPlan.Have() { public int inv(String x) { return 0; } } : new GameHave(p));
