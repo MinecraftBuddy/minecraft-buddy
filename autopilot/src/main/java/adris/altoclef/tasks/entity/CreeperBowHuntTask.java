@@ -32,7 +32,7 @@ import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
-// (Tuning creeper_bow_hunt, off) the creeper hunt with the bow, played tick by tick from CreeperBowHunt.plan: out of a lit
+// (Tuning creeper_bow_hunt, on) the creeper hunt with the bow, played tick by tick from CreeperBowHunt.plan: out of a lit
 // creeper's 7 and a step back from one nearer than 6 by the step's own walk (CreeperStepTask), the bow (ForcedBowTask: turned by
 // the combat aim a few degrees a tick, drawn and let go at the start of the tick, never through a block, and here never through
 // another body), a walk up to one out of bow range that stops before its path comes within 5 of any creeper, and a stand while

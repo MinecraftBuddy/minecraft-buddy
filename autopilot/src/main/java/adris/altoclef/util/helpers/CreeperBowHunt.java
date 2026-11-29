@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// (Tuning creeper_bow_hunt, off) the creeper hunt of an order whose item drops from creepers (gunpowder, and the gunpowder of
+// (Tuning creeper_bow_hunt, on) the creeper hunt of an order whose item drops from creepers (gunpowder, and the gunpowder of
 // tnt), with the bow. the sword hunt never landed: CreeperStep steps from an unlit creeper in view within 4, and the sword
 // reaches 3 from the eye to the box (about 3.3 centre to centre), so the chase and the step took turns. a smoke from a stocked
 // base (29 Nov 2026, full diamond, sword, shield, bow and 64 arrows): gunpowder x8 lit 27 creepers, killed none, six blasts in

@@ -163,7 +163,7 @@ public class KillAndLootTask extends ResourceTask {
             return new TimeoutWanderTask();
         }
         // We found the mob!
-        // (Tuning creeper_bow_hunt, off) a creeper's drop with a bow and arrows in the bag: the bow hunt, not the sword's chase,
+        // (Tuning creeper_bow_hunt, on) a creeper's drop with a bow and arrows in the bag: the bow hunt, not the sword's chase,
         // which CreeperStep's step from 4 never lets reach the sword's 3 (CreeperBowHunt). no bow or no arrows: the chase as before
         if (bowHuntWanted(_toKill == net.minecraft.world.entity.monster.Creeper.class, _onlyId, adris.altoclef.util.helpers.CreeperBowHunt.on(),
                 adris.altoclef.tasks.entity.ForcedBowTask.canShoot(mod))) {

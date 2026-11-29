@@ -1526,12 +1526,13 @@ public final class Tuning {
             // a fix of 28 Nov 2026: the gold step's hold with no search point left walks off a rim first, and ends the step at
             // once with nowhere firm to go (TradeGold, TradeGoldRules.RIM_HOLD_END): 12 of 94 holds on a rim died in the hold
             java.util.Map.entry("gold_hold_off_rim", 1.0),
-            // (off: the bow hunt for gunpowder, 29 Nov 2026) an order whose item drops from creepers (gunpowder, tnt's gunpowder)
+            // (on since 29 Nov 2026: the A/B block kruit confirmed it, home with the gunpowder 21 of 30 against the sword's 5 of 30)
+            // an order whose item drops from creepers (gunpowder, tnt's gunpowder)
             // hunts them with the bow, a bow and arrows in the bag: shot from 6 to 16 with a clear line, let walk in, a step back
             // to 8 inside 6, never shot lit or with charge in the fuse, no walk within 5 of a creeper; the order gives up alive after
             // 2 blasts that hurt or 10 game minutes of the hunt without a gunpowder (CreeperBowHunt, CreeperBowHuntTask). the sword
             // hunt never landed: a stocked-base smoke lit 27 creepers for no kill, six blasts in 3.5 minutes and a death
-            java.util.Map.entry("creeper_bow_hunt", 0.0),
+            java.util.Map.entry("creeper_bow_hunt", 1.0),
             // (off: the witch fight before the cover, 29 Nov 2026) a witch within 4 with a line is fought with the sword or the axe
             // before any cover, dig or run, and the fight is not left for low hp while the witch stays within 5 with a line; never
             // out of a shut box, under weakness, with a creeper close, lava near or another shooter's line, and the witch is never

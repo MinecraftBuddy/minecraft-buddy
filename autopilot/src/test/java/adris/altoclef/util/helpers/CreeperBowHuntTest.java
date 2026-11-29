@@ -219,12 +219,13 @@ public class CreeperBowHuntTest {
         assertEquals(2, t.arrowsUsed());
     }
 
-    // (creeper_hunt_giveup, a fix of 29 Nov 2026) on by its code default, so the sword's chase keeps the tally with the bow
-    // hunt off; the bow hunt itself stays off by default
+    // (creeper_hunt_giveup, a fix of 29 Nov 2026) on by its code default, so the sword's chase keeps the tally when the bow
+    // hunt does not run (no bow or no arrows: KillAndLootTask.bowHuntWanted); the bow hunt is on by default since the A/B
+    // block kruit (29 Nov 2026)
     @Test
     public void theSwordChaseGivesUpByDefault() {
         assertTrue(CreeperBowHunt.giveUpOn());
-        assertFalse(CreeperBowHunt.on());
+        assertTrue(CreeperBowHunt.on());
         assertTrue(CreeperBowHunt.tallied());
     }
 }
