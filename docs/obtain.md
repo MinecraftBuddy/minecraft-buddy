@@ -61,7 +61,8 @@ buddy's base. A chest the game keeps shut (a block or a sitting cat on its lid, 
 out, and so are ender chests and shulker boxes. A chest that cannot be reached or does not open within 15 seconds is
 passed over for the rest of the pass. A chest or barrel is opened from a spot a player would stand on, within
 reach and with nothing in between, the nearest first; from on top of it only when there is no other spot. A chest with an
-item frame on it is clicked on a part of a face the frame leaves free, or on another face (the switch
+item frame on it is clicked on a part of a face the frame leaves free, or on another face, with room to spare on every
+side, so that a click a little off still lands; the walk to it ends where such a part is in view (the switch
 `container_click_clear`, on by default; this holds for every container the autopilot opens, and for a painting, an armour
 stand or a mob in front of one too). While the order runs, the buddy breaks and places nothing within 16 blocks of the
 bed, except the ore of the ordered item and the cells the buddy dug out or built in during the order, such as a night's

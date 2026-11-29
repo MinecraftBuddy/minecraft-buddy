@@ -41,7 +41,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * eye that must meet the container first), from the middle of the stand's cell, within the reach less a margin, as the feet
  * may end anywhere in the cell. (Tuning container_click_clear) With an item frame, a painting or an armour stand round the
  * container, a ray counts only when it passes them, to the middle of the shape or of a face, or else to any other point of
- * the faces (ClearClick). A stand the buddy stood in for two seconds and could not click from is left out from then on.
+ * the faces (ClearClick); the stands with a point steady by ClearClick.STEADY's widest bar first, then the next, then any
+ * (a fix of 29 Nov 2026: the nearest stands of the bottom row's framed chests saw them clear by a hair only, and the clicks
+ * missed). A stand the buddy stood in for two seconds and could not click from is left out from then on.
  * With no stand at all the stock goal is the fallback: the cell on top of the container.
  */
 public final class ContainerStand implements Function<BlockPos, Goal> {
@@ -129,6 +131,12 @@ public final class ContainerStand implements Function<BlockPos, Goal> {
         // pass them, and a face's middle covered by one is looked past for another point of the faces (ClearClick). only what
         // hangs or stands still: a mob in the way at this moment walks off before the click
         List<AABB> fixtures = ClearClick.on() ? fixtures(level, p, box.inflate(reach + 1.0)) : List.of();
+        // (container_click_clear) with fixtures in the way, the stands whose steadiest point is steady at ClearClick.STEADY's
+        // widest first, then at the next, then any with a point clear by a hair: a stand where the click has room to spare
+        // beats a nearer one where it has none. each cell's steadiness is worked out once (need[0] is the pass's bar)
+        double[] need = {ClearClick.STEADY[0]};
+        java.util.Map<BlockPos, Double> steadiness = new java.util.HashMap<>();
+        java.util.List<Vec3> candidates = new java.util.ArrayList<>(java.util.Arrays.asList(aims));
         BaseStand.Cells cells = new BaseStand.Cells() {
             @Override
             public boolean standable(int x, int y, int z) {
@@ -149,14 +157,22 @@ public final class ContainerStand implements Function<BlockPos, Goal> {
                     }
                     return false;
                 }
-                if (ClearClick.best(eye, java.util.Arrays.asList(aims), aim -> meets(level, p, target, eye, aim, reach), inWay, reach, null) != null) {
-                    return true;
-                }
-                return ClearClick.best(eye, ClearClick.points(box, eye), aim -> meets(level, p, target, eye, aim, reach), inWay, reach, null) != null;
+                double steady = steadiness.computeIfAbsent(new BlockPos(x, y, z), at -> {
+                    List<Vec3> pts = new java.util.ArrayList<>(candidates);
+                    pts.addAll(ClearClick.points(box, eye));
+                    return ClearClick.steadiness(eye, pts, aim -> meets(level, p, target, eye, aim, reach), inWay, reach);
+                });
+                return steady >= need[0];
             }
         };
         Vec3 from = p.position();
-        return BaseStand.stands(target.getX(), target.getY(), target.getZ(), reach, cells, from.x, from.y, from.z, MAX);
+        List<BaseStand.Stand> stands = BaseStand.stands(target.getX(), target.getY(), target.getZ(), reach, cells, from.x, from.y, from.z, MAX);
+        if (fixtures.isEmpty()) return stands;
+        for (int i = 1; i <= ClearClick.STEADY.length && stands.isEmpty(); i++) {
+            need[0] = i < ClearClick.STEADY.length ? ClearClick.STEADY[i] : 0;
+            stands = BaseStand.stands(target.getX(), target.getY(), target.getZ(), reach, cells, from.x, from.y, from.z, MAX);
+        }
+        return stands;
     }
 
     // where a block outline ray from the eye toward aim meets the target first, within reach; null when it meets another block

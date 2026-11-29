@@ -155,9 +155,83 @@ public class ClearClickTest {
         Vec3 eye = new Vec3(0.5, 1.62, -2.0);
         List<AABB> frames = List.of(FRAME);
         Function<Vec3, Vec3> rays = rays(eye, List.of());
-        // a cost that prefers the west edge of the face: the pick is on that strip
+        // a cost that prefers the west side: of the steadiest points the pick is the westmost, a strip's width from the edge
         Vec3 best = ClearClick.best(eye, ClearClick.points(CHEST, eye), rays, frames, REACH, pt -> pt.x);
         assertNotNull(best);
-        assertTrue(best.x < 2 * S);
+        assertTrue(best.x < 0.2);
+        assertTrue(ClearClick.steady(eye, best, ClearClick.STEADY[0], rays, frames, REACH));
+    }
+
+    // (a fix of 29 Nov 2026) a wall of chests three high, each with a frame on its front, the chest at the origin in the bottom
+    // row: the aim of every stand in front of it has room to spare, never a point a hair from an edge
+    private static final List<AABB> WALL = List.of(CHEST.move(0, 1, 0), CHEST.move(1, 0, 0), CHEST.move(-1, 0, 0),
+            CHEST.move(1, 1, 0), CHEST.move(-1, 1, 0), new AABB(-5, -1, -5, 5, 0, 5));
+    private static final List<AABB> WALL_FRAMES = List.of(FRAME, FRAME.move(0, 1, 0), FRAME.move(1, 0, 0),
+            FRAME.move(-1, 0, 0), FRAME.move(1, 1, 0), FRAME.move(-1, 1, 0));
+
+    @Test
+    public void aFramedChestOfTheBottomRowIsAimedWithRoomToSpare() {
+        double last = ClearClick.STEADY[ClearClick.STEADY.length - 1];
+        for (Vec3 eye : new Vec3[]{new Vec3(0.5, 1.62, -2.0), new Vec3(0.5, 1.62, -3.0), new Vec3(1.75, 1.62, -2.0),
+                new Vec3(-1.0, 1.62, -2.5)}) {
+            Function<Vec3, Vec3> rays = rays(eye, WALL);
+            // the least turn from a look at the face's east edge, as the click's own cost would favour that edge
+            Vec3 best = ClearClick.best(eye, ClearClick.points(CHEST, eye), rays, WALL_FRAMES, REACH,
+                    pt -> pt.distanceTo(new Vec3(15 * S, 0.88, S)));
+            assertNotNull(eye.toString(), best);
+            assertTrue(eye.toString(), ClearClick.steady(eye, best, last, rays, WALL_FRAMES, REACH));
+            assertTrue(ClearClick.steadiness(eye, ClearClick.points(CHEST, eye), rays, WALL_FRAMES, REACH) >= last);
+        }
+    }
+
+    @Test
+    public void aPointClearByAHairLosesToASteadyOne() {
+        Vec3 eye = new Vec3(1.75, 1.62, -2.0);
+        Function<Vec3, Vec3> rays = rays(eye, WALL);
+        List<Vec3> points = ClearClick.points(CHEST, eye);
+        double last = ClearClick.STEADY[ClearClick.STEADY.length - 1];
+        Vec3 hair = null;
+        for (Vec3 pt : points) {
+            if (ClearClick.clear(eye, pt, rays, WALL_FRAMES, REACH) && !ClearClick.steady(eye, pt, last, rays, WALL_FRAMES, REACH)) {
+                hair = pt;
+                break;
+            }
+        }
+        assertNotNull(hair);
+        Vec3 h = hair;
+        // the cost says the hair's point, the steadiness says no
+        Vec3 best = ClearClick.best(eye, points, rays, WALL_FRAMES, REACH, pt -> pt.distanceTo(h));
+        assertNotNull(best);
+        assertTrue(best.distanceTo(h) > 1e-9);
+        assertTrue(ClearClick.steady(eye, best, last, rays, WALL_FRAMES, REACH));
+    }
+
+    @Test
+    public void onlyClearByAHairIsStillAPoint() {
+        // a sheet in front of the whole face but its lowest 0.06: from level with that strip, no point has room to spare
+        List<AABB> sheet = List.of(new AABB(-0.5, 0.06, -S, 1.5, 1.5, 0));
+        Vec3 eye = new Vec3(0.5, 0.03, -1.5);
+        Function<Vec3, Vec3> rays = rays(eye, List.of());
+        assertEquals(0, ClearClick.steadiness(eye, ClearClick.points(CHEST, eye), rays, sheet, REACH), 1e-9);
+        Vec3 best = ClearClick.best(eye, ClearClick.points(CHEST, eye), rays, sheet, REACH, null);
+        assertNotNull(best);
+        assertTrue(best.y < 0.06);
+        // with nothing in front the widest bar holds, and with the map's whole face covered there is no point
+        assertEquals(ClearClick.STEADY[0], ClearClick.steadiness(new Vec3(0.5, 1.62, -2.0), ClearClick.points(CHEST, new Vec3(0.5, 1.62, -2.0)),
+                rays(new Vec3(0.5, 1.62, -2.0), List.of()), List.of(), REACH), 1e-9);
+        Vec3 low = new Vec3(0.5, 0.4, -1.5);
+        assertEquals(-1, ClearClick.steadiness(low, ClearClick.points(CHEST, low), rays(low, List.of()), List.of(MAP_FRAME), REACH), 1e-9);
+    }
+
+    @Test
+    public void aroundIsSquareToTheRay() {
+        Vec3 eye = new Vec3(0.5, 1.62, -2.0), pt = new Vec3(0.5, 0.4, S);
+        Vec3 ray = pt.subtract(eye).normalize();
+        List<Vec3> round = ClearClick.around(eye, pt, 0.05);
+        assertEquals(4, round.size());
+        for (Vec3 q : round) {
+            assertEquals(0.05, q.distanceTo(pt), 1e-9);
+            assertEquals(0, q.subtract(pt).dot(ray), 1e-9);
+        }
     }
 }

@@ -112,9 +112,15 @@ public final class ClearAim {
             _point = null;
             return stock;
         }
+        // (a fix of 29 Nov 2026) the stock aim only when it is steady at the narrowest bar, as a point of the search below has to
+        // be first; one clear by a hair is kept for when the search finds no point at all
+        boolean stockClear = false;
         if (stock.isPresent() && !_stockBad) {
             Vec3 at = crosshair(mod, target, stock.get(), reach);
-            if (at != null && !ClearClick.blocked(eye, at, entities, ClearClick.MARGIN)) {
+            Rotation look = ctx.playerRotations();
+            stockClear = at != null && !ClearClick.blocked(eye, at, entities, ClearClick.MARGIN);
+            if (stockClear && ClearClick.steady(eye, at, ClearClick.STEADY[ClearClick.STEADY.length - 1],
+                    pt -> crosshair(mod, target, RotationUtils.calcRotationFromVec3d(eye, pt, look), reach), entities, reach)) {
                 _point = null;
                 return stock;
             }
@@ -144,6 +150,10 @@ public final class ClearAim {
         _eyeAt = eye;
         _foundAt = now;
         _noneAt = best == null ? now : Long.MIN_VALUE;
+        if (best == null && stockClear) {
+            _noneAt = Long.MIN_VALUE;
+            return stock;
+        }
         if (best == null) {
             if (!_toldNone) {
                 _toldNone = true;
