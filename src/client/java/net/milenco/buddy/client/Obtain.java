@@ -982,7 +982,13 @@ final class Obtain {
 			// (shelter_none_go_on: this hole may give up where no way to shelter is left, the order's step then)
 			night.mayGiveUp = true;
 			exec = night;
-			Exchange.emit("obtain", "action", "step", "step", "shelter for the night, Soprano has no bed", "way", "shelter", "armour", p.getArmorValue(), "hp", p.getHealth());
+			// a bed in the bag here was set aside for tonight (Alto.bedTonight, the autopilot's bed_failed_hole): Soprano lay in a
+			// bed and the night did not pass (the others on the server awake) or it was woken. The step said "no bed" with a red
+			// bed in the bag, two nights in a row (29 Nov 2026); "route" says whether the night route shut it in at any armour
+			boolean bedAside = ObtainSafe.hasBed(p);
+			Exchange.emit("obtain", "action", "step", "step", bedAside ? "shelter for the night, Soprano's bed did not end this night"
+				: "shelter for the night, Soprano has no bed", "way", "shelter", "armour", p.getArmorValue(), "hp", p.getHealth(),
+				"bed", bedAside, "route", routeNightStretch(p));
 			return true;
 		}
 		// badly hurt with next to nothing to eat and the night out there: a hole till the morning before any walk for food,
