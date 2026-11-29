@@ -35,7 +35,7 @@ import net.milenco.buddy.version.Game;
 final class Glide {
 	private Glide() {}
 
-	private enum Mode { OFF, TAKEOFF, FLY, LAND }
+	private enum Mode { OFF, WADE, TAKEOFF, FLY, LAND }
 
 	private static Mode mode = Mode.OFF;
 	/** Fly to this point and land there, or (null) follow Follow's player. */
@@ -97,12 +97,53 @@ final class Glide {
 	}
 
 	private static boolean start(LocalPlayer p, String why) {
+		if (wadeFirst(p, why)) return true;
 		String no = cannotFly(p);
 		if (no != null) { Exchange.emit("flight", "action", "cannot", "reason", no); return false; }
 		mode = p.isFallFlying() ? Mode.FLY : Mode.TAKEOFF;
 		ticks = 0; jumpPhase = 0; jumpTries = 0; landAt = null; hpAtStart = p.getHealth();
 		Exchange.emit("flight", "action", "start", "reason", why, "rockets", rockets(p), "elytra", elytraLeft(p), "goal", point == null ? Follow.target() : where(point));
 		return true;
+	}
+
+	// ---------- out of the water first ----------
+
+	/** How far a flight asked in water looks for dry ground to take off from, and how long the swim there may take. */
+	private static final int WADE_REACH = 32, WADE_TICKS = 1200;
+	private static Vec3 shore;
+	private static String wadeWhy;
+
+	/**
+	 * A flight asked while the buddy is in water (the last landing came down in a lake): as a player does, out onto the
+	 * nearest dry ground first and up from there, since there is no take-off from water (cannotFly). Only with the elytra on,
+	 * whole enough, and rockets in the bag; false when that or a dry spot within WADE_REACH is missing (the flight then says
+	 * why it cannot). Two of four test flights landed in a lake and could not fly back (29 Nov 2026).
+	 */
+	private static boolean wadeFirst(LocalPlayer p, String why) {
+		if (!p.isInWater() || p.isPassenger() || p.isFallFlying() || !Bari.present()) return false;
+		if (!LivingEntity.canGlideUsing(p.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST) || elytraLeft(p) < LOW_ELYTRA
+			|| rockets(p) == 0) return false;
+		Vec3 dry = spots(p.level(), p.position(), WADE_REACH)[0];
+		if (dry == null) return false;
+		shore = dry;
+		wadeWhy = why;
+		mode = Mode.WADE;
+		ticks = 0;
+		hpAtStart = p.getHealth();
+		Exchange.emit("flight", "action", "wade", "reason", why, "shore", where(dry));
+		return true;
+	}
+
+	/** The swim to the shore; once standing dry, the take-off as asked. */
+	private static void wade(LocalPlayer p) {
+		if (!p.isInWater() && p.onGround()) {
+			Bari.stop();
+			mode = Mode.OFF;
+			if (!start(p, wadeWhy)) end("cannot fly ashore");
+			return;
+		}
+		if (ticks > WADE_TICKS) { Bari.stop(); end("no way out of the water"); return; }
+		Bari.goTo(shore, 1);
 	}
 
 	/** Why the buddy cannot take off now, or null. */
@@ -150,6 +191,7 @@ final class Glide {
 		rocketSeen(p);
 		trackTarget(p);
 		switch (mode) {
+			case WADE -> wade(p);
 			case TAKEOFF -> takeoff(mc, p);
 			case FLY, LAND -> fly(mc, p);
 			default -> { }
