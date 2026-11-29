@@ -281,19 +281,19 @@ public class PackFromBaseTask extends Task {
         return n;
     }
 
-    private static Item item(String id) {
+    static Item item(String id) {
         return BuiltInRegistries.ITEM.getOptional(Identifier.withDefaultNamespace(BasePack.plain(id))).orElse(null);
     }
 
     // a chest screen left open would be read as the next container's by its take (AbstractDoToStorageContainerTask goes by the
     // open screen's kind, not its place)
-    private static void closeContainer() {
+    static void closeContainer() {
         var p = Minecraft.getInstance().player;
         if (p != null && p.containerMenu != p.inventoryMenu) StorageHelper.closeScreen();
     }
 
     // a chest menu with its own slots on top of the 36 player ones: the contents have somewhere to land
-    private static boolean menuHasContainerSlots() {
+    static boolean menuHasContainerSlots() {
         var p = Minecraft.getInstance().player;
         AbstractContainerMenu menu = p == null ? null : p.containerMenu;
         return menu instanceof ChestMenu && menu.slots.size() > 36;

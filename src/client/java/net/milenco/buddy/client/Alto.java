@@ -596,7 +596,7 @@ final class Alto {
 			() -> new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD));
 	}
 
-	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home";
+	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home";
 
 	/** The autopilot's base_pack switch (steering 212, on): an order that carries its base packs from it first; off without the autopilot. */
 	static boolean packOn() {
@@ -754,6 +754,61 @@ final class Alto {
 		out.put("long", lng);
 		out.put("short", shrt);
 		return out;
+	}
+
+	/** The autopilot's base_store_home switch (on): an order from a stocked base puts its goods into the base's chests; off without the autopilot. */
+	static boolean storeOn() {
+		return present() && adris.altoclef.util.helpers.BaseStore.on();
+	}
+
+	/** The store at home under way or last run, for its puts and its outcome. */
+	private static adris.altoclef.tasks.container.StoreAtBaseTask storeTask;
+
+	/**
+	 * The store at home (base_store_home): back by the base's bed with the order's count and nobody to hand it to, the goods
+	 * (every kind of a general name) into the base's chests, the nearest to the bed with room first, until the bag's 36 slots
+	 * hold no more of them than keep (the autopilot's StoreAtBaseTask). Ends with the goods in, or short with why.
+	 */
+	static Run store(java.util.List<net.minecraft.core.BlockPos> chests, net.minecraft.core.BlockPos bed, java.util.Set<String> kinds, int keep) {
+		var task = new adris.altoclef.tasks.container.StoreAtBaseTask(chests, bed, kinds, keep);
+		storeTask = task;
+		// (fifteen game minutes: a few chests and a bag's worth of stacks take one or two; the rest is for a wait on a mob)
+		return new Run(STORE_HOME, 15 * 60_000L, () -> task);
+	}
+
+	/** A new order's store: the last one's puts are not this one's. */
+	static void storeForget() {
+		storeTask = null;
+	}
+
+	/** One container the store put goods into: where, how many by item id, and in all. */
+	record StorePut(net.minecraft.core.BlockPos pos, java.util.Map<String, Integer> kinds, int count) {}
+
+	/** What the store under way or last run put into each container, in order; empty before the first. */
+	static java.util.List<StorePut> storePuts() {
+		var t = storeTask;
+		if (t == null) return java.util.List.of();
+		java.util.List<StorePut> out = new java.util.ArrayList<>();
+		for (var put : t.puts()) out.add(new StorePut(put.pos(), put.kinds(), put.count()));
+		return out;
+	}
+
+	/** Why the last store ended short (null when it did not), why it waits now, its waits and the chests it passed over. */
+	static java.util.Map<String, Object> storeResult() {
+		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+		var t = storeTask;
+		if (t == null) return out;
+		out.put("why", t.why());
+		out.put("waiting", t.waiting());
+		out.put("waits", t.waits());
+		out.put("passed", t.passed());
+		return out;
+	}
+
+	/** Why the store under way waits now (a mob close by, low health), null when it does not. */
+	static String storeWaiting() {
+		var t = storeTask;
+		return t == null ? null : t.waiting();
 	}
 
 	/**
@@ -2085,6 +2140,9 @@ final class Alto {
 
 		/** The brew at home of an order from a stocked base (Alto.brewHome). */
 		boolean brewHome() { return what.equals(BREW_HOME); }
+
+		/** The store at home of an order from a stocked base (Alto.store). */
+		boolean store() { return what.equals(STORE_HOME); }
 
 		boolean kit() { return what.startsWith("equip ") || what.startsWith("kit "); }
 

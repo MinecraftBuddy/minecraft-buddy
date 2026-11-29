@@ -658,6 +658,10 @@ public final class Tuning {
             // the nether, with no fire resistance in the bag after the pass, takes the brew's makings from the base and brews one
             // round at the base's stand before it sets out (HomeBrew, BrewAtHomeTask); a brew that fails leaves the route's own
             java.util.Map.entry("base_brew_home", 1.0),
+            // (his rule, 29 Nov 2026, the base plan's store step) an order from a stocked base, back by the bed with its count
+            // and nobody to hand it to, puts the goods into the base's chests, the nearest to the bed with room first, before
+            // it is done (BaseStore, StoreAtBaseTask); off, the goods stay in the bag as before
+            java.util.Map.entry("base_store_home", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

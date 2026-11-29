@@ -1168,8 +1168,9 @@ final class Stash {
 		if (!awake) return;
 		// not while carrying a dead player's things: one of them would go on
 		if (Corpse.holding()) return;
-		// nor during an order's pass of the base's chests: a piece put on leaves the bag, and the pass would take another
-		if (Obtain.packing()) return;
+		// nor during an order's pass of the base's chests: a piece put on leaves the bag, and the pass would take another; nor
+		// while its goods go into them: a piece of the goods put on would stay out of the chest
+		if (Obtain.packing() || Obtain.storing()) return;
 		if (now < nextWear || mc.gameMode == null || p.containerMenu != p.inventoryMenu || AfkHelperClient.isEating()) return;
 		// armour shown worn that the server does not count: the whole inventory again, then wearBest sees the bag as it is
 		if (resync && p.inventoryMenu.getCarried().isEmpty()) {

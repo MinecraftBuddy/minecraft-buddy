@@ -39,7 +39,13 @@ glass bottles are filled at water near the bed, or at the water bucket's water, 
 scooped up again. A stand with someone else's bottles in it is left alone. When the brew cannot be done (no stand, the
 makings short, two minutes without progress), the potions are traded or brewed on the way as before. The autopilot's plan
 starts from that bag. With the count in the bag the buddy goes back to the bed, through the portal it
-came by when needed, and the order is done once it stands within six blocks of the bed. Food or blocks of the order used
+came by when needed, and the order is done once it stands within six blocks of the bed. With nobody to hand the goods to
+(nobody named, or that player not online), the buddy first puts them into the base's chests: the ordered count, every
+kind of a general name such as `log`, into the single chests within 16 blocks of the bed, the nearest to the bed with
+room first, more than one when one is full. A chest whose contents are not known yet is opened and looked into. While a
+hostile mob is within 8 blocks, or under 10 health, the buddy shuts the chest and waits. After two stores that end short
+(no room, a chest that will not open or cannot be reached) the order is done with the rest in the bag. The switch
+`base_store_home` (on by default) turns the store off. Food or blocks of the order used
 on the way are got again. After three walks home that end without it (away from the bed, short of the count, or the
 goods lost), the order ends where the count is in the bag. The bed is the order's only: it does not become the buddy's
 base. A chest with a block on its lid, double chests, barrels and shulker boxes are not looked into yet. Without `base`
@@ -49,7 +55,8 @@ A count runs from 1 to 2304 (a full inventory). Only the panel's trusted players
 
 While an order runs, following is off. When the items are there the buddy brings them to whoever ordered them,
 following that player and throwing the stacks at their feet the way a dump does (watched, picked up and thrown again,
-three tries). With nobody named, or a player who is not online, the buddy keeps them and stays put, watching.
+three tries). With nobody named, or a player who is not online, the buddy keeps them and stays put, watching; an order
+from a stocked base puts them into the base's chests first.
 
 An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
 the list of what can be ordered, written once at every start.
@@ -59,7 +66,8 @@ not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, 
 (`took` and `missing`: what the pass took and the lines the base lacked), `brew home` (`phase` `begin`, then `end` with
 what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
 bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`
-(the walk given up). The autopilot's own lines come as
+(the walk given up), `store` (once per chest the goods went into: `item`, `count`, `x`, `y`, `z`), `store waits` (with
+why), `store again` and `store failed` (with why; the goods left in the bag); `done` then says how many were `stored`. The autopilot's own lines come as
 events of type `alto` and go to the panel's Activity tab.
 
 ## What the mode may use, and what it will not do

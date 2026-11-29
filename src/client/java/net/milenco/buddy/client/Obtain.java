@@ -119,6 +119,13 @@ final class Obtain {
 				// the pass is not run again after a restart once it ran, nor the brew at home
 				o.addProperty("packed", !packPending);
 				o.addProperty("brewed", !brewPending);
+				// (base_store_home) a store under way goes on after a restart down to the same bag count
+				if (storePending) {
+					o.addProperty("storing", true);
+					o.addProperty("store_keep", storeKeep);
+					o.addProperty("store_fails", storeFails);
+					o.addProperty("stored", storeTotal);
+				}
 			}
 			o.addProperty("since", since);
 			java.nio.file.Files.writeString(file(), o.toString());
@@ -168,6 +175,12 @@ final class Obtain {
 			if (packed) packPending = false;
 			// (an order saved before the brew at home: brewed once packed)
 			if (o.has("brewed") ? o.get("brewed").getAsBoolean() : packed) brewPending = false;
+			if (o.has("storing") && o.get("storing").getAsBoolean()) {
+				storePending = true;
+				storeKeep = o.has("store_keep") ? o.get("store_keep").getAsInt() : 0;
+				storeFails = o.has("store_fails") ? o.get("store_fails").getAsInt() : 0;
+				storeTotal = o.has("stored") ? o.get("stored").getAsInt() : 0;
+			}
 			if (o.has("since")) since = o.get("since").getAsLong();
 			save();
 			Exchange.emit("obtain", "action", "resumed", "item", item, "count", count);
@@ -197,6 +210,7 @@ final class Obtain {
 			if (r.food()) return "a food run";
 			if (r.pack()) return "the pass of the base's chests";
 			if (r.brewHome()) return "the brew at home";
+			if (r.store()) return "the store at home";
 			if (r.baseHome()) return "the walk home to the base";
 		}
 		if (Alto.portalUnderWay()) return "a portal under way";
@@ -304,6 +318,16 @@ final class Obtain {
 	private static boolean homeRunHere;
 	/** The walk home given up after HOME_TRIES: the order ends as one without a base. */
 	private static boolean homeOff;
+	/**
+	 * (base_store_home) the store at home is to come or under way: the order's count, back by the bed with nobody to hand it
+	 * to, goes into the base's chests before done (storeTick). storeKeep: the bag's count of the goods (its 36 slots) at which
+	 * the store is through, what the bag held besides the order's count; storeFails: stores that ended short; storeTotal: what
+	 * went in, in all; storeSaid: the puts of the store under way said so far.
+	 */
+	private static boolean storePending;
+	private static int storeKeep, storeFails, storeTotal, storeSaid;
+	private static long storeWaitSaidAt;
+	private static String storeWaitWhy;
 
 	static void start(String it, int n, String who, BlockPos base) {
 		homeBed = base;
@@ -312,6 +336,11 @@ final class Obtain {
 		gotSaid = false;
 		homeTries = 0;
 		homeOff = false;
+		storePending = false;
+		storeKeep = storeFails = storeTotal = storeSaid = 0;
+		storeWaitWhy = null;
+		storeWaitSaidAt = 0;
+		Alto.storeForget();
 		sopranoEnds = 0;
 		deep = null;
 		foodAfterHome = false;
@@ -567,13 +596,13 @@ final class Obtain {
 				"ticks", Follow.ticks(), "gametime", p.level().getGameTime());
 		}
 		// (steering 212) the count in the bag on an order from a base: said once, the walk home then (whole's home branch)
-		if (homeWalks() && !gotSaid && ObtainSteps.count(p, item) >= count) {
+		if (homeWalks() && !gotSaid && !storePending && ObtainSteps.count(p, item) >= count) {
 			gotSaid = true;
 			Exchange.emit("obtain", "action", "got", "item", item, "have", ObtainSteps.count(p, item), "dim", Work.dimOf(p.level()),
 				"s", (now - since) / 1000);
 		}
 		// (an order of blaze rods counts as done only once out of the nether: the route's way out, Alto.routeExitHolds)
-		if (finished(p)) { done(p); return false; }
+		if (finished(p)) return finish(p);
 		// (the autopilot's creeper_bow_hunt, off) the order's creeper hunt gave up alive: the order ends here, given up with its reason
 		String hunt = Alto.creeperHuntGaveUp();
 		if (hunt != null) {
@@ -606,6 +635,11 @@ final class Obtain {
 		// (steering 212) the goods in the bag on an order from a base while the autopilot is held (the panel's hands, its gate):
 		// the walk home is its, so the order waits for it rather than the buddy's own planner ending it away from the bed
 		if (homeWalks() && ObtainSteps.count(p, item) >= count) return false;
+		// (base_store_home) and so does the store at home; with the autopilot gone for good the order is done with the goods in the bag
+		if (storePending) {
+			if (!Alto.playsWhole(item)) storeEnd(p, "the autopilot is off");
+			return false;
+		}
 		ObtainSafe.watch(p, now);
 		// where it last stood under the sky in this world: the way back up without a pickaxe
 		if (p.onGround() && !p.isInWater() && p.level().canSeeSky(p.blockPosition().above())) { lastSky = p.blockPosition().immutable(); lastSkyDim = p.level().dimension(); }
@@ -953,6 +987,9 @@ final class Obtain {
 			Exchange.emit("obtain", "action", "step", "step", "a hole till the morning: hurt, nothing to eat, the night out there", "way", "shelter", "hp", p.getHealth());
 			return true;
 		}
+		// (base_store_home) the order's count back by the bed with nobody to hand it to: into the base's chests before done.
+		// After the night's rules above, which may stop it for the hole; it begins again after them
+		if (storePending) return storeTick(mc, p, now);
 		// (steering 212) the count in the bag and the way out of the nether behind it: home to the base's bed before done
 		if (homeHolds(p)) return homeTick(mc, p, now);
 		// a walk home whose goods are gone (none left in the bag, or a death): the order again, and the walk dropped is a try
@@ -962,7 +999,7 @@ final class Obtain {
 			exec = null;
 			step = null;
 			homeTry(p, "the goods are gone", "the walk home dropped");
-			if (finished(p)) { done(p); return false; }
+			if (finished(p)) return finish(p);
 		}
 		// a boat first where much water lies ahead (Alto.wantsBoat), or food (Alto.wantsFood), then the order again
 		if (exec instanceof Alto.Run b && (b.boat() || b.food() || b.kit() || b.home())) {
@@ -1172,7 +1209,7 @@ final class Obtain {
 		exec.stop();
 		exec = null;
 		step = null;
-		if (finished(p)) { done(p); return false; }
+		if (finished(p)) return finish(p);
 		// (steering 212) the count in the bag away from the base: the home branch next tick, not a try of the order's task
 		if (homeHolds(p)) return true;
 		if (++sopranoEnds >= 3) {
@@ -1519,6 +1556,8 @@ final class Obtain {
 	 * also by the base's bed, and the arrival said.
 	 */
 	private static boolean finished(LocalPlayer p) {
+		// (base_store_home) the store at home ends the order itself (storeEnd)
+		if (storePending) return false;
 		if (ObtainSteps.count(p, item) < count || Alto.routeExitHolds(p, item)) return false;
 		if (!homeWalks()) return true;
 		if (!atHome(p)) return false;
@@ -1665,7 +1704,7 @@ final class Obtain {
 		exec.stop();
 		exec = null;
 		step = null;
-		if (finished(p)) { done(p); return false; }
+		if (finished(p)) return finish(p);
 		// by the bed short of the count (some of it eaten or placed on the way): the rest got again, a try
 		if (atHome(p)) {
 			gotSaid = false;
@@ -1673,8 +1712,131 @@ final class Obtain {
 		}
 		// a run that ended in the overworld away from the bed is a try; the way out of the nether is none
 		else if (hr == ObtainSteps.Result.FAIL || homeRunHere) homeTry(p, why == null ? "the walk ended away from the bed" : why, "home again");
-		if (finished(p)) { done(p); return false; }
+		if (finished(p)) return finish(p);
 		return true;
+	}
+
+	/**
+	 * The order's count where it is to be: done, or first the store at home (base_store_home) when the order names a base,
+	 * the buddy stands by its bed and nobody is there to hand the goods to. True while the order goes on.
+	 */
+	private static boolean finish(LocalPlayer p) {
+		if (storeBegins(p)) return true;
+		done(p);
+		return false;
+	}
+
+	/** Stores that end short before the order is done with the goods in the bag. */
+	private static final int STORE_TRIES = 2;
+
+	/** The store at home under way: the bag's armour stays where it is meanwhile (Stash.wearBest), or a piece of the goods put on leaves the bag. */
+	static boolean storing() { return item != null && storePending; }
+
+	/**
+	 * (base_store_home, his rule: the goods end in a chest of the base when there is nobody to hand them to) begun by the
+	 * base's bed with the order's count, the switch on, and whoever ordered not on the server (or nobody named): the bag
+	 * keeps what it held besides the order's count. Not begun when the goods are all in the offhand, which a chest's screen
+	 * does not reach.
+	 */
+	private static boolean storeBegins(LocalPlayer p) {
+		if (storePending || !homeWalks() || !atHome(p) || !Alto.storeOn() || handsTo() != null) return false;
+		int bag = bagOfGoods(p);
+		if (bag <= 0) return false;
+		storePending = true;
+		storeKeep = Math.max(0, bag - count);
+		storeFails = storeTotal = storeSaid = 0;
+		storeWaitWhy = null;
+		Alto.storeForget();
+		save();
+		return true;
+	}
+
+	/** Whoever ordered, when on the server to be handed the goods; null for nobody (none named, or not online). */
+	private static String handsTo() {
+		if (by == null || by.isBlank()) return null;
+		var conn = AfkHelperClient.mc().getConnection();
+		return conn == null || conn.getPlayerInfo(by) == null ? null : by;
+	}
+
+	/** The order's goods in the bag's 36 slots, every kind of a general name (as ObtainSteps.count, the offhand left out). */
+	private static int bagOfGoods(LocalPlayer p) {
+		java.util.Set<String> kinds = ObtainSteps.kinds(item);
+		return ObtainSteps.countMatching(p, kinds::contains);
+	}
+
+	/**
+	 * The store at home: the autopilot's StoreAtBaseTask from the bed (the base's single chests within 16 blocks of it, the
+	 * nearest to the bed with room first), each container the goods went into said ({@code store}); a store that ends short
+	 * is begun again once, then the order is done with the rest in the bag ({@code store failed}, with why). A store stopped
+	 * from outside (the night's hole) is begun again after it, no try counted.
+	 */
+	private static boolean storeTick(Minecraft mc, LocalPlayer p, long now) {
+		// the puts of a store stopped from outside are said before a new one begins
+		storeSay(now);
+		if (exec instanceof Alto.Run r && r.store()) {
+			ObtainSteps.Result sr = exec.tick(mc, p, now);
+			storeSay(now);
+			if (sr == ObtainSteps.Result.RUN || sr == ObtainSteps.Result.WAIT) return sr == ObtainSteps.Result.RUN;
+			String why = sr == ObtainSteps.Result.FAIL ? exec.why() : null;
+			exec.stop();
+			exec = null;
+			step = null;
+			int left = bagOfGoods(p) - storeKeep;
+			if (left <= 0) { storeEnd(p, null); return false; }
+			Map<String, Object> res = Alto.storeResult();
+			if (why == null) why = (String) res.get("why");
+			if (why == null) why = "the store ended with " + left + " still in the bag";
+			// (a store that ran out of time waiting on a mob says so)
+			if (res.get("waiting") != null) why += ", waiting: " + res.get("waiting");
+			storeFails++;
+			save();
+			if (storeFails >= STORE_TRIES) { storeEnd(p, why); return false; }
+			Exchange.emit("obtain", "action", "store again", "item", item, "left", left, "tries", storeFails, "why", why);
+			return true;
+		}
+		int left = bagOfGoods(p) - storeKeep;
+		if (left <= 0) { storeEnd(p, null); return false; }
+		double d = homeDist(p);
+		if (d < 0 || d > Base.RADIUS) { storeEnd(p, "away from the base"); return false; }
+		List<BlockPos> chests = Base.containers(p.level(), homeBed, PACK_NEAR);
+		if (chests.isEmpty()) { storeEnd(p, "no chest in the base"); return false; }
+		if (exec != null) exec.stop();
+		step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:store", 1, null, 0, List.of(), "store at home");
+		stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+		storeSaid = 0;
+		storeWaitWhy = null;
+		exec = Alto.store(chests, homeBed, ObtainSteps.kinds(item), storeKeep);
+		Exchange.emit("obtain", "action", "step", "step", "the goods into the base's chests", "way", "soprano:store", "item", item,
+			"count", left, "chests", chests.size(), "tries", storeFails);
+		return true;
+	}
+
+	/** Each container the store put goods into, once ({@code store}); and a wait for danger when it begins, at most every 30 seconds. */
+	private static void storeSay(long now) {
+		var puts = Alto.storePuts();
+		boolean any = false;
+		while (storeSaid < puts.size()) {
+			var put = puts.get(storeSaid++);
+			storeTotal += put.count();
+			any = true;
+			Exchange.emit("obtain", "action", "store", "item", item, "count", put.count(), "x", put.pos().getX(), "y", put.pos().getY(),
+				"z", put.pos().getZ(), "kinds", put.kinds().size() > 1 ? put.kinds() : null);
+		}
+		if (any) save();
+		String w = exec instanceof Alto.Run r && r.store() ? Alto.storeWaiting() : null;
+		if (w != null && !w.equals(storeWaitWhy) && now - storeWaitSaidAt > 30_000) {
+			storeWaitSaidAt = now;
+			Exchange.emit("obtain", "action", "store waits", "item", item, "why", w);
+		}
+		storeWaitWhy = w;
+	}
+
+	/** The store over: given up with why (the goods left in the bag), or through; then done. */
+	private static void storeEnd(LocalPlayer p, String why) {
+		storePending = false;
+		if (why != null) Exchange.emit("obtain", "action", "store failed", "item", item, "left", Math.max(0, bagOfGoods(p) - storeKeep),
+			"stored", storeTotal, "tries", storeFails, "why", why);
+		done(p);
 	}
 
 	private static long armourLook;
@@ -1718,7 +1880,7 @@ final class Obtain {
 	private static void done(LocalPlayer p) {
 		ended("done", null);
 		Exchange.emit("obtain", "action", "done", "item", item, "count", count, "have", ObtainSteps.count(p, item), "steps", steps,
-			"s", (System.currentTimeMillis() - since) / 1000);
+			"s", (System.currentTimeMillis() - since) / 1000, "stored", storeTotal > 0 ? storeTotal : null);
 		String it = item, who = by;
 		item = null;
 		step = null;
