@@ -10,6 +10,17 @@ public final class ScanWait {
 
     // tick we started holding off the wander, or -1 if we aren't
     private int start = -1;
+    // the cap this one holds to
+    private final int maxTicks;
+
+    public ScanWait() {
+        this(MAX_TICKS);
+    }
+
+    // a cap of its own (BasePortal.FIRST_LOOK_TICKS: a frame begun costs more than a wander called back)
+    public ScanWait(int maxTicks) {
+        this.maxTicks = maxTicks;
+    }
 
     // true: don't wander yet
     public boolean waiting(int now, boolean stillLooking) {
@@ -20,7 +31,7 @@ public final class ScanWait {
         if (start < 0) {
             start = now;
         }
-        return now - start < MAX_TICKS;
+        return now - start < maxTicks;
     }
 
     public void clear() {

@@ -9,6 +9,7 @@ import adris.altoclef.eventbus.events.ChunkUnloadEvent;
 import baritone.api.utils.Dimension;
 import adris.altoclef.util.helpers.AntiXray;
 import adris.altoclef.util.helpers.BaritoneHelper;
+import adris.altoclef.util.helpers.BasePortal;
 import adris.altoclef.util.helpers.ConfigHelper;
 import adris.altoclef.util.helpers.FluidSources;
 import adris.altoclef.util.helpers.PlacedByUs;
@@ -629,6 +630,19 @@ public class BlockTracker extends Tracker {
         Map<Block, List<BlockPos>> found = PerTypeScan.run(solids.toArray(new Block[0]), _config.maxCacheSizePerBlockType, worldScan, blockAt);
         // their own scan for their own share, same split as the fluids below
         found.putAll(PerTypeScan.run(logs.toArray(new Block[0]), _config.maxCacheSizePerLogType, worldScan, blockAt));
+        if (BasePortal.on() && found.containsKey(Blocks.NETHER_PORTAL)) {
+            // (Tuning base_portal_known, a fix of 29 Nov 2026, on) the portals of the loaded chunks round the feet as well as the
+            // ones baritone's chunk cache gave: with only cached kinds in the filter the scan above read that cache and no chunk,
+            // and the base's lit portal 19 blocks off went unseen for 87 s while a frame went up beside it (BasePortal)
+            List<BlockPos> loaded = FasterWorldScanner.INSTANCE.scanNearest(
+                    ctx.getBaritone().getPlayerContext(),
+                    new BlockOptionalMetaLookup(Blocks.NETHER_PORTAL),
+                    _config.maxCacheSizePerBlockType,
+                    BasePortal.SCAN_CHUNK_RADIUS,
+                    null);
+            found.put(Blocks.NETHER_PORTAL, BasePortal.mergeNearest(loaded, found.get(Blocks.NETHER_PORTAL),
+                    ctx.getBaritone().getPlayerContext().playerFeet(), _config.maxCacheSizePerBlockType));
+        }
         if (!legitOres.isEmpty()) {
             // (Tuning ore_scan_exposed, a fix of 19 Nov 2026, on) an ore with no open face is dropped at the hit, before it counts
             // toward its type's 25: an anti-xray in engine mode 2 (as the rig's worlds run it) sends every hidden block as a

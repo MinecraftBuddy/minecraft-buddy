@@ -691,6 +691,12 @@ public final class Tuning {
             // block, in the tracker's scan, at its hand-out and in MineAndCollectTask's pick; one that turns into another solid
             // block unbroken is out for the run: an order for glowstone dust chased 975 fakes in netherrack in 39 minutes, no dust
             java.util.Map.entry("exposed_targets_only", 1.0),
+            // (29 Nov 2026, a fix) a portal that stands is used, one is built only when there is none: the block tracker reads the
+            // loaded chunks round the feet for nether portals at every scan, not only baritone's chunk cache, and the way to the
+            // nether begins no build before the tracker's first look for portals (up to 3 s); a build logs why no portal counted
+            // (BasePortal, DefaultGoToDimensionTask): a lit portal by the base went unseen in about half the anchor runs and the
+            // buddy built its own beside it
+            java.util.Map.entry("base_portal_known", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

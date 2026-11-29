@@ -6,10 +6,16 @@ import adris.altoclef.tasks.construction.compound.ConstructNetherPortalBucketTas
 import adris.altoclef.tasks.construction.compound.ConstructNetherPortalObsidianTask;
 import adris.altoclef.tasksystem.Task;
 import baritone.api.utils.Dimension;
+import adris.altoclef.util.helpers.BaseGuard;
+import adris.altoclef.util.helpers.BasePortal;
+import adris.altoclef.util.helpers.ScanWait;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.ui.HudText;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.tags.FluidTags;
@@ -35,6 +41,8 @@ public class DefaultGoToDimensionTask extends Task {
     // (portal_sea_hold) where and when the sea over us was last seen
     private BlockPos _seaAt;
     private long _seaSeen = Long.MIN_VALUE;
+    // (base_portal_known) the hold on a build until the tracker's first look for portals has landed
+    private final ScanWait _portalLook = new ScanWait(BasePortal.FIRST_LOOK_TICKS);
 
     public DefaultGoToDimensionTask(Dimension target) {
         _target = target;
@@ -116,7 +124,9 @@ public class DefaultGoToDimensionTask extends Task {
     }
 
     private Task goToOverworldFromNetherTask(AltoClef mod) {
-        if (netherPortalIsClose(mod)) {
+        Optional<BlockPos> standing = closePortal(mod);
+        if (standing.isPresent()) {
+            noteStanding(mod, standing.get());
             setDebugState("Going to nether portal");
             return new EnterNetherPortalTask(Dimension.NETHER);
         }
@@ -127,6 +137,11 @@ public class DefaultGoToDimensionTask extends Task {
             return new GetToBlockTask(closest.get());
         }
 
+        if (portalLookPending(mod)) {
+            setDebugState("Looking for a standing portal before building one");
+            return null;
+        }
+        noteBuild(mod, "a frame of obsidian");
         setDebugState("Constructing nether portal with obsidian");
         return new ConstructNetherPortalObsidianTask();
     }
@@ -137,14 +152,73 @@ public class DefaultGoToDimensionTask extends Task {
     }
 
     private Task goToNetherFromOverworldTask(AltoClef mod) {
-        if (netherPortalIsClose(mod)) {
+        Optional<BlockPos> standing = closePortal(mod);
+        if (standing.isPresent()) {
+            noteStanding(mod, standing.get());
             setDebugState("Going to nether portal");
             return new EnterNetherPortalTask(Dimension.NETHER);
         }
+        if (portalLookPending(mod)) {
+            setDebugState("Looking for a standing portal before building one");
+            return null;
+        }
         return switch (Baritone.settings().altoOverworldToNetherBehaviour.value) {
-            case BUILD_PORTAL_VANILLA -> obsidianFrame(mod) ? upForTheFrame(mod) : _cachedNetherBucketConstructionTask;
+            case BUILD_PORTAL_VANILLA -> {
+                boolean frame = obsidianFrame(mod);
+                noteBuild(mod, frame ? "a frame of the bag's obsidian" : "a cast with a bucket");
+                yield frame ? upForTheFrame(mod) : _cachedNetherBucketConstructionTask;
+            }
             case GO_TO_HOME_BASE -> new GetToBlockTask(Baritone.settings().altoHomeBasePosition.value);
         };
+    }
+
+    // (Tuning base_portal_known, a fix of 29 Nov 2026, on) no build is begun before the tracker's first look for portals has
+    // landed: the choice was made on this task's first tick, before any scan had looked, and a frame was begun beside the base's
+    // lit portal, dropped a second later when the scan found it (BasePortal)
+    private boolean portalLookPending(AltoClef mod) {
+        return BasePortal.on() && _portalLook.waiting(WorldHelper.getTicks(), mod.getBlockTracker().scanPending(Blocks.NETHER_PORTAL));
+    }
+
+    // one line when the way through changes between a standing portal and a build: which portal is used, or why none counted
+    // when one is built. kept across instances, as the parent makes this task anew every few seconds; the same choice is said
+    // again after 30 s without it
+    private static String _choiceKey;
+    private static long _choiceSeen;
+
+    private static void noteChoice(String key, java.util.function.Supplier<String> line) {
+        long now = System.currentTimeMillis();
+        boolean fresh = !key.equals(_choiceKey) || now - _choiceSeen > 30_000;
+        _choiceKey = key;
+        _choiceSeen = now;
+        if (fresh) adris.altoclef.Debug.logInternal(line.get());
+    }
+
+    private static void noteStanding(AltoClef mod, BlockPos portal) {
+        noteChoice("enter " + WorldHelper.getCurrentDimension(), () -> {
+            Vec3 at = mod.getPlayer().position();
+            String line = String.format(Locale.ROOT, "portal: the standing portal at %s, %.0f blocks off, is used, none built",
+                    portal.toShortString(), Math.sqrt(portal.distToCenterSqr(at)));
+            BaseGuard.Box base = BaseGuard.box();
+            if (base != null && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) {
+                line += String.format(Locale.ROOT, " (%.0f blocks from the base's bed)",
+                        Math.sqrt(portal.distSqr(new BlockPos(base.x(), base.y(), base.z()))));
+            }
+            return line;
+        });
+    }
+
+    private static void noteBuild(AltoClef mod, String how) {
+        noteChoice("build " + WorldHelper.getCurrentDimension() + " " + how, () -> {
+            List<BlockPos> known = mod.getBlockTracker().getKnownLocations(Blocks.NETHER_PORTAL);
+            Vec3 at = mod.getPlayer().position();
+            BlockPos nearest = null;
+            for (BlockPos p : known) {
+                if (nearest == null || p.distToCenterSqr(at) < nearest.distToCenterSqr(at)) nearest = p;
+            }
+            String why = BasePortal.whyNone(BasePortal.on(), mod.getBlockTracker().hasBeenScanned(Blocks.NETHER_PORTAL), known.size(),
+                    nearest, nearest == null ? 0 : Math.sqrt(nearest.distToCenterSqr(at)));
+            return "portal: " + how + " is built, as no standing portal counted: " + why;
+        });
     }
 
     // the frame from the bag is built on the ground, not in the rock: one dug in at y -3 let water in from a pocket the
@@ -306,10 +380,11 @@ public class DefaultGoToDimensionTask extends Task {
         return null;
     }
 
-    private boolean netherPortalIsClose(AltoClef mod) {
+    // the portal to walk into, within 2000 blocks; empty means build one
+    private Optional<BlockPos> closePortal(AltoClef mod) {
         // the same pick the EnterNetherPortalTask we hand out makes, or a portal it can't get into keeps handing it out
         // when the build below is what would help
         Optional<BlockPos> closest = EnterNetherPortalTask.usablePortal(mod, EnterNetherPortalTask.ANY_PORTAL, mod.getPlayer().position());
-        return closest.isPresent() && closest.get().closerToCenterThan(mod.getPlayer().position(), 2000);
+        return closest.filter(p -> p.closerToCenterThan(mod.getPlayer().position(), 2000));
     }
 }

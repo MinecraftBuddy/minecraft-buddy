@@ -43,4 +43,15 @@ public class ScanWaitTest {
         w.clear();
         assertTrue(w.waiting(1000, true));
     }
+
+    // the way to the nether holds a build for the portal look up to its own cap, not the wander's second
+    @Test
+    public void aCapOfItsOwnHoldsThatLong() {
+        ScanWait w = new ScanWait(BasePortal.FIRST_LOOK_TICKS);
+        assertTrue(w.waiting(100, true));
+        assertTrue(w.waiting(100 + ScanWait.MAX_TICKS, true));
+        assertTrue(w.waiting(100 + BasePortal.FIRST_LOOK_TICKS - 1, true));
+        assertFalse(w.waiting(100 + BasePortal.FIRST_LOOK_TICKS, true));
+        assertFalse(w.waiting(101, false));
+    }
 }
