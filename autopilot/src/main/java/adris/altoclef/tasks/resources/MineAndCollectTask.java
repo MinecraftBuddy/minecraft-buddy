@@ -14,6 +14,7 @@ import adris.altoclef.trackers.EntityTracker;
 import adris.altoclef.tasks.speedrun.gamer.SmeltSurface;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
+import adris.altoclef.util.helpers.AntiXray;
 import adris.altoclef.util.helpers.BuriedLogs;
 import adris.altoclef.util.helpers.FloatingBlock;
 import adris.altoclef.util.helpers.GameClock;
@@ -800,6 +801,9 @@ public class MineAndCollectTask extends ResourceTask {
 
         private boolean usable(AltoClef mod, BlockPos check, boolean sparing) {
             if (mod.getBlockTracker().unreachable(check)) return false;
+            // (Tuning exposed_targets_only) a kind the anti-xray hides counts only with an open face: the local pick reads the
+            // world, not the tracker, and the world is full of fakes in the rock
+            if (!AntiXray.countsHere(mod.getWorld(), check)) return false;
             if (hangsInTheNether(mod, check)) return false;
             // ahead of worthTheTrip, so a mine post doesn't spend a column scan on the way out
             if (buriedLog(mod, check)) return false;
@@ -1661,6 +1665,21 @@ public class MineAndCollectTask extends ResourceTask {
                 }
                 return;
             }
+            if (revealedFake(mod, pos)) {
+                // (Tuning exposed_targets_only) a fake of the anti-xray, put right by the server as the dig came near: out for the
+                // run, and no break to wait for a drop from (the wait and the next fake were how 975 glowstone went by)
+                StringBuilder was = new StringBuilder();
+                for (Block block : _blocks) {
+                    was.append(was.isEmpty() ? "" : "/").append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath());
+                }
+                Block now = mod.getWorld().getBlockState(pos).getBlock();
+                BanPolicy.antiXrayFake(mod.getBans(), WorldHelper.getCurrentDimension(), pos.getX(), pos.getY(), pos.getZ(),
+                        was + " turned into " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(now).getPath() + " unbroken");
+                _miningPos = null;
+                _progressChecker.newTarget();
+                _noPath.disarm();
+                return;
+            }
             Vec3 spot = Vec3.atCenterOf(pos);
             if (mod.getPlayer().getEyePosition().distanceToSqr(spot) > HOLD_REACH_SQ) {
                 return;
@@ -1670,6 +1689,17 @@ public class MineAndCollectTask extends ResourceTask {
             _miningPos = null;
             _progressChecker.reset();
             expectDrop(false, spot);
+        }
+
+        // the block we were on, of kinds the anti-xray hides alone, is another solid block now (see AntiXray.revealedFake)
+        private boolean revealedFake(AltoClef mod, BlockPos pos) {
+            if (!AntiXray.on() || !mod.getChunkTracker().isChunkLoaded(pos)) return false;
+            Dimension dim = WorldHelper.getCurrentDimension();
+            boolean hiddenKinds = _blocks.length > 0;
+            for (Block block : _blocks) {
+                hiddenKinds &= AntiXray.hidden(dim, block);
+            }
+            return AntiXray.revealedFake(hiddenKinds, mod.getWorld().getBlockState(pos));
         }
 
         @Override

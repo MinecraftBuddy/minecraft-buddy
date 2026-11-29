@@ -245,6 +245,12 @@ public final class BanPolicy {
         return bans.banned(Key.block(dim, x, y, z), GRAVEL_SCOPE);
     }
 
+    // (Tuning exposed_targets_only) a target of the anti-xray's hidden kinds that turned into another solid block unbroken
+    // (MineAndCollectTask): a fake the server put right, and the spot is what the anti-xray hid it in, so the run
+    public static boolean antiXrayFake(Bans bans, Dimension dim, int x, int y, int z, String what) {
+        return bans.ban(Key.block(dim, x, y, z), "a fake of the anti-xray (" + what + ")", Bans.RUN);
+    }
+
     // DangerFilter: trial chamber furniture, witch hut and outpost tables. they do not stop being traps, so the run
     public static boolean trap(Bans bans, Dimension dim, int x, int y, int z, String what) {
         return bans.ban(Key.block(dim, x, y, z), what, Bans.RUN);

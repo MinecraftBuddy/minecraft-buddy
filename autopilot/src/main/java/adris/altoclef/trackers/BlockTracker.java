@@ -7,6 +7,7 @@ import adris.altoclef.eventbus.events.BlockPlaceEvent;
 import adris.altoclef.eventbus.events.ChunkLoadEvent;
 import adris.altoclef.eventbus.events.ChunkUnloadEvent;
 import baritone.api.utils.Dimension;
+import adris.altoclef.util.helpers.AntiXray;
 import adris.altoclef.util.helpers.BaritoneHelper;
 import adris.altoclef.util.helpers.ConfigHelper;
 import adris.altoclef.util.helpers.FluidSources;
@@ -92,7 +93,11 @@ public class BlockTracker extends Tracker {
 
         // Listen for block placement
         EventBus.subscribe(BlockPlaceEvent.class, evt -> {
-            addBlock(evt.blockState.getBlock(), evt.blockPos);
+            // (Tuning exposed_targets_only) a hidden kind the anti-xray's update just put right beside a dig is real, but shut
+            // in on all six sides it is no target (the no x-ray rule); the next scan takes it once a face is open
+            if (AntiXray.countsHere(Minecraft.getInstance().level, evt.blockPos)) {
+                addBlock(evt.blockState.getBlock(), evt.blockPos);
+            }
             rememberOurPlacement(evt.blockPos);
         });
         // "until the chunk reloads" bans (the n-failures rule) end here. both halves, a load on its own is also what a furnace
@@ -305,6 +310,22 @@ public class BlockTracker extends Tracker {
         return false;
     }
 
+    // AntiXray.exposed for the hidden kinds' scan filter, off the main thread, read as exposedAt reads: a neighbour in the hit's
+    // own chunk from that chunk (none above or below the chunk's height), one across its border from the client's level (with
+    // the level gone, nothing opens and the hit is dropped)
+    static boolean shownAt(net.minecraft.world.level.chunk.LevelChunk chunk, Dimension dim, int x, int y, int z) {
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        int cx = chunk.getPos().x(), cz = chunk.getPos().z(), minY = chunk.getMinY(), height = chunk.getHeight();
+        return AntiXray.exposed(dim, x, y, z, (nx, ny, nz) -> {
+            at.set(nx, ny, nz);
+            if ((nx >> 4) == cx && (nz >> 4) == cz) {
+                return ny < minY || ny >= minY + height ? null : chunk.getBlockState(at);
+            }
+            ClientLevel level = Minecraft.getInstance().level;
+            return level == null ? null : level.getBlockState(at);
+        });
+    }
+
     public void addBlock(Block block, BlockPos pos) {
         if (blockIsValid(pos, block)) {
             synchronized (_scanMutex) {
@@ -367,9 +388,22 @@ public class BlockTracker extends Tracker {
         }
         // Make sure we've scanned the first time if we need to.
         updateState();
+        Predicate<BlockPos> shown = shownOnly(isValidTest);
         synchronized (_scanMutex) {
-            return currentCache().getNearest(_mod, pos, isValidTest, blocks);
+            return currentCache().getNearest(_mod, pos, shown, blocks);
         }
+    }
+
+    // (Tuning exposed_targets_only, a fix of 29 Nov 2026, on) a block of the anti-xray's hidden kinds is handed out only with
+    // an open face (AntiXray.counts), whatever put it in the cache: a fake in the rock is as good as any real one to the pick.
+    // asked first, it is a set lookup for every other block
+    private static Predicate<BlockPos> shownOnly(Predicate<BlockPos> isValidTest) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || !AntiXray.on()) {
+            return isValidTest;
+        }
+        Dimension dim = WorldHelper.getCurrentDimension();
+        return pos -> AntiXray.counts(dim, pos, level) && isValidTest.test(pos);
     }
 
     // how a caller ranks the tracked blocks when plain distance is the wrong question (MineAndCollectTask on stone: the
@@ -390,8 +424,9 @@ public class BlockTracker extends Tracker {
             }
         }
         updateState();
+        Predicate<BlockPos> shown = shownOnly(isValidTest);
         synchronized (_scanMutex) {
-            return currentCache().getNearest(pos, isValidTest, p -> blockIsValid(p, blocks), scorer::score, blocks);
+            return currentCache().getNearest(pos, shown, p -> blockIsValid(p, blocks), scorer::score, blocks);
         }
     }
 
@@ -579,9 +614,12 @@ public class BlockTracker extends Tracker {
         List<Block> logs = new ArrayList<>();
         List<Block> solids = new ArrayList<>();
         List<Block> legitOres = new ArrayList<>();
+        List<Block> hiddenKinds = new ArrayList<>();
         boolean oreScanExposed = Baritone.settings().legitMine.value && adris.altoclef.util.helpers.Tuning.get("ore_scan_exposed", 0) > 0;
+        boolean exposedTargetsOnly = AntiXray.on();
         for (Block block : blocksToScan) {
-            (isScannedAsFluid(block) ? fluids : BlockTrackerConfig.isLog(block) ? logs : oreScanExposed && isOre(block) ? legitOres : solids).add(block);
+            (isScannedAsFluid(block) ? fluids : BlockTrackerConfig.isLog(block) ? logs : oreScanExposed && isOre(block) ? legitOres
+                    : exposedTargetsOnly && !isOre(block) && AntiXray.hidden(scanDimension, block) ? hiddenKinds : solids).add(block);
         }
         PerTypeScan.Scan worldScan = (types, max) -> {
             int[] raw = {0};
@@ -622,6 +660,23 @@ public class BlockTracker extends Tracker {
                 Debug.logInternal(line.toString());
             }
         }
+        if (!hiddenKinds.isEmpty()) {
+            // (Tuning exposed_targets_only, a fix of 29 Nov 2026, on) the anti-xray's hidden kinds that are no ore (glowstone,
+            // nether bricks, magma, bone blocks, raw iron blocks...; the ores keep ore_scan_exposed) the same way: dropped at the
+            // hit unless a face is open (AntiXray.exposed), before they count toward their 25. in the plain scan the 25 glowstone
+            // were fakes in the netherrack round the feet, and the order dug after 975 of them in 39 minutes for no dust
+            found.putAll(PerTypeScan.run(
+                    hiddenKinds.toArray(new Block[0]),
+                    _config.maxCacheSizePerBlockType,
+                    (types, max) -> PerTypeScan.Scanned.of(FasterWorldScanner.INSTANCE.scanNearest(
+                            ctx.getBaritone().getPlayerContext(),
+                            new BlockOptionalMetaLookup(types),
+                            max,
+                            ORE_SCAN_CHUNK_RADIUS,
+                            (chunk, x, y, z) -> shownAt(chunk, scanDimension, x, y, z))),
+                    blockAt
+            ));
+        }
         if (!fluids.isEmpty()) {
             // water and lava are mostly flowing or buried, and the plain scan spends its whole budget on those before it
             // ever reaches a surface you could bucket (a lake 10 blocks away came back as "no water"). the filter runs
@@ -649,10 +704,13 @@ public class BlockTracker extends Tracker {
                         if (!_trackingBlocks.containsKey(entry.getKey())) continue;
                     }
                     boolean legitOre = Baritone.settings().legitMine.value && isOre(entry.getKey());
+                    // (Tuning exposed_targets_only) and so does every other kind the anti-xray hides, the ores keeping their own rule
+                    boolean hiddenKind = !legitOre && exposedTargetsOnly && AntiXray.hidden(scanDimension, entry.getKey());
                     for (BlockPos pos : entry.getValue()) {
                         // with legitMine on, an ore counts only where it touches air or a fluid: an anti-xray plugin (Paper's
                         // engine mode 2) sends fake ores in every hidden block, and the real ones once something opens them up
                         if (legitOre && !exposed(Minecraft.getInstance().level, pos)) continue;
+                        if (hiddenKind && !AntiXray.exposed(scanDimension, pos, Minecraft.getInstance().level)) continue;
                         currentCache().addBlock(entry.getKey(), pos);
                     }
                 }

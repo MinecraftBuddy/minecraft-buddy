@@ -92,7 +92,9 @@ events of type `alto` and go to the panel's Activity tab.
   plugin every hidden block can be a fake ore, and chasing those is how a bot that reads every block gets stuck. On a
   server without one, reading hidden blocks would be x-ray, against the rules of many servers. So the first stone never
   comes from a cave seen far below through such blocks: with no stone in reach, the buddy digs a pit at the feet until
-  the stone shows.
+  the stone shows. The same holds for the other blocks an anti-xray hides, such as glowstone, nether bricks and magma
+  blocks: one counts only with a face open to air, a fluid or a block the eye sees through, and one that turns into
+  rock as the buddy digs near it was a fake and is not tried again.
 
 ## How it works
 
