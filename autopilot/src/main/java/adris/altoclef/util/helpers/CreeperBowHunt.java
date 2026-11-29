@@ -59,7 +59,9 @@ public final class CreeperBowHunt {
     public static final long HUNT_GAP = 600;
     // a blast's hp lost is read over this many ticks after its hit (the health comes in its own packet)
     public static final long BLAST_READ_TICKS = 10;
-    // a give-up nobody took this long (a #get with no buddy to end the order) stops the order's task itself
+    // a give-up nobody took this long (a #get with no buddy to end the order) stops the order's task itself. its reason stays
+    // for whoever ends the order later: the buddy's chain may be held longer than this (a run from a creeper, a menu), and with
+    // the reason taken here the buddy never ended the order, set the task again and stood idle by it for 28 minutes (29 Nov 2026)
     public static final long GIVE_UP_UNTAKEN_TICKS = 40;
     // the most arrows that leave the bag in one tick by the bow
     static final int ARROWS_A_TICK = 2;
@@ -270,6 +272,8 @@ public final class CreeperBowHunt {
         private String _giveUp;
         private boolean _gaveUp;
         private long _giveUpAt;
+        // the order's task stopped for a give-up nobody took (once an order)
+        private boolean _stopped;
         // the last damage source seen on the buddy (by identity: each hit is a new one), the health a tick ago, and a blast
         // being read: its tick and the health before it, the lowest since
         private Object _lastSource;
@@ -293,6 +297,7 @@ public final class CreeperBowHunt {
             _giveUp = null;
             _gaveUp = false;
             _giveUpAt = 0;
+            _stopped = false;
             _lastSource = null;
             _health = -1;
             _blastAt = Long.MIN_VALUE;
@@ -431,16 +436,20 @@ public final class CreeperBowHunt {
             return _gaveUp;
         }
 
-        // the reason for whoever ends the order (the buddy's Obtain), once; null when there is none waiting
+        // the reason for whoever ends the order (the buddy's Obtain), once; null when there is none waiting. only the one who
+        // ends the order takes it: the task's own stop (untaken) leaves it
         public String take() {
             String why = _giveUp;
             _giveUp = null;
             return why;
         }
 
-        // a give-up nobody took within GIVE_UP_UNTAKEN_TICKS
+        // a give-up nobody took within GIVE_UP_UNTAKEN_TICKS, true once: the order's task stops then, and the reason stays
+        // for take
         public boolean untaken(long now) {
-            return _giveUp != null && GameClock.since(_giveUpAt, now) >= GIVE_UP_UNTAKEN_TICKS;
+            if (_stopped || _giveUp == null || GameClock.since(_giveUpAt, now) < GIVE_UP_UNTAKEN_TICKS) return false;
+            _stopped = true;
+            return true;
         }
 
         // the counts, for the end of each line

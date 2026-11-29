@@ -172,6 +172,35 @@ public class CreeperBowHuntTest {
         assertFalse(t.begun());
     }
 
+    // a give-up nobody took for two seconds (the buddy's chain held by a run from a creeper) stops the order's task once, and its
+    // reason still waits for the buddy: the autopilot taking it left the buddy setting the task again, idle for 28 minutes
+    @Test
+    public void anUntakenGiveUpStopsTheTaskOnceAndKeepsItsReason() {
+        Tally t = new Tally();
+        for (long now = 0; now <= CreeperBowHunt.DRY_TICKS; now++) {
+            t.hunted(now);
+            t.watched(now);
+        }
+        String why = t.check(CreeperBowHunt.DRY_TICKS);
+        assertNotNull(why);
+        long late = CreeperBowHunt.DRY_TICKS + CreeperBowHunt.GIVE_UP_UNTAKEN_TICKS;
+        assertTrue(t.untaken(late));
+        assertFalse(t.untaken(late + 1));
+        assertFalse(t.untaken(late + 200));
+        assertTrue(t.gaveUp());
+        assertEquals(why, t.take());
+        assertNull(t.take());
+        assertFalse(t.untaken(late + 400));
+        // the next order: its own give-up stops its task again
+        t.reset();
+        for (long now = 0; now <= CreeperBowHunt.DRY_TICKS; now++) {
+            t.hunted(now);
+            t.watched(now);
+        }
+        assertNotNull(t.check(CreeperBowHunt.DRY_TICKS));
+        assertTrue(t.untaken(late));
+    }
+
     @Test
     public void aBlastThatHurtCountsOneThatTookNothingDoesNot() {
         Tally t = new Tally();

@@ -311,7 +311,8 @@ public class CreeperBowHuntTask extends Task {
 
     // every client tick, whoever has the wheel (AltoClef.onClientTick), once this order's hunt has begun: the clock without a
     // gunpowder, the arrows that left the bag, a blast on the buddy and the hp it took, how each engaged creeper ended, and the
-    // give-up. a give-up nobody takes (a #get with no buddy to end the order) stops the order's task here
+    // give-up. a give-up nobody takes (a #get with no buddy to end the order) stops the order's task here, once; its reason
+    // stays for the buddy, whose chain ends the order once it has the wheel again (a run from a creeper can hold the wheel longer)
     public static void watch(AltoClef mod) {
         Tally t = CreeperBowHunt.ORDER;
         if (!t.begun() || !CreeperBowHunt.tallied()) return;
@@ -364,8 +365,7 @@ public class CreeperBowHuntTask extends Task {
         String why = t.check(now);
         if (why != null) log("gives up: " + why + " (" + t.totals() + ")");
         if (t.untaken(now)) {
-            t.take();
-            log("nobody ended the order for the give-up: its task stops");
+            log("nobody ended the order for the give-up yet: its task stops, the reason waits for whoever ends the order");
             mod.getUserTaskChain().cancel(mod);
         }
     }
