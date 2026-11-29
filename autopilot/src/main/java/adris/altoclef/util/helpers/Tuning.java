@@ -715,6 +715,22 @@ public final class Tuning {
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes
             java.util.Map.entry("base_own_cells", 1.0),
+            // (29 Nov 2026, a fix, his rule 55) ten seconds over the lava sea with three searches finding no way on, whichever
+            // task asked: the survival chain walks the buddy back to firm ground (or back along the way it came) over that task
+            // (SeaStuck, RimRetreat): the camp's walk and the fortress search shuttled four minutes on the tip of the buddy's own
+            // bridge over the deltas' sea until a ghast's ball put it into the lava
+            java.util.Map.entry("sea_stuck_retreat", 1.0),
+            // (29 Nov 2026, a fix, his rule 55) under fire resistance the lava escape's exit is no shore within 3 of a magma cube
+            // nor in a dead-end pocket (no dry way on 6 blocks off), for half a minute an escape, and may swim back through the
+            // lava to a clear one; a size-1 magma cube in a blow's reach gets the fight's blow during the escape, and is no part
+            // of a crowd to run from (LavaShoreClear, EscapeFromLavaTask, CombatCommit.crowded): a pocket with cubes on it put the
+            // buddy back into the lava from every cell, and four size-1 cubes killed it swimming with the potion on
+            java.util.Map.entry("lava_exit_clear", 1.0),
+            // (29 Nov 2026, a fix, his rule 55) an order of magma cream with no fire resistance on or in the bag looks for cubes
+            // in the fortress's chunks, not the basalt deltas'; and with a ghast's line the edge settle walks on inland up to 2
+            // blocks past the edge it hung off (CollectMagmaCreamTask.deltasBare, EdgeSettle.inland): two bare cream hunts died
+            // off the deltas' rims, one standing on the edge it had settled onto when the ghast's next ball came
+            java.util.Map.entry("cream_no_deltas_bare", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

@@ -135,4 +135,17 @@ public final class BasePack {
     public static String plain(String id) {
         return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
     }
+
+    // a potion of a kind: the item id and the potion in braces, "potion{fire_resistance}", "splash_potion{long_fire_resistance}"
+    // (PotionHelper.kindKey writes a stack so). the item alone says "potion" for a water bottle and a fire resistance potion
+    // alike: the fire resistance line, any "potion", took the base's three water bottles (a fix of 29 Nov 2026)
+    public static boolean kind(String id) {
+        return id.indexOf('{') > 0 && id.endsWith("}");
+    }
+
+    // the item of an id, its potion's braces left off
+    public static String kindItem(String id) {
+        String i = plain(id);
+        return kind(i) ? i.substring(0, i.indexOf('{')) : i;
+    }
 }

@@ -704,12 +704,24 @@ public final class CombatCommit {
     }
 
     static boolean crowded(float health, List<Foe> foes, boolean freshOnly, boolean onFight) {
+        return crowded(foes, freshOnly, LavaShoreClear.on());
+    }
+
+    // tinyCubes (Tuning lava_exit_clear): a size-1 magma cube is no part of a crowd. it has 1 hp and dies to any blow, and the
+    // run from four of them on a pocket of basalt in the lava sea went back through the lava, where they hit the swimming
+    // buddy 22 times (LavaShoreClear)
+    static boolean crowded(List<Foe> foes, boolean freshOnly, boolean tinyCubes) {
         int on = 0;
         for (Foe foe : foes) {
             // (a patrol is the one crowd we stay for, see withPatrol. the hp line still ends it)
-            if (engaged(foe, freshOnly) && !foe.patrol()) on++;
+            if (engaged(foe, freshOnly) && !foe.patrol() && !(tinyCubes && tinyCube(foe))) on++;
         }
         return on >= CROWD_SIZE;
+    }
+
+    // a magma cube of the smallest size: it leaves no splits (withSplit's splits is false for a cube of 1 max health)
+    static boolean tinyCube(Foe foe) {
+        return "magma_cube".equals(foe.splitType()) && !foe.splits();
     }
 
     // what the food chain is up to, for a run's meal: a shooter has a line on us, how far the nearest fast melee mob is (see

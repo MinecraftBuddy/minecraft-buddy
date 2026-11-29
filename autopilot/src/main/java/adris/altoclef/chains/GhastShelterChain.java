@@ -137,6 +137,8 @@ public class GhastShelterChain extends SingleTaskChain {
             return Float.NEGATIVE_INFINITY;
         }
         Ghast ghast = GhastCover.seeingGhast(mod, SIGHT);
+        // (cream_no_deltas_bare) the edge settle walks on inland while a ghast has a line (EdgeSettle.inland)
+        if (ghast != null) baritone.utils.EdgeSettle.ghastLine(now);
         boolean bridge = bridgeOn();
         if (bridge) {
             if (ghast != null) {

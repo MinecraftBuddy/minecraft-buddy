@@ -20,6 +20,31 @@ public final class PotionHelper {
         return contents != null && contents.is(potion);
     }
 
+    // the stack as BasePack's ids name a potion of a kind: "potion{fire_resistance}", "splash_potion{long_fire_resistance}";
+    // null for a stack with no potion in it (BasePack.kind)
+    public static String kindKey(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return null;
+        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
+        if (contents == null || contents.potion().isEmpty()) return null;
+        String potion = contents.potion().get().unwrapKey().map(k -> k.identifier().getPath()).orElse(null);
+        if (potion == null) return null;
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath() + "{" + potion + "}";
+    }
+
+    // how many of the potion kind (BasePack.kind) the player's 36 slots and the offhand hold
+    public static int countKind(net.minecraft.world.entity.player.Player player, String kind) {
+        if (player == null) return 0;
+        Inventory inventory = player.getInventory();
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (kind.equals(kindKey(stack))) n += stack.getCount();
+        }
+        ItemStack off = player.getOffhandItem();
+        if (kind.equals(kindKey(off))) n += off.getCount();
+        return n;
+    }
+
     // the bag, the hotbar and the offhand (not the cursor, as ResourceTask's finish leaves it out too)
     public static int count(AltoClef mod, Holder<Potion> potion) {
         if (mod.getPlayer() == null) return 0;

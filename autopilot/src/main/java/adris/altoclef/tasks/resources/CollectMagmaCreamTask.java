@@ -14,6 +14,25 @@ import net.minecraft.world.item.Items;
 public class CollectMagmaCreamTask extends ResourceTask {
     private final int _count;
     private final Task _deltas = new adris.altoclef.tasks.movement.SearchChunkForBlockTask(net.minecraft.world.level.block.Blocks.BASALT);
+    // (Tuning cream_no_deltas_bare) the fortress's chunks, walked round as the rods task does: magma cubes spawn in a fortress too
+    private final Task _fortress = adris.altoclef.tasks.movement.SearchChunkForBlockTask.exposed(net.minecraft.world.level.block.Blocks.NETHER_BRICKS);
+    private boolean _fortressSaid;
+
+    // (Tuning cream_no_deltas_bare, a fix of 29 Nov 2026, on) with no fire resistance on and none in the bag (a potion of it in
+    // any form), the search for cubes walks the fortress's chunks, not the basalt deltas': the deltas are rims over the lava
+    // sea, and two cream orders without the potion died there in a day, one knocked off an edge by a ghast's ball and one off
+    // a rim by a cube jumping down at it, 42 blocks into the lava (realfort-drawa-mc2 run 57, realfort-drawa-mc1 run 27).
+    // with fire resistance the deltas as before
+    static boolean deltasBare(AltoClef mod) {
+        if (adris.altoclef.util.helpers.Tuning.get("cream_no_deltas_bare", 0) <= 0) return false;
+        var p = mod.getPlayer();
+        if (p == null || adris.altoclef.util.helpers.FireRes.has(p)) return false;
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (adris.altoclef.util.helpers.FireResTradeRules.form(inv.getItem(i)) != adris.altoclef.util.helpers.FireResTradeRules.Form.NONE) return false;
+        }
+        return true;
+    }
 
     // the buddy's fork, Tuning brew_errand (CollectBlazeRodsTask.brewErrand): the brew errand's hunt, a cube at any height the
     // path reaches (the level rule off; the floor, lava, sea, drop and shore rules as they stand), and no walk to the basalt
@@ -208,6 +227,14 @@ public class CollectMagmaCreamTask extends ResourceTask {
                 if (_errand) {
                     setDebugState("No magma cube in reach");
                     return null;
+                }
+                if (deltasBare(mod)) {
+                    if (!_fortressSaid) {
+                        _fortressSaid = true;
+                        adris.altoclef.Debug.logInternal("cream: no fire resistance on or in the bag, the cubes looked for in the fortress, not the basalt deltas (cream_no_deltas_bare)");
+                    }
+                    setDebugState("Looking for magma cubes: the fortress (no fire resistance)");
+                    return _fortress;
                 }
                 setDebugState("Looking for magma cubes: the basalt deltas");
                 return _deltas;

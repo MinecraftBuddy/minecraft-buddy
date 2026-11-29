@@ -40,7 +40,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         mod.getClientBaritone().getCustomGoalProcess().onLostControl();
         boolean inLava = mod.getPlayer().isInLava();
         _outOfLava = inLava ? 0 : LAVA_GRACE_TICKS;
-        _lavaAllowed = lavaPathingAllowed(inLava, _outOfLava);
+        _lavaAllowed = lavaPathingAllowed(inLava, _outOfLava, clearNow(mod));
         mod.getBehaviour().allowSwimThroughLava(_lavaAllowed);
         // Encourage placing of all blocks!
         mod.getBehaviour().setBlockPlacePenalty(0);
@@ -61,6 +61,12 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         return inLava || ticksOutOfLava < LAVA_GRACE_TICKS;
     }
 
+    // (Tuning lava_exit_clear) under fire resistance the way out to a clear shore may go back through the lava: out of a pocket
+    // with cubes on it there is no other
+    static boolean lavaPathingAllowed(boolean inLava, int ticksOutOfLava, boolean clear) {
+        return clear || lavaPathingAllowed(inLava, ticksOutOfLava);
+    }
+
     private void updateLavaRule(AltoClef mod) {
         boolean inLava = mod.getPlayer().isInLava();
         _outOfLava = inLava ? 0 : Math.min(_outOfLava + 1, LAVA_GRACE_TICKS);
@@ -68,7 +74,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     }
 
     private void applyLavaRule(AltoClef mod, boolean inLava) {
-        boolean allow = lavaPathingAllowed(inLava, _outOfLava);
+        boolean allow = lavaPathingAllowed(inLava, _outOfLava, clearNow(mod));
         if (allow == _lavaAllowed) {
             return;
         }
@@ -78,6 +84,54 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
             // the path we're on was planned with lava allowed, the next one won't be
             mod.getClientBaritone().getPathingBehavior().forceCancel();
         }
+    }
+
+    // (Tuning lava_exit_clear, LavaShoreClear) under fire resistance no shore by a magma cube or in a dead-end pocket is an exit
+    public static boolean clearRule(AltoClef mod) {
+        var p = mod.getPlayer();
+        return p != null && adris.altoclef.util.helpers.LavaShoreClear.applies(adris.altoclef.util.helpers.LavaShoreClear.on(),
+                adris.altoclef.util.helpers.FireRes.has(p), adris.altoclef.util.helpers.FireRes.endingSoon(p));
+    }
+
+    // the clear rule for this escape: half a minute from its first look, then any shore will do (a clear shore none of the
+    // searches reach must not keep the buddy swimming till the potion ends)
+    static final long CLEAR_TICKS = 600;
+    private long _clearSince = -1;
+
+    private boolean clearNow(AltoClef mod) {
+        if (!clearRule(mod) || mod.getWorld() == null) return false;
+        long now = mod.getWorld().getGameTime();
+        if (_clearSince < 0 || now < _clearSince) _clearSince = now;
+        return now - _clearSince < CLEAR_TICKS;
+    }
+
+    // the magma cubes within the lava exit's reach, {x, y, z} each; read on the main thread
+    static java.util.List<double[]> cubes(AltoClef mod) {
+        java.util.List<double[]> out = new java.util.ArrayList<>();
+        var p = mod.getPlayer();
+        if (p == null) return out;
+        try {
+            for (net.minecraft.world.entity.monster.cubemob.MagmaCube cube : mod.getEntityTracker().getTrackedEntities(net.minecraft.world.entity.monster.cubemob.MagmaCube.class)) {
+                if (cube.isAlive() && cube.distanceTo(p) <= CUBE_LOOK) out.add(new double[]{cube.getX(), cube.getY(), cube.getZ()});
+            }
+        } catch (java.util.ConcurrentModificationException ignored) {
+            // one tick without the cubes
+        }
+        return out;
+    }
+
+    // the lava exit's radius and a cube's reach beyond it
+    static final double CUBE_LOOK = LavaExit.RADIUS + 8;
+
+    // the exit a hop or a blind swim heads for: the nearest standable cell, under the clear rule none by a cube nor in a pocket
+    private LavaExit.Cell exitCell(AltoClef mod, BlockPos at) {
+        ItemPickupRules.Terrain terrain = ItemPickupRules.terrain(mod.getWorld());
+        LavaExit.Skip skip = null;
+        if (clearNow(mod)) {
+            java.util.List<double[]> cubes = cubes(mod);
+            skip = (x, y, z) -> adris.altoclef.util.helpers.LavaShoreClear.bad(x, y, z, terrain, cubes);
+        }
+        return LavaExit.nearest(at.getX(), at.getY(), at.getZ(), terrain, ItemPickupRules.lava(mod.getWorld()), skip);
     }
 
     @Override
@@ -139,7 +193,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     private boolean startHop(AltoClef mod) {
         if (_hop.spent()) return false;
         BlockPos at = mod.getPlayer().blockPosition();
-        LavaExit.Cell exit = LavaExit.nearest(at.getX(), at.getY(), at.getZ(), ItemPickupRules.terrain(mod.getWorld()), ItemPickupRules.lava(mod.getWorld()));
+        LavaExit.Cell exit = exitCell(mod, at);
         if (!LavaExit.withinHop(exit, at.getX(), at.getY(), at.getZ())) return false;
         if (!_hop.begin()) return false;
         if (mod.getClientBaritone().getPathingBehavior().isPathing()) {
@@ -218,7 +272,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         mod.getInputControls().hold(Input.MOVE_FORWARD);
         BlockPos at = mod.getPlayer().blockPosition();
         LavaExit.Cell under = walkOn ? LavaExit.under(mod.getPlayer().getX(), at.getY(), mod.getPlayer().getZ(), ItemPickupRules.terrain(mod.getWorld())) : null;
-        _hopAim = hopAim(keys, _hopAim, under, () -> LavaExit.nearest(at.getX(), at.getY(), at.getZ(), ItemPickupRules.terrain(mod.getWorld()), ItemPickupRules.lava(mod.getWorld())));
+        _hopAim = hopAim(keys, _hopAim, under, () -> exitCell(mod, at));
         if (_hopAim == null) return;
         float yaw = LookHelper.getLookRotation(mod, new Vec3(_hopAim.x() + 0.5, _hopAim.y() + 0.5, _hopAim.z() + 0.5)).getYaw();
         mod.getInputControls().forceLook(yaw, mod.getPlayer().getXRot());
@@ -240,7 +294,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     private void faceTheShore(AltoClef mod) {
         if (mod.getClientBaritone().getPathingBehavior().isPathing()) return;
         BlockPos at = mod.getPlayer().blockPosition();
-        LavaExit.Cell exit = LavaExit.nearest(at.getX(), at.getY(), at.getZ(), ItemPickupRules.terrain(mod.getWorld()), ItemPickupRules.lava(mod.getWorld()));
+        LavaExit.Cell exit = exitCell(mod, at);
         if (exit == null) return;
         float yaw = LookHelper.getLookRotation(mod, new Vec3(exit.x() + 0.5, exit.y() + 0.5, exit.z() + 0.5)).getYaw();
         mod.getInputControls().forceLook(yaw, mod.getPlayer().getXRot());
@@ -258,7 +312,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
 
     @Override
     protected Goal newGoal(AltoClef mod) {
-        return new EscapeFromLavaGoal();
+        return new EscapeFromLavaGoal(mod);
     }
 
     @Override
@@ -272,7 +326,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     public boolean clearOfLava(AltoClef mod) {
         if (_hop.active() || mod.getPlayer().isInLava()) return false;
         BlockPos at = mod.getPlayer().blockPosition();
-        return new EscapeFromLavaGoal().isInGoal(at.getX(), at.getY(), at.getZ());
+        return new EscapeFromLavaGoal(mod).isInGoal(at.getX(), at.getY(), at.getZ());
     }
 
     @Override
@@ -313,10 +367,39 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         return adris.altoclef.util.helpers.Tuning.get("lava_goal_head", 0) > 0;
     }
 
-    private class EscapeFromLavaGoal implements Goal {
+    private class EscapeFromLavaGoal implements Goal, adris.altoclef.util.baritone.SnapshotGoal {
 
         // read once a goal: isInGoal runs for every node the search opens
         private final boolean _head = headCounts();
+        // (Tuning lava_exit_clear) the clear rule and the cubes, copied on the main thread (the task's refresh, once a tick),
+        // and the pocket verdicts of this goal's cells, kept a second (a search asks about the same cells again and again)
+        private final AltoClef _mod;
+        private volatile boolean _clear;
+        private volatile java.util.List<double[]> _cubes = java.util.List.of();
+        private final java.util.Map<Long, Boolean> _pockets = new java.util.concurrent.ConcurrentHashMap<>();
+        private int _refreshes;
+
+        EscapeFromLavaGoal(AltoClef mod) {
+            _mod = mod;
+            refresh();
+        }
+
+        @Override
+        public void refresh() {
+            _clear = clearNow(_mod);
+            _cubes = _clear ? cubes(_mod) : java.util.List.of();
+            if (++_refreshes % 20 == 0) _pockets.clear();
+        }
+
+        // under the clear rule: the cell is by a cube or in a dead-end pocket
+        private boolean notClear(int x, int y, int z) {
+            if (!_clear) return false;
+            if (adris.altoclef.util.helpers.LavaShoreClear.nearCube(x, y, z, _cubes)) return true;
+            var level = Minecraft.getInstance().level;
+            if (level == null) return false;
+            return _pockets.computeIfAbsent(BlockPos.asLong(x, y, z),
+                    k -> adris.altoclef.util.helpers.LavaShoreClear.deadEnd(x, y, z, ItemPickupRules.terrain(level)));
+        }
 
         private static boolean isLava(int x, int y, int z) {
             if (Minecraft.getInstance().level == null) return false;
@@ -346,7 +429,7 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         public boolean isInGoal(int x, int y, int z) {
             boolean head = _head;
             return isSafeCell(isLava(x, y, z), isLavaAdjacent(x, y, z), head && isLava(x, y + 1, z),
-                    head && isLavaAdjacent(x, y + 1, z), hasFloor(x, y, z) || isWater(x, y, z), head);
+                    head && isLavaAdjacent(x, y + 1, z), hasFloor(x, y, z) || isWater(x, y, z), head) && !notClear(x, y, z);
         }
 
         @Override

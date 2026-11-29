@@ -37,6 +37,32 @@ public class PickupFromContainerTask extends AbstractDoToStorageContainerTask {
         _targetContainer = targetContainer;
     }
 
+    // only stacks this says yes to are taken and counted (a potion of one kind: the item alone is a water bottle as well);
+    // null for every stack of the targets' items
+    private java.util.function.Predicate<ItemStack> _only;
+
+    public PickupFromContainerTask only(java.util.function.Predicate<ItemStack> only) {
+        _only = only;
+        return this;
+    }
+
+    private boolean takes(ItemStack stack) {
+        return _only == null || _only.test(stack);
+    }
+
+    // with _only: the player's 36 slots and the offhand, the stacks it says yes to
+    private int countOnly(AltoClef mod) {
+        var inv = mod.getPlayer().getInventory();
+        int n = 0;
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inv.getItem(i);
+            if (!stack.isEmpty() && _only.test(stack)) n += stack.getCount();
+        }
+        ItemStack off = mod.getPlayer().getOffhandItem();
+        if (!off.isEmpty() && _only.test(off)) n += off.getCount();
+        return n;
+    }
+
     public static Optional<Slot> getBestSlotToTransfer(AltoClef mod, ItemTarget itemToMove, int currentItemQuantity, List<Slot> grabPotentials, Function<ItemStack, Boolean> canStackFit) {
         Slot bestPotential = null;
         int leftNeeded = itemToMove.getTargetCount() - currentItemQuantity;
@@ -75,7 +101,7 @@ public class PickupFromContainerTask extends AbstractDoToStorageContainerTask {
     @Override
     protected boolean isEqual(Task other) {
         if (other instanceof PickupFromContainerTask task) {
-            return Objects.equals(_targetContainer, task._targetContainer) && Arrays.equals(_targets, task._targets);
+            return Objects.equals(_targetContainer, task._targetContainer) && Arrays.equals(_targets, task._targets) && _only == task._only;
         }
         return false;
     }
@@ -119,6 +145,10 @@ public class PickupFromContainerTask extends AbstractDoToStorageContainerTask {
 
     @Override
     public boolean isFinished(AltoClef mod) {
+        if (_only != null) {
+            for (ItemTarget target : _targets) if (countOnly(mod) < target.getTargetCount()) return false;
+            return true;
+        }
         return StorageHelper.itemTargetsMetInventoryNoCursor(mod, _targets);
     }
 
@@ -126,20 +156,21 @@ public class PickupFromContainerTask extends AbstractDoToStorageContainerTask {
     protected Task onContainerOpenSubtask(AltoClef mod, ContainerCache containerCache) {
         for (ItemTarget target : _targets) {
             // Go through each item
-            int count = mod.getItemStorage().getItemCountInventoryOnly(target.getMatches());
-            if (target.matches(StorageHelper.getItemStackInCursorSlot().getItem()))
+            int count = _only != null ? countOnly(mod) : mod.getItemStorage().getItemCountInventoryOnly(target.getMatches());
+            if (_only == null && target.matches(StorageHelper.getItemStackInCursorSlot().getItem()))
                 count -= StorageHelper.getItemStackInCursorSlot().getCount();
             if (count < target.getTargetCount()) {
                 setDebugState("Collecting " + target);
                 // Grab the item from the current chest that most closely matches our requirements
                 List<Slot> potentials = mod.getItemStorage().getSlotsWithItemContainer(target.getMatches());
+                if (_only != null) potentials = potentials.stream().filter(slot -> takes(StorageHelper.getItemStackInSlot(slot))).toList();
 
                 // Pick the best slot to grab from.
                 Optional<Slot> bestPotential = getBestSlotToTransfer(mod, target, count, potentials, stack -> mod.getItemStorage().getSlotThatCanFitInPlayerInventory(stack, false).isPresent());
                 ItemStack cursorStack = StorageHelper.getItemStackInCursorSlot();
                 if (!cursorStack.isEmpty()) {
                     Optional<Slot> fit = mod.getItemStorage().getSlotThatCanFitInPlayerInventory(cursorStack, false);
-                    if (fit.isPresent() && target.matches(cursorStack.getItem())) {
+                    if (fit.isPresent() && target.matches(cursorStack.getItem()) && takes(cursorStack)) {
                         mod.getSlotHandler().clickSlot(fit.get(), 0, ContainerInput.PICKUP);
                         return null;
                     }

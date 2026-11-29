@@ -206,4 +206,29 @@ public class BasePackTest {
         assertTrue(BasePack.passOver(1, false, true));
         assertTrue(BasePack.passOver(1, true, true));
     }
+
+    // a potion of a kind: the fire resistance line counts and takes only potions of fire resistance, never the bag's or the
+    // chest's water bottles (the item alone, "potion", is both)
+    @Test
+    public void theFireResistanceLineTakesNoWaterBottles() {
+        List<String> fire = List.of("potion{long_fire_resistance}", "potion{fire_resistance}", "splash_potion{fire_resistance}");
+        List<BasePack.Line> lines = List.of(new BasePack.Line("fire resistance", fire, 4));
+        Map<String, Integer> bag = Map.of("potion", 3, "potion{water}", 3);
+        Map<String, Integer> here = Map.of("potion", 5, "potion{water}", 3, "potion{fire_resistance}", 2);
+        BasePack.Take t = BasePack.next(lines, id -> bag.getOrDefault(id, 0), id -> here.getOrDefault(id, 0), new HashSet<>(), 30);
+        assertEquals(new BasePack.Take("fire resistance", "potion{fire_resistance}", 2), t);
+        Map<String, Integer> waterOnly = Map.of("potion", 3, "potion{water}", 3);
+        assertNull(BasePack.next(lines, id -> 0, id -> waterOnly.getOrDefault(id, 0), new HashSet<>(), 30));
+    }
+
+    @Test
+    public void aKindIsTheItemAndItsPotionInBraces() {
+        assertTrue(BasePack.kind("potion{fire_resistance}"));
+        assertTrue(BasePack.kind("splash_potion{long_fire_resistance}"));
+        assertFalse(BasePack.kind("potion"));
+        assertFalse(BasePack.kind("{fire_resistance}"));
+        assertEquals("potion", BasePack.kindItem("potion{fire_resistance}"));
+        assertEquals("splash_potion", BasePack.kindItem("minecraft:splash_potion{fire_resistance}"));
+        assertEquals("iron_sword", BasePack.kindItem("minecraft:iron_sword"));
+    }
 }

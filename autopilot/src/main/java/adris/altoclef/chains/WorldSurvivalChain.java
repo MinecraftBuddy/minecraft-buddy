@@ -196,11 +196,13 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 setTask(splash);
                 return 100;
             }
+            if (tinyCubeBlow(mod)) return Float.NEGATIVE_INFINITY;
             setTask(new EscapeFromLavaTask());
             return 100;
         }
         if (_mainTask instanceof EscapeFromLavaTask escape && isCurrentlyRunning(mod)
                 && holdEscape(escape.clearOfLava(mod), mod.getWorld().getGameTime() - _lastLavaTick)) {
+            if (tinyCubeBlow(mod)) return Float.NEGATIVE_INFINITY;
             return 100;
         }
         // (route jar 7, Tuning route_way_throw: burning on the way at the way rule's health, the splash potion goes down over
@@ -288,6 +290,13 @@ public class WorldSurvivalChain extends SingleTaskChain {
             }
         }
 
+        // (Tuning sea_stuck_retreat) stuck over the lava sea with no way on: back to firm ground, over whatever task holds the path
+        Task seaBack = seaStuckBack(mod);
+        if (seaBack != null) {
+            setTask(seaBack);
+            return SEA_STUCK_PRIORITY;
+        }
+
         // Portal stuck
         if (isStuckInNetherPortal(mod)) {
             // We can't break or place while inside a portal (not really)
@@ -305,6 +314,94 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
 
         return Float.NEGATIVE_INFINITY;
+    }
+
+    // (Tuning lava_exit_clear, LavaShoreClear) under fire resistance, in the lava or on the escape's way out of it, the mob
+    // defense's fight with a size-1 magma cube in a blow's reach takes the wheel for TINY_YIELD_TICKS: the cube has 1 hp and
+    // one blow kills it. the escape held the wheel while four of them hit the swimming buddy 22 times for 0.9 and killed it
+    // with the potion on (realfort-t1-kamp-proef run 3). then TINY_REST_TICKS of the escape before the next, so a fight that
+    // swings at nothing cannot keep the escape from its way out
+    static final int TINY_YIELD_TICKS = 20;
+    static final int TINY_REST_TICKS = 40;
+    static final double TINY_REACH = 3.0;
+    private long _tinySince = Long.MIN_VALUE;
+    private long _tinyRestUntil = Long.MIN_VALUE;
+
+    private boolean tinyCubeBlow(AltoClef mod) {
+        var player = mod.getPlayer();
+        MobDefenseChain defense = mod.getMobDefenseChain();
+        if (player == null || defense == null || !EscapeFromLavaTask.clearRule(mod)
+                || defense.combatMode() != adris.altoclef.util.helpers.CombatCommit.Mode.FIGHT) {
+            _tinySince = Long.MIN_VALUE;
+            return false;
+        }
+        net.minecraft.world.entity.Entity target = mod.getWorld().getEntity(defense.combatTargetId());
+        if (!(target instanceof net.minecraft.world.entity.monster.cubemob.MagmaCube cube) || !cube.isAlive() || cube.getSize() > 1
+                || player.distanceTo(cube) > TINY_REACH) {
+            _tinySince = Long.MIN_VALUE;
+            return false;
+        }
+        long now = mod.getWorld().getGameTime();
+        if (_tinyRestUntil != Long.MIN_VALUE && now < _tinyRestUntil && now >= _tinyRestUntil - TINY_REST_TICKS) return false;
+        if (_tinySince == Long.MIN_VALUE || now < _tinySince) {
+            _tinySince = now;
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "lava: a size-1 magma cube %.1f off in the lava under fire resistance, the fight's blow first (lava_exit_clear)",
+                    player.distanceTo(cube)));
+        }
+        if (now - _tinySince >= TINY_YIELD_TICKS) {
+            _tinyRestUntil = now + TINY_REST_TICKS;
+            _tinySince = Long.MIN_VALUE;
+            return false;
+        }
+        return true;
+    }
+
+    // (Tuning sea_stuck_retreat, SeaStuck) over the user task (50), under the ghast shelter (55) and the mob defense
+    static final float SEA_STUCK_PRIORITY = 52;
+    private final adris.altoclef.util.helpers.SeaStuck _seaStuck = new adris.altoclef.util.helpers.SeaStuck();
+    private final adris.altoclef.util.helpers.RimRetreat _seaRim = new adris.altoclef.util.helpers.RimRetreat();
+    private boolean _seaBackOn;
+    private boolean _overSea;
+    private static final int SEA_LOOK_EVERY = 5;
+
+    // the walk back to firm ground from a stand over the lava sea that the searches found no way on from (SeaStuck), urged on
+    // RimRetreat whatever task asked for the searches; it keeps the wheel till it is over. null when none is due
+    private Task seaStuckBack(AltoClef mod) {
+        var player = mod.getPlayer();
+        if (!adris.altoclef.util.helpers.SeaStuck.on() || WorldHelper.getCurrentDimension() != Dimension.NETHER || player == null) {
+            _seaBackOn = false;
+            _seaStuck.startOver();
+            return null;
+        }
+        long now = mod.getWorld().getGameTime();
+        if (_seaBackOn) {
+            Task back = _seaRim.next(mod);
+            if (back != null) return back;
+            _seaBackOn = false;
+            Debug.logInternal("sea stuck: the walk back over at " + player.blockPosition().toShortString());
+            return null;
+        }
+        if (now % SEA_LOOK_EVERY == 0) {
+            BlockPos feet = player.blockPosition();
+            var cells = baritone.pathing.movement.CliffAvoidance.of(new baritone.utils.BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));
+            boolean fortress = baritone.pathing.movement.CliffAvoidance.onFortressBricks(mod.getWorld().getBlockState(feet.below()));
+            _overSea = player.onGround() && !player.isInLava()
+                    && adris.altoclef.util.helpers.SeaStuck.overSea(cells, fortress, feet.getX(), feet.getY(), feet.getZ());
+        }
+        if (!_seaStuck.tick(now, _overSea, mod.getClientBaritone().getPathingBehavior().calcFailures())) return null;
+        _seaRim.urge();
+        Task back = _seaRim.next(mod);
+        if (back == null) {
+            Debug.logInternal("sea stuck: " + adris.altoclef.util.helpers.SeaStuck.FAILS + " searches with no way on in "
+                    + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + " s over the lava sea at " + player.blockPosition().toShortString()
+                    + ", no firm ground known to go back to (sea_stuck_retreat)");
+            return null;
+        }
+        _seaBackOn = true;
+        Debug.logInternal("sea stuck: " + adris.altoclef.util.helpers.SeaStuck.FAILS + " searches with no way on in "
+                + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + " s over the lava sea at " + player.blockPosition().toShortString()
+                + ": " + _seaRim.what() + " (sea_stuck_retreat)");
+        return back;
     }
 
     // pure so it can be tested: on magma and nobody walking us anywhere. onGround has no say: sneaking on a ladder cancels the

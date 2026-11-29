@@ -16,6 +16,9 @@ public class ContainerCache {
     private final ContainerType _containerType;
 
     private final HashMap<Item, Integer> _itemCounts = new HashMap<>();
+    // potions by kind as well ("potion{fire_resistance}", PotionHelper.kindKey): the item alone says "potion" for a water
+    // bottle and a fire resistance potion alike
+    private final HashMap<String, Integer> _kindCounts = new HashMap<>();
     private int _emptySlots;
 
     public ContainerCache(Dimension dimension, BlockPos blockPos, ContainerType containerType) {
@@ -26,6 +29,7 @@ public class ContainerCache {
 
     public void update(AbstractContainerMenu screenHandler, Consumer<ItemStack> onStack) {
         _itemCounts.clear();
+        _kindCounts.clear();
         _emptySlots = 0;
         int start = 0;
         int end = screenHandler.slots.size() - (4 * 9); // subtract by player inventory
@@ -45,6 +49,8 @@ public class ContainerCache {
                 Item item = stack.getItem();
                 int count = stack.getCount();
                 _itemCounts.put(item, _itemCounts.getOrDefault(item, 0) + count);
+                String kind = adris.altoclef.util.helpers.PotionHelper.kindKey(stack);
+                if (kind != null) _kindCounts.merge(kind, count, Integer::sum);
                 onStack.accept(stack);
             }
         }
@@ -56,6 +62,11 @@ public class ContainerCache {
             result += _itemCounts.getOrDefault(item, 0);
         }
         return result;
+    }
+
+    // how many potions of the kind (BasePack.kind) it holds
+    public int getKindCount(String kind) {
+        return _kindCounts.getOrDefault(kind, 0);
     }
 
     public boolean hasItem(Item... items) {

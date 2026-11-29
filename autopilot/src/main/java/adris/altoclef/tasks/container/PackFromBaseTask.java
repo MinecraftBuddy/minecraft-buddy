@@ -131,7 +131,7 @@ public class PackFromBaseTask extends Task {
         boolean asItGoes = BasePack.asItGoes();
         // the take under way: a line from the container just looked into, or (after the last look) from the nearest with enough
         if (_take != null) {
-            int have = mod.getItemStorage().getItemCountInventoryOnly(_takeItem);
+            int have = inBag(mod, _takeId, _takeItem);
             if (have > _takeMax || !open) {
                 _takeMax = Math.max(_takeMax, have);
                 _takeMovedAt = now;
@@ -187,10 +187,10 @@ public class PackFromBaseTask extends Task {
         if (_here != null) {
             if (!_passed.contains(_here)) {
                 BlockPos from = _here;
-                BasePack.Take t = BasePack.next(_active, _bag.get(), id -> countIn(mod, from, item(id)), _triedHere, freeSlots(mod), true);
+                BasePack.Take t = BasePack.next(_active, _bag.get(), id -> countIn(mod, from, id), _triedHere, freeSlots(mod), true);
                 Item item = t == null ? null : item(t.id());
                 if (item != null) {
-                    startTake(mod, from, t, item, Math.min(t.count(), countIn(mod, from, item)), true, now);
+                    startTake(mod, from, t, item, Math.min(t.count(), countIn(mod, from, t.id())), true, now);
                     return _take;
                 }
             }
@@ -229,15 +229,15 @@ public class PackFromBaseTask extends Task {
     // looked into in this pass); false with none left to take
     private boolean takeFromMemory(AltoClef mod, ToIntFunction<String> bag, boolean read, long now) {
         while (true) {
-            BasePack.Take t = BasePack.next(_active, bag, id -> cached(mod, item(id), read), _tried, freeSlots(mod));
+            BasePack.Take t = BasePack.next(_active, bag, id -> cached(mod, id, read), _tried, freeSlots(mod));
             if (t == null) return false;
             Item item = item(t.id());
-            BlockPos from = item == null ? null : source(mod, item, t.count(), read);
+            BlockPos from = item == null ? null : source(mod, t.id(), t.count(), read);
             if (from == null) {
                 _tried.add(BasePack.key(t.line(), t.id()));
                 continue;
             }
-            startTake(mod, from, t, item, Math.min(t.count(), countIn(mod, from, item)), false, now);
+            startTake(mod, from, t, item, Math.min(t.count(), countIn(mod, from, t.id())), false, now);
             return true;
         }
     }
@@ -260,12 +260,17 @@ public class PackFromBaseTask extends Task {
         _takeItem = item;
         _takeId = t.id();
         _takeKey = BasePack.key(t.line(), t.id());
-        _takeBefore = _takeMax = mod.getItemStorage().getItemCountInventoryOnly(item);
+        _takeBefore = _takeMax = inBag(mod, t.id(), item);
         _takeMovedAt = _takeBegan = now;
         _takeRan = 0;
         _takeOpened = false;
         _takeGiveUps = InteractWithBlockTask.clicksGivenUp;
         _take = new PickupFromContainerTask(from, new ItemTarget(item, _takeBefore + n));
+        // a potion of a kind: only stacks of that kind are taken and counted (BasePack.kind)
+        if (BasePack.kind(BasePack.plain(t.id()))) {
+            String kind = BasePack.plain(t.id());
+            _take.only(stack -> kind.equals(adris.altoclef.util.helpers.PotionHelper.kindKey(stack)));
+        }
         _take.fromWhereAPlayerStands();
         setDebugState("Taking " + _takeId + " from the base");
     }
@@ -279,10 +284,20 @@ public class PackFromBaseTask extends Task {
         if (_passed.add(pos)) Debug.logInternal("base pack: passed over the container at " + pos.toShortString() + " for the rest of the pass, " + why);
     }
 
-    // what one container holds of it, by the container memory's last look
-    private static int countIn(AltoClef mod, BlockPos c, Item item) {
+    // what one container holds of it (an item id, or a potion of a kind, BasePack.kind), by the container memory's last look
+    private static int countIn(AltoClef mod, BlockPos c, String id) {
+        String plain = BasePack.plain(id);
+        if (BasePack.kind(plain)) return mod.getItemStorage().getContainerAtPosition(c).map(cc -> cc.getKindCount(plain)).orElse(0);
+        Item item = item(id);
         if (item == null) return 0;
         return mod.getItemStorage().getContainerAtPosition(c).map(cc -> cc.getItemCount(item)).orElse(0);
+    }
+
+    // what the bag holds of it: the item, or a potion of a kind (BasePack.kind)
+    private static int inBag(AltoClef mod, String id, Item item) {
+        String plain = BasePack.plain(id);
+        if (BasePack.kind(plain)) return adris.altoclef.util.helpers.PotionHelper.countKind(mod.getPlayer(), plain);
+        return mod.getItemStorage().getItemCountInventoryOnly(item);
     }
 
     @Override
@@ -336,10 +351,10 @@ public class PackFromBaseTask extends Task {
     }
 
     // what the base's own containers hold of it, by the container memory's last look
-    private int cached(AltoClef mod, Item item, boolean read) {
-        if (item == null) return 0;
+    private int cached(AltoClef mod, String id, boolean read) {
+        if (item(id) == null) return 0;
         int n = 0;
-        for (BlockPos c : _containers) if (takesFrom(c, read)) n += countIn(mod, c, item);
+        for (BlockPos c : _containers) if (takesFrom(c, read)) n += countIn(mod, c, id);
         return n;
     }
 
@@ -349,13 +364,13 @@ public class PackFromBaseTask extends Task {
     }
 
     // the nearest base container with enough of it; failing that, the one with the most
-    private BlockPos source(AltoClef mod, Item item, int want, boolean read) {
+    private BlockPos source(AltoClef mod, String id, int want, boolean read) {
         List<BlockPos> enough = new ArrayList<>();
         BlockPos most = null;
         int mostN = 0;
         for (BlockPos c : _containers) {
             if (!takesFrom(c, read)) continue;
-            int n = countIn(mod, c, item);
+            int n = countIn(mod, c, id);
             if (n >= want) enough.add(c);
             if (n > mostN) {
                 mostN = n;
@@ -386,8 +401,9 @@ public class PackFromBaseTask extends Task {
         return n;
     }
 
+    // the item of an id; of a potion of a kind (BasePack.kind) the potion item
     static Item item(String id) {
-        return BuiltInRegistries.ITEM.getOptional(Identifier.withDefaultNamespace(BasePack.plain(id))).orElse(null);
+        return BuiltInRegistries.ITEM.getOptional(Identifier.withDefaultNamespace(BasePack.kindItem(id))).orElse(null);
     }
 
     // a chest screen left open would be read as the next container's by its take (AbstractDoToStorageContainerTask goes by the

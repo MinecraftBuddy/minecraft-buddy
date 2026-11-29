@@ -326,4 +326,39 @@ public class EdgeSettleTest {
         assertTrue(EdgeSettle.mayEngage(true, false, false, pinned, false, false, false, true));
         assertFalse(EdgeSettle.mayEngage(true, false, false, false, false, false, false, true));
     }
+
+    // ---- inland with a ghast's line (cream_no_deltas_bare). a floor row 59 from x 11 to 14 at z 5, the drop west of x 11
+
+    @Test
+    public void inlandIsTwoBlocksPastTheSupportAwayFromTheDrop() {
+        World w = new World().solid(11, 59, 5).solid(12, 59, 5).solid(13, 59, 5).solid(14, 59, 5);
+        // hanging west off x 11
+        assertEquals(new BlockPos(13, 59, 5), EdgeSettle.inland(new BlockPos(11, 59, 5), 10.71, 5.5, w, w));
+    }
+
+    @Test
+    public void inlandStopsAtTheFirstBlockWithNoFloorOrNoRoom() {
+        World noFloor = new World().solid(11, 59, 5).solid(12, 59, 5);
+        assertEquals(new BlockPos(12, 59, 5), EdgeSettle.inland(new BlockPos(11, 59, 5), 10.71, 5.5, noFloor, noFloor));
+        World wall = new World().solid(11, 59, 5).solid(12, 59, 5).solid(12, 61, 5);
+        assertNull(EdgeSettle.inland(new BlockPos(11, 59, 5), 10.71, 5.5, wall, wall));
+        World hot = new World().solid(11, 59, 5).solid(12, 59, 5).hot(12, 59, 5);
+        assertNull(EdgeSettle.inland(new BlockPos(11, 59, 5), 10.71, 5.5, hot, hot));
+    }
+
+    @Test
+    public void aCentreOverTheSupportHasNoInland() {
+        World w = new World().solid(11, 59, 5).solid(12, 59, 5);
+        assertNull(EdgeSettle.inland(new BlockPos(11, 59, 5), 11.5, 5.5, w, w));
+    }
+
+    @Test
+    public void aGhastsLineCountsThreeSecondsAfterItWasSeen() {
+        assertTrue(EdgeSettle.ghastRecent(100, 100));
+        assertTrue(EdgeSettle.ghastRecent(100 + EdgeSettle.GHAST_RECENT, 100));
+        assertFalse(EdgeSettle.ghastRecent(101 + EdgeSettle.GHAST_RECENT, 100));
+        assertFalse(EdgeSettle.ghastRecent(100, Long.MIN_VALUE));
+        // a clock gone back is another world
+        assertFalse(EdgeSettle.ghastRecent(50, 100));
+    }
 }

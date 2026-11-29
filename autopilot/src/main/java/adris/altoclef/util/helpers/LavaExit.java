@@ -101,15 +101,26 @@ public final class LavaExit {
     // closest(), except a magma exit gives way to a non magma one that's about as close and that we can hop to.
     // null when nothing is standable in range
     public static Cell nearest(int px, int py, int pz, ItemPickupRules.Terrain t, ItemPickupRules.Lava lava) {
-        Cell best = closest(px, py, pz, t, lava);
+        return nearest(px, py, pz, t, lava, null);
+    }
+
+    // a standable cell that is no exit all the same (Tuning lava_exit_clear: by a magma cube, or a dead-end pocket,
+    // LavaShoreClear)
+    public interface Skip {
+        boolean skip(int x, int y, int z);
+    }
+
+    // nearest(), passing over the cells skip says no to (none with skip null). null when nothing else is standable in range
+    public static Cell nearest(int px, int py, int pz, ItemPickupRules.Terrain t, ItemPickupRules.Lava lava, Skip skip) {
+        Cell best = closest(px, py, pz, t, lava, skip);
         if (best == null || !t.magma(best.x(), best.y() - 1, best.z())) {
             return best;
         }
-        Cell cool = coolerBeside(best, px, py, pz, t, lava);
+        Cell cool = coolerBeside(best, px, py, pz, t, lava, skip);
         return cool == null ? best : cool;
     }
 
-    private static Cell coolerBeside(Cell magma, int px, int py, int pz, ItemPickupRules.Terrain t, ItemPickupRules.Lava lava) {
+    private static Cell coolerBeside(Cell magma, int px, int py, int pz, ItemPickupRules.Terrain t, ItemPickupRules.Lava lava, Skip skip) {
         int surface = surfaceOver(px, py, pz, lava);
         long limit = dist2(magma.x() - px, magma.y() - py, magma.z() - pz) + MAGMA_SLACK;
         Cell best = null;
@@ -120,7 +131,7 @@ public final class LavaExit {
                     long dist = dist2(dx, y - py, dz);
                     Cell c = new Cell(px + dx, y, pz + dz);
                     if (dist > limit || dist >= bestDist || !withinHop(c, px, py, pz)) continue;
-                    if (standable(c.x(), y, c.z(), t) && !t.magma(c.x(), y - 1, c.z())) {
+                    if (standable(c.x(), y, c.z(), t) && !t.magma(c.x(), y - 1, c.z()) && (skip == null || !skip.skip(c.x(), y, c.z()))) {
                         best = c;
                         bestDist = dist;
                     }
@@ -172,25 +183,37 @@ public final class LavaExit {
         return surface;
     }
 
-    // the plain closest standable cell, magma or not. feet position, so for a player in lava that is the lava cell itself
-    private static Cell closest(int px, int py, int pz, ItemPickupRules.Terrain t, ItemPickupRules.Lava lava) {
+    // the plain closest standable cell, magma or not, that skip does not pass over. feet position, so for a player in lava
+    // that is the lava cell itself. with a skip the cells are asked nearest first, so its (dearer) test runs on few of them
+    private static Cell closest(int px, int py, int pz, ItemPickupRules.Terrain t, ItemPickupRules.Lava lava, Skip skip) {
         int surface = surfaceOver(px, py, pz, lava);
         Cell best = null;
         long bestDist = Long.MAX_VALUE;
+        java.util.List<long[]> all = skip == null ? null : new java.util.ArrayList<>();
         for (int dx = -RADIUS; dx <= RADIUS; dx++) {
             for (int dz = -RADIUS; dz <= RADIUS; dz++) {
                 for (int y = surface - BELOW_SURFACE; y <= surface + ABOVE_SURFACE; y++) {
                     long dist = dist2(dx, y - py, dz);
-                    if (dist >= bestDist) continue;
+                    if (all == null && dist >= bestDist) continue;
                     int x = px + dx;
                     int z = pz + dz;
                     if (standable(x, y, z, t)) {
+                        if (all != null) {
+                            all.add(new long[]{dist, x, y, z});
+                            continue;
+                        }
                         best = new Cell(x, y, z);
                         bestDist = dist;
                     }
                 }
             }
         }
-        return best;
+        if (all == null) return best;
+        // (a stable sort: among cells as close, the scan's order, as the plain search keeps the first it met)
+        all.sort(java.util.Comparator.comparingLong(c -> c[0]));
+        for (long[] c : all) {
+            if (!skip.skip((int) c[1], (int) c[2], (int) c[3])) return new Cell((int) c[1], (int) c[2], (int) c[3]);
+        }
+        return null;
     }
 }

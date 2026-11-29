@@ -155,6 +155,46 @@ public final class EdgeSettle {
                 && cz >= support.getZ() + INSIDE && cz <= support.getZ() + 1 - INSIDE;
     }
 
+    // (Tuning cream_no_deltas_bare, a fix of 29 Nov 2026, on) with a ghast's line on the buddy the settle does not end on the
+    // edge it walked back onto: it walks on inland, up to INLAND blocks past the support, away from the drop. the settle
+    // ended 0.2 inside a rim's edge block in the deltas, the buddy stood there with no keys while the shelter's search ran,
+    // and the ghast's next ball put it off the rim into the lava sea (realfort-drawa-mc2 run 57). his rule 55
+    static final int INLAND = 2;
+    // a ghast's line counts this many game ticks after it was last seen (GhastShelterChain says so every tick it sees one)
+    static final long GHAST_RECENT = 60;
+    private static volatile long ghastAt = Long.MIN_VALUE;
+
+    public static void ghastLine(long now) {
+        ghastAt = now;
+    }
+
+    static boolean ghastRecent(long now, long seenAt) {
+        return seenAt != Long.MIN_VALUE && now >= seenAt && now - seenAt <= GHAST_RECENT;
+    }
+
+    static boolean inlandOn() {
+        return adris.altoclef.util.helpers.Tuning.get("cream_no_deltas_bare", 0) > 0;
+    }
+
+    // the block up to INLAND past the support on the side away from the drop, with the centre (cx, cz) hanging off the support:
+    // each a floor at the support's row with room for the body over it and nothing that burns, the walk stopping at the first
+    // that is not. null with none, or with the centre over the support itself
+    public static BlockPos inland(BlockPos support, double cx, double cz, Solid solid, Probe probe) {
+        int dx = cx < support.getX() ? 1 : cx > support.getX() + 1 ? -1 : 0;
+        int dz = cz < support.getZ() ? 1 : cz > support.getZ() + 1 ? -1 : 0;
+        if (dx == 0 && dz == 0) return null;
+        BlockPos best = null;
+        int row = support.getY();
+        for (int k = 1; k <= INLAND; k++) {
+            int x = support.getX() + dx * k;
+            int z = support.getZ() + dz * k;
+            if (!solid.at(x, row, z) || solid.at(x, row + 1, z) || solid.at(x, row + 2, z) || probe.hurts(x, row, z)
+                    || probe.hurts(x, row + 1, z)) break;
+            best = new BlockPos(x, row, z);
+        }
+        return best;
+    }
+
     // steering = a movement pressed a direction or jump this tick, or the same executor ran a tick that just had no keys
     // (a look wait mid back-place). latched = the last settle on this support gave up and we haven't moved off it since
     public static boolean mayEngage(boolean shiftLastTick, boolean sneakForced, boolean steering, boolean resting,
@@ -226,6 +266,8 @@ public final class EdgeSettle {
     private boolean active;
     private int ticks;
     private BlockPos support;
+    // the block the walk goes to and has to get inside of: the support, or with a ghast's line the one inland of it
+    private BlockPos target;
     private LocalPlayer player;
     private Level level;
     // feet height on the tick before this one, for resting. NaN when we don't have one
@@ -263,7 +305,7 @@ public final class EdgeSettle {
             boolean changed = p != player || world != level;
             Vec3 vel = changed ? Vec3.ZERO : p.getDeltaMovement();
             End why = end(ticks, changed, !changed && resting(p, world), !changed && blocked(p), !changed && humanKey(options),
-                    !changed && inside(p.getX(), p.getZ(), support), Math.hypot(vel.x, vel.z));
+                    !changed && inside(p.getX(), p.getZ(), target), Math.hypot(vel.x, vel.z));
             if (why != End.NONE) {
                 stop(why);
             }
@@ -296,10 +338,15 @@ public final class EdgeSettle {
         active = true;
         ticks = 0;
         support = under;
+        target = under;
         player = p;
         level = world;
+        if (inlandOn() && ghastRecent(world.getGameTime(), ghastAt)) {
+            BlockPos in = inland(under, p.getX(), p.getZ(), (x, y, z) -> collides(world, new BlockPos(x, y, z)), probe(world));
+            if (in != null) target = in;
+        }
         Debug.logInternal("edge settle: hanging at " + p.blockPosition().toShortString() + ", support " + under.toShortString() + ", onGround " + p.onGround()
-                + (shiftLastTick ? "" : ", a walk let go"));
+                + (shiftLastTick ? "" : ", a walk let go") + (target != under ? ", a ghast's line: on inland to " + target.toShortString() : ""));
     }
 
     // the keys for this tick, read by PlayerMovementInput. yaw is the one moveRelative is about to use
@@ -307,7 +354,7 @@ public final class EdgeSettle {
         if (!active || !walking(ticks) || player == null) {
             return Keys.NONE;
         }
-        return keysToward(yaw, support.getX() + 0.5 - player.getX(), support.getZ() + 0.5 - player.getZ());
+        return keysToward(yaw, target.getX() + 0.5 - player.getX(), target.getZ() + 0.5 - player.getZ());
     }
 
     private void stop(End why) {

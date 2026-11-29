@@ -401,4 +401,18 @@ public class CombatCommitCrowdTest {
         assertEquals(Event.NONE, bittenRun(c, false, NOW + 1, NOW + 60, 12));
         assertEquals(Mode.RUN, c.mode());
     }
+
+    // (lava_exit_clear) a size-1 magma cube is no part of a crowd: it has 1 hp and dies to any blow
+    private static Foe cube(int id, boolean splits) {
+        return new Foe(id, 1.5, false, false, 3).withSplit("magma_cube", splits, 0, 0, 0);
+    }
+
+    @Test
+    public void sizeOneMagmaCubesAreNoCrowd() {
+        List<Foe> tiny = List.of(cube(1, false), cube(2, false), cube(3, false), cube(4, false));
+        assertFalse(CombatCommit.crowded(tiny, false, true));
+        assertTrue("the switch off: as before", CombatCommit.crowded(tiny, false, false));
+        assertTrue("bigger cubes are a crowd", CombatCommit.crowded(List.of(cube(1, true), cube(2, true), cube(3, true)), false, true));
+        assertFalse(CombatCommit.crowded(List.of(cube(1, true), cube(2, true), cube(3, false)), false, true));
+    }
 }
