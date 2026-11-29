@@ -10,6 +10,7 @@ import adris.altoclef.tasks.construction.CastLava;
 import adris.altoclef.tasks.construction.PlaceBlockTask;
 import adris.altoclef.tasks.construction.PlaceObsidianBucketTask;
 import adris.altoclef.tasks.resources.CollectBucketLiquidTask;
+import adris.altoclef.tasks.movement.GetToBlockTask;
 import adris.altoclef.tasks.movement.PickupDroppedItemTask;
 import adris.altoclef.tasks.movement.TimeoutWanderTask;
 import adris.altoclef.tasksystem.Task;
@@ -159,6 +160,79 @@ public class ConstructNetherPortalBucketTask extends Task {
         return index < adris.altoclef.util.helpers.HomePortal.SIDES;
     }
 
+    // the two bottom cells (the last two of PORTAL_FRAME), in the floor: the cast at home digs one out and puts the bag's
+    // obsidian left after the sides there, so obsidian mined from a site given up counts in full (only the top two are always cast)
+    static boolean bottomCell(int index) {
+        return index >= PORTAL_FRAME.length - 2;
+    }
+
+    // (base_portal_cast) the cast at home keeps its site. a frame cell banned as out of reach (the cast's own move checker,
+    // "couldn't reach it") is worked from another stand: the ban lifted, the stand it failed from never stood in again. the
+    // buddy stood in the cell being cast, the mould block beside it had nothing to click on from there, and the ban dropped a
+    // site with five cells cast; the next was 70 blocks of lava fetches away (smoke of 29 Nov 2026, lane t7). SPOT_TRIES such
+    // failures, a ban for anything else (a ruined cast) or a step out of the portal's space that does not come give the site
+    // up, its cast obsidian mined with the bag's pickaxe and taken along to the next site, where it goes in first
+    static final int SPOT_TRIES = 3;
+    private int _spotFails;
+    private final Set<BlockPos> _badStands = new HashSet<>();
+    // the cells no stand may be in now (keepOut), read by the pather from its own thread
+    private volatile Set<BlockPos> _keepOut = Set.of();
+    // the step out of those cells under way, since when (game ticks), MIN_VALUE for none
+    private long _stepOutSince = Long.MIN_VALUE;
+    static final long STEP_OUT_TICKS = 20 * 20;
+    // the site given up: its obsidian still to mine, the bag's obsidian the pick up waits for (0: none), and since when it waits
+    private final List<BlockPos> _salvage = new ArrayList<>();
+    private int _salvageWant;
+    private long _salvageSince = Long.MIN_VALUE;
+    static final long SALVAGE_PICKUP_TICKS = 30 * 20;
+
+    // the cast's own stand for a frame cell: on the ledge over its west neighbour (PlaceObsidianBucketTask's pour and water)
+    static BlockPos castStand(BlockPos cell) {
+        return cell.offset(-1, 1, 0);
+    }
+
+    // (base_portal_cast) the cells the buddy never stands in at home while the frame goes up, the frame build's rule for its
+    // stands (ConstructNetherPortalObsidianTask.standCells, never in the portal's space): every frame cell not obsidian yet
+    // (the lava goes there, the cell being cast among them), the water cell over the cell being cast, the portal's inner space
+    // (air to light, and the cast's mould round a cell is clicked from outside it), and the stands a cell failed from before.
+    // a cast's own stand is never among them
+    static Set<BlockPos> keepOut(BlockPos origin, BlockPos casting, Predicate<BlockPos> obsidian, Set<BlockPos> badStands) {
+        Set<BlockPos> out = new HashSet<>();
+        for (Vec3i f : PORTAL_FRAME) {
+            BlockPos c = origin.offset(f);
+            if (!obsidian.test(c)) out.add(c);
+        }
+        if (casting != null) out.add(casting.above());
+        for (int i = 0; i < PORTAL_IN_PLANE; i++) out.add(origin.offset(PORTAL_INTERIOR[i]));
+        out.addAll(badStands);
+        return Set.copyOf(out);
+    }
+
+    // the body (feet or head) in a cell no stand may be in
+    static boolean bodyIn(BlockPos feet, Set<BlockPos> keepOut) {
+        return keepOut.contains(feet) || keepOut.contains(feet.above());
+    }
+
+    // the site is kept after this many stands failed
+    static boolean siteKept(int spotFails) {
+        return spotFails < SPOT_TRIES;
+    }
+
+    // the stand a cell failed from is left out from then on, but for the cast's own stand: the pour goes from there alone
+    static boolean leaveStandOut(BlockPos feet, BlockPos cell) {
+        return !feet.equals(castStand(cell));
+    }
+
+    // the frame cells of a site that hold obsidian: what a site given up leaves to mine and take along
+    static List<BlockPos> castObsidian(BlockPos origin, Predicate<BlockPos> obsidian) {
+        List<BlockPos> out = new ArrayList<>();
+        for (Vec3i f : PORTAL_FRAME) {
+            BlockPos c = origin.offset(f);
+            if (obsidian.test(c)) out.add(c);
+        }
+        return out;
+    }
+
     // nothing to fetch lava from: no lake in reach, or the fetch finds no source it can use. PortalPhase counts that as no lava
     public boolean lavaDrought() {
         return _noLake || _collectLavaTask.noSource();
@@ -213,6 +287,12 @@ public class ConstructNetherPortalBucketTask extends Task {
         // Protect some used items
         mod.getBehaviour().addProtectedItems(Items.WATER_BUCKET, Items.LAVA_BUCKET, Items.FLINT_AND_STEEL, Items.FIRE_CHARGE);
 
+        // (base_portal_cast) at home no path puts the body in a cell no stand may be in (keepOut)
+        if (_sites != null) {
+            mod.getBehaviour().avoidWalkingThrough(cell -> _keepOut.contains(cell));
+        }
+        _stepOutSince = Long.MIN_VALUE;
+
         _progressChecker.reset();
     }
 
@@ -250,8 +330,15 @@ public class ConstructNetherPortalBucketTask extends Task {
                 mod.getBlockTracker().requestBlockUnreachable(_portalOrigin);
                 mod.getBlockTracker().requestBlockUnreachable(_currentDestroyTarget);
                 if (mod.getBlockTracker().unreachable(_portalOrigin) && mod.getBlockTracker().unreachable(_currentDestroyTarget)) {
-                    _portalOrigin = null;
-                    _currentDestroyTarget = null;
+                    if (_sites != null) {
+                        // (base_portal_cast) at home the inside cell is worked from another stand, the site kept
+                        BlockPos target = _currentDestroyTarget;
+                        liftReach(mod, _portalOrigin, target);
+                        if (spotFailed(mod, target, "the inside cell out of reach")) _currentDestroyTarget = null;
+                    } else {
+                        _portalOrigin = null;
+                        _currentDestroyTarget = null;
+                    }
                 }
                 return wanderTask;
             }
@@ -304,6 +391,12 @@ public class ConstructNetherPortalBucketTask extends Task {
                 return new PickupDroppedItemTask(new ItemTarget(new Item[]{Items.WATER_BUCKET, Items.LAVA_BUCKET}, 1), true);
             }
             return TaskCatalogue.getItemTask(Items.BUCKET, 2);
+        }
+
+        // (base_portal_cast) a site given up at home: its cast obsidian mined and picked up before the next site
+        if (_sites != null && _portalOrigin == null) {
+            Task salvage = salvageTick(mod);
+            if (salvage != null) return salvage;
         }
 
         boolean needsToLookForPortal = _portalOrigin == null;
@@ -380,24 +473,50 @@ public class ConstructNetherPortalBucketTask extends Task {
             // a banned frame cell (a ruined cast, or our lava loose round it) moves the frame before anything else. going
             // for lava first would fetch a bucket for a spot we're about to leave
             if (mod.getBlockTracker().unreachable(framePos)) {
+                // (base_portal_cast) at home a cell out of reach moves the stand, not the site; a ban for anything else (a
+                // ruined cast) gives the site up with its obsidian taken along
+                if (_sites != null) {
+                    if (liftReach(mod, framePos) > 0 && !mod.getBlockTracker().unreachable(framePos)) {
+                        spotFailed(mod, framePos, "the cast's cell out of reach");
+                    } else {
+                        giveUpSite(mod, "the frame cell at " + framePos.toShortString() + " banned");
+                    }
+                    return null;
+                }
                 _portalOrigin = null;
                 _cast = null;
                 return null;
             }
 
-            // (base_portal_cast) at home the bag's obsidian goes into the frame's sides first, each block on the one under it;
-            // a side cell with a block in it, or whose place has not come in PLACE_TICKS, is cast like the rest
-            if (_sites != null && sideCell(i) && mod.getItemStorage().hasItem(Items.OBSIDIAN) && !_placeGivenUp.contains(framePos)) {
+            // (base_portal_cast) at home the stand rule while the frame goes up: the body out of the cells no stand may be in
+            // first, and no path into them
+            if (_sites != null) {
+                _keepOut = keepOut(_portalOrigin, framePos, c -> mod.getWorld().getBlockState(c).is(Blocks.OBSIDIAN), _badStands);
+                Task out = stepOut(mod, framePos);
+                if (out != null) return out;
+                if (_portalOrigin == null) return null;
+            }
+
+            // (base_portal_cast) at home the bag's obsidian goes into the frame's sides first, each block on the one under it,
+            // and what is left into the two bottom cells, each dug out of the floor first; a cell with a block in it (a side),
+            // or whose place has not come in PLACE_TICKS, is cast like the rest
+            if (_sites != null && (sideCell(i) || bottomCell(i)) && mod.getItemStorage().hasItem(Items.OBSIDIAN) && !_placeGivenUp.contains(framePos)) {
                 BlockState inCell = mod.getWorld().getBlockState(framePos);
-                if (inCell.canBeReplaced() && inCell.getFluidState().isEmpty()) {
+                boolean open = inCell.canBeReplaced() && inCell.getFluidState().isEmpty();
+                boolean dig = bottomCell(i) && !open && inCell.getFluidState().isEmpty() && !WorldHelper.tooSlowToBreak(mod, framePos);
+                if (open || dig) {
                     long now = mod.getWorld().getGameTime();
                     if (!framePos.equals(_placeCell)) {
                         _placeCell = framePos;
                         _placeSince = now;
                     }
                     if (now >= _placeSince && now - _placeSince <= PLACE_TICKS) {
-                        setDebugState("Placing the bag's obsidian in the frame's side");
                         _progressChecker.reset();
+                        if (dig) {
+                            setDebugState("Digging the frame's bottom cell out for the bag's obsidian");
+                            return new DestroyBlockTask(framePos);
+                        }
+                        setDebugState("Placing the bag's obsidian in the frame");
                         return new PlaceBlockTask(framePos, new Block[]{Blocks.OBSIDIAN}, false, false);
                     }
                     _placeGivenUp.add(framePos);
@@ -425,6 +544,9 @@ public class ConstructNetherPortalBucketTask extends Task {
             }
             return _cast;
         }
+
+        // (base_portal_cast) the frame stands: inside and for the light only the stands that failed stay out
+        if (_sites != null) _keepOut = Set.copyOf(_badStands);
 
         // Now, clear the inside.
         BlockPos p = InteriorPick.pick(mod, _portalOrigin, PORTAL_INTERIOR, interiorCount(mod), cell -> mod.getWorld().getBlockState(cell).isAir(), null, 0, _reachSwitches);
@@ -599,8 +721,129 @@ public class ConstructNetherPortalBucketTask extends Task {
         Debug.logMessage("cast ruined: " + BuiltInRegistries.BLOCK.getKey(mod.getWorld().getBlockState(stray).getBlock()).getPath()
                 + " at " + stray.toShortString() + " where the " + role + " cell goes, moving the frame");
         mod.getClientBaritone().getPathingBehavior().forceCancel();
+        // (base_portal_cast) at home the site's cast obsidian goes along to the next site
+        if (_sites != null) {
+            giveUpSite(mod, "cast ruined in the " + role + " cell at " + stray.toShortString());
+            return;
+        }
         _portalOrigin = null;
         _currentDestroyTarget = null;
+    }
+
+    // (base_portal_cast) the "couldn't reach it" bans on these cells lifted (the move checkers' strikes); how many
+    private static int liftReach(AltoClef mod, BlockPos... cells) {
+        baritone.api.utils.Dimension dim = WorldHelper.getCurrentDimension();
+        return mod.getBans().lift("couldn't reach it", k -> {
+            if (k.kind() != adris.altoclef.trackers.Bans.Kind.BLOCK || k.dim() != dim) return false;
+            for (BlockPos c : cells) {
+                if (c != null && k.x() == c.getX() && k.y() == c.getY() && k.z() == c.getZ()) return true;
+            }
+            return false;
+        });
+    }
+
+    // (base_portal_cast) a stand failed at home for this cell: left out from then on (but the cast's own), and the site given
+    // up at SPOT_TRIES; true while the site is kept
+    private boolean spotFailed(AltoClef mod, BlockPos cell, String why) {
+        BlockPos feet = mod.getPlayer().blockPosition().immutable();
+        _spotFails++;
+        if (leaveStandOut(feet, cell)) _badStands.add(feet);
+        mod.getClientBaritone().getPathingBehavior().forceCancel();
+        _cast = null;
+        _stepOutSince = Long.MIN_VALUE;
+        if (!siteKept(_spotFails)) {
+            giveUpSite(mod, why + ", " + _spotFails + " stands failed");
+            return false;
+        }
+        Debug.logInternal("base portal: " + why + " at " + cell.toShortString() + " from the stand at " + feet.toShortString() + ", "
+                + _spotFails + " of " + SPOT_TRIES + " stands failed; the site kept, the cell worked from another stand (base_portal_cast)");
+        return true;
+    }
+
+    // (base_portal_cast) the site at home given up: its cast obsidian mined with the bag's pickaxe and taken along (salvageTick),
+    // then the next site handed out
+    private void giveUpSite(AltoClef mod, String why) {
+        BlockPos was = _portalOrigin;
+        _salvage.clear();
+        _salvageWant = 0;
+        _salvageSince = Long.MIN_VALUE;
+        int n = 0;
+        if (was != null) {
+            List<BlockPos> cast = castObsidian(was, c -> mod.getWorld().getBlockState(c).is(Blocks.OBSIDIAN));
+            n = cast.size();
+            _salvage.addAll(cast);
+            if (n > 0) _salvageWant = mod.getItemStorage().getItemCount(Items.OBSIDIAN) + n;
+            // the reach bans on the old frame's blocks lifted, so its obsidian can be mined
+            baritone.api.utils.Dimension dim = WorldHelper.getCurrentDimension();
+            mod.getBans().lift("couldn't reach it", k -> k.kind() == adris.altoclef.trackers.Bans.Kind.BLOCK && k.dim() == dim
+                    && Math.abs(k.x() - was.getX()) <= 2 && k.y() >= was.getY() - 2 && k.y() <= was.getY() + 5
+                    && k.z() >= was.getZ() - 3 && k.z() <= was.getZ() + 4);
+        }
+        Debug.logInternal("base portal: the cast at " + (was == null ? "no site" : was.toShortString()) + " given up (" + why + "), "
+                + n + " of " + PORTAL_FRAME.length + " cells cast" + (n > 0 ? ": that obsidian mined with the bag's pickaxe and taken along to the next site" : "")
+                + " (base_portal_cast)");
+        mod.getClientBaritone().getPathingBehavior().forceCancel();
+        _portalOrigin = null;
+        _cast = null;
+        _currentDestroyTarget = null;
+        _spotFails = 0;
+        _badStands.clear();
+        _keepOut = Set.of();
+        _stepOutSince = Long.MIN_VALUE;
+    }
+
+    // (base_portal_cast) the body in a cell no stand may be in: out to the cast's own stand for the cell first. a step out that
+    // has not come in STEP_OUT_TICKS counts as a stand failed
+    private Task stepOut(AltoClef mod, BlockPos cell) {
+        BlockPos feet = mod.getPlayer().blockPosition();
+        if (!bodyIn(feet, _keepOut)) {
+            _stepOutSince = Long.MIN_VALUE;
+            return null;
+        }
+        long now = mod.getWorld().getGameTime();
+        if (_stepOutSince == Long.MIN_VALUE) {
+            _stepOutSince = now;
+            Debug.logInternal("base portal: the buddy stands in the frame or the portal's space at " + feet.toShortString()
+                    + ", out to the cast's stand at " + castStand(cell).toShortString() + " first (base_portal_cast)");
+        }
+        if (now < _stepOutSince || now - _stepOutSince > STEP_OUT_TICKS) {
+            spotFailed(mod, cell, "no step out of the portal's space in " + STEP_OUT_TICKS / 20 + " s");
+            return null;
+        }
+        _progressChecker.reset();
+        setDebugState("Out of the portal's space to the cast's stand first");
+        return new GetToBlockTask(castStand(cell), false);
+    }
+
+    // (base_portal_cast) the obsidian of a site given up at home: mined one cell at a time with the bag's pickaxe, then the drops
+    // picked up for SALVAGE_PICKUP_TICKS at most; null once there is nothing more to do (the next site then)
+    private Task salvageTick(AltoClef mod) {
+        _salvage.removeIf(c -> !mod.getWorld().getBlockState(c).is(Blocks.OBSIDIAN));
+        if (!_salvage.isEmpty()) {
+            BlockPos c = _salvage.get(0);
+            if (WorldHelper.tooSlowToBreak(mod, c)) {
+                Debug.logInternal("base portal: no pickaxe in the bag for the obsidian at " + c.toShortString() + ", " + _salvage.size()
+                        + " cells of it left at the site given up (base_portal_cast)");
+                _salvage.clear();
+                _salvageWant = 0;
+                return null;
+            }
+            _progressChecker.reset();
+            setDebugState("Mining the given up site's obsidian to take along");
+            return new DestroyBlockTask(c);
+        }
+        if (_salvageWant <= 0) return null;
+        int have = mod.getItemStorage().getItemCount(Items.OBSIDIAN);
+        long now = mod.getWorld().getGameTime();
+        if (_salvageSince == Long.MIN_VALUE) _salvageSince = now;
+        if (have < _salvageWant && now >= _salvageSince && now - _salvageSince < SALVAGE_PICKUP_TICKS && mod.getEntityTracker().itemDropped(Items.OBSIDIAN)) {
+            _progressChecker.reset();
+            setDebugState("Picking up the given up site's obsidian");
+            return new PickupDroppedItemTask(new ItemTarget(Items.OBSIDIAN, _salvageWant), true);
+        }
+        Debug.logInternal("base portal: " + have + " obsidian in the bag for the next site, taken along from the one given up (base_portal_cast)");
+        _salvageWant = 0;
+        return null;
     }
 
     private List<BlockPos> frameCells() {

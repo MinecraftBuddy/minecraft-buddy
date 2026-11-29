@@ -91,15 +91,23 @@ public final class HomePortal {
     // the base's containers hold together: none when the order does not go into the nether, a portal stands at the base,
     // the obsidian makes a frame of its own, or the lava buckets, a water bucket or a flint and steel are short. the obsidian
     // is the loadout's own line (taken as far as the base has it) and it counts: the cast wants that many lava buckets fewer.
-    // the lava buckets are taken whatever room the bag has (BasePack.Line.whole): they are emptied before the order sets out
+    // the lava buckets are taken whatever room the bag has (BasePack.Line.whole): they are emptied before the order sets out.
+    // last, the blocks of the cast's mould and a way out (CAST_BLOCKS), whatever room the bag has too: the loadout's 64 blocks
+    // are a stock that waits while the bag is nearly full, the lava buckets filled it, and a cast went up with the 16 of the
+    // first blocks line, spent them on its first cells, and fetched dirt and cobblestone 104 times (smoke of 29 Nov 2026, t7).
+    // after the lava buckets, which take a slot each; the blocks fill the stack the bag holds already
     public static List<BasePack.Line> packLines(boolean intoNether, boolean standing, int obsidian, int lava, int water, int flint) {
         if (!intoNether || standing || obsidian >= FRAME) return List.of();
         int need = lavaFor(obsidian);
         if (lava < need || water < 1 || flint < 1) return List.of();
         return List.of(BasePack.Line.whole("lava buckets for the portal", List.of("lava_bucket"), need),
                 new BasePack.Line("water bucket for the portal", List.of("water_bucket"), 1),
-                new BasePack.Line("flint and steel for the portal", List.of("flint_and_steel"), 1));
+                new BasePack.Line("flint and steel for the portal", List.of("flint_and_steel"), 1),
+                BasePack.Line.whole("blocks for the cast's mould", List.of("cobblestone", "cobbled_deepslate"), CAST_BLOCKS));
     }
+
+    // the blocks a cast at home packs: the mould round each cell and the pillars up to the top cells and down again
+    public static final int CAST_BLOCKS = 64;
 
     // ---------- the site ----------
 

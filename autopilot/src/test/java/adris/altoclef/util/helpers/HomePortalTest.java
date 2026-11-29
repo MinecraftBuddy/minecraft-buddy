@@ -74,7 +74,7 @@ public class HomePortalTest {
     @Test
     public void aBaseWithLavaBucketsTakesTenForACast() {
         List<BasePack.Line> lines = HomePortal.packLines(true, false, 0, 10, 1, 1);
-        assertEquals(3, lines.size());
+        assertEquals(4, lines.size());
         BasePack.Line lava = lines.get(0);
         assertEquals(List.of("lava_bucket"), lava.any());
         assertEquals(10, lava.count());
@@ -82,6 +82,28 @@ public class HomePortalTest {
         assertFalse(lava.stock());
         assertEquals(List.of("water_bucket"), lines.get(1).any());
         assertEquals(List.of("flint_and_steel"), lines.get(2).any());
+    }
+
+    // the cast's mould and the way out: 64 blocks, after the lava buckets, whatever room the bag has (the loadout's blocks are a
+    // stock that waits while the bag is nearly full, and a cast went up with 16)
+    @Test
+    public void aCastAtHomePacksTheBlocksOfItsMould() {
+        List<BasePack.Line> lines = HomePortal.packLines(true, false, 0, 10, 1, 1);
+        BasePack.Line blocks = lines.get(lines.size() - 1);
+        assertTrue(blocks.any().contains("cobblestone"));
+        assertEquals(HomePortal.CAST_BLOCKS, blocks.count());
+        assertEquals(64, blocks.count());
+        assertTrue(blocks.whole());
+        assertFalse(blocks.stock());
+        // with five free slots, the 16 of the first blocks line in the bag and the lava buckets taken: the 48 more still come
+        Map<String, Integer> bag = Map.of("cobblestone", 16, "lava_bucket", 10, "water_bucket", 1, "flint_and_steel", 1);
+        Map<String, Integer> base = Map.of("cobblestone", 128);
+        BasePack.Take t = BasePack.next(lines, id -> bag.getOrDefault(id, 0), id -> base.getOrDefault(id, 0), new HashSet<>(), 5);
+        assertNotNull(t);
+        assertEquals("cobblestone", t.id());
+        assertEquals(48, t.count());
+        // no cast, no blocks for it
+        assertEquals(List.of(), HomePortal.packLines(true, true, 0, 10, 1, 1));
     }
 
     // the obsidian the base has counts: four in the sides, six lava buckets for the rest

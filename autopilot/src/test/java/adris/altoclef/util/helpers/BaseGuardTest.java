@@ -188,6 +188,62 @@ public class BaseGuardTest {
         assertEquals(0, v.level());
     }
 
+    // (base_portal_cast) in a pit under the base's ground with no block to place, searches that run out of time and never out
+    // of cells: the breaks at once after thirty seconds at one spot, no exhausted search needed (smoke of 29 Nov 2026, t7)
+    @Test
+    public void aPitUnderTheBaseWithNoBlocksLetsTheBreaksGo() {
+        BaseGuard.GiveWay w = new BaseGuard.GiveWay();
+        long t = 1000;
+        int failures = 0;
+        String gave = null;
+        for (int i = 0; i <= BaseGuard.GiveWay.PIT_TICKS; i++) {
+            if (i % 100 == 50) failures++;
+            String line = w.tick(t + i, true, 5 + (i % 2), 59, 5, 0, failures, true, false);
+            if (line != null) gave = line;
+        }
+        assertNotNull(gave);
+        assertTrue(gave.contains("under the base's ground"));
+        assertEquals(2, w.level());
+        // out of the pit, the guard holds again as after any give-way
+        String held = null;
+        for (int i = 1; i <= BaseGuard.GiveWay.CLEAR_TICKS + 1; i++) {
+            String line = w.tick(t + BaseGuard.GiveWay.PIT_TICKS + i, true, 9, 64, 5, 0, failures, false, false);
+            if (line != null) held = line;
+        }
+        assertNotNull(held);
+        assertEquals(0, w.level());
+    }
+
+    // not in a pit (blocks in the bag, or level with the bed), or the feet moving, or too few failures: no breaks for it
+    @Test
+    public void noPitNoBreaks() {
+        for (boolean pit : new boolean[]{false, true}) {
+            BaseGuard.GiveWay w = new BaseGuard.GiveWay();
+            int failures = 0;
+            for (int i = 0; i <= 2 * BaseGuard.GiveWay.PIT_TICKS; i++) {
+                if (i % 100 == 50) failures++;
+                // the pit: the feet move on every five seconds
+                int x = pit ? i / 100 * 3 : 5;
+                assertNull(w.tick(i, true, x, 59, 5, 0, failures, pit, false));
+            }
+            assertEquals(0, w.level());
+        }
+        BaseGuard.GiveWay v = new BaseGuard.GiveWay();
+        int failures = 0;
+        for (int i = 0; i <= 2 * BaseGuard.GiveWay.PIT_TICKS; i++) {
+            // one failed search in thirty seconds
+            if (i % 600 == 300) failures++;
+            assertNull(v.tick(i, true, 5, 59, 5, 0, failures, true, false));
+        }
+        assertEquals(0, v.level());
+        // two below the bed is under its ground, one is not
+        BaseGuard.Box box = new BaseGuard.Box(0, 64, 0, 16);
+        assertTrue(BaseGuard.pitDepth(box, 62));
+        assertTrue(BaseGuard.pitDepth(box, 59));
+        assertFalse(BaseGuard.pitDepth(box, 63));
+        assertFalse(BaseGuard.pitDepth(box, 64));
+    }
+
     @Test
     public void whatTheGuardLetsGoAtEachLevel() {
         // nothing at level 0 but the order's ore

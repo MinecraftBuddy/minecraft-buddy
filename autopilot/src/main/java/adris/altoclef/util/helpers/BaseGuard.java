@@ -119,10 +119,19 @@ public final class BaseGuard {
         net.minecraft.world.damagesource.DamageSource source = p.hurtTime > 0 ? p.getLastDamageSource() : null;
         String type = source == null ? null : source.typeHolder().unwrapKey().map(k -> k.identifier().getPath()).orElse(null);
         boolean hit = p.isInLava() || FireDanger.fireHit(type);
-        String line = WATCH.tick(mod.getWorld().getGameTime(), in, x, y, z,
-                mod.getClientBaritone().getPathingBehavior().calcExhausted(), hit);
+        // (base_portal_cast) under the base's ground with no block the pather may place: a pit only a break gets out of
+        boolean pit = HomePortal.on() && in && pitDepth(box, y) && !mod.getClientBaritone().getInventoryBehavior().hasGenericThrowaway();
+        var pathing = mod.getClientBaritone().getPathingBehavior();
+        // failures first, then the exhausted ones (PathingBehavior.calcExhausted)
+        int failures = pathing.calcFailures();
+        String line = WATCH.tick(mod.getWorld().getGameTime(), in, x, y, z, pathing.calcExhausted(), failures, pit, hit);
         _give = WATCH.level();
         if (line != null) adris.altoclef.Debug.logInternal("base guard: " + line + " (base_guard_give_way)");
+    }
+
+    // (base_portal_cast) the feet PIT_DEPTH or more under the bed: under the base's ground
+    static boolean pitDepth(Box box, int y) {
+        return y <= box.y() - GiveWay.PIT_DEPTH;
     }
 
     /**
@@ -140,6 +149,13 @@ public final class BaseGuard {
         // the guard holds again after the feet stood this long more than CLEAR_DIST from the spot it gave way at
         public static final int CLEAR_TICKS = 200;
         public static final int CLEAR_DIST = 3;
+        // (base_portal_cast) in a pit (the feet PIT_DEPTH or more under the bed, no block to place): this long within STUCK_DIST
+        // of one spot with FAILS failed searches of any kind in that time, and the breaks are let go at once. the searches
+        // there run out of time rather than out of cells (the cave under a base goes on), so the exhausted count never came,
+        // and the places alone are nothing without a block: five minutes five blocks under the base's chest, each way up
+        // through its guarded grass (smoke of 29 Nov 2026, t7)
+        public static final int PIT_TICKS = 600;
+        public static final int PIT_DEPTH = 2;
 
         private int _level;
         private long _last = Long.MIN_VALUE;
@@ -150,6 +166,10 @@ public final class BaseGuard {
         private final long[] _fails = new long[FAILS];
         private int _failCount;
         private int _lastExhausted = Integer.MIN_VALUE;
+        // the game ticks of the last FAILS failed searches of any kind (the pit's), a ring
+        private final long[] _anyFails = new long[FAILS];
+        private int _anyFailCount;
+        private int _lastFailures = Integer.MIN_VALUE;
         // where and when the guard gave way, and since when the feet are away from there
         private int _gx, _gy, _gz;
         private long _gaveAt, _awaySince = Long.MIN_VALUE;
@@ -162,10 +182,17 @@ public final class BaseGuard {
             _level = 0;
             _anchorAt = Long.MIN_VALUE;
             _failCount = 0;
+            _anyFailCount = 0;
             _awaySince = Long.MIN_VALUE;
         }
 
         public String tick(long now, boolean inBox, int x, int y, int z, int exhausted, boolean hit) {
+            return tick(now, inBox, x, y, z, exhausted, 0, false, hit);
+        }
+
+        // as above, with baritone's count of failed searches of any kind (calcFailures) and whether the feet are in a pit
+        // (under the base's ground with no block to place)
+        public String tick(long now, boolean inBox, int x, int y, int z, int exhausted, int failures, boolean pit, boolean hit) {
             if (_last != Long.MIN_VALUE && now < _last) startOver();
             _last = now;
             if (_lastExhausted != Integer.MIN_VALUE && exhausted > _lastExhausted) {
@@ -175,6 +202,13 @@ public final class BaseGuard {
                 }
             }
             _lastExhausted = exhausted;
+            if (_lastFailures != Integer.MIN_VALUE && failures > _lastFailures) {
+                for (int i = 0; i < Math.min(FAILS, failures - _lastFailures); i++) {
+                    _anyFails[_anyFailCount % FAILS] = now;
+                    _anyFailCount++;
+                }
+            }
+            _lastFailures = failures;
             if (!inBox) {
                 int was = _level;
                 startOver();
@@ -187,6 +221,12 @@ public final class BaseGuard {
                 _anchorAt = now;
             }
             boolean stuck = now - _anchorAt >= STUCK_TICKS && failsSince(now - STUCK_TICKS) >= FAILS;
+            // (base_portal_cast) in a pit the breaks at once, from either level
+            if (_level < 2 && pit && now - _anchorAt >= PIT_TICKS && since(_anyFails, _anyFailCount, now - PIT_TICKS) >= FAILS) {
+                giveWay(2, now, x, y, z);
+                return "gives way to breaking natural blocks in the base's box (and blocks into lava, fire and air): the buddy is under the base's ground at "
+                        + x + " " + y + " " + z + " with no block to place and no way out for " + (now - _anchorAt) / 20 + " s";
+            }
             if (_level == 0) {
                 if (!hit && !stuck) return null;
                 giveWay(1, now, x, y, z);
@@ -222,9 +262,13 @@ public final class BaseGuard {
         }
 
         private int failsSince(long from) {
+            return since(_fails, _failCount, from);
+        }
+
+        private static int since(long[] ring, int count, long from) {
             int n = 0;
-            for (int i = 0; i < Math.min(FAILS, _failCount); i++) {
-                if (_fails[i] >= from) n++;
+            for (int i = 0; i < Math.min(FAILS, count); i++) {
+                if (ring[i] >= from) n++;
             }
             return n;
         }

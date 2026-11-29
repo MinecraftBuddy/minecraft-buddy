@@ -62,7 +62,16 @@ public class HomePortalTask extends Task {
     @Override
     protected Task onTick(AltoClef mod) {
         if (_done) return null;
-        if (WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return end(mod, "none", null, "not in the overworld");
+        if (WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) {
+            // the frame under way and the buddy in the nether: the light or a step after it took the buddy through the portal
+            // just made, before this tick saw it lit. the base's portal all the same, and the order goes on from the nether
+            if (_build != null && _site != null && WorldHelper.getCurrentDimension() == Dimension.NETHER) {
+                Debug.logInternal(String.format(Locale.ROOT, "base portal: %s lit at %s, %.0f blocks from the bed, from the bag's %s; built at home as no portal counted: %s; the buddy went through it at once (base_portal_cast)",
+                        _way.words, _site.toShortString(), across(_site), makings(), _noneCounted));
+                return end(mod, _way.words, _site, _noneCounted);
+            }
+            return end(mod, "none", null, "not in the overworld");
+        }
         // the frame lit: the base's portal from now on
         if (_site != null && mod.getWorld().getBlockState(_site.above()).is(Blocks.NETHER_PORTAL)) {
             Debug.logInternal(String.format(Locale.ROOT, "base portal: %s lit at %s, %.0f blocks from the bed, from the bag's %s; built at home as no portal counted: %s (base_portal_cast)",
@@ -134,7 +143,8 @@ public class HomePortalTask extends Task {
         _portal = portal;
         if (portal != null) {
             HomePortal.remember(portal);
-            mod.getBlockTracker().addBlock(Blocks.NETHER_PORTAL, portal);
+            // the tracker of the world the buddy is in: an overworld portal is no block of the nether's
+            if (WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) mod.getBlockTracker().addBlock(Blocks.NETHER_PORTAL, portal);
         }
         return null;
     }
