@@ -170,6 +170,22 @@ public class KillAndLootTask extends ResourceTask {
             if (_bowHunt == null) _bowHunt = new adris.altoclef.tasks.entity.CreeperBowHuntTask();
             return _bowHunt;
         }
+        // (creeper_hunt_giveup, on) the sword's chase of any creeper keeps the order's tally: its blasts and its minutes without
+        // a gunpowder give the order up alive, as the bow hunt's do (CreeperBowHuntTask.watch counts them)
+        if (_toKill == net.minecraft.world.entity.monster.Creeper.class && _onlyId < 0 && adris.altoclef.util.helpers.CreeperBowHunt.giveUpOn()
+                && mod.getWorld() != null) {
+            adris.altoclef.util.helpers.CreeperBowHunt.Tally tally = adris.altoclef.util.helpers.CreeperBowHunt.ORDER;
+            if (tally.hunted(mod.getWorld().getGameTime())) {
+                adris.altoclef.Debug.logInternal(adris.altoclef.util.helpers.CreeperBowHunt.line(
+                        WorldHelper.getCurrentDimension().name().toLowerCase(java.util.Locale.ROOT), "begins with the sword: "
+                        + mod.getItemStorage().getItemCount(net.minecraft.world.item.Items.GUNPOWDER) + " gunpowder ("
+                        + adris.altoclef.util.helpers.CreeperBowHunt.GIVE_UP_SWITCH + ")"));
+            }
+            if (tally.gaveUp()) {
+                setDebugState("Given up: the order ends");
+                return null;
+            }
+        }
         return _killTask;
     }
 

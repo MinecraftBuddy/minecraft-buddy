@@ -74,6 +74,18 @@ public final class CreeperBowHunt {
         return Tuning.get(SWITCH, 0) > 0;
     }
 
+    // (creeper_hunt_giveup, on) the sword's chase of creepers keeps the order's tally and its give-up too
+    public static final String GIVE_UP_SWITCH = "creeper_hunt_giveup";
+
+    public static boolean giveUpOn() {
+        return Tuning.get(GIVE_UP_SWITCH, 0) > 0;
+    }
+
+    // the tally is kept (its blasts, its clock, its give-up) when either hunt may run
+    public static boolean tallied() {
+        return on() || giveUpOn();
+    }
+
     // an order starts: its hunt starts from nothing
     public static void orderStart() {
         ORDER.reset();

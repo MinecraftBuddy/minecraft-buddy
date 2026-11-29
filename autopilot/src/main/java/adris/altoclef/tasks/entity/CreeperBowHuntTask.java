@@ -314,7 +314,7 @@ public class CreeperBowHuntTask extends Task {
     // give-up. a give-up nobody takes (a #get with no buddy to end the order) stops the order's task here
     public static void watch(AltoClef mod) {
         Tally t = CreeperBowHunt.ORDER;
-        if (!t.begun() || !CreeperBowHunt.on()) return;
+        if (!t.begun() || !CreeperBowHunt.tallied()) return;
         LocalPlayer player = mod.getPlayer();
         if (player == null || mod.getWorld() == null) return;
         long now = mod.getWorld().getGameTime();
