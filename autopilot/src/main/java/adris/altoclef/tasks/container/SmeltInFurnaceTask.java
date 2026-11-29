@@ -263,9 +263,12 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
             // the cook mode fuels what is in the slot, and before the first load the slot is empty: the meat still in the bag counts
             // too, or the fuel was only missed after the walk and the load (see the smoker)
             int meatToLoad = _ignoreMaterials ? mod.getItemStorage().getItemCountInventoryOnly(materialTarget.getMatches()) : 0;
+            // (the buddy's fork) one load's fuel, not the whole job's: the input slot takes a stack, and the next load's fuel is
+            // asked when that load goes in (SmeltLoad). 128 owed asked 128 smelts of a bag with 112 and went for fuel first
+            int load = SmeltLoad.load(owed, slotCap());
             double fuelNeeded = FuelShortage.needed(_ignoreMaterials,
                     (materialTarget.matches(_furnaceCache.materialSlot.getItem()) ? _furnaceCache.materialSlot.getCount() : 0) + meatToLoad,
-                    _ignoreMaterials ? materialTarget.getTargetCount() : owed + outInBag + outInSlot, outInBag, outInSlot, totalFuelInFurnace);
+                    _ignoreMaterials ? materialTarget.getTargetCount() : load + outInBag + outInSlot, outInBag, outInSlot, totalFuelInFurnace);
 
             // We don't have enough materials...
             if (mod.getItemStorage().getItemCountInventoryOnly(materialTarget.getMatches()) < materialsNeeded) {
@@ -341,6 +344,16 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
         static int owed(int target, int elsewhere, int outInBag, int outInSlot, int cap) {
             long owed = (long) target - elsewhere - outInBag - outInSlot;
             return (int) Math.max(Integer.MIN_VALUE, Math.min(owed, cap));
+        }
+
+        // the most the input slot holds of our material: the stack size of what is in it, else of the first item the recipe takes
+        private int slotCap() {
+            ItemStack in = _furnaceCache.materialSlot;
+            if (!in.isEmpty() && _allMaterials.matches(in.getItem())) {
+                return SmeltLoad.slotCap(in.getMaxStackSize());
+            }
+            Item[] matches = _allMaterials.getMatches();
+            return SmeltLoad.slotCap(matches.length == 0 ? SmeltLoad.SLOT : new ItemStack(matches[0]).getMaxStackSize());
         }
 
         // the block this task reads off its slots right now: the open one, else the one the choice walks to
@@ -439,14 +452,17 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
             // Materials needed in slot = (mat_target - out_in_inventory - out_in_furnace)
             ItemTarget materialTarget = _allMaterials;
 
-            int neededMaterialsInSlot = owedHere(mod, getTargetContainerPosition(),
+            // (the buddy's fork) at most what the slot takes, one load (SmeltLoad): the fuel below goes in for that load, the output
+            // comes out above, and the slot is filled again while the job owes more
+            int neededMaterialsInSlot = SmeltLoad.load(owedHere(mod, getTargetContainerPosition(),
                     mod.getItemStorage().getItemCountInventoryOnly(_target.getItem().getMatches()),
-                    _target.getItem().matches(output.getItem()) ? output.getCount() : 0);
+                    _target.getItem().matches(output.getItem()) ? output.getCount() : 0), slotCap());
             // We don't have the right material or we need more
             if (!_allMaterials.matches(material.getItem()) || neededMaterialsInSlot > material.getCount()) {
-                int materialsAlreadyIn = (materialTarget.matches(material.getItem()) ? material.getCount() : 0);
                 setDebugState("Moving Materials");
-                return new MoveItemToSlotFromInventoryTask(new ItemTarget(materialTarget, neededMaterialsInSlot - materialsAlreadyIn), FurnaceSlot.INPUT_SLOT_MATERIALS);
+                // the count the slot is to hold, not the count to add (MoveItemToSlotTask): with 54 in it and 64 owed, "10" read as
+                // done at once and the move came back every tick
+                return new MoveItemToSlotFromInventoryTask(new ItemTarget(materialTarget, neededMaterialsInSlot), FurnaceSlot.INPUT_SLOT_MATERIALS);
             }
 
             /*
