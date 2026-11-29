@@ -109,6 +109,10 @@ While a task of the autopilot's runs, the buddy's own layer stands down: fight, 
 night's hole, out of the water, digging out, throwing junk away, the brink. Without the autopilot the buddy's own planner,
 steps and walker do it all.
 
+Fire is danger to the autopilot's chains: with fire where the buddy's feet or head are, or a burn with fire or lava beside
+it, the buddy steps out to the nearest spot out of the fire at once, whatever it was doing, and puts the water bucket down
+if it keeps burning. Not under fire resistance.
+
 The autopilot acts only while the mod is on, on a server the mod may play on, and while the panel neither steers the
 buddy nor holds its inventory. Otherwise it stops at once, fights and meals included, and Baritone's walk with it; the
 order carries on when that is over.

@@ -343,8 +343,8 @@ public class DangerForceChain extends SingleTaskChain {
         return false;
     }
 
-    // fire in a cell the player's body is in
-    private static boolean inFire(ClientLevel world, LocalPlayer player) {
+    // fire in a cell the player's body is in (the survival chain's step out of the fire too, fire_is_danger)
+    static boolean inFire(ClientLevel world, LocalPlayer player) {
         net.minecraft.world.phys.AABB box = player.getBoundingBox();
         for (int x = (int) Math.floor(box.minX); x <= (int) Math.floor(box.maxX); x++) {
             for (int y = (int) Math.floor(box.minY); y <= (int) Math.floor(box.maxY); y++) {
@@ -356,7 +356,7 @@ public class DangerForceChain extends SingleTaskChain {
         return false;
     }
 
-    private static FireStep.Cell fireCell(ClientLevel world, int x, int y, int z) {
+    static FireStep.Cell fireCell(ClientLevel world, int x, int y, int z) {
         BlockPos pos = new BlockPos(x, y, z);
         if (!world.hasChunkAt(pos)) return FireStep.Cell.UNLOADED;
         BlockState state = world.getBlockState(pos);

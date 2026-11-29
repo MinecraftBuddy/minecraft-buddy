@@ -682,6 +682,10 @@ public final class Tuning {
             // better piece from a later one, and passes over a container whose walk gives up or that is not open after 15 s
             // (BasePack.next with upgrade, BasePack.passOver): the pass that read every chest first read 12 of 114 and took nothing
             java.util.Map.entry("base_pack_as_it_goes", 1.0),
+            // (29 Nov 2026, a fix) fire in a cell the body is in, or a hit by fire with fire beside it, makes the survival chain
+            // step out to the nearest cell out of the fire at once, the dunk after it (FireDanger, FireStep): with the head in
+            // a fire by a ceiling hole and no bucket, 23 hits in 14 s took the buddy from 20 to 2.3 health
+            java.util.Map.entry("fire_is_danger", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

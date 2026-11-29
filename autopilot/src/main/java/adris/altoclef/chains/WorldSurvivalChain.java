@@ -35,7 +35,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.level.block.state.BlockState;
+import adris.altoclef.util.helpers.FireDanger;
+import adris.altoclef.util.helpers.FireStep;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.effect.MobEffects;
@@ -103,6 +109,13 @@ public class WorldSurvivalChain extends SingleTaskChain {
     private int _breathClearTicks;
     private Vec3 _breathRunFrom;
     private int _breathRunTicks;
+
+    // (Tuning fire_is_danger) the step out of the fire under way, when it began and ends at the latest, and when the next may
+    // begin
+    private GetToBlockTask _fireStep;
+    private long _fireStepSince, _fireStepUntil, _fireStepNextAt = Long.MIN_VALUE;
+    private static final long FIRE_STEP_TICKS = 60;
+    private static final long FIRE_STEP_AGAIN = 10;
 
     public WorldSurvivalChain(TaskRunner runner) {
         super(runner);
@@ -207,6 +220,15 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 && !mod.getExtraBaritoneSettings().shouldAvoidBreaking(buried)) {
             setTask(new DestroyBlockTask(buried));
             return 100;
+        }
+
+        // (Tuning fire_is_danger, a fix of 29 Nov 2026, on) fire in a cell the body is in, or a hit by fire beside it: a step out
+        // to the nearest cell out of the fire at once, over the mob chains and the user task; the dunk below after it if the
+        // buddy keeps burning
+        Task fireStep = fireStep(mod);
+        if (fireStep != null) {
+            setTask(fireStep);
+            return 90;
         }
 
         // standing in dragon breath burns through whatever else holds the wheel (below the lava and the falls, above the pickup
@@ -939,6 +961,55 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 return;
             }
         }
+    }
+
+    // the step out of the fire (FireDanger): one at a time, FIRE_STEP_TICKS at most, the next FIRE_STEP_AGAIN after the last
+    private Task fireStep(AltoClef mod) {
+        LocalPlayer player = mod.getPlayer();
+        ClientLevel world = mod.getWorld();
+        long now = world.getGameTime();
+        if (_fireStep != null) {
+            boolean done = _fireStep.stopped() || _fireStep.isFinished(mod);
+            if (!done && now < _fireStepUntil && FireDanger.on()) return _fireStep;
+            Debug.logInternal("fire: step over after " + (now - _fireStepSince) / 20.0 + " s ("
+                    + (done ? (DangerForceChain.inFire(world, player) ? "there, still in fire" : "out of the fire") : "the step taking too long") + ")");
+            _fireStep = null;
+            _fireStepNextAt = now + FIRE_STEP_AGAIN;
+        }
+        if (now < _fireStepNextAt || !FireDanger.on()) return null;
+        boolean body = DangerForceChain.inFire(world, player);
+        DamageSource source = player.hurtTime > 0 ? player.getLastDamageSource() : null;
+        String type = source == null ? null : source.typeHolder().unwrapKey().map(k -> k.identifier().getPath()).orElse(null);
+        boolean hit = FireDanger.fireHit(type);
+        if (!FireDanger.stepOut(true, adris.altoclef.util.helpers.FireRes.has(player), player.isInLava(), body, hit, hit && fireNear(world, player))) {
+            return null;
+        }
+        FireStep.Spot spot = FireStep.find((x, y, z) -> DangerForceChain.fireCell(world, x, y, z), player.getBlockX(), player.getBlockY(), player.getBlockZ());
+        if (spot == null) {
+            _fireStepNextAt = now + 20;
+            Debug.logInternal("fire: " + (body ? "in fire" : "hit by " + type) + ", no cell out of it within " + FireStep.RADIUS + " blocks");
+            return null;
+        }
+        _fireStep = new GetToBlockTask(new BlockPos(spot.x(), spot.y(), spot.z()));
+        _fireStepSince = now;
+        _fireStepUntil = now + FIRE_STEP_TICKS;
+        Debug.logInternal("fire: " + (body ? "in fire" : "hit by " + type) + " at " + player.getHealth() + " hp, steps out to " + spot.x() + " "
+                + spot.y() + " " + spot.z() + (spot.byFire() ? ", beside fire" : ""));
+        return _fireStep;
+    }
+
+    // fire or lava in a cell beside the body (its box and one block round it)
+    private static boolean fireNear(ClientLevel world, LocalPlayer player) {
+        net.minecraft.world.phys.AABB box = player.getBoundingBox().inflate(1);
+        for (int x = (int) Math.floor(box.minX); x <= (int) Math.floor(box.maxX); x++) {
+            for (int y = (int) Math.floor(box.minY); y <= (int) Math.floor(box.maxY); y++) {
+                for (int z = (int) Math.floor(box.minZ); z <= (int) Math.floor(box.maxZ); z++) {
+                    BlockState state = world.getBlockState(new BlockPos(x, y, z));
+                    if (state.getBlock() instanceof BaseFireBlock || state.getFluidState().is(FluidTags.LAVA)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     // scanRegion may hand back the same mutable pos every step, so the hits are copied
