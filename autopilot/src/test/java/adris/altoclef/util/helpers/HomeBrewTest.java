@@ -7,6 +7,7 @@ import java.util.Map;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -23,11 +24,116 @@ public class HomeBrewTest {
 
     @Test
     public void makingsWithNoBottles() {
-        List<BasePack.Line> m = HomeBrew.makings(0);
+        List<BasePack.Line> m = HomeBrew.makings(0, false);
         assertEquals(List.of("magma cream", "nether wart", "blaze powder", "redstone for the brew", "glass bottles"),
                 m.stream().map(BasePack.Line::name).toList());
         assertEquals(3, m.get(4).count());
         assertEquals(List.of("glass_bottle"), m.get(4).any());
+    }
+
+    // ---- base_cream_home: the cream crafted at home from a slime ball
+
+    @Test
+    public void creamAtHomeOnByDefault() {
+        assertTrue(HomeBrew.creamOn());
+        assertEquals(HomeBrew.makings(0, true), HomeBrew.makings(0));
+    }
+
+    @Test
+    public void makingsWithTheCreamAtHome() {
+        List<BasePack.Line> m = HomeBrew.makings(3, true);
+        assertEquals(List.of("magma cream", "slime ball for the cream", "nether wart", "blaze powder", "blaze powder for the cream",
+                "redstone for the brew"), m.stream().map(BasePack.Line::name).toList());
+        assertEquals(List.of("slime_ball"), m.get(1).any());
+        assertEquals(List.of("magma_cream"), m.get(1).counts());
+        assertEquals(2, m.get(4).count());
+        assertEquals(List.of("blaze_powder"), m.get(4).any());
+    }
+
+    private static BasePack.Take take(List<BasePack.Line> lines, Map<String, Integer> bag, Map<String, Integer> base) {
+        return BasePack.next(lines, id -> bag.getOrDefault(id, 0), id -> base.getOrDefault(id, 0), new HashSet<>(), 30);
+    }
+
+    // the pass taken to its end from one chest: the bag as it ends
+    private static Map<String, Integer> packAll(List<BasePack.Line> lines, Map<String, Integer> bag0, Map<String, Integer> base0) {
+        Map<String, Integer> bag = new HashMap<>(bag0), base = new HashMap<>(base0);
+        for (int i = 0; i < 20; i++) {
+            BasePack.Take t = take(lines, bag, base);
+            if (t == null) return bag;
+            bag.merge(t.id(), t.count(), Integer::sum);
+            base.merge(t.id(), -t.count(), Integer::sum);
+        }
+        throw new AssertionError("the pass did not end");
+    }
+
+    // the rig's base: no cream, a ball, two powders. the pass takes the ball and both powders
+    @Test
+    public void noCreamInTheBaseTakesTheBallAndASecondPowder() {
+        Map<String, Integer> base = Map.of("slime_ball", 1, "blaze_powder", 2, "nether_wart", 4, "redstone", 4);
+        Map<String, Integer> bag = packAll(HomeBrew.makings(3, true), Map.of(), base);
+        assertEquals(1, (int) bag.get("slime_ball"));
+        assertEquals(2, (int) bag.get("blaze_powder"));
+        assertEquals(0, (int) bag.getOrDefault("magma_cream", 0));
+        // the nether loadout's slime ball already in the bag: the second powder all the same, no second ball
+        bag = packAll(HomeBrew.makings(3, true), Map.of("slime_ball", 1), base);
+        assertEquals(1, (int) bag.get("slime_ball"));
+        assertEquals(2, (int) bag.get("blaze_powder"));
+    }
+
+    // a cream in the base: taken, and neither the ball nor the second powder
+    @Test
+    public void aCreamInTheBaseTakesNoBallAndOnePowder() {
+        Map<String, Integer> base = Map.of("magma_cream", 2, "slime_ball", 1, "blaze_powder", 2, "nether_wart", 4, "redstone", 4);
+        Map<String, Integer> bag = packAll(HomeBrew.makings(3, true), Map.of(), base);
+        assertEquals(1, (int) bag.get("magma_cream"));
+        assertEquals(0, (int) bag.getOrDefault("slime_ball", 0));
+        assertEquals(1, (int) bag.get("blaze_powder"));
+    }
+
+    // the switch off: the pass as before, one powder and no ball
+    @Test
+    public void creamAtHomeOffTakesAsBefore() {
+        Map<String, Integer> base = Map.of("slime_ball", 1, "blaze_powder", 2, "nether_wart", 4, "redstone", 4);
+        Map<String, Integer> bag = packAll(HomeBrew.makings(3, false), Map.of(), base);
+        assertEquals(0, (int) bag.getOrDefault("slime_ball", 0));
+        assertEquals(1, (int) bag.get("blaze_powder"));
+    }
+
+    // a ball and a powder count as the round's cream, with the switch on; a cream in the bag is the cream
+    @Test
+    public void creamsFromABall() {
+        assertEquals(1, HomeBrew.creams(0, 1, 2, true));
+        assertEquals(1, HomeBrew.creams(0, 1, 1, true));
+        assertEquals(0, HomeBrew.creams(0, 1, 0, true));
+        assertEquals(0, HomeBrew.creams(0, 0, 2, true));
+        assertEquals(0, HomeBrew.creams(0, 1, 2, false));
+        assertEquals(2, HomeBrew.creams(2, 0, 0, false));
+        // the gate then lets the brew begin
+        assertEquals(new HomeBrew.Batch(3, null), HomeBrew.batch(3, 0, 0, false, 1, HomeBrew.creams(0, 1, 2, true)));
+        assertEquals(new HomeBrew.Batch(0, "no magma cream"), HomeBrew.batch(3, 0, 0, false, 1, HomeBrew.creams(0, 1, 2, false)));
+    }
+
+    // the craft at the stand's ask: a powder beyond what the stand's fuel still wants
+    @Test
+    public void theCreamsCraftLeavesTheStandItsFuel() {
+        assertNull(HomeBrew.craftCream(1, 1, false));
+        assertNull(HomeBrew.craftCream(1, 2, true));
+        assertEquals("no blaze powder for the cream", HomeBrew.craftCream(1, 1, true));
+        assertEquals("no blaze powder for the cream", HomeBrew.craftCream(1, 0, false));
+        assertEquals("no slime ball for the cream", HomeBrew.craftCream(0, 2, false));
+    }
+
+    // the route's slime ball: not asked once the bag's fire resistance covers route_base_fire, with the switch on
+    @Test
+    public void theRouteAsksNoBallUnderEnoughFireResistance() {
+        int target = 900 * 20;
+        // three long potions (eight minutes each)
+        assertTrue(HomeBrew.routeNeedsNoBall(true, 3 * 9600, target));
+        // three short ones (three minutes each) do not cover it
+        assertFalse(HomeBrew.routeNeedsNoBall(true, 3 * 3600, target));
+        assertFalse(HomeBrew.routeNeedsNoBall(false, 3 * 9600, target));
+        // route_base_fire off
+        assertFalse(HomeBrew.routeNeedsNoBall(true, 3 * 9600, 0));
     }
 
     // water bottles the loadout's potion lines took leave fewer glass ones to take, none for a whole round

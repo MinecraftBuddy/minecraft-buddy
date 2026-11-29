@@ -231,4 +231,22 @@ public class BasePackTest {
         assertEquals("splash_potion", BasePack.kindItem("minecraft:splash_potion{fire_resistance}"));
         assertEquals("iron_sword", BasePack.kindItem("minecraft:iron_sword"));
     }
+
+    // what only counts for a line meets it but is never taken for it: a magma cream meets the cream's second blaze powder
+    @Test
+    public void whatOnlyCountsMeetsTheLineAndIsNeverTaken() {
+        List<BasePack.Line> lines = List.of(new BasePack.Line("blaze powder for the cream", List.of("blaze_powder"), 2, List.of("magma_cream")));
+        Map<String, Integer> base = Map.of("blaze_powder", 5, "magma_cream", 5);
+        // a cream and a powder in the bag: met
+        Map<String, Integer> withCream = Map.of("magma_cream", 1, "blaze_powder", 1);
+        assertNull(BasePack.next(lines, id -> withCream.getOrDefault(id, 0), id -> base.getOrDefault(id, 0), new HashSet<>(), 30));
+        assertEquals(List.of(), BasePack.missing(lines, id -> withCream.getOrDefault(id, 0)));
+        // no cream: two powders, never a cream for it
+        assertEquals(new BasePack.Take("blaze powder for the cream", "blaze_powder", 2),
+                BasePack.next(lines, id -> 0, id -> base.getOrDefault(id, 0), new HashSet<>(), 30));
+        assertNull(BasePack.next(lines, id -> 0, id -> id.equals("magma_cream") ? 5 : 0, new HashSet<>(), 30));
+        assertEquals(List.of("blaze powder for the cream"), BasePack.missing(lines, id -> 0));
+        // a line of three makes one with the plain constructor: nothing else counts
+        assertEquals(List.of(), new BasePack.Line("bow", List.of("bow"), 1).counts());
+    }
 }

@@ -24,26 +24,67 @@ public final class HomeBrew {
         return Tuning.get("base_brew_home", 0) > 0;
     }
 
-    // what the stocking pass takes for the brew once the loadout is in the bag and no fire resistance is among it: a magma
-    // cream and a nether wart (each brews the whole round), a blaze powder for the stand's fuel, two redstone (the long
-    // potion's and the route's own, which the kit still counts), and glass bottles for the round's water bottles the bag lacks.
-    // bases: the water and awkward bottles in the bag
+    // (base_cream_home, on by default; the maintainer's rule: all preparation at home) a base with no magma cream but a slime
+    // ball: the pass takes the ball and a second blaze powder, and the cream is crafted at the base (slime ball and blaze
+    // powder, shapeless, in the bag's own grid) when the stand asks for it. off: no cream, no brew at home, as before
+    public static boolean creamOn() {
+        return Tuning.get("base_cream_home", 0) > 0;
+    }
+
+    // what the stocking pass takes for the brew once the loadout is in the bag and no fire resistance is among it, with
+    // base_cream_home as it is set
     public static List<BasePack.Line> makings(int bases) {
+        return makings(bases, creamOn());
+    }
+
+    // what the stocking pass takes for the brew: a magma cream and a nether wart (each brews the whole round), a blaze powder
+    // for the stand's fuel, two redstone (the long potion's and the route's own, which the kit still counts), and glass bottles
+    // for the round's water bottles the bag lacks. cream (base_cream_home): also a slime ball and a second blaze powder for a
+    // cream crafted at home, both lines met by a magma cream in the bag, so they take nothing where the base's cream came (the
+    // nether loadout's own slime ball meets the ball's line). bases: the water and awkward bottles in the bag
+    public static List<BasePack.Line> makings(int bases, boolean cream) {
         List<BasePack.Line> out = new ArrayList<>();
         out.add(new BasePack.Line("magma cream", List.of("magma_cream"), 1));
+        if (cream) out.add(new BasePack.Line("slime ball for the cream", List.of("slime_ball"), 1, List.of("magma_cream")));
         out.add(new BasePack.Line("nether wart", List.of("nether_wart"), 1));
         out.add(new BasePack.Line("blaze powder", List.of("blaze_powder"), 1));
+        // (the stand's powder and the cream's: two, or one with a cream in the bag)
+        if (cream) out.add(new BasePack.Line("blaze powder for the cream", List.of("blaze_powder"), 2, List.of("magma_cream")));
         out.add(new BasePack.Line("redstone for the brew", List.of("redstone"), 2));
         if (bases < BrewRules.BATCH) out.add(new BasePack.Line("glass bottles", List.of("glass_bottle"), BrewRules.BATCH - bases));
         return out;
+    }
+
+    // the magma creams the round can count on: the bag's, or with base_cream_home one to craft at the base from a slime ball
+    // and a blaze powder. one powder is enough here: the stand may hold fuel, which is known only once it is open, and the
+    // cream is crafted only then (BrewFireResistanceTask), when the bag holds a powder beyond what the stand still needs
+    public static int creams(int cream, int ball, int powder, boolean on) {
+        if (cream > 0) return cream;
+        return on && ball > 0 && powder > 0 ? 1 : 0;
+    }
+
+    // whether the cream is crafted now, at home, with no cream in the bag: the stand asked for it (awkward bottles in it,
+    // nothing brewing), the bag holds a ball, and a blaze powder beyond the one the stand's fuel still wants. null: craft;
+    // else why the brew ends ("no slime ball", "no blaze powder for the cream")
+    public static String craftCream(int ball, int powder, boolean fuelWanted) {
+        if (ball <= 0) return "no slime ball for the cream";
+        if (powder < (fuelWanted ? 2 : 1)) return "no blaze powder for the cream";
+        return null;
+    }
+
+    // (base_cream_home) the bag's fire resistance covers the route's own trade and brew (route_base_fire, RouteRules.baseFireDone):
+    // the route asks no slime ball for a cream then, whose ball the brew at home may have crafted. fireTicks: the bag's fire
+    // resistance as ticks of the effect; target: RouteRules.baseFireTicks
+    public static boolean routeNeedsNoBall(boolean on, int fireTicks, int target) {
+        return on && RouteRules.baseFireDone(fireTicks, target);
     }
 
     // one round of the stand from the bag: how many it brews, and why none
     public record Batch(int count, String why) {}
 
     // the bottles a round brews, up to three: the awkward ones, and with a wart the water ones and the glass ones there is water
-    // for (a source near the bed, or the bag's water bucket). none without a magma cream. the fuel is not asked: the stand may
-    // hold some, and the brew gives up at the stand when it holds none and the bag no powder
+    // for (a source near the bed, or the bag's water bucket). none without a magma cream (creams: a ball to craft one counts).
+    // the fuel is not asked: the stand may hold some, and the brew gives up at the stand when it holds none and the bag no powder
     public static Batch batch(int water, int awkward, int glass, boolean waterAt, int wart, int cream) {
         if (cream <= 0) return new Batch(0, "no magma cream");
         int fromWater = water + (waterAt ? glass : 0);

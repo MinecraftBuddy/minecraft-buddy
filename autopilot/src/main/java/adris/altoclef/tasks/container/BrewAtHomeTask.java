@@ -33,7 +33,8 @@ import net.minecraft.world.phys.Vec3;
  * own stand before the order sets out, from the makings the stocking pass took. First the bottles: the bag's water bottles,
  * else its glass bottles filled at a water source near the bed, else at the bag's bucket of water poured where its flow
  * washes nothing away (HomeBrew.flow) and scooped back into the bucket once the bottles are full. Then one round of the stand
- * (BrewFireResistanceTask held to that stand, from the bag alone), long with a redstone. Ends brewed, or given up with why:
+ * (BrewFireResistanceTask held to that stand, from the bag alone), long with a redstone; with no magma cream in the bag
+ * but a slime ball (base_cream_home), the cream crafted from it when the stand asks for it. Ends brewed, or given up with why:
  * the stand gone or in use, the makings short, no water, two minutes with nothing changed. The order then goes on as without
  * it: the route trades or brews on the way.
  */
@@ -82,8 +83,9 @@ public class BrewAtHomeTask extends Task {
     protected void onStart(AltoClef mod) {
         // the makings are never thrown for room or built with meanwhile
         mod.getBehaviour().push();
+        // (and the slime ball a cream is crafted from at home, base_cream_home)
         mod.getBehaviour().addProtectedItems(Items.GLASS_BOTTLE, Items.POTION, Items.NETHER_WART, Items.MAGMA_CREAM, Items.BLAZE_POWDER,
-                Items.REDSTONE, Items.WATER_BUCKET, Items.BUCKET);
+                Items.REDSTONE, Items.WATER_BUCKET, Items.BUCKET, Items.SLIME_BALL);
         if (_fireAtStart < 0) _fireAtStart = BrewFireResistanceTask.fireRes(mod);
         // (back from a fight or a meal: the time away is no stall)
         _progressAt = mod.getWorld().getGameTime();
@@ -301,6 +303,7 @@ public class BrewAtHomeTask extends Task {
         return PotionHelper.count(mod, Potions.WATER) + "," + PotionHelper.count(mod, Potions.AWKWARD) + "," + BrewFireResistanceTask.fireRes(mod)
                 + "," + bag.getItemCount(Items.GLASS_BOTTLE) + "," + bag.getItemCount(Items.NETHER_WART) + "," + bag.getItemCount(Items.MAGMA_CREAM)
                 + "," + bag.getItemCount(Items.BLAZE_POWDER) + "," + bag.getItemCount(Items.REDSTONE) + "," + bag.getItemCount(Items.WATER_BUCKET)
+                + "," + bag.getItemCount(Items.SLIME_BALL)
                 + "," + (_poured != null) + "," + _scoopDone + "," + _waterDone + "," + BrewFireResistanceTask.standStage();
     }
 

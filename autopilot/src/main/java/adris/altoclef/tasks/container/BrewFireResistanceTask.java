@@ -8,6 +8,7 @@ import adris.altoclef.tasks.slot.MoveItemToSlotFromInventoryTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.BrewRules;
+import adris.altoclef.util.helpers.HomeBrew;
 import adris.altoclef.util.helpers.PotionHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
@@ -19,6 +20,10 @@ import baritone.api.utils.Dimension;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
@@ -26,6 +31,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 // fire resistance from the water bottles in the bag: a brewing stand (a rod and three stone), a blaze powder for its fuel, a
 // nether wart (water to awkward), a magma cream (awkward to fire resistance) and, if the bag has one, a redstone dust (three
@@ -56,6 +62,9 @@ public class BrewFireResistanceTask extends ResourceTask {
     private boolean _homeChecked;
     private int _homeSettle;
     private static final int HOME_SETTLE_TICKS = 10;
+    // (base_cream_home) the home stand asked for the magma cream (awkward bottles in it, nothing brewing) with none in the bag:
+    // the cream is crafted from the bag's slime ball now, and goes in at the next visit
+    private boolean _creamAsked;
 
     public BrewFireResistanceTask(int count) {
         this(count, null);
@@ -165,6 +174,13 @@ public class BrewFireResistanceTask extends ResourceTask {
     private static final adris.altoclef.util.CraftingRecipe CREAM_FROM_BALL = adris.altoclef.util.CraftingRecipe.newShapedRecipe("magma_cream",
             new ItemTarget[]{new ItemTarget("blaze_powder"), new ItemTarget("slime_ball"), null, null}, 1);
 
+    // a hostile within TradeGoldRules.DANGER_BLOCKS (the gold step's test, piglins aside): no craft out in the open then
+    private static boolean dangerNear(AltoClef mod) {
+        AABB box = mod.getPlayer().getBoundingBox().inflate(adris.altoclef.util.helpers.TradeGoldRules.DANGER_BLOCKS);
+        return !mod.getWorld().getEntities((Entity) null, box,
+                e -> e.isAlive() && e instanceof Enemy && !(e instanceof ZombifiedPiglin) && !(e instanceof Piglin)).isEmpty();
+    }
+
     @Override
     protected void onResourceStart(AltoClef mod) {
     }
@@ -195,15 +211,35 @@ public class BrewFireResistanceTask extends ResourceTask {
             setDebugState("Getting a nether wart");
             return TaskCatalogue.getItemTask("nether_wart", 1);
         }
-        // (not at home: the slime ball stays the route's, which still asks for one)
+        // (not at home: the slime ball stays the route's, which still asks for one; at home base_cream_home crafts it below)
         if (_home == null && BrewRules.needsCream(stage) && adris.altoclef.util.helpers.SlimeCream.craft(mod)) {
             setDebugState("Crafting a magma cream from the slime ball");
             return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(Items.MAGMA_CREAM, 1, CREAM_FROM_BALL));
         }
         if (BrewRules.needsCream(stage) && !mod.getItemStorage().hasItem(Items.MAGMA_CREAM)) {
-            if (_home != null) return homeShort("no magma cream");
-            setDebugState("Getting a magma cream");
-            return TaskCatalogue.getItemTask("magma_cream", 1);
+            if (_home == null) {
+                setDebugState("Getting a magma cream");
+                return TaskCatalogue.getItemTask("magma_cream", 1);
+            }
+            // (base_cream_home) a slime ball and a blaze powder in the bag: on to the stand (its fuel, the bottles, the wart),
+            // and the cream is crafted once the stand asks for it (_creamAsked). crafted then, it goes in at once: one crafted
+            // before the stand was open could be left in the bag by a brew given up there (a stand in use, no fuel), and on
+            // an order of magma cream it would count as the goods
+            // (the powder is asked at the craft; till then the stand's fuel below asks its own)
+            var bag = mod.getItemStorage();
+            if (!HomeBrew.creamOn() || !bag.hasItem(Items.SLIME_BALL)) return homeShort("no magma cream");
+            if (_creamAsked) {
+                boolean fuelWanted = BrewRules.needsFuel(pending() ? _standFuel : -1, stage, bag.hasItem(Items.REDSTONE));
+                String no = HomeBrew.craftCream(bag.getItemCount(Items.SLIME_BALL), bag.getItemCount(Items.BLAZE_POWDER), fuelWanted);
+                if (no != null) return homeShort(no);
+                // (never a craft with danger near: the defence chain fights meanwhile, and the brew's clock gives up after two minutes)
+                if (dangerNear(mod)) {
+                    setDebugState("The cream's craft waits: danger near");
+                    return null;
+                }
+                setDebugState("Crafting a magma cream from the slime ball at home");
+                return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(Items.MAGMA_CREAM, 1, CREAM_FROM_BALL));
+            }
         }
         if (BrewRules.needsFuel(pending() ? _standFuel : -1, stage, mod.getItemStorage().hasItem(Items.REDSTONE)) && !mod.getItemStorage().hasItem(Items.BLAZE_POWDER)) {
             if (_home != null) return homeShort("no blaze powder for the stand");
@@ -469,7 +505,12 @@ public class BrewFireResistanceTask extends ResourceTask {
                     setDebugState("Adding " + next.getDescriptionId());
                     return move(new MoveItemToSlotFromInventoryTask(new ItemTarget(next, 1), BrewingStandSlot.INGREDIENT), false);
                 }
-                // the outer task fetches it (the wart, the cream). the bottles wait in the stand
+                // the outer task fetches it (the wart, the cream). the bottles wait in the stand. at home the cream is crafted
+                // now, from the bag's slime ball (base_cream_home)
+                if (_home != null && next == Items.MAGMA_CREAM && !_creamAsked) {
+                    _creamAsked = true;
+                    Debug.logInternal("brew at home: the stand asks for the magma cream");
+                }
                 setDebugState("Missing " + next.getDescriptionId());
                 StorageHelper.closeScreen();
                 return null;

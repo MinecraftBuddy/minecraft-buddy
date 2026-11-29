@@ -14,8 +14,13 @@ import java.util.function.ToIntFunction;
 public final class BasePack {
     private BasePack() {}
 
-    // one line of the loadout: any of these items, this many in all (carried or worn)
-    public record Line(String name, List<String> any, int count) {}
+    // one line of the loadout: any of these items, this many in all (carried or worn). counts: items that meet the line as
+    // well but are never taken for it (the brew's second blaze powder is met by a magma cream in the bag: no cream to craft)
+    public record Line(String name, List<String> any, int count, List<String> counts) {
+        public Line(String name, List<String> any, int count) {
+            this(name, any, count, List.of());
+        }
+    }
 
     // one take: of this line, this item, this many more in the bag
     public record Take(String line, String id, int count) {}
@@ -50,10 +55,11 @@ public final class BasePack {
         return out;
     }
 
-    // how much of the line the bag and the worn pieces hold
+    // how much of the line the bag and the worn pieces hold, what only counts for it included
     public static int have(Line l, ToIntFunction<String> bag) {
         int n = 0;
         for (String id : l.any()) n += bag.applyAsInt(plain(id));
+        for (String id : l.counts()) n += bag.applyAsInt(plain(id));
         return n;
     }
 

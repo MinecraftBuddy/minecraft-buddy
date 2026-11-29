@@ -239,8 +239,9 @@ public final class FireResTrade {
         return _fireAtEnd;
     }
 
-    // every fire resistance potion in the bag, the hotbar and the offhand, as ticks of the effect (a stack counts each potion)
-    static int fireTicks(AltoClef mod) {
+    // every fire resistance potion in the bag, the hotbar and the offhand, as ticks of the effect (a stack counts each potion).
+    // public for the buddy's route (base_cream_home: the slime ball not asked once these cover route_base_fire)
+    public static int fireTicks(AltoClef mod) {
         if (mod.getPlayer() == null) return 0;
         Inventory inventory = mod.getPlayer().getInventory();
         int ticks = 0;

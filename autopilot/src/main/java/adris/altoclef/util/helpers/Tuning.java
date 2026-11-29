@@ -658,6 +658,12 @@ public final class Tuning {
             // the nether, with no fire resistance in the bag after the pass, takes the brew's makings from the base and brews one
             // round at the base's stand before it sets out (HomeBrew, BrewAtHomeTask); a brew that fails leaves the route's own
             java.util.Map.entry("base_brew_home", 1.0),
+            // (the maintainer's rule, 29 Nov 2026: all preparation at home) the brew at home with no magma cream in the base but a
+            // slime ball: the pass takes the ball and a second blaze powder, and the cream is crafted at the base when the stand
+            // asks for it (HomeBrew.creams, BrewFireResistanceTask); with fire resistance enough for route_base_fire in the bag,
+            // the route then asks no slime ball. why: orders of magma cream died 4 of 4 and 5 of 8, into the basalt deltas with
+            // no fire resistance, the base holding no cream (the rig keeps the ordered item out) and so nothing brewed
+            java.util.Map.entry("base_cream_home", 1.0),
             // (his rule, 29 Nov 2026, the base plan's store step) an order from a stocked base, back by the bed with its count
             // and nobody to hand it to, puts the goods into the base's chests, the nearest to the bed with room first, before
             // it is done (BaseStore, StoreAtBaseTask); off, the goods stay in the bag as before
