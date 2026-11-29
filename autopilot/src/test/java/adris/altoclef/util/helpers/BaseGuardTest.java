@@ -59,4 +59,49 @@ public class BaseGuardTest {
         assertFalse(BaseGuard.mineable("iron", "oak_planks"));
         assertFalse(BaseGuard.mineable(null, "iron_ore"));
     }
+
+    // (base_own_cells) the cells the buddy dug out or built in are the buddy's own, not the base's
+    @Test
+    public void ownCellsOnByDefault() {
+        assertTrue(BaseGuard.ownOn());
+    }
+
+    @Test
+    public void aCellOfTheBoxBecomesOwn() {
+        BaseGuard.clear();
+        BaseGuard.Box box = new BaseGuard.Box(100, 64, -200, 16);
+        assertFalse(BaseGuard.ownCell(107, 65, -195));
+        assertTrue(BaseGuard.own(box, 107, 65, -195));
+        assertTrue(BaseGuard.ownCell(107, 65, -195));
+        // its neighbours are not
+        assertFalse(BaseGuard.ownCell(107, 66, -195));
+        assertFalse(BaseGuard.ownCell(108, 65, -195));
+        assertFalse(BaseGuard.ownCell(107, 65, -194));
+        // outside the box nothing is taken in, and with no box neither
+        assertFalse(BaseGuard.own(box, 117, 65, -195));
+        assertFalse(BaseGuard.ownCell(117, 65, -195));
+        assertFalse(BaseGuard.own(null, 107, 64, -195));
+        // the order's end forgets them
+        BaseGuard.clear();
+        assertFalse(BaseGuard.ownCell(107, 65, -195));
+    }
+
+    @Test
+    public void packKeepsCellsApart() {
+        assertTrue(BaseGuard.pack(1, 2, 3) != BaseGuard.pack(1, 3, 2));
+        assertTrue(BaseGuard.pack(-1, 64, -1) != BaseGuard.pack(1, 64, 1));
+        assertTrue(BaseGuard.pack(30000, 92, 8000) != BaseGuard.pack(30000, 93, 8000));
+        assertTrue(BaseGuard.pack(90000, -60, -4000) != BaseGuard.pack(90000, 60, -4000));
+        assertEquals(BaseGuard.pack(90000, 72, -4000), BaseGuard.pack(90000, 72, -4000));
+    }
+
+    @Test
+    public void aPlacementFillsAnOpenCell() {
+        assertTrue(BaseGuard.placedIn(true, false));
+        // a door that swings, a chest that opens: the cell held a block before
+        assertFalse(BaseGuard.placedIn(false, false));
+        // a bucket's water, or nothing put there
+        assertFalse(BaseGuard.placedIn(true, true));
+        assertFalse(BaseGuard.placedIn(false, true));
+    }
 }

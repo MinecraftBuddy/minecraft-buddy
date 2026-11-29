@@ -37,6 +37,16 @@ public class MixinAltoClefBlock {
             at = @At("HEAD")
     )
     private void altoclef$onBlockBroken(final Level level, final BlockPos pos, final BlockState state, final Player player, final CallbackInfoReturnable<BlockState> cir) {
+        // (Tuning base_own_cells) a cell in which the buddy breaks a block is the buddy's own during an order from a base,
+        // whatever clicks (a task, the pather, the buddy's own shelter): before the gate below, so that the clicks count with
+        // the autopilot idle too
+        if (level.isClientSide() && player != null && player == net.minecraft.client.Minecraft.getInstance().player) {
+            try {
+                adris.altoclef.util.helpers.BaseGuard.own(pos, Level.OVERWORLD.equals(level.dimension()));
+            } catch (Throwable t) {
+                AltoClefBridge.onHookError(t);
+            }
+        }
         // the integrated server runs this too, on its own thread, and the event bus is a plain hashmap. and nobody
         // is listening unless altoclef has the bot
         if (!level.isClientSide() || !AltoClefBridge.isRunning()) {

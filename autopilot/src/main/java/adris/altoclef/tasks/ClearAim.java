@@ -1,0 +1,228 @@
+package adris.altoclef.tasks;
+
+import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
+import adris.altoclef.trackers.storage.ContainerType;
+import adris.altoclef.util.ItemTarget;
+import adris.altoclef.util.helpers.ClearClick;
+import adris.altoclef.util.helpers.LookHelper;
+import baritone.api.utils.IPlayerContext;
+import baritone.api.utils.RayTraceUtils;
+import baritone.api.utils.Rotation;
+import baritone.api.utils.RotationUtils;
+import baritone.api.utils.input.Input;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * (Tuning container_click_clear, a fix of 29 Nov 2026, on) The aim of a click that opens a container, clear of the entities in
+ * front of it (ClearClick): while nothing pickable stands between the eye and the container the stock reach is used as it was;
+ * with an item frame, a painting, an armour stand or a mob there, the turn to a point of the container's faces whose crosshair
+ * (the turn as the aim processor will give it, a block outline ray from the eye) meets the container first and passes no
+ * entity, within reach, the least turn first; none from here, and the click is out of reach (the walk goes on, a stand of the
+ * base's walk is left out after two seconds, ContainerStand). The click itself waits while the game's own crosshair is on an
+ * entity or on nothing, and after OFF_TICKS such ticks that point is left out.
+ */
+public final class ClearAim {
+    // a point found is kept this many ticks while the eye stays within MOVED of where it was found, then searched again
+    static final int KEEP_TICKS = 10;
+    static final double MOVED = 0.05;
+    // ticks the game's crosshair may sit off the container with Baritone's ray on it before the point is left out
+    static final int OFF_TICKS = 3;
+    // after a search that found no point, the next one waits this many ticks
+    static final int NONE_TICKS = 4;
+    // how near a left-out point may come to a new one (they are the same point)
+    private static final double SAME = 0.004;
+
+    private BlockPos _for;
+    private Vec3 _point, _eyeAt;
+    private long _foundAt, _noneAt = Long.MIN_VALUE;
+    private boolean _stockBad, _entitiesNear, _toldNone, _toldAim, _toldOff;
+    private int _off;
+    private final List<Vec3> _bad = new ArrayList<>();
+
+    /** A right click with an empty hand on a block that opens a screen, on no side asked for: the open of a container. */
+    public static boolean applies(Level level, BlockPos target, Direction side, Input input, ItemTarget toUse, boolean scoop) {
+        if (!ClearClick.on() || side != null || scoop || input != Input.CLICK_RIGHT || !ItemTarget.nullOrEmpty(toUse)
+                || level == null || target == null || !level.isLoaded(target)) {
+            return false;
+        }
+        BlockState state = level.getBlockState(target);
+        if (ContainerType.getFromBlock(state.getBlock()) != ContainerType.EMPTY) return true;
+        try {
+            return state.getMenuProvider(level, target) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The pickable entities' boxes (each grown by its pick radius) in the area, the viewer left out: what the game's pick meets. */
+    public static List<AABB> entityBoxes(Level level, Entity viewer, AABB area) {
+        List<AABB> out = new ArrayList<>();
+        for (Entity e : level.getEntities(viewer, area, x -> !x.isSpectator() && x.isPickable())) {
+            out.add(e.getBoundingBox().inflate(e.getPickRadius()));
+        }
+        return out;
+    }
+
+    /** The shape's box of the block at pos, in the world; a full cell for an empty shape. */
+    public static AABB shapeBox(Level level, BlockPos pos) {
+        VoxelShape shape = level.getBlockState(pos).getShape(level, pos);
+        return (shape.isEmpty() ? Shapes.block() : shape).bounds().move(pos);
+    }
+
+    /** The turn to click the target with, see the class; empty when there is none from here. */
+    public Optional<Rotation> reach(AltoClef mod, BlockPos target) {
+        if (!target.equals(_for)) {
+            _for = target.immutable();
+            _point = null;
+            _noneAt = Long.MIN_VALUE;
+            _stockBad = false;
+            _toldNone = false;
+            _toldAim = false;
+            _toldOff = false;
+            _off = 0;
+            _bad.clear();
+        }
+        LocalPlayer p = mod.getPlayer();
+        Level level = mod.getWorld();
+        IPlayerContext ctx = mod.getClientBaritone().getPlayerContext();
+        Vec3 eye = p.getEyePosition(1.0F);
+        double reach = Math.min(ctx.playerController().getBlockReachDistance(), p.blockInteractionRange());
+        AABB box = shapeBox(level, target);
+        List<AABB> entities = entityBoxes(level, p, span(eye, box).inflate(1.0));
+        _entitiesNear = !entities.isEmpty();
+        Optional<Rotation> stock = LookHelper.getReach(target, null);
+        if (!_entitiesNear) {
+            _point = null;
+            return stock;
+        }
+        if (stock.isPresent() && !_stockBad) {
+            Vec3 at = crosshair(mod, target, stock.get(), reach);
+            if (at != null && !ClearClick.blocked(eye, at, entities, ClearClick.MARGIN)) {
+                _point = null;
+                return stock;
+            }
+        }
+        // out of reach of the whole box: no point of it is in reach either
+        if (distance(eye, box) > reach) {
+            _point = null;
+            return Optional.empty();
+        }
+        long now = level.getGameTime();
+        // the last search found nothing: the next one only a few ticks on (a search is up to a few hundred rays)
+        if (_noneAt != Long.MIN_VALUE && now - _noneAt >= 0 && now - _noneAt < NONE_TICKS) {
+            return Optional.empty();
+        }
+        if (_point != null && _eyeAt != null && _eyeAt.distanceToSqr(eye) < MOVED * MOVED && now - _foundAt >= 0 && now - _foundAt < KEEP_TICKS) {
+            Rotation r = RotationUtils.calcRotationFromVec3d(eye, _point, ctx.playerRotations());
+            Vec3 at = crosshair(mod, target, r, reach);
+            if (at != null && !ClearClick.blocked(eye, at, entities, ClearClick.MARGIN)) return Optional.of(r);
+        }
+        Rotation current = ctx.playerRotations();
+        List<Vec3> points = ClearClick.points(box, eye);
+        points.removeIf(this::left);
+        Vec3 best = ClearClick.best(eye, points,
+                pt -> crosshair(mod, target, RotationUtils.calcRotationFromVec3d(eye, pt, current), reach), entities, reach,
+                pt -> turn(current, RotationUtils.calcRotationFromVec3d(eye, pt, current)));
+        _point = best;
+        _eyeAt = eye;
+        _foundAt = now;
+        _noneAt = best == null ? now : Long.MIN_VALUE;
+        if (best == null) {
+            if (!_toldNone) {
+                _toldNone = true;
+                Debug.logInternal("click: no point of " + target.toShortString() + " clear of the entities in front of it from "
+                        + p.blockPosition().toShortString() + " (container_click_clear)");
+            }
+            return Optional.empty();
+        }
+        if (!_toldAim) {
+            _toldAim = true;
+            Debug.logInternal("click: " + target.toShortString() + " has an entity in front of it, aiming at "
+                    + String.format(java.util.Locale.ROOT, "%.2f, %.2f, %.2f", best.x, best.y, best.z) + " (container_click_clear)");
+        }
+        return Optional.of(RotationUtils.calcRotationFromVec3d(eye, best, current));
+    }
+
+    /**
+     * Called with Baritone's ray on the target, before the click: true while the click waits, the game's own crosshair on an
+     * entity or on nothing with entities near; after OFF_TICKS such ticks the point aimed at is left out for the next search.
+     */
+    public boolean holdClick(BlockPos target) {
+        if (!_entitiesNear || crosshairOn(target)) {
+            _off = 0;
+            return false;
+        }
+        if (++_off >= OFF_TICKS) {
+            _off = 0;
+            if (_point != null) _bad.add(_point);
+            else _stockBad = true;
+            _point = null;
+            if (!_toldOff) {
+                _toldOff = true;
+                Debug.logInternal("click: the crosshair is not on " + target.toShortString() + " (an entity in front of it), another"
+                        + " point (container_click_clear)");
+            }
+        }
+        return true;
+    }
+
+    /** The game's own crosshair is on the target: not an entity in front of it, not a miss. */
+    public static boolean crosshairOn(BlockPos target) {
+        HitResult h = Minecraft.getInstance().hitResult;
+        return h instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(target);
+    }
+
+    private boolean left(Vec3 pt) {
+        for (Vec3 b : _bad) {
+            if (b.distanceToSqr(pt) < SAME * SAME) return true;
+        }
+        return false;
+    }
+
+    // where the crosshair of this turn (as the aim processor will give it) meets the target first, null when it meets another
+    // block first or nothing within reach
+    private static Vec3 crosshair(AltoClef mod, BlockPos target, Rotation rotation, double reach) {
+        Rotation actual = mod.getClientBaritone().getLookBehavior().getAimProcessor().peekRotation(rotation);
+        HitResult hit = RayTraceUtils.rayTraceTowards(mod.getPlayer(), actual, reach);
+        if (hit instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(target)) {
+            return b.getLocation();
+        }
+        return null;
+    }
+
+    // how far the look turns, in degrees of yaw and pitch
+    private static double turn(Rotation from, Rotation to) {
+        return Math.abs(Mth.wrapDegrees(to.getYaw() - from.getYaw())) + Math.abs(to.getPitch() - from.getPitch());
+    }
+
+    // from the eye to the nearest point of the box
+    static double distance(Vec3 eye, AABB box) {
+        double dx = Math.max(0, Math.max(box.minX - eye.x, eye.x - box.maxX));
+        double dy = Math.max(0, Math.max(box.minY - eye.y, eye.y - box.maxY));
+        double dz = Math.max(0, Math.max(box.minZ - eye.z, eye.z - box.maxZ));
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** The box round the eye and the container's box: every ray from the eye to a point of the container lies in it. */
+    public static AABB span(Vec3 eye, AABB box) {
+        return new AABB(Math.min(eye.x, box.minX), Math.min(eye.y, box.minY), Math.min(eye.z, box.minZ),
+                Math.max(eye.x, box.maxX), Math.max(eye.y, box.maxY), Math.max(eye.z, box.maxZ));
+    }
+}

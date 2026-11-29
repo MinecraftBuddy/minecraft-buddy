@@ -697,6 +697,20 @@ public final class Tuning {
             // (BasePortal, DefaultGoToDimensionTask): a lit portal by the base went unseen in about half the anchor runs and the
             // buddy built its own beside it
             java.util.Map.entry("base_portal_known", 1.0),
+            // (29 Nov 2026, a fix) the click that opens a container aims at a point of its faces the game's own crosshair meets
+            // clear of every entity in front of it (an item frame, a painting, an armour stand, a mob), and waits while that
+            // crosshair is on an entity; the base's walk takes a stand only with such a point in reach (ClearClick, ClearAim,
+            // ContainerStand): item frames on the chests' faces took the clicks, the chests never opened, and the stocking pass
+            // passed over 36 of 53 chests
+            java.util.Map.entry("container_click_clear", 1.0),
+            // (29 Nov 2026, a fix) a resource task takes nothing from a container the tracker bans as out of reach or whose open
+            // was given up twice in ten game minutes; the item is crafted or mined instead (ContainerSkip, ResourceTask): a
+            // furnace in a chest out of reach was walked back to 21 times, during its ban too, never crafted from the cobblestone
+            java.util.Map.entry("container_given_up_skip", 1.0),
+            // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
+            // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
+            // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes
+            java.util.Map.entry("base_own_cells", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

@@ -3,6 +3,7 @@ package adris.altoclef.tasks;
 import baritone.Baritone;
 import adris.altoclef.AltoClef;
 import adris.altoclef.BotBehaviour;
+import adris.altoclef.Debug;
 import adris.altoclef.tasks.container.PickupFromContainerTask;
 import adris.altoclef.tasks.movement.DefaultGoToDimensionTask;
 import adris.altoclef.tasks.movement.PickupDroppedItemTask;
@@ -17,6 +18,7 @@ import adris.altoclef.trackers.storage.ContainerCache;
 import baritone.api.utils.Dimension;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
+import adris.altoclef.util.helpers.ContainerSkip;
 import adris.altoclef.util.helpers.DropPatience;
 import adris.altoclef.util.helpers.StlHelper;
 import adris.altoclef.util.helpers.StorageHelper;
@@ -79,6 +81,9 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
     private boolean _noReserve = false;
     private static final int CONTAINER_LOOKUP_TICKS = 20;
     private int _containerLookupCooldown = 0;
+    // (Tuning container_given_up_skip) the click give-ups counted so far (InteractWithBlockTask.clicksGivenUp): one more on the
+    // current container's cell is a give-up of its open (ContainerSkip)
+    private int _clicksGivenUpSeen = InteractWithBlockTask.clicksGivenUp;
 
     public ResourceTask(ItemTarget[] itemTargets) {
         _itemTargets = itemTargets;
@@ -127,6 +132,22 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
         return StorageHelper.itemTargetsMetInventory(mod, _itemTargets) && !isFinished(mod)
                 // This _should_ be redundant, but it'll be a guard just to make 100% sure.
                 && Arrays.stream(_itemTargets).anyMatch(target -> target.matches(StorageHelper.getItemStackInCursorSlot().getItem()));
+    }
+
+    // (container_given_up_skip) a click given up since the last tick, on the current container's cell: a give-up of its open
+    private void noteContainerGiveUp(AltoClef mod) {
+        int n = InteractWithBlockTask.clicksGivenUp;
+        if (n == _clicksGivenUpSeen) return;
+        _clicksGivenUpSeen = n;
+        BlockPos at = InteractWithBlockTask.givenUpAt;
+        if (_currentContainer != null && at != null && at.equals(_currentContainer.getBlockPos())) {
+            ContainerSkip.gaveUp(at.asLong(), mod.getWorld().getGameTime());
+        }
+    }
+
+    // (container_given_up_skip) banned by the block tracker as out of reach, or its open given up on too often lately
+    private static boolean skipsContainer(AltoClef mod, BlockPos pos) {
+        return ContainerSkip.skips(pos.asLong(), mod.getWorld().getGameTime(), mod.getBlockTracker().unreachable(pos));
     }
 
     @Override
@@ -223,11 +244,24 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
         }
 
         // Check for chests and grab resources from them.
+        // (Tuning container_given_up_skip, a fix of 29 Nov 2026, on) a container out of reach or given up on is left alone and the
+        // normal path below crafts or mines the item (ContainerSkip): the pickup walked back to one the tracker had banned
+        boolean skipGivenUp = ContainerSkip.on();
+        if (skipGivenUp) {
+            noteContainerGiveUp(mod);
+            if (_currentContainer != null && skipsContainer(mod, _currentContainer.getBlockPos())) {
+                Debug.logInternal("resource: the container at " + _currentContainer.getBlockPos().toShortString()
+                        + " is out of reach or given up on, left for " + Arrays.toString(_itemTargets) + " (container_given_up_skip)");
+                _currentContainer = null;
+                _containerLookupCooldown = CONTAINER_LOOKUP_TICKS;
+            }
+        }
         // no containers known is the common case, and the lookup walks every cached one, so ask once a second at most
         if (_currentContainer == null && --_containerLookupCooldown <= 0 && mod.getItemStorage().hasAnyContainers()) {
             _containerLookupCooldown = CONTAINER_LOOKUP_TICKS;
             List<ContainerCache> containersWithItem = mod.getItemStorage().getContainersWithItem(_allMatches).stream()
-                    .filter(cache -> cache.getContainerType().lootable()).toList();
+                    .filter(cache -> cache.getContainerType().lootable())
+                    .filter(cache -> !skipGivenUp || !skipsContainer(mod, cache.getBlockPos())).toList();
             if (!containersWithItem.isEmpty()) {
                 ContainerCache closest = containersWithItem.stream().min(StlHelper.compareValues(container -> container.getBlockPos().distToCenterSqr(mod.getPlayer().position()))).get();
                 if (closest.getBlockPos().closerToCenterThan(mod.getPlayer().position(), Baritone.settings().altoResourceChestLocateRange.value)) {

@@ -58,9 +58,16 @@ buddy gives it up (event `died`, with the item, the count and where the things l
 buddy's base. A chest the game keeps shut (a block or a sitting cat on its lid, or on the other half's) is left
 out, and so are ender chests and shulker boxes. A chest that cannot be reached or does not open within 15 seconds is
 passed over for the rest of the pass. A chest or barrel is opened from a spot a player would stand on, within
-reach and with nothing in between, the nearest first; from on top of it only when there is no other spot. While the order
-runs, the buddy breaks and places nothing within 16 blocks of the bed, except the ore of the ordered item; the water of a
-dunk when it burns is scooped up again. Without `base` nothing of this happens.
+reach and with nothing in between, the nearest first; from on top of it only when there is no other spot. A chest with an
+item frame on it is clicked on a part of a face the frame leaves free, or on another face (the switch
+`container_click_clear`, on by default; this holds for every container the autopilot opens, and for a painting, an armour
+stand or a mob in front of one too). While the order runs, the buddy breaks and places nothing within 16 blocks of the
+bed, except the ore of the ordered item and the cells the buddy dug out or built in during the order, such as a night's
+shelter (the switch `base_own_cells`, on by default), so the way out of a shelter stays open; the water of a dunk when it
+burns is scooped up again. Without `base` nothing of this happens.
+
+A chest out of reach, or one whose opening was given up twice in ten game minutes, is not walked back to for an item: the
+item is made or mined instead (the switch `container_given_up_skip`, on by default).
 
 A count runs from 1 to 2304 (a full inventory). Only the panel's trusted players and the bridge's admins can order.
 

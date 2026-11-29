@@ -201,6 +201,10 @@ public class InteractWithBlockTask extends Task {
     // (the buddy's fork, Tuning station_no_step_ban) the goal of the walk to the target as of the last tick, null before one
     private Goal _lastMoveGoal;
 
+    // (the buddy's fork, Tuning container_click_clear) the open of a container aims clear of an item frame, a painting, an
+    // armour stand or a mob in front of it, and clicks only with the game's own crosshair on the container (ClearAim)
+    private final ClearAim _clearAim = new ClearAim();
+
     // the last search of the walk's goal, from the block the buddy stands on, got not one node nearer it ("0.0 blocks")
     public boolean noStepHere(AltoClef mod) {
         return _lastMoveGoal != null && mod.getClientBaritone().getPathingBehavior().noStepHere(_lastMoveGoal);
@@ -588,10 +592,12 @@ public class InteractWithBlockTask extends Task {
             }
         }
 
-        Optional<Rotation> reachable = getCurrentReach();
+        boolean clearing = ClearAim.applies(mod.getWorld(), _target, _direction, _interactInput, _toUse, _scoop);
+        Optional<Rotation> reachable = clearing ? _clearAim.reach(mod, _target) : getCurrentReach();
         if (reachable.isPresent() && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()) {
             // a bucket that isn't aimed at the face we asked for gets aimed again instead of clicked, see pourAimOff
-            if (LookHelper.isLookingAt(mod, _target) && !pourAimOff(mod) && !placeAimOff(mod)) {
+            // (container_click_clear) and an open waits while the game's crosshair is on an entity in front of the container
+            if (LookHelper.isLookingAt(mod, _target) && !pourAimOff(mod) && !placeAimOff(mod) && !(clearing && _clearAim.holdClick(_target))) {
                 if (_toUse != null) {
                     boolean equipped = mod.getSlotHandler().forceEquipItem(_toUse, false);
                     if (ItemTarget.nullOrEmpty(_toUse) || equipped) {

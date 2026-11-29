@@ -2,8 +2,10 @@ package adris.altoclef.tasks.container;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.tasks.ClearAim;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.util.helpers.BaseStand;
+import adris.altoclef.util.helpers.ClearClick;
 import baritone.api.BaritoneAPI;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.pathing.goals.GoalBlock;
@@ -18,6 +20,9 @@ import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.HangingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -34,7 +39,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * is any of the nearest stands, worked out from the world when the walk begins and again every five seconds. The rays go as
  * the click's own does (Baritone's reachable: the shape's middle, then the middle of each face, a block outline ray from the
  * eye that must meet the container first), from the middle of the stand's cell, within the reach less a margin, as the feet
- * may end anywhere in the cell. A stand the buddy stood in for two seconds and could not click from is left out from then on.
+ * may end anywhere in the cell. (Tuning container_click_clear) With an item frame, a painting or an armour stand round the
+ * container, a ray counts only when it passes them, to the middle of the shape or of a face, or else to any other point of
+ * the faces (ClearClick). A stand the buddy stood in for two seconds and could not click from is left out from then on.
  * With no stand at all the stock goal is the fallback: the cell on top of the container.
  */
 public final class ContainerStand implements Function<BlockPos, Goal> {
@@ -118,6 +125,10 @@ public final class ContainerStand implements Function<BlockPos, Goal> {
         VoxelShape shape = state.getShape(level, target);
         AABB box = (shape.isEmpty() ? Shapes.block() : shape).bounds().move(target);
         Vec3[] aims = aims(box);
+        // (Tuning container_click_clear) the frames, paintings and armour stands round the container: a stand's ray to a face must
+        // pass them, and a face's middle covered by one is looked past for another point of the faces (ClearClick). only what
+        // hangs or stands still: a mob in the way at this moment walks off before the click
+        List<AABB> fixtures = ClearClick.on() ? fixtures(level, p, box.inflate(reach + 1.0)) : List.of();
         BaseStand.Cells cells = new BaseStand.Cells() {
             @Override
             public boolean standable(int x, int y, int z) {
@@ -130,20 +141,45 @@ public final class ContainerStand implements Function<BlockPos, Goal> {
             @Override
             public boolean sees(int x, int y, int z) {
                 Vec3 eye = new Vec3(x + 0.5, y + BaseStand.EYE, z + 0.5);
-                for (Vec3 aim : aims) {
-                    Vec3 dir = aim.subtract(eye);
-                    if (dir.lengthSqr() < 1.0E-6) continue;
-                    Vec3 end = eye.add(dir.normalize().scale(reach));
-                    BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, RayTraceUtils.fluidHandling, p));
-                    if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target) && hit.getLocation().distanceTo(eye) <= reach) {
-                        return true;
+                AABB between = ClearAim.span(eye, box).inflate(ClearClick.MARGIN);
+                List<AABB> inWay = fixtures.isEmpty() ? fixtures : fixtures.stream().filter(f -> f.intersects(between)).toList();
+                if (inWay.isEmpty()) {
+                    for (Vec3 aim : aims) {
+                        if (meets(level, p, target, eye, aim, reach) != null) return true;
                     }
+                    return false;
                 }
-                return false;
+                if (ClearClick.best(eye, java.util.Arrays.asList(aims), aim -> meets(level, p, target, eye, aim, reach), inWay, reach, null) != null) {
+                    return true;
+                }
+                return ClearClick.best(eye, ClearClick.points(box, eye), aim -> meets(level, p, target, eye, aim, reach), inWay, reach, null) != null;
             }
         };
         Vec3 from = p.position();
         return BaseStand.stands(target.getX(), target.getY(), target.getZ(), reach, cells, from.x, from.y, from.z, MAX);
+    }
+
+    // where a block outline ray from the eye toward aim meets the target first, within reach; null when it meets another block
+    // first or nothing
+    private static Vec3 meets(Level level, LocalPlayer p, BlockPos target, Vec3 eye, Vec3 aim, double reach) {
+        Vec3 dir = aim.subtract(eye);
+        if (dir.lengthSqr() < 1.0E-6) return null;
+        Vec3 end = eye.add(dir.normalize().scale(reach));
+        BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, RayTraceUtils.fluidHandling, p));
+        if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target) && hit.getLocation().distanceTo(eye) <= reach) {
+            return hit.getLocation();
+        }
+        return null;
+    }
+
+    // (container_click_clear) the boxes of what hangs or stands still round the container and catches a click: item frames,
+    // paintings and the other hanging things, armour stands
+    private static List<AABB> fixtures(Level level, LocalPlayer p, AABB area) {
+        List<AABB> out = new java.util.ArrayList<>();
+        for (Entity e : level.getEntities(p, area, x -> !x.isSpectator() && x.isPickable() && (x instanceof HangingEntity || x instanceof ArmorStand))) {
+            out.add(e.getBoundingBox().inflate(e.getPickRadius()));
+        }
+        return out;
     }
 
     private static boolean noFire(Level level, BlockPos at) {

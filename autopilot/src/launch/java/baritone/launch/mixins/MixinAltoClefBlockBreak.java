@@ -75,6 +75,12 @@ public abstract class MixinAltoClefBlockBreak implements IClientBlockBreak {
             at = @At("HEAD")
     )
     private void altoclef$onUseItemOn(final LocalPlayer player, final InteractionHand hand, final BlockHitResult hitResult, final CallbackInfoReturnable<InteractionResult> cir) {
+        // (Tuning base_own_cells) the cells the click may put a block into, as they are before it
+        try {
+            adris.altoclef.util.helpers.BaseGuard.useBegins(player == null ? null : player.level(), hitResult);
+        } catch (Throwable t) {
+            AltoClefBridge.onHookError(t);
+        }
         // soprano has its own BlockInteractEvent in the api, this one is altoclef's
         if (hitResult != null) {
             try {
@@ -83,6 +89,20 @@ public abstract class MixinAltoClefBlockBreak implements IClientBlockBreak {
             } catch (Throwable t) {
                 AltoClefBridge.onHookError(t);
             }
+        }
+    }
+
+    // (Tuning base_own_cells) the click is over, its block (if it put one down) predicted into the world: that cell is the
+    // buddy's own during an order from a base
+    @Inject(
+            method = "useItemOn",
+            at = @At("RETURN")
+    )
+    private void altoclef$afterUseItemOn(final LocalPlayer player, final InteractionHand hand, final BlockHitResult hitResult, final CallbackInfoReturnable<InteractionResult> cir) {
+        try {
+            adris.altoclef.util.helpers.BaseGuard.useEnded(player == null ? null : player.level());
+        } catch (Throwable t) {
+            AltoClefBridge.onHookError(t);
         }
     }
 }
