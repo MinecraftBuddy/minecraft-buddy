@@ -327,17 +327,26 @@ public class WorldSurvivalChain extends SingleTaskChain {
     private long _tinySince = Long.MIN_VALUE;
     private long _tinyRestUntil = Long.MIN_VALUE;
 
+    // (Tuning small_cube_blow, a fix of 29 Nov 2026, on) a size-2 cube too, and the blow the mob defense gives a small cube about to
+    // hit in a run (MobDefenseChain.smallCubeBlow): the escape gives way to the run's task, paused for the blow, the same
+    // TINY_YIELD_TICKS. only with a fight or a run under way, whose task then holds the wheel: with nothing committed the wheel
+    // would go to the user task in the lava. size-2 cubes hit the buddy from behind for 32 s of the escape (CubeReach)
     private boolean tinyCubeBlow(AltoClef mod) {
         var player = mod.getPlayer();
         MobDefenseChain defense = mod.getMobDefenseChain();
-        if (player == null || defense == null || !EscapeFromLavaTask.clearRule(mod)
-                || defense.combatMode() != adris.altoclef.util.helpers.CombatCommit.Mode.FIGHT) {
+        var mode = defense == null ? null : defense.combatMode();
+        boolean blowOn = adris.altoclef.util.helpers.CubeReach.blowOn();
+        int targetId = mode == adris.altoclef.util.helpers.CombatCommit.Mode.FIGHT ? defense.combatTargetId() : -1;
+        if (blowOn && mode != null && mode != adris.altoclef.util.helpers.CombatCommit.Mode.NONE && defense.smallCubeBlowId() >= 0) {
+            targetId = defense.smallCubeBlowId();
+        }
+        if (player == null || targetId < 0 || !EscapeFromLavaTask.clearRule(mod)) {
             _tinySince = Long.MIN_VALUE;
             return false;
         }
-        net.minecraft.world.entity.Entity target = mod.getWorld().getEntity(defense.combatTargetId());
-        if (!(target instanceof net.minecraft.world.entity.monster.cubemob.MagmaCube cube) || !cube.isAlive() || cube.getSize() > 1
-                || player.distanceTo(cube) > TINY_REACH) {
+        net.minecraft.world.entity.Entity target = mod.getWorld().getEntity(targetId);
+        if (!(target instanceof net.minecraft.world.entity.monster.cubemob.MagmaCube cube) || !cube.isAlive()
+                || cube.getSize() > adris.altoclef.util.helpers.CubeReach.smallest(blowOn) || player.distanceTo(cube) > TINY_REACH) {
             _tinySince = Long.MIN_VALUE;
             return false;
         }
@@ -345,8 +354,9 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (_tinyRestUntil != Long.MIN_VALUE && now < _tinyRestUntil && now >= _tinyRestUntil - TINY_REST_TICKS) return false;
         if (_tinySince == Long.MIN_VALUE || now < _tinySince) {
             _tinySince = now;
-            Debug.logInternal(String.format(java.util.Locale.ROOT, "lava: a size-1 magma cube %.1f off in the lava under fire resistance, the fight's blow first (lava_exit_clear)",
-                    player.distanceTo(cube)));
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "lava: a size-%d magma cube %.1f off in the lava under fire resistance, %s blow first (%s)",
+                    cube.getSize(), player.distanceTo(cube), targetId == defense.combatTargetId() ? "the fight's" : "the mob defense's",
+                    blowOn ? "small_cube_blow" : "lava_exit_clear"));
         }
         if (now - _tinySince >= TINY_YIELD_TICKS) {
             _tinyRestUntil = now + TINY_REST_TICKS;

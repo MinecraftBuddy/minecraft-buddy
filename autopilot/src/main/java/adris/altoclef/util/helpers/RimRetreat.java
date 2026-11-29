@@ -80,12 +80,40 @@ public final class RimRetreat {
         return last == Long.MIN_VALUE || now < last || now - last >= LOOK_EVERY;
     }
 
+    // (Tuning rim_retreat_firm, RimFirm, a fix of 29 Nov 2026, on) a walk back whose goal has no path (RimFirm.noPath) gives way
+    // on a stand a hit can throw the buddy off (SafeStand) to a step to the nearest firm cell within RimFirm.NEAR (NEAR_TICKS,
+    // NEAR_TRIES cells at most), and with none, or no path to it either, to blocks on the drop side (RimGuardTask). with no
+    // way back known at all, the same at once. the sea-stuck watch urged a walk back six times from a single cobblestone
+    // block over the deltas' sea, each with no path, and the buddy stood there till a magma cube's hit put the buddy into the lava
+    private enum Stage { WALK, NEAR, GUARD }
+
+    static final int NEAR_TICKS = 200;
+    static final int NEAR_TRIES = 2;
+    static final int GUARD_TICKS = 600;
+    private Stage _stage = Stage.WALK;
+    private int _nearTries;
+    private final java.util.Set<BlockPos> _nearTried = new java.util.HashSet<>();
+    // since the path last walked: where the feet were, baritone's count of empty searches then, and the game tick
+    private net.minecraft.world.phys.Vec3 _stillAt;
+    private int _stillFails;
+    private long _stillSince;
+    // the stand the last guard gave up on: no guard again till the feet are elsewhere
+    private BlockPos _guardGaveUp;
+
     // the walk back to firm ground, while we stand on a rim with no path; or null
     public Task next(AltoClef mod) {
         long now = mod.getWorld().getGameTime();
         if (_back != null) {
+            if (RimFirm.on() && _stage != Stage.GUARD && !_back.isFinished(mod)) {
+                Task instead = noPathInstead(mod, now);
+                if (instead != null) return instead;
+            }
             if (!_back.isFinished(mod) && now >= _backSince && now - _backSince < _backTicks) return _back;
+            if (_back instanceof adris.altoclef.tasks.movement.RimGuardTask guard && guard.failed()) _guardGaveUp = guard.stand();
             _back = null;
+            _stage = Stage.WALK;
+            _nearTries = 0;
+            _nearTried.clear();
             _rimSince = -1;
             _restUntil = now + REST_TICKS;
         }
@@ -111,21 +139,86 @@ public final class RimRetreat {
         boolean near = _firm != null && _firm.distSqr(feet) <= NEAR * NEAR;
         if (near && !urged) return null;
         if (_firm == null || !_firm.closerToCenterThan(player.position(), RANGE)) {
-            if (!trailBackOn()) return null;
+            if (!trailBackOn()) return noWayBack(mod, now, feet, cells);
             java.util.List<int[]> way = mod.getClientBaritone().getPathingBehavior().trailWayBackFit(NEAR + 1, TRAIL_AGE,
                     p -> !unsafe(cells, p.x(), p.y(), p.z()));
-            if (way == null) return null;
+            if (way == null) return noWayBack(mod, now, feet, cells);
             int[] end = way.get(way.size() - 1);
             _what = "On a rim with no way on and no firm ground in " + (int) RANGE + ": back the way came to " + end[0] + ", " + end[1]
                     + ", " + end[2] + " (" + way.size() + " cells, rim_trail_back)";
             _back = new adris.altoclef.tasks.movement.TrailBackTask(way, "rim_trail_back");
             _backTicks = TRAIL_WALK_TICKS;
             _backSince = now;
+            noteStill(mod, now);
             return _back;
         }
         _what = "On a rim with no way on: back to firm ground at " + _firm.toShortString();
         _back = new GetToBlockTask(_firm);
         _backTicks = WALK_TICKS;
+        _backSince = now;
+        noteStill(mod, now);
+        return _back;
+    }
+
+    // (rim_retreat_firm) where the feet are and how many empty searches baritone counts, as of now: the walk's no-path clock
+    // starts here
+    private void noteStill(AltoClef mod, long now) {
+        _stillAt = mod.getPlayer().position();
+        _stillFails = mod.getClientBaritone().getPathingBehavior().calcFailures();
+        _stillSince = now;
+    }
+
+    // (rim_retreat_firm) the walk or the step under way, while a path walks, goes on; once its searches find none
+    // (RimFirm.noPath), the next stage. null: the walk goes on (or ends, with _backTicks 0)
+    private Task noPathInstead(AltoClef mod, long now) {
+        var player = mod.getPlayer();
+        var pathing = mod.getClientBaritone().getPathingBehavior();
+        if (_stillAt == null || pathing.isPathing()) {
+            noteStill(mod, now);
+            return null;
+        }
+        if (!player.onGround() || !RimFirm.noPath(pathing.calcFailures() - _stillFails, now - _stillSince, player.position().distanceTo(_stillAt))) {
+            return null;
+        }
+        BlockPos feet = player.blockPosition();
+        return firmStep(mod, now, feet, cells(mod), _stage == Stage.NEAR ? "no path to the firm cell either" : "no path back");
+    }
+
+    // (rim_retreat_firm) no walk back to be had: the same as one with no path
+    private Task noWayBack(AltoClef mod, long now, BlockPos feet, CliffAvoidance.Cells cells) {
+        if (!RimFirm.on()) return null;
+        return firmStep(mod, now, feet, cells, "no way back known");
+    }
+
+    // (rim_retreat_firm) from a stand with no path off it: nothing while no hit from it ends in lava or a fall (SafeStand), else
+    // a step to the nearest firm cell within RimFirm.NEAR, else blocks on the drop side; nothing either on the stand the last
+    // guard gave up on. a walk under way that gets nothing ends
+    private Task firmStep(AltoClef mod, long now, BlockPos feet, CliffAvoidance.Cells cells, String why) {
+        if (!SafeStand.unsafe(cells, feet.getX(), feet.getY(), feet.getZ()) || feet.equals(_guardGaveUp)) {
+            _backTicks = 0;
+            return null;
+        }
+        if (_nearTries < NEAR_TRIES) {
+            int[] c = RimFirm.nearest(cells, feet.getX(), feet.getY(), feet.getZ(), p -> _nearTried.contains(new BlockPos(p[0], p[1], p[2])));
+            if (c != null) {
+                BlockPos cell = new BlockPos(c[0], c[1], c[2]);
+                _nearTries++;
+                _nearTried.add(cell);
+                _stage = Stage.NEAR;
+                _what = "On a rim with " + why + ": a step to firm ground at " + cell.toShortString() + " (rim_retreat_firm)";
+                adris.altoclef.Debug.logInternal(_what + ", from " + feet.toShortString());
+                _back = new GetToBlockTask(cell);
+                _backTicks = NEAR_TICKS;
+                _backSince = now;
+                noteStill(mod, now);
+                return _back;
+            }
+        }
+        _stage = Stage.GUARD;
+        _what = "On a rim with " + why + " and no firm ground within " + RimFirm.NEAR + " to step to: blocks on the drop side (rim_retreat_firm)";
+        adris.altoclef.Debug.logInternal(_what + ", at " + feet.toShortString());
+        _back = new adris.altoclef.tasks.movement.RimGuardTask(feet);
+        _backTicks = GUARD_TICKS;
         _backSince = now;
         return _back;
     }

@@ -146,8 +146,38 @@ public class MobReachability {
         if (!(mob instanceof Spider) && MobReachRules.isVerticallyOut(mob.getX() - player.getX(), mob.getY() - player.getY(), mob.getZ() - player.getZ(), gapFor(mob))) {
             return Verdict.VERTICAL_GAP;
         }
-        if (_stall.update(mob.getId(), mob.distanceTo(player), now, _fleeing, stepsFor(mob, player))) return Verdict.STALLED;
+        if (_stall.update(mob.getId(), mob.distanceTo(player), now, _fleeing, stepsFor(mob, player))
+                && !cubeReachesRim(mod, mob, now)) return Verdict.STALLED;
         return Verdict.REACHABLE;
+    }
+
+    // (Tuning cube_stalled_rim, a fix of 29 Nov 2026, on) a magma cube is never stalled under or beside a rim stand within its
+    // jump (CubeReach.stalledReaches): a cube that comes no closer is waiting to jump, not stuck. a size-2 cube in the lava
+    // three below a cobblestone stand over the deltas' sea read "it can't reach us (stalled)", jumped, and knocked the buddy
+    // into the lava (CubeReach). the rule: never stand where a hit can throw the buddy into lava
+    private long _rimTick = Long.MIN_VALUE;
+    private long _rimPos;
+    private boolean _rim;
+
+    private boolean cubeReachesRim(AltoClef mod, Mob mob, long now) {
+        if (!(mob instanceof net.minecraft.world.entity.monster.cubemob.MagmaCube cube) || !CubeReach.stalledRimOn()) return false;
+        LocalPlayer player = mod.getPlayer();
+        double side = Math.hypot(cube.getX() - player.getX(), cube.getZ() - player.getZ());
+        double below = player.getY() - cube.getY();
+        if (!CubeReach.stalledReaches(cube.getSize(), side, below)) return false;
+        // the rim, once a tick and spot: a knock from the feet ends in lava or a fall (RimRetreat.unsafeHere)
+        BlockPos at = player.blockPosition();
+        if (now != _rimTick || at.asLong() != _rimPos) {
+            _rim = RimRetreat.unsafeHere(mod);
+            _rimTick = now;
+            _rimPos = at.asLong();
+        }
+        if (!_rim) return false;
+        if (_logged.add(((long) mob.getId() << 3) | 7)) {
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "Not ignoring magma_cube #%d (size %d), %.1f below and %.1f beside a rim stand: in its jump's reach (cube_stalled_rim)",
+                    mob.getId(), cube.getSize(), below, side));
+        }
+        return true;
     }
 
     private boolean isEnclosed(AltoClef mod, long now) {

@@ -67,7 +67,7 @@ public final class CornerWallTask extends Task {
     // the top clicks the walls of the hole, then the cell over it; a cell beside the buddy its floor first (the top face one
     // block ahead is in plain view), then the sides, then the cell over it
     private static final Direction[] TOP_SUPPORT = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP};
-    static final Direction[] BESIDE_SUPPORT = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP};
+    public static final Direction[] BESIDE_SUPPORT = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP};
 
     private final int foeId;
     // (Tuning skel_cover) the dig alone, no block between: the skeleton cover's way down when no cell between takes a block
@@ -395,8 +395,8 @@ public final class CornerWallTask extends Task {
         return click(mod, player, level, cell, order, keys);
     }
 
-    // (SkelCoverTask's clicks too) keys: who holds the sneak, let go of by the caller
-    static boolean click(AltoClef mod, LocalPlayer player, Level level, BlockPos cell, Direction[] order, Object keys) {
+    // (SkelCoverTask's clicks too, and RimGuardTask's) keys: who holds the sneak, let go of by the caller
+    public static boolean click(AltoClef mod, LocalPlayer player, Level level, BlockPos cell, Direction[] order, Object keys) {
         Item[] blocks = wallItems(mod);
         if (blocks.length == 0) return false;
         Direction[] face = new Direction[1];
@@ -423,7 +423,7 @@ public final class CornerWallTask extends Task {
         return Vec3.atCenterOf(support).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
     }
 
-    static BlockPos support(Level level, LocalPlayer player, BlockPos cell, Direction[] order) {
+    public static BlockPos support(Level level, LocalPlayer player, BlockPos cell, Direction[] order) {
         return support(level, player, cell, order, new Direction[1]);
     }
 
@@ -550,7 +550,7 @@ public final class CornerWallTask extends Task {
 
     // the blocks a wall is made of, in the order they go: the throwaway list's that stay put while the bag holds any, then any
     // other full block the route can spare (CornerWall.spare: logs, planks, stone kinds)
-    static Item[] wallItems(AltoClef mod) {
+    public static Item[] wallItems(AltoClef mod) {
         Set<Item> out = new LinkedHashSet<>();
         for (Item item : AltoSettings.getThrowawayItems(mod, true)) {
             if (item instanceof BlockItem block && !(block.getBlock() instanceof Fallable) && mod.getItemStorage().hasItem(item)) out.add(item);

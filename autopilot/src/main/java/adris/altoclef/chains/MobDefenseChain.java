@@ -303,6 +303,8 @@ public class MobDefenseChain extends SingleTaskChain {
     }
 
     private float computePriority(AltoClef mod) {
+        // (small_cube_blow) set again by the aura below, and none on any tick that stands down before it
+        _cubeBlowId = -1;
         if (!AltoClef.inGame()) {
             _lavaGuard.reset(mod);
             return Float.NEGATIVE_INFINITY;
@@ -531,14 +533,25 @@ public class MobDefenseChain extends SingleTaskChain {
             _coverDigNoted = coverDig;
             Debug.logInternal("cover dig: " + (coverDig ? "hands off, the pickaxe kept" : "hands back"));
         }
-        _killAura.setPolicy((_brain.auraKiting() && !standHit) || coverDig, _brain.auraShield(),
-                !coverDig && (_brain.auraFighting() || standHit || coverHands), standHit ? -1 : _brain.fightTarget());
-        _killAura.setRimGuard(_brain.auraRimGuard());
+        // (Tuning small_cube_blow) a small magma cube about to hit gets the aura's blow, in a run and under the flee line too
+        net.minecraft.world.entity.monster.cubemob.MagmaCube cubeBlow = coverDig || standHit ? null : smallCubeBlow(mod);
+        if (cubeBlow != null) {
+            // the hands on the cube as in a committed fight (its target first, the flee line the blow's own call), and the path
+            // paused for the blow: the aim never takes the head from a walking path (CombatAim)
+            _killAura.setPolicy(false, _brain.auraShield(), true, cubeBlow.getId());
+            _killAura.setRimGuard(-1);
+            mod.getClientBaritone().getPathingBehavior().requestPause();
+        } else {
+            _killAura.setPolicy((_brain.auraKiting() && !standHit) || coverDig, _brain.auraShield(),
+                    !coverDig && (_brain.auraFighting() || standHit || coverHands), standHit ? -1 : _brain.fightTarget());
+            _killAura.setRimGuard(_brain.auraRimGuard());
+        }
 
         // hit what is on us.
         List<Entity> entities = mod.getEntityTracker().getCloseEntities();
         int fightId = _brain.fightTarget();
         boolean fightApplied = false;
+        boolean cubeApplied = false;
         try {
             if (!entities.isEmpty()) {
                 for (Entity entity : entities) {
@@ -570,6 +583,7 @@ public class MobDefenseChain extends SingleTaskChain {
                     if (shouldForce) {
                         applyForceField(entity);
                         if (entity.getId() == fightId) fightApplied = true;
+                        if (cubeBlow != null && entity.getId() == cubeBlow.getId()) cubeApplied = true;
                     }
                 }
             }
@@ -581,6 +595,8 @@ public class MobDefenseChain extends SingleTaskChain {
                     && !mod.getBehaviour().shouldExcludeFromForcefield(target) && LookHelper.seesPlayer(target, mod.getPlayer(), 10)) {
                 applyForceField(target);
             }
+            // (small_cube_blow) the cube is the aura's while the blow holds, whatever the swing list says
+            if (cubeBlow != null && !cubeApplied) applyForceField(cubeBlow);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -591,6 +607,69 @@ public class MobDefenseChain extends SingleTaskChain {
 
     private void applyForceField(Entity entity) {
         _killAura.applyAura(entity);
+    }
+
+    // (Tuning small_cube_blow, a fix of 29 Nov 2026, on) a magma cube of size 1 or 2 about to hit (CubeReach.aboutToHit), in the
+    // aura's reach with a line, gets the aura's blow in a fight, a run, or under the flee line: CubeReach.BLOW_TICKS of the
+    // hands at most, then CubeReach.REST_TICKS of the run before the next (CubeReach.Window). a blow, not a chase: nothing
+    // walks to the cube, the aura swings only within its reach, through its own rules (onTarget, the charge, one swing a tick).
+    // the blow was for size-1 cubes in a committed fight only, and size-2 cubes knocked the buddy off a rim into the lava and
+    // hit the swimming buddy there from behind (CubeReach). not in lava without fire resistance (the escape first), nor in lava
+    // with nothing committed (the escape gives the wheel only to a fight's or a run's task, tinyCubeBlow), not for a cube
+    // the fight is already after, nor while the rim guard's shield is up for a knocker, a perch or a wither gap swings, or a
+    // creeper step runs
+    private final adris.altoclef.util.helpers.CubeReach.Window _cubeBlowWindow = new adris.altoclef.util.helpers.CubeReach.Window();
+    private int _cubeBlowId = -1;
+    private int _cubeBlowSaid = -1;
+
+    // the cube the blow is at this tick, -1 for none (WorldSurvivalChain's lava escape gives way to it)
+    public int smallCubeBlowId() {
+        return _cubeBlowId;
+    }
+
+    private net.minecraft.world.entity.monster.cubemob.MagmaCube smallCubeBlow(AltoClef mod) {
+        LocalPlayer player = mod.getPlayer();
+        long now = mod.getWorld().getGameTime();
+        CombatCommit.Mode mode = _brain.mode();
+        net.minecraft.world.entity.monster.cubemob.MagmaCube cube = null;
+        if (adris.altoclef.util.helpers.CubeReach.blowOn() && player != null
+                && (mode != CombatCommit.Mode.NONE || _stance == CombatRules.Stance.FLEE)
+                && !(player.isInLava() && (mode == CombatCommit.Mode.NONE || !adris.altoclef.util.helpers.FireRes.has(player)))
+                && _brain.auraRimGuard() < 0 && !_brain.perching() && !_brain.gapping() && !_creeperStep.active()) {
+            cube = cubeAboutToHit(mod, player);
+        }
+        boolean hands = _cubeBlowWindow.tick(now, cube != null);
+        _cubeBlowId = hands ? cube.getId() : -1;
+        if (!hands) return null;
+        if (_cubeBlowSaid != cube.getId()) {
+            _cubeBlowSaid = cube.getId();
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "combat: a size-%d magma cube %.1f off about to hit, the aura's blow first (%s, small_cube_blow)",
+                    cube.getSize(), player.distanceTo(cube), mode == CombatCommit.Mode.NONE ? "fleeing" : mode.name().toLowerCase(java.util.Locale.ROOT)));
+        }
+        return cube;
+    }
+
+    // the nearest small cube about to hit that the aura can swing at from here: in its reach (the eye to the box), with a line,
+    // and not the fight's own target (the fight swings at that one already)
+    private net.minecraft.world.entity.monster.cubemob.MagmaCube cubeAboutToHit(AltoClef mod, LocalPlayer player) {
+        net.minecraft.world.entity.monster.cubemob.MagmaCube best = null;
+        double bestD = Double.MAX_VALUE;
+        Vec3 eye = player.getEyePosition();
+        for (var cube : mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.monster.cubemob.MagmaCube.class,
+                player.getBoundingBox().inflate(ReachRules.MELEE_REACH + 1))) {
+            if (!cube.isAlive() || cube.getId() == _brain.fightTarget() || mod.getBehaviour().shouldExcludeFromForcefield(cube)) continue;
+            if (!adris.altoclef.util.helpers.CubeReach.aboutToHit(cube.getSize(), cube.getX() - player.getX(), cube.getZ() - player.getZ(),
+                    cube.getY(), player.getY())) continue;
+            AABB box = cube.getBoundingBox();
+            if (ReachRules.gap(eye.x, eye.y, eye.z, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ) > ReachRules.MELEE_REACH) continue;
+            if (!LookHelper.seesPlayer(cube, player, 10)) continue;
+            double d = cube.distanceToSqr(player);
+            if (d < bestD) {
+                bestD = d;
+                best = cube;
+            }
+        }
+        return best;
     }
 
     // (creeper_no_heading_block) the creeper step stands with no heading and its hands are free: behind its wall or waiting on

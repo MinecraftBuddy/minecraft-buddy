@@ -738,6 +738,20 @@ public final class Tuning {
             // blocks past the edge it hung off (CollectMagmaCreamTask.deltasBare, EdgeSettle.inland): two bare cream hunts died
             // off the deltas' rims, one standing on the edge it had settled onto when the ghast's next ball came
             java.util.Map.entry("cream_no_deltas_bare", 1.0),
+            // (29 Nov 2026, a fix, rule 55) a magma cube of size 1 or 2 about to hit, in the aura's reach with a line, gets the aura's
+            // blow in a fight, a run or under the flee line (a second at most, then two of the run), and the lava escape under fire
+            // resistance gives way to it as to the fight's blow at a size-1 cube (CubeReach, MobDefenseChain.smallCubeBlow,
+            // WorldSurvivalChain.tinyCubeBlow): size-2 cubes hit the swimming buddy from behind for 32 s of the escape
+            java.util.Map.entry("small_cube_blow", 1.0),
+            // (29 Nov 2026, a fix, rule 55) a walk back from a rim whose searches find no path steps to the nearest firm cell within
+            // 4 (no hit from it ends in lava or a fall), and with none puts blocks in on the drop side, leaning out as a player
+            // bridges where the one face is the stand block's side (RimRetreat, RimFirm, RimGuardTask): the sea-stuck walk back had
+            // no path six times and the buddy stood on a single cobblestone block over the deltas' sea till a cube's hit
+            java.util.Map.entry("rim_retreat_firm", 1.0),
+            // (29 Nov 2026, a fix, rule 55) a stalled magma cube is no stalled cube within 3 beside a rim stand and under it by no
+            // more than its jump brings its top over the feet (size 1 2.4, size 2 3.6, at most 4; MobReachability, CubeReach): a
+            // size-2 cube three below was ignored as stalled, jumped, and knocked the buddy into the lava
+            java.util.Map.entry("cube_stalled_rim", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp
