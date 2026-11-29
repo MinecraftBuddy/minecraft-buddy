@@ -413,6 +413,21 @@ final class Obtain {
 		if (!other && !moved && p.isAlive()) return;
 		// (steering 212) a death: the walk home with the goods is over, the count is got again before the next one
 		if (other || !p.isAlive()) gotSaid = false;
+		// (steering 213, 29 Nov 2026: a death ends an order from a base) the order is given up and reported, with what was
+		// ordered and where the buddy died (the pile): no second go, no packing again, no trip to the pile. Not the night's
+		// shelter of a give-up: the respawn is at the base's bed
+		if (homeBed != null && item != null && (other || !p.isAlive())) {
+			String it = item;
+			int n = count;
+			net.minecraft.world.phys.Vec3 at = p.isAlive() ? null : p.position();
+			Exchange.emit("obtain", "action", "died", "item", it, "count", n, "world", p.level().dimension().identifier().getPath(),
+				"x", at == null ? null : (int) Math.floor(at.x), "y", at == null ? null : (int) Math.floor(at.y),
+				"z", at == null ? null : (int) Math.floor(at.z));
+			stop("died: an order from a base ends at a death (no second go)", false);
+			if (last != null) last.put("end", "gave up");
+			if (rest != null) { rest.stop(); rest = null; }
+			return;
+		}
 		if (rest != null) { rest.stop(); rest = null; }
 		boolean crossing = moved && (exec instanceof ObtainSteps.Portal || exec instanceof ObtainSteps.Through || exec instanceof ObtainSteps.EndPortal);
 		if (exec == null || exec instanceof Alto.Run || crossing) return;
