@@ -1158,6 +1158,11 @@ final class CombatBrain {
             // and no other shooter's line; the bag is asked only with a witch in reach)
             boolean witchReach = WitchRules.meleeReachOn();
             _commit.witchMeleeFacts(witchReach, witchReach && witchInReach(foes) && hasBlade(mod));
+            // (Tuning witch_close_fight, off: a witch within 4 with a line is fought before any cover or run) the bag and the
+            // weakness are asked only with a witch within the fight's keep range
+            boolean witchClose = WitchRules.closeFightOn();
+            boolean witchNear = witchClose && witchWithin(foes, WitchRules.CLOSE_KEEP);
+            _commit.witchCloseFacts(witchClose, witchNear && hasBlade(mod), witchNear && player.hasEffect(MobEffects.WEAKNESS));
             // (Tuning wither_gap) the world's side of a gap that holds, handed over before the step as the perch's is
             if (_commit.gapping()) _commit.gapFacts(gapFacts(player, foes));
             CombatCommit.Tick tick = new CombatCommit.Tick(now, player.getHealth(), player.getX(), player.getZ(), foes, target,
@@ -1927,6 +1932,14 @@ final class CombatBrain {
     private static boolean witchInReach(List<Foe> foes) {
         for (Foe foe : foes) {
             if (foe.kind() == Kind.LOBBER && foe.inReach()) return true;
+        }
+        return false;
+    }
+
+    // (witch_close_fight) a witch among the foes within this many blocks
+    private static boolean witchWithin(List<Foe> foes, double range) {
+        for (Foe foe : foes) {
+            if (foe.kind() == Kind.LOBBER && foe.distance() <= range) return true;
         }
         return false;
     }

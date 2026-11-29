@@ -25,6 +25,30 @@ public final class WitchRules {
         return Tuning.get("witch_melee_reach", 0) > 0;
     }
 
+    // (witch_close_fight, off: the draw run of 29 Nov 2026) a witch close with a line is fought before any cover, dig or run. at hp
+    // 6.8 with a witch 1.2 to 1.9 blocks off with a line, idle() took "witch cover instead of a run [LOW_HP]" ahead of
+    // witch_melee_reach's fight; the hands were off while the pillbox went in and the dig ran, the hole stayed open on top, then a
+    // run, and its harming potions killed the buddy. the witch has 26 hp, drinks healing while hurt and throws every 3 s (poison
+    // first, within 3 weakness 25% of the time, else harming); four plain diamond hits take about 2.5 s. the rule keeps away from
+    // what went wrong before with the reach rule: never out of a shut box (it dug through its own wall), never a chase (10 s of
+    // walking up and swinging with no kill), and not under weakness (the fight drags: leave its line)
+    public static boolean closeFightOn() {
+        return Tuning.get("witch_close_fight", 0) > 0;
+    }
+
+    // (witch_close_fight) a witch this close starts the fight, and the fight holds it to CLOSE_KEEP
+    public static final double CLOSE_RANGE = 4;
+    public static final double CLOSE_KEEP = 5;
+
+    // (witch_close_fight) this witch is fought now: the key, within range (CLOSE_RANGE to start, CLOSE_KEEP to keep) with a line,
+    // the buddy not shut in, a sword or an axe at hand, no weakness on the buddy, no creeper close and no lava within a knock, and
+    // no other shooter with a line on the buddy unless stuck (witch_melee_reach's exclusion)
+    public static boolean closeFight(boolean key, double distance, double range, boolean line, boolean shut, boolean blade, boolean weak,
+                                     boolean creeperClose, boolean lavaClose, boolean otherLine, boolean stuck) {
+        if (!key || distance > range || !line || shut || !blade || weak || creeperClose || lavaClose) return false;
+        return stuck || !otherLine;
+    }
+
     // (poison_eat) poisoned, a witch 5 or more off or with no line keeps no meal shut; a golden apple under 10 hp
     public static boolean poisonEatOn() {
         return Tuning.get("poison_eat", 0) > 0;

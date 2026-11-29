@@ -1448,6 +1448,58 @@ public final class CombatCommit {
         return witchReach && WitchRules.melee(true, witch.inReach(), witchBlade, otherShooterLine(foes, witch), stuck);
     }
 
+    // (the buddy's fork, Tuning witch_close_fight, off; WitchRules.closeFight; the brain hands it in before each step, off in a bare
+    // machine) a witch within CLOSE_RANGE with a line is fought before any cover, dig or run, and the fight is not left for low hp
+    // or its throws while the rule holds. blade: a sword or an axe in the bag, weak: weakness on the buddy (both asked only with
+    // a witch within CLOSE_KEEP). the witch fought by the rule, -1 for none; when its line was lost, -1 while it has one
+    private boolean witchClose;
+    private boolean witchCloseBlade;
+    private boolean witchWeak;
+    private int witchCloseId = -1;
+    private long witchCloseLineLostAt = -1;
+    // (witch_close_fight) a fight of the rule lets go of its witch this long after its line was lost (no line, no throws)
+    static final long WITCH_CLOSE_LINE_TICKS = 20;
+
+    public void witchCloseFacts(boolean on, boolean blade, boolean weak) {
+        witchClose = on;
+        witchCloseBlade = blade;
+        witchWeak = weak;
+    }
+
+    // (witch_close_fight) the nearest witch the rule fights now, for a run reason the fight may take the place of (none, low hp, a
+    // shot), with no enderman about and no creeper coming back; null for none
+    private Foe witchCloseFoe(Tick t, Why run) {
+        if (!witchClose || (run != Why.NONE && run != Why.LOW_HP && run != Why.SHOT)) return null;
+        if (meter != null || endermanAbout(t) != null || t.creeperRepeat()) return null;
+        Foe best = null;
+        for (Foe foe : t.foes()) {
+            if (foe.kind() == Kind.LOBBER && foe.sight() && foe.distance() <= WitchRules.CLOSE_RANGE
+                    && (best == null || foe.distance() < best.distance())) best = foe;
+        }
+        return best != null && witchCloseHolds(t, best, WitchRules.CLOSE_RANGE, best.sight()) ? best : null;
+    }
+
+    // (witch_close_fight) the rule holds for this witch within range, with a line (line: its own, or in a fight of the rule a
+    // line lost less than WITCH_CLOSE_LINE_TICKS ago): not shut in, a blade, no weakness, no creeper within the low hp range,
+    // no lava within a knock, and no other shooter's line unless boxed in
+    private boolean witchCloseHolds(Tick t, Foe witch, double range, boolean line) {
+        boolean creeper = false;
+        for (Foe foe : t.foes()) creeper |= foe.creeper() && foe.distance() <= LOW_HP_RANGE;
+        boolean lava = (t.way() != null && t.way().lavaClose()) || (skel != null && skel.lavaNear());
+        return WitchRules.closeFight(witchClose, witch.distance(), range, line, skel != null && skel.shut(), witchCloseBlade, witchWeak,
+                creeper, lava, otherShooterLine(t.foes(), witch), t.boxed());
+    }
+
+    // (witch_close_fight) the fight on that witch, with the note naming the rule
+    private Event startWitchClose(Tick t, Foe witch, Why run) {
+        idleNote = String.format(java.util.Locale.ROOT, "witch_close_fight: a witch %.1f blocks off with a line, a sword or an axe at hand, "
+                + "not shut in, no other shooter with a line: a fight before any cover or run [%s] (hp %.1f)", witch.distance(), run, t.health());
+        Event event = startFight(t, witch, Why.HIT, Event.FIGHT_START, false);
+        witchCloseId = witch.id();
+        witchCloseLineLostAt = -1;
+        return event;
+    }
+
     // another shooter with a line on the buddy within FOE_RANGE: a foe that shoots with its line (another witch, a skeleton, a
     // blaze), or a skeleton of the kinds the brain saw with one
     private boolean otherShooterLine(List<Foe> foes, Foe witch) {
@@ -2426,6 +2478,10 @@ public final class CombatCommit {
         // danger is "anything that bad within 8", ignored or not, cooldown or not: leaving is not a fight with that one mob.
         // low hp in the cooldown wants it on top of us or a fresh hit, see trigger
         Why run = unlatched(runReason(t, cooling), t);
+        // (witch_close_fight) a witch close with a line is fought before the cover or the run: the hands are off while a cover
+        // goes in and its throws land, and a run takes them in the back
+        Foe closeWitch = witchCloseFoe(t, run);
+        if (closeWitch != null) return startWitchClose(t, closeWitch, run);
         // (skel_cover) hurt under skeletons' arrows is the cover, not a run through their lines
         if (coverInstead(t, run, LOW_HP_RANGE)) {
             skelNote(t, coverName(t) + " instead of a run [" + run + "]");
@@ -2461,6 +2517,9 @@ public final class CombatCommit {
         // (not with the meter deciding: its flee was asked above)
         if (meter == null && recover.on() && endermanAbout(t) == null) {
             Why again = unlatched(rerun(t), t);
+            // (witch_close_fight) the same in the heal hold
+            Foe holdWitch = witchCloseFoe(t, again);
+            if (holdWitch != null) return startWitchClose(t, holdWitch, again);
             // (skel_cover) a skeleton's arrow in the heal hold, or one walking about close, is the cover, not a run through its line
             if (coverInstead(t, again, RecoverHold.RERUN_RANGE)) {
                 skelNote(t, coverName(t) + " instead of a run [" + again + "]");
@@ -3136,6 +3195,21 @@ public final class CombatCommit {
         // hp line is the one thing the pick promised to keep
         boolean blazeHpLine = lobberPick && meter == null && target != null && target.kind() == Kind.FLYER && t.health() <= FLEE_HP;
         if (!blazeHpLine) bail = unlatched(bail, t);
+        // (witch_close_fight) the rule's witch fight is not left for low hp or the witch's own throws while the rule holds within
+        // CLOSE_KEEP (a creeper close, lava, another shooter's line, a shut box or the witch walking off still end it, and a
+        // heavy hitter or a crowd as before); under weakness it is left for the witch's line: a run out of its range, or the
+        // witch cover where that holds (the fight drags)
+        if (target != null && target.id() == witchCloseId && witchClose && held == null && meter == null) {
+            if (witchWeak) {
+                if (bail == Why.NONE) {
+                    idleNote = "witch_close_fight: weakness on the buddy, out of the witch's line";
+                    bail = Why.LOBBER;
+                }
+            } else if ((bail == Why.LOW_HP || bail == Why.SHOT) && witchCloseHolds(t, target, WitchRules.CLOSE_KEEP, target.sight()
+                    || witchCloseLineLostAt < 0 || t.now() - witchCloseLineLostAt < WITCH_CLOSE_LINE_TICKS)) {
+                bail = Why.NONE;
+            }
+        }
         // the lone wither skeleton corner is one skeleton's: a crowd turning up is a crowd again, latch or no latch (loneWither
         // says no to a crowd too, so the stay below lets it go)
         if (bail == Why.NONE && witherCorner && meter == null && crowded(t.health(), t.foes(), false, true)) bail = Why.CROWD;
@@ -3257,6 +3331,22 @@ public final class CombatCommit {
         // a blaze drifted off after it hit us: it is only a fight in contact, chasing it along a ledge is how we get shot off
         // (not one we walked over to on purpose, see blazeToSwap: that one is out of contact by design until it leaves our floor)
         if (target.kind() == Kind.FLYER && target.distance() > CONTACT + FLYER_SLACK && !walkingToBlaze(t, target)) return end(t, Event.FIGHT_CLEARED);
+        // (witch_close_fight) the rule's witch is never walked after: past CLOSE_KEEP, or out of its line for WITCH_CLOSE_LINE_TICKS
+        // (no line, no throws, and a kill task without one digs toward it), the fight is over
+        if (target.id() == witchCloseId && witchClose) {
+            if (target.sight()) {
+                witchCloseLineLostAt = -1;
+            } else if (witchCloseLineLostAt < 0) {
+                witchCloseLineLostAt = t.now();
+            }
+            boolean lineGone = witchCloseLineLostAt >= 0 && t.now() - witchCloseLineLostAt >= WITCH_CLOSE_LINE_TICKS;
+            if (target.distance() > WitchRules.CLOSE_KEEP || lineGone) {
+                idleNote = String.format(java.util.Locale.ROOT, "witch_close_fight: the witch %s, no walk after it (hp %.1f)",
+                        lineGone ? "out of its line" : String.format(java.util.Locale.ROOT, "%.1f blocks off", target.distance()), t.health());
+                witchCloseId = -1;
+                return end(t, Event.FIGHT_CLEARED);
+            }
+        }
         // out of play: wandered off past LOST_RANGE and not hitting us. if it wants another go, that is a new fight
         // (not a sniper we are still walking up to: it is far by design, an arrow in the air or a miss is no reason to lose it
         // after three seconds, only the stall rule below writes that one off)

@@ -1451,7 +1451,13 @@ public final class Tuning {
             // to 8 inside 6, never shot lit or with charge in the fuse, no walk within 5 of a creeper; the order gives up alive after
             // 2 blasts that hurt or 10 game minutes of the hunt without a gunpowder (CreeperBowHunt, CreeperBowHuntTask). the sword
             // hunt never landed: a stocked-base smoke lit 27 creepers for no kill, six blasts in 3.5 minutes and a death
-            java.util.Map.entry("creeper_bow_hunt", 0.0));
+            java.util.Map.entry("creeper_bow_hunt", 0.0),
+            // (off: the witch fight before the cover, 29 Nov 2026) a witch within 4 with a line is fought with the sword or the axe
+            // before any cover, dig or run, and the fight is not left for low hp while the witch stays within 5 with a line; never
+            // out of a shut box, under weakness, with a creeper close, lava near or another shooter's line, and the witch is never
+            // walked after (WitchRules.closeFight, CombatCommit). a draw run at 6.8 hp took the witch cover with the witch 1.2 to 1.9
+            // off; the hands were off while the pillbox went in, the hole stayed open, and its harming potions killed the buddy
+            java.util.Map.entry("witch_close_fight", 0.0));
 
     private static Path file;
     private static Properties props = new Properties();
