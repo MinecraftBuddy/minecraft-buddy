@@ -46,10 +46,46 @@ public class BrewFireResistanceTask extends ResourceTask {
     private boolean _done;
     // a potion of the batch taken out of the stand (Tuning brew_once)
     private boolean _takenOut;
+    // (Tuning base_brew_home, BrewAtHomeTask) the base's stand this brew is held to, from the bag alone: no stand made or
+    // placed, no drop or chest taken from, nothing fetched. what is short ends the brew with why (_short), and the brew at
+    // home gives up. null: the route's brew, as before
+    private final BlockPos _home;
+    private String _short;
+    // the home stand's slots read before anything of ours goes in (HOME_SETTLE_TICKS of an open screen): a stand with someone
+    // else's bottles or ingredient in it is not used
+    private boolean _homeChecked;
+    private int _homeSettle;
+    private static final int HOME_SETTLE_TICKS = 10;
 
     public BrewFireResistanceTask(int count) {
+        this(count, null);
+    }
+
+    public BrewFireResistanceTask(int count, BlockPos home) {
         super(Items.POTION, Math.min(count, BrewRules.BATCH));
         _count = Math.min(count, BrewRules.BATCH);
+        _home = home == null ? null : home.immutable();
+    }
+
+    // why the brew at home stopped short (no wart, no cream, no powder for the stand, the stand in use), null while it is not
+    public String shortOf() {
+        return _short;
+    }
+
+    private Task homeShort(String why) {
+        if (_short == null) Debug.logInternal("brew at home: " + why + ", the brew ends");
+        _short = why;
+        return null;
+    }
+
+    // the stand's stage as this brew last saw it, for the brew at home's progress: none while no bottles of ours stand in it
+    public static String standStage() {
+        return pending() ? _standStage.name() : "none";
+    }
+
+    // a brew at home given up: bottles left in its stand are not walked back for later in the order
+    public static void forgetAt(BlockPos at) {
+        if (_stand != null && _stand.equals(at)) forget("the brew at home was given up");
     }
 
     public static int fireRes(AltoClef mod) {
@@ -102,7 +138,14 @@ public class BrewFireResistanceTask extends ResourceTask {
 
     @Override
     public boolean isFinished(AltoClef mod) {
-        return !pending() && (_done || fireRes(mod) >= _count);
+        return _short != null || !pending() && (_done || fireRes(mod) >= _count);
+    }
+
+    @Override
+    protected Task onTick(AltoClef mod) {
+        // at home the bag and the base's stand are all: ResourceTask's own fetch would take any potion the base's chests hold
+        if (_home != null) return onResourceTick(mod);
+        return super.onTick(mod);
     }
 
     @Override
@@ -143,22 +186,27 @@ public class BrewFireResistanceTask extends ResourceTask {
                 _done = true;
                 return null;
             }
+            if (_home != null) return homeShort("no water bottles");
             setDebugState("Getting water bottles");
             return TaskCatalogue.getItemTask("water_bottle", _count);
         }
         if (stage == BrewRules.Stage.WATER && !mod.getItemStorage().hasItem(Items.NETHER_WART)) {
+            if (_home != null) return homeShort("no nether wart");
             setDebugState("Getting a nether wart");
             return TaskCatalogue.getItemTask("nether_wart", 1);
         }
-        if (BrewRules.needsCream(stage) && adris.altoclef.util.helpers.SlimeCream.craft(mod)) {
+        // (not at home: the slime ball stays the route's, which still asks for one)
+        if (_home == null && BrewRules.needsCream(stage) && adris.altoclef.util.helpers.SlimeCream.craft(mod)) {
             setDebugState("Crafting a magma cream from the slime ball");
             return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(Items.MAGMA_CREAM, 1, CREAM_FROM_BALL));
         }
         if (BrewRules.needsCream(stage) && !mod.getItemStorage().hasItem(Items.MAGMA_CREAM)) {
+            if (_home != null) return homeShort("no magma cream");
             setDebugState("Getting a magma cream");
             return TaskCatalogue.getItemTask("magma_cream", 1);
         }
         if (BrewRules.needsFuel(pending() ? _standFuel : -1, stage, mod.getItemStorage().hasItem(Items.REDSTONE)) && !mod.getItemStorage().hasItem(Items.BLAZE_POWDER)) {
+            if (_home != null) return homeShort("no blaze powder for the stand");
             setDebugState("Getting blaze powder for the stand");
             return TaskCatalogue.getItemTask("blaze_powder", 1);
         }
@@ -226,7 +274,7 @@ public class BrewFireResistanceTask extends ResourceTask {
 
     @Override
     protected boolean isEqualResource(ResourceTask other) {
-        return other instanceof BrewFireResistanceTask task && task._count == _count;
+        return other instanceof BrewFireResistanceTask task && task._count == _count && java.util.Objects.equals(task._home, _home);
     }
 
     @Override
@@ -236,7 +284,7 @@ public class BrewFireResistanceTask extends ResourceTask {
 
     @Override
     protected String toDebugStringName() {
-        return "Brew " + _count + " fire resistance";
+        return "Brew " + _count + " fire resistance" + (_home == null ? "" : " at home");
     }
 
     private class BrewInStand extends DoStuffInContainerTask {
@@ -252,7 +300,14 @@ public class BrewFireResistanceTask extends ResourceTask {
         @Override
         protected BlockPos pinnedStation(AltoClef mod) {
             BlockPos pending = pendingStand();
-            return pending != null ? pending : _boxStand;
+            if (pending != null) return pending;
+            return _home != null ? _home : _boxStand;
+        }
+
+        // at home the base's stand or none: a stand of its own would want a blaze rod, which is the nether's
+        @Override
+        protected boolean canMakeNew(AltoClef mod) {
+            return _home == null;
         }
 
         @Override
@@ -318,6 +373,21 @@ public class BrewFireResistanceTask extends ResourceTask {
             int fuel = menu.getFuel();
             int brewing = menu.getBrewingTicks();
             BlockPos at = getTargetContainerPosition();
+            // (at home, before anything of ours goes in) bottles, an ingredient or a brew under way that are not ours: the stand
+            // is in use, and nothing of it is taken or added to. read for HOME_SETTLE_TICKS first: a fresh screen shows the
+            // stand's slots empty for a tick or more before its contents come
+            if (_home != null && !_homeChecked) {
+                boolean anyBottle = !bottles[0].isEmpty() || !bottles[1].isEmpty() || !bottles[2].isEmpty();
+                if (!pending() && (anyBottle || !ingredient.isEmpty() || brewing > 0)) {
+                    StorageHelper.closeScreen();
+                    return homeShort("the stand is in use");
+                }
+                if (++_homeSettle < HOME_SETTLE_TICKS) {
+                    setDebugState("Reading the stand");
+                    return null;
+                }
+                _homeChecked = true;
+            }
             if (ours > 0 && at != null) {
                 _stand = at;
                 _standDim = WorldHelper.getCurrentDimension();

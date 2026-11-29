@@ -583,7 +583,7 @@ final class Alto {
 			() -> new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD));
 	}
 
-	static final String PACK = "pack from the base", BASE_HOME = "home to the base";
+	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home";
 
 	/** The autopilot's base_pack switch (steering 212, on): an order that carries its base packs from it first; off without the autopilot. */
 	static boolean packOn() {
@@ -598,7 +598,7 @@ final class Alto {
 	 * (ObtainKit.loadout) taken line by line, the best tier first, the bag counted again after each take (the autopilot's
 	 * PackFromBaseTask). The bag is counted as the buddy's kit counts it: carried and worn, worn-out pieces not.
 	 */
-	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg) {
+	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire) {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
 		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted()))
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line(n.name(), n.any(), n.count()));
@@ -608,7 +608,15 @@ final class Alto {
 			Obtain.GameHave gh = new Obtain.GameHave(p);
 			return id -> gh.inv(id) + gh.worn(id);
 		};
-		var task = new adris.altoclef.tasks.container.PackFromBaseTask(chests, lines, bag);
+		// (base_brew_home) after the loadout, for an order into the nether whose bag then holds no fire resistance: the brew's
+		// makings (HomeBrew.makings), brewed at the base's stand before the order sets out (Obtain.brewTick)
+		java.util.function.Supplier<java.util.List<adris.altoclef.util.helpers.BasePack.Line>> more = () -> {
+			var p = net.minecraft.client.Minecraft.getInstance().player;
+			if (!fire || !brewHomeOn() || p == null || fireResPotions(p) > 0) return java.util.List.of();
+			int[] wa = brewBottles(p);
+			return adris.altoclef.util.helpers.HomeBrew.makings(wa[0] + wa[1]);
+		};
+		var task = new adris.altoclef.tasks.container.PackFromBaseTask(chests, lines, bag, more);
 		packTask = task;
 		// (eight game minutes: six chests looked into and some 25 takes)
 		return new Run(PACK, 8 * 60_000L, () -> task);
@@ -632,6 +640,106 @@ final class Alto {
 		out.put("missing", missing);
 		out.put("looked", t.looked());
 		out.put("skipped", t.skipped());
+		return out;
+	}
+
+	/** The autopilot's base_brew_home switch (on): an order into the nether from a stocked base brews at the base's stand; off without the autopilot. */
+	static boolean brewHomeOn() {
+		return present() && adris.altoclef.util.helpers.HomeBrew.on();
+	}
+
+	/** The autopilot's catalogue says the item needs the nether (a blaze rod somewhere in its making); false for a name of no item. */
+	static boolean needsNether(String item) {
+		if (!present() || item == null) return false;
+		try {
+			var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(item));
+			return it.isPresent() && it.get() != net.minecraft.world.item.Items.AIR && adris.altoclef.TaskCatalogue.needsNether(it.get());
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
+	/** The water and the awkward bottles in the bag (AfkHelperClient.potionKind): what a round of the stand brews from. */
+	static int[] brewBottles(net.minecraft.client.player.LocalPlayer p) {
+		int water = 0, awkward = 0;
+		var inv = p.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			var st = inv.getItem(i);
+			if (st.isEmpty() || !"potion".equals(AfkHelperClient.itemId(st))) continue;
+			String kind = AfkHelperClient.potionKind(st);
+			if ("water".equals(kind)) water += st.getCount();
+			else if ("awkward".equals(kind)) awkward += st.getCount();
+		}
+		return new int[] { water, awkward };
+	}
+
+	/** What the brew at home would do now: the base's stand and the round's count, or why it does not brew (HomeBrew.skip). */
+	record BrewPlan(net.minecraft.core.BlockPos stand, int count, String why) {}
+
+	static BrewPlan brewPlan(net.minecraft.client.player.LocalPlayer p, net.minecraft.core.BlockPos bed) {
+		if (!present()) return new BrewPlan(null, 0, "base_brew_home is off");
+		int r = adris.altoclef.util.helpers.HomeBrew.STAND_NEAR;
+		var stand = adris.altoclef.tasks.container.BrewAtHomeTask.standNear(p.level(), bed, r);
+		int[] wa = brewBottles(p);
+		int glass = ObtainSteps.count(p, "glass_bottle");
+		// water for the glass bottles: the bag's bucket, or a source near the bed (looked for only when it is wanted)
+		boolean waterAt = glass > 0 && wa[0] + wa[1] < adris.altoclef.util.helpers.BrewRules.BATCH
+			&& (ObtainSteps.count(p, "water_bucket") > 0 || adris.altoclef.tasks.container.BrewAtHomeTask.waterNear(p.level(), bed, r) != null);
+		var batch = adris.altoclef.util.helpers.HomeBrew.batch(wa[0], wa[1], glass, waterAt, ObtainSteps.count(p, "nether_wart"),
+			ObtainSteps.count(p, "magma_cream"));
+		String why = adris.altoclef.util.helpers.HomeBrew.skip(adris.altoclef.util.helpers.HomeBrew.on(), true, fireResPotions(p), stand != null, batch);
+		return new BrewPlan(stand, batch.count(), why);
+	}
+
+	/** The brew's makings in the bag, for its events. */
+	static java.util.Map<String, Object> brewMakings(net.minecraft.client.player.LocalPlayer p) {
+		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+		int[] wa = brewBottles(p);
+		out.put("water_bottle", wa[0]);
+		out.put("awkward", wa[1]);
+		for (String id : new String[] { "glass_bottle", "nether_wart", "magma_cream", "blaze_powder", "redstone", "water_bucket" })
+			out.put(id, ObtainSteps.count(p, id));
+		return out;
+	}
+
+	/** The brew at home under way or last run, for its outcome (brewResult). */
+	private static adris.altoclef.tasks.container.BrewAtHomeTask brewTask;
+
+	/**
+	 * The brew at home (base_brew_home): the round's bottles filled, then one round of the base's stand from the bag (the
+	 * autopilot's BrewAtHomeTask). Ends brewed or given up; given up, the route trades or brews on the way as before.
+	 */
+	static Run brewHome(net.minecraft.core.BlockPos bed, net.minecraft.core.BlockPos stand, int count) {
+		var task = new adris.altoclef.tasks.container.BrewAtHomeTask(bed, stand, count);
+		brewTask = task;
+		// (eight game minutes: the bottles filled and the bucket's water scooped back, three steps of twenty seconds at the stand;
+		// the task gives up by itself after two minutes with nothing changed)
+		return new Run(BREW_HOME, 8 * 60_000L, () -> task);
+	}
+
+	/**
+	 * What the last brew at home came to: the potions brewed, why it was given up, how the bottles came (bag, source,
+	 * bucket), whether the bucket's water was left where it was poured, and the bag's fire resistance potions, long and short.
+	 */
+	static java.util.Map<String, Object> brewResult(net.minecraft.client.player.LocalPlayer p) {
+		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+		var t = brewTask;
+		if (t == null) return out;
+		out.put("brewed", t.brewed());
+		out.put("why", t.why());
+		out.put("water", t.water());
+		out.put("water left", t.waterLeft());
+		int lng = 0, shrt = 0;
+		var inv = p.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			var st = inv.getItem(i);
+			if (st.isEmpty() || !"potion".equals(AfkHelperClient.itemId(st))) continue;
+			String kind = AfkHelperClient.potionKind(st);
+			if ("long_fire_resistance".equals(kind)) lng += st.getCount();
+			else if ("fire_resistance".equals(kind)) shrt += st.getCount();
+		}
+		out.put("long", lng);
+		out.put("short", shrt);
 		return out;
 	}
 
@@ -1961,6 +2069,9 @@ final class Alto {
 
 		/** The walk home to the base with the goods (Alto.baseHome). */
 		boolean baseHome() { return what.equals(BASE_HOME); }
+
+		/** The brew at home of an order from a stocked base (Alto.brewHome). */
+		boolean brewHome() { return what.equals(BREW_HOME); }
 
 		boolean kit() { return what.startsWith("equip ") || what.startsWith("kit "); }
 

@@ -30,7 +30,9 @@ import net.minecraft.world.item.Item;
  * look while the task runner is up), and then the loadout is taken one line at a time: the next line the bag does not
  * meet, the best tier the base holds of it (BasePack.next), from the nearest chest with enough, the bag counted again
  * after each take. A look that does not come off twice passes that container over; a take that brings nothing for
- * twenty seconds ends and the next line goes on. Done when no line is left to take from.
+ * twenty seconds ends and the next line goes on. Once the loadout is through, the lines asked after it (the brew at home's
+ * makings while the bag holds no fire resistance, HomeBrew.makings) are taken the same way. Done when no line is left to take
+ * from.
  */
 public class PackFromBaseTask extends Task {
 
@@ -47,6 +49,11 @@ public class PackFromBaseTask extends Task {
     private final List<BasePack.Line> _lines;
     // what the buddy carries and wears now, by item id (asked again for each take)
     private final Supplier<ToIntFunction<String>> _bag;
+    // the lines asked once the loadout is taken, from the bag as it is then; asked once, empty for none
+    private final Supplier<List<BasePack.Line>> _more;
+    private boolean _moreAsked;
+    // the lines being taken: the loadout's, then the loadout's and the later ones
+    private List<BasePack.Line> _active;
 
     private final Set<BlockPos> _looked = new HashSet<>();
     private final Map<BlockPos, Integer> _lookFails = new HashMap<>();
@@ -67,16 +74,27 @@ public class PackFromBaseTask extends Task {
     private boolean _done;
 
     public PackFromBaseTask(List<BlockPos> containers, List<BasePack.Line> lines, Supplier<ToIntFunction<String>> bag) {
+        this(containers, lines, bag, List::of);
+    }
+
+    public PackFromBaseTask(List<BlockPos> containers, List<BasePack.Line> lines, Supplier<ToIntFunction<String>> bag,
+                            Supplier<List<BasePack.Line>> more) {
         _containers = List.copyOf(containers);
         _lines = List.copyOf(lines);
+        _active = _lines;
         _bag = bag;
+        _more = more;
     }
 
     @Override
     protected void onStart(AltoClef mod) {
         // the loadout is never thrown for room or built with while the pass runs
         mod.getBehaviour().push();
-        for (BasePack.Line l : _lines)
+        protect(mod, _active);
+    }
+
+    private static void protect(AltoClef mod, List<BasePack.Line> lines) {
+        for (BasePack.Line l : lines)
             for (String id : l.any()) {
                 Item item = item(id);
                 if (item != null && !mod.getBehaviour().isProtected(item)) mod.getBehaviour().addProtectedItems(item);
@@ -131,8 +149,20 @@ public class PackFromBaseTask extends Task {
             closeContainer();
         }
         ToIntFunction<String> bag = _bag.get();
-        BasePack.Take t;
-        while ((t = BasePack.next(_lines, bag, id -> cached(mod, item(id)), _tried, freeSlots(mod))) != null) {
+        while (true) {
+            BasePack.Take t = BasePack.next(_active, bag, id -> cached(mod, item(id)), _tried, freeSlots(mod));
+            if (t == null) {
+                // the loadout through: the later lines once, from the bag as it is now
+                if (_moreAsked) break;
+                _moreAsked = true;
+                List<BasePack.Line> more = _more.get();
+                if (more == null || more.isEmpty()) break;
+                List<BasePack.Line> all = new ArrayList<>(_lines);
+                all.addAll(more);
+                _active = List.copyOf(all);
+                protect(mod, more);
+                continue;
+            }
             Item item = item(t.id());
             BlockPos from = item == null ? null : source(mod, item, t.count());
             if (from == null) {
@@ -150,7 +180,7 @@ public class PackFromBaseTask extends Task {
             setDebugState("Taking " + _takeId + " from the base");
             return _take;
         }
-        _missing = BasePack.missing(_lines, bag);
+        _missing = BasePack.missing(_active, bag);
         _done = true;
         setDebugState("Packed");
         return null;
@@ -192,9 +222,9 @@ public class PackFromBaseTask extends Task {
         return _missing;
     }
 
-    /** The lines of the loadout, for a pass cut short. */
+    /** The lines of the loadout (and the later ones once asked), for a pass cut short. */
     public List<BasePack.Line> lines() {
-        return _lines;
+        return _active;
     }
 
     /** The containers looked into, and those passed over after two failed looks. */

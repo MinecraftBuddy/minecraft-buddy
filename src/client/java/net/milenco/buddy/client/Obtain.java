@@ -116,8 +116,9 @@ final class Obtain {
 				b.add(homeBed.getY());
 				b.add(homeBed.getZ());
 				o.add("base", b);
-				// the pass is not run again after a restart once it ran
+				// the pass is not run again after a restart once it ran, nor the brew at home
 				o.addProperty("packed", !packPending);
+				o.addProperty("brewed", !brewPending);
 			}
 			o.addProperty("since", since);
 			java.nio.file.Files.writeString(file(), o.toString());
@@ -163,7 +164,10 @@ final class Obtain {
 			}
 			JsonObject o = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file())).getAsJsonObject();
 			start(o.get("item").getAsString(), o.get("count").getAsInt(), o.has("by") ? o.get("by").getAsString() : null, baseOf(o));
-			if (o.has("packed") && o.get("packed").getAsBoolean()) packPending = false;
+			boolean packed = o.has("packed") && o.get("packed").getAsBoolean();
+			if (packed) packPending = false;
+			// (an order saved before the brew at home: brewed once packed)
+			if (o.has("brewed") ? o.get("brewed").getAsBoolean() : packed) brewPending = false;
 			if (o.has("since")) since = o.get("since").getAsLong();
 			save();
 			Exchange.emit("obtain", "action", "resumed", "item", item, "count", count);
@@ -192,6 +196,7 @@ final class Obtain {
 			if (r.home()) return "the trip home for food";
 			if (r.food()) return "a food run";
 			if (r.pack()) return "the pass of the base's chests";
+			if (r.brewHome()) return "the brew at home";
 			if (r.baseHome()) return "the walk home to the base";
 		}
 		if (Alto.portalUnderWay()) return "a portal under way";
@@ -292,6 +297,8 @@ final class Obtain {
 	 */
 	private static BlockPos homeBed;
 	private static boolean packPending, gotSaid;
+	/** The brew at home is still to come (or under way): after the pass, before the order sets out (brewTick). */
+	private static boolean brewPending;
 	private static int homeTries;
 	/** The home run under way began in the overworld: its end there away from the bed counts as a try. */
 	private static boolean homeRunHere;
@@ -301,6 +308,7 @@ final class Obtain {
 	static void start(String it, int n, String who, BlockPos base) {
 		homeBed = base;
 		packPending = base != null && Alto.packOn();
+		brewPending = base != null;
 		gotSaid = false;
 		homeTries = 0;
 		homeOff = false;
@@ -869,6 +877,11 @@ final class Obtain {
 		if (packPending) {
 			Boolean pr = packTick(mc, p, now);
 			if (pr != null) return pr;
+		}
+		// and after the pass the fire resistance brewed at the base's stand, before the order sets out (base_brew_home)
+		if (brewPending) {
+			Boolean br = brewTick(mc, p, now);
+			if (br != null) return br;
 		}
 		// the night without a bed: Soprano's own night is a bed (its evening's wool and bed, SleepThroughNightsTask), and
 		// where it has none by sunset, or its bed would not take it (put down where it had no room, then left behind), it
@@ -1538,15 +1551,74 @@ final class Obtain {
 			return null;
 		}
 		ObtainKit.Danger leg = orderMost(p);
+		// (base_brew_home) a way into the nether takes the brew's makings too, when the bag holds no fire resistance after the loadout
+		boolean fire = intoNether(leg);
 		// a surface order too goes out in armour with a sword
 		if (leg.ordinal() < ObtainKit.Danger.DEEP.ordinal()) leg = ObtainKit.Danger.DEEP;
 		if (exec != null) exec.stop();
 		step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:pack", 1, null, 0, List.of(), "pack from the base");
 		stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
 		packSince = now;
-		exec = Alto.pack(chests, leg);
+		exec = Alto.pack(chests, leg, fire);
 		Exchange.emit("obtain", "action", "step", "step", "the loadout from the base's chests", "way", "soprano:pack", "chests", chests.size(),
 			"danger", leg.name());
+		return true;
+	}
+
+	/** The order's way goes into the nether: its plan's deepest step, or the autopilot's catalogue for an item it plays whole. */
+	private static boolean intoNether(ObtainKit.Danger leg) {
+		return leg.ordinal() >= ObtainKit.Danger.NETHER.ordinal() || Alto.needsNether(item);
+	}
+
+	private static long brewSince;
+
+	/**
+	 * The brew at home (the autopilot's base_brew_home, on; steering 212, "all preparation at home"): after the pass, an order
+	 * whose way goes into the nether brews its fire resistance at the base's own stand from the makings the pass took, so that
+	 * nothing is brewed on the way that could be brewed at home. Begun in the overworld by the bed, with no fire resistance in
+	 * the bag, a stand within 16 blocks of the bed and the makings for one round; said at its begin and end ({@code brew home}:
+	 * what was brewed, or why not). Null once there is none (over, or not begun), and the order goes on; a brew given up
+	 * leaves the route's own trade and brew on the way.
+	 */
+	private static Boolean brewTick(Minecraft mc, LocalPlayer p, long now) {
+		if (exec instanceof Alto.Run r && r.brewHome()) {
+			ObtainSteps.Result br = exec.tick(mc, p, now);
+			if (br == ObtainSteps.Result.RUN || br == ObtainSteps.Result.WAIT) return br == ObtainSteps.Result.RUN;
+			String why = br == ObtainSteps.Result.FAIL ? exec.why() : null;
+			exec.stop();
+			exec = null;
+			step = null;
+			brewPending = false;
+			save();
+			// the route's first phase and the order's kit from the bag with the potions in it: deepOrder asked afresh
+			deep = null;
+			Map<String, Object> res = Alto.brewResult(p);
+			Exchange.emit("obtain", "action", "brew home", "phase", "end", "brewed", res.get("brewed"), "long", res.get("long"),
+				"short", res.get("short"), "water", res.get("water"), "water left", res.get("water left"), "s", (now - brewSince) / 1000,
+				"why", why != null ? why : res.get("why"));
+			return true;
+		}
+		brewPending = false;
+		save();
+		if (!intoNether(orderMost(p))) return null;
+		double d = homeDist(p);
+		if (d < 0 || d > PACK_NEAR) {
+			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", "the order began away from the base", "dist", Math.round(d));
+			return null;
+		}
+		Alto.BrewPlan plan = Alto.brewPlan(p, homeBed);
+		if (plan.why() != null) {
+			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", plan.why(), "makings", Alto.brewMakings(p));
+			return null;
+		}
+		if (exec != null) exec.stop();
+		step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:brew", 1, null, 0, List.of(), "brew at home");
+		stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+		brewSince = now;
+		exec = Alto.brewHome(homeBed, plan.stand(), plan.count());
+		BlockPos st = plan.stand();
+		Exchange.emit("obtain", "action", "brew home", "phase", "begin", "count", plan.count(), "stand", List.of(st.getX(), st.getY(), st.getZ()),
+			"makings", Alto.brewMakings(p));
 		return true;
 	}
 

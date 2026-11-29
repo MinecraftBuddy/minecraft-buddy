@@ -32,8 +32,13 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
 single chest within 16 blocks of the bed, then takes what the order's deepest leg needs: the best armour, sword and
 pickaxes the chests hold, a shield, food, blocks, torches, a water bucket, a bow and arrows, flint and steel, and for the
-nether also obsidian, a bed, sticks, a slime ball and up to four potions (any potion counts as fire resistance). The
-autopilot's plan starts from that bag. With the count in the bag the buddy goes back to the bed, through the portal it
+nether also obsidian, a bed, sticks, a slime ball and up to four potions (any potion counts as fire resistance). When
+none of those is fire resistance, it also takes a magma cream, a nether wart, a blaze powder, redstone and glass bottles,
+and brews up to three potions of fire resistance at a brewing stand within 16 blocks of the bed before it sets out. The
+glass bottles are filled at water near the bed, or at the water bucket's water, poured where it washes nothing away and
+scooped up again. A stand with someone else's bottles in it is left alone. When the brew cannot be done (no stand, the
+makings short, two minutes without progress), the potions are traded or brewed on the way as before. The autopilot's plan
+starts from that bag. With the count in the bag the buddy goes back to the bed, through the portal it
 came by when needed, and the order is done once it stands within six blocks of the bed. Food or blocks of the order used
 on the way are got again. After three walks home that end without it (away from the bed, short of the count, or the
 goods lost), the order ends where the count is in the bag. The bed is the order's only: it does not become the buddy's
@@ -51,7 +56,8 @@ the list of what can be ordered, written once at every start.
 
 Events of type `obtain`: `start`, `resumed`, `step` (what is being done now), `step done`, `failed` (a step that did
 not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base also `base`, `pack`
-(`took` and `missing`: what the pass took and the lines the base lacked), `got` (the count in the bag), `home` (at the
+(`took` and `missing`: what the pass took and the lines the base lacked), `brew home` (`phase` `begin`, then `end` with
+what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
 bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`
 (the walk given up). The autopilot's own lines come as
 events of type `alto` and go to the panel's Activity tab.

@@ -654,6 +654,10 @@ public final class Tuning {
             // (steering 212, 28 Nov 2026) an order that carries its base looks into every chest of the base and takes the loadout
             // of its deepest leg before the planner starts (PackFromBaseTask, BasePack); an order without a base never does
             java.util.Map.entry("base_pack", 1.0),
+            // (steering 212, 29 Nov 2026: all preparation at home) an order from a stocked base whose way goes into
+            // the nether, with no fire resistance in the bag after the pass, takes the brew's makings from the base and brews one
+            // round at the base's stand before it sets out (HomeBrew, BrewAtHomeTask); a brew that fails leaves the route's own
+            java.util.Map.entry("base_brew_home", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp
