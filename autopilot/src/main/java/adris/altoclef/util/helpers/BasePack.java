@@ -57,14 +57,49 @@ public final class BasePack {
         return n;
     }
 
+    // (base_pack_as_it_goes, on) the pass takes from each container as soon as it has looked into it, and passes over one that
+    // does not open: the pass that read every chest first and took only after read 12 of a house's 114 in its 8 minutes and
+    // took nothing
+    public static boolean asItGoes() {
+        return Tuning.get("base_pack_as_it_goes", 0) > 0;
+    }
+
+    // a container whose walk ran this many ticks without it opening is passed over for the rest of the pass
+    public static final long PASS_OVER_TICKS = 15 * 20;
+
+    // the container is passed over: the walk to it gave up, or it has not opened in PASS_OVER_TICKS ticks of the walk
+    public static boolean passOver(long ranTicks, boolean opened, boolean walkGaveUp) {
+        return walkGaveUp || !opened && ranTicks >= PASS_OVER_TICKS;
+    }
+
     // the next take, or null when every line is met or has nothing left to take from. bag: carried and worn, by id; cached:
     // what the base's chests hold, by id; tried: the pairs (key) whose take brought nothing, passed over from then on (the
     // caller marks them; a take that brought some is asked again while the chests hold more, so a stock split over two
     // chests is taken from both); freeSlots: the bag's empty slots now
     public static Take next(List<Line> lines, ToIntFunction<String> bag, ToIntFunction<String> cached, Set<String> tried, int freeSlots) {
+        return next(lines, bag, cached, tried, freeSlots, false);
+    }
+
+    // upgrade: a line met already by a piece (fewer than STOCK) takes a piece of a better tier than the best the bag holds of
+    // it, when cached has one: the pass that takes as it goes meets a line with what the first chest holds, and a better piece
+    // in a later chest is taken then (the worse one may stay in the bag)
+    public static Take next(List<Line> lines, ToIntFunction<String> bag, ToIntFunction<String> cached, Set<String> tried, int freeSlots,
+                            boolean upgrade) {
         for (Line l : lines) {
             int have = have(l, bag);
-            if (have >= l.count()) continue;
+            if (have >= l.count()) {
+                if (!upgrade || l.count() >= STOCK) continue;
+                int held = bestHeld(l, bag);
+                for (String id : ranked(l.any())) {
+                    String i = plain(id);
+                    if (tier(i) <= held) break;
+                    if (tried.contains(key(l.name(), i))) continue;
+                    int c = cached.applyAsInt(i);
+                    if (c <= 0) continue;
+                    return new Take(l.name(), i, Math.min(l.count(), c));
+                }
+                continue;
+            }
             if (l.count() >= STOCK && freeSlots <= STOCK_FREE) continue;
             for (String id : ranked(l.any())) {
                 String i = plain(id);
@@ -75,6 +110,13 @@ public final class BasePack {
             }
         }
         return null;
+    }
+
+    // the best tier of the line's items the bag holds, 0 for none
+    static int bestHeld(Line l, ToIntFunction<String> bag) {
+        int best = 0;
+        for (String id : l.any()) if (bag.applyAsInt(plain(id)) > 0) best = Math.max(best, tier(id));
+        return best;
     }
 
     // the pair a take is of, for the tried set

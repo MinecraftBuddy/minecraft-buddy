@@ -8,6 +8,7 @@ import java.util.Set;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -146,5 +147,63 @@ public class BasePackTest {
         assertNull(BasePack.next(lines, id -> id.equals("obsidian") ? 10 : 0, id -> 12, new HashSet<>(), 30));
         assertEquals(new BasePack.Take("obsidian", "obsidian", 10),
                 BasePack.next(lines, id -> 0, id -> id.equals("obsidian") ? 12 : 0, new HashSet<>(), 30));
+    }
+
+    // ---- as it goes (base_pack_as_it_goes): the takes from the container just looked into, and the pass over
+
+    @Test
+    public void asItGoesOnByDefault() {
+        assertTrue(BasePack.asItGoes());
+    }
+
+    // a line met by the first chest's iron boots takes the diamond ones a later chest holds; never a worse pair
+    @Test
+    public void aBetterPieceLaterIsTaken() {
+        List<BasePack.Line> lines = List.of(new BasePack.Line("boots", BOOTS, 1));
+        Map<String, Integer> here = Map.of("diamond_boots", 1);
+        assertEquals(new BasePack.Take("boots", "diamond_boots", 1),
+                BasePack.next(lines, id -> id.equals("iron_boots") ? 1 : 0, id -> here.getOrDefault(id, 0), new HashSet<>(), 30, true));
+        // without upgrades, as the takes after the last look go: the line is met
+        assertNull(BasePack.next(lines, id -> id.equals("iron_boots") ? 1 : 0, id -> here.getOrDefault(id, 0), new HashSet<>(), 30, false));
+        // worse than the bag's: left
+        Map<String, Integer> worse = Map.of("iron_boots", 1, "golden_boots", 1);
+        assertNull(BasePack.next(lines, id -> id.equals("diamond_boots") ? 1 : 0, id -> worse.getOrDefault(id, 0), new HashSet<>(), 30, true));
+        // an upgrade whose take brought nothing is not asked again
+        assertNull(BasePack.next(lines, id -> id.equals("iron_boots") ? 1 : 0, id -> here.getOrDefault(id, 0),
+                new HashSet<>(Set.of(BasePack.key("boots", "diamond_boots"))), 30, true));
+    }
+
+    // the stone sword line met by an iron sword: a diamond one here is taken for it, and it meets the sword lines after it
+    @Test
+    public void aBetterSwordMeetsTheLinesAfterIt() {
+        List<BasePack.Line> lines = List.of(new BasePack.Line("stone sword", SWORDS, 1),
+                new BasePack.Line("nether sword", SWORDS.subList(3, 5), 1));
+        Map<String, Integer> bag = new HashMap<>(Map.of("iron_sword", 1));
+        Map<String, Integer> here = Map.of("diamond_sword", 1);
+        BasePack.Take t = BasePack.next(lines, id -> bag.getOrDefault(id, 0), id -> here.getOrDefault(id, 0), new HashSet<>(), 30, true);
+        assertEquals(new BasePack.Take("stone sword", "diamond_sword", 1), t);
+        bag.put("diamond_sword", 1);
+        assertNull(BasePack.next(lines, id -> bag.getOrDefault(id, 0), id -> here.getOrDefault(id, 0) - bag.getOrDefault(id, 0), new HashSet<>(), 30, true));
+    }
+
+    // a stock and a line of no tier are never taken again once met
+    @Test
+    public void noUpgradeForStocksOrNoTier() {
+        List<BasePack.Line> lines = List.of(new BasePack.Line("food", List.of("cooked_beef", "bread"), 16),
+                new BasePack.Line("shield", List.of("shield"), 1));
+        Map<String, Integer> bag = Map.of("cooked_beef", 16, "shield", 1);
+        Map<String, Integer> here = Map.of("bread", 32, "shield", 1);
+        assertNull(BasePack.next(lines, id -> bag.getOrDefault(id, 0), id -> here.getOrDefault(id, 0), new HashSet<>(), 30, true));
+    }
+
+    // a container whose walk ran fifteen seconds without it opening, or whose walk gave up, is passed over
+    @Test
+    public void passOverAfterFifteenSecondsUnopened() {
+        assertFalse(BasePack.passOver(15 * 20 - 1, false, false));
+        assertTrue(BasePack.passOver(15 * 20, false, false));
+        // open once: the look's and the take's own clocks go on as before
+        assertFalse(BasePack.passOver(60 * 20, true, false));
+        assertTrue(BasePack.passOver(1, false, true));
+        assertTrue(BasePack.passOver(1, true, true));
     }
 }

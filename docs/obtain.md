@@ -30,7 +30,8 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
   steps). `"base":[x,y,z]` names the bed of a stocked base (see below).
 
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
-chest and barrel within 16 blocks of the bed (a double chest once), then takes what the order's deepest leg needs: the
+chest and barrel within 16 blocks of the bed (a double chest once), the nearest first, and takes from each one as it
+goes what the order's deepest leg needs (a better piece found later is taken then, the worse one may stay in the bag): the
 best armour, sword and pickaxes the chests hold, a shield, food, blocks, torches, a water bucket, a bow and arrows,
 flint and steel, and for the nether also golden boots, obsidian, a bed, sticks, a slime ball and up to four potions (any
 potion counts as fire resistance). An item the autopilot fetches in the nether (glowstone dust, quartz, soul sand, nether
@@ -54,7 +55,8 @@ goods lost), the order ends where the count is in the bag. A death ends an order
 buddy gives it up (event `died`, with the item, the count and where the things lie) and does not go back for them; a
 `!obtain` sent by Telegram gets one line saying so, with the place. The bed is the order's only: it does not become the
 buddy's base. A chest the game keeps shut (a block or a sitting cat on its lid, or on the other half's) is left
-out, and so are ender chests and shulker boxes. A chest or barrel is opened from a spot a player would stand on, within
+out, and so are ender chests and shulker boxes. A chest that cannot be reached or does not open within 15 seconds is
+passed over for the rest of the pass. A chest or barrel is opened from a spot a player would stand on, within
 reach and with nothing in between, the nearest first; from on top of it only when there is no other spot. While the order
 runs, the buddy breaks and places nothing within 16 blocks of the bed, except the ore of the ordered item; the water of a
 dunk when it burns is scooped up again. Without `base` nothing of this happens.

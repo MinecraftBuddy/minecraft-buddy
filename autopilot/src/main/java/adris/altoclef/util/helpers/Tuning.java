@@ -678,6 +678,10 @@ public final class Tuning {
             // overworld, but for the ore of the ordered item (BaseGuard, set and cleared by the buddy with the order): the walk to
             // a chest dug through a floor and let a lava farm's fire in
             java.util.Map.entry("base_no_break", 1.0),
+            // (29 Nov 2026, a fix) the stocking pass takes the loadout from each container as soon as it has looked into it, a
+            // better piece from a later one, and passes over a container whose walk gives up or that is not open after 15 s
+            // (BasePack.next with upgrade, BasePack.passOver): the pass that read every chest first read 12 of 114 and took nothing
+            java.util.Map.entry("base_pack_as_it_goes", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp

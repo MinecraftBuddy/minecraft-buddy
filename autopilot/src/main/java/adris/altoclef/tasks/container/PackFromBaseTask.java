@@ -1,6 +1,8 @@
 package adris.altoclef.tasks.container;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
+import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.util.ItemTarget;
@@ -33,6 +35,12 @@ import net.minecraft.world.item.Item;
  * twenty seconds ends and the next line goes on. Once the loadout is through, the lines asked after it (the brew at home's
  * makings while the bag holds no fire resistance, HomeBrew.makings) are taken the same way. Done when no line is left to take
  * from.
+ * <p>
+ * (Tuning base_pack_as_it_goes, on) The takes come as the looks go: once a container is looked into, the loadout's lines are
+ * taken from it at once, the best tier it holds of each line not met, and of a line met by a worse piece the better one
+ * (BasePack.next with upgrade); then the next container, the nearest first. A container whose walk gives up, or that has not
+ * opened after fifteen seconds of its walk, is passed over for the rest of the pass, with a line in the log. After the last
+ * container the takes go on from the containers' memory as before, for the later lines and what is still short.
  */
 public class PackFromBaseTask extends Task {
 
@@ -60,16 +68,31 @@ public class PackFromBaseTask extends Task {
     private final Set<String> _tried = new HashSet<>();
     private final Map<String, Integer> _took = new TreeMap<>();
     private List<String> _missing;
-    private int _skipped;
+    // the containers read, and those passed over (two failed looks; as it goes, also a walk given up or no opening in time)
+    private int _read;
+    private final Set<BlockPos> _passed = new HashSet<>();
 
     private Look _look;
     private long _lookSince, _lookBegan;
+    // as it goes: the look's ticks of walking so far, whether its container opened, and the walk's give-ups when it began
+    private long _lookRan;
+    private boolean _lookOpened;
+    private int _lookGiveUps;
+
+    // as it goes: the container just looked into, taken from now, and the takes from it that brought nothing
+    private BlockPos _here;
+    private final Set<String> _triedHere = new HashSet<>();
 
     private PickupFromContainerTask _take;
+    private BlockPos _takeFrom;
+    private boolean _takeHere;
     private Item _takeItem;
     private String _takeId, _takeKey;
     private int _takeBefore, _takeMax;
     private long _takeMovedAt, _takeBegan;
+    private long _takeRan;
+    private boolean _takeOpened;
+    private int _takeGiveUps;
 
     private boolean _done;
 
@@ -105,17 +128,53 @@ public class PackFromBaseTask extends Task {
     protected Task onTick(AltoClef mod) {
         long now = mod.getWorld().getGameTime();
         boolean open = Minecraft.getInstance().player != null && Minecraft.getInstance().player.containerMenu instanceof ChestMenu;
+        boolean asItGoes = BasePack.asItGoes();
+        // the take under way: a line from the container just looked into, or (after the last look) from the nearest with enough
+        if (_take != null) {
+            int have = mod.getItemStorage().getItemCountInventoryOnly(_takeItem);
+            if (have > _takeMax || !open) {
+                _takeMax = Math.max(_takeMax, have);
+                _takeMovedAt = now;
+            }
+            if (open) _takeOpened = true;
+            else _takeRan++;
+            boolean gaveUp = walkGaveUp(_takeFrom, _takeGiveUps);
+            boolean passOver = asItGoes && BasePack.passOver(_takeRan, _takeOpened, gaveUp);
+            if (!passOver && !_take.isFinished(mod) && now - _takeMovedAt <= TAKE_STALL_TICKS && now - _takeBegan <= REACH_TICKS) {
+                setDebugState("Taking " + _takeId + " from the base");
+                return _take;
+            }
+            if (have > _takeBefore) _took.merge(_takeId, have - _takeBefore, Integer::sum);
+            // a take that brought nothing is not asked again; one that brought some is, while the chests hold more
+            else if (_takeHere) _triedHere.add(_takeKey);
+            else _tried.add(_takeKey);
+            if (passOver) passOver(_takeFrom, gaveUp ? "the walk gave up" : "not open in " + BasePack.PASS_OVER_TICKS / 20 + " s");
+            _take = null;
+            closeContainer();
+        }
         // first the look: every container once
         if (_look != null) {
             if (!open) _lookSince = now;
+            if (open) _lookOpened = true;
+            else _lookRan++;
             if (_look.isFinished(mod)) {
                 _looked.add(_look.pos());
+                _read++;
+                if (asItGoes) {
+                    _here = _look.pos();
+                    _triedHere.clear();
+                }
                 _look = null;
+            } else if (asItGoes && BasePack.passOver(_lookRan, _lookOpened, walkGaveUp(_look.pos(), _lookGiveUps))) {
+                _looked.add(_look.pos());
+                passOver(_look.pos(), walkGaveUp(_look.pos(), _lookGiveUps) ? "the walk gave up" : "not open in " + BasePack.PASS_OVER_TICKS / 20 + " s");
+                _look = null;
+                closeContainer();
             } else if (now - _lookSince > LOOK_TICKS || now - _lookBegan > REACH_TICKS) {
                 int fails = _lookFails.merge(_look.pos(), 1, Integer::sum);
                 if (fails >= LOOK_TRIES) {
                     _looked.add(_look.pos());
-                    _skipped++;
+                    _passed.add(_look.pos());
                 }
                 _look = null;
                 closeContainer();
@@ -124,67 +183,106 @@ public class PackFromBaseTask extends Task {
                 return _look;
             }
         }
+        // as it goes: the loadout from the container just looked into, before the next look
+        if (_here != null) {
+            if (!_passed.contains(_here)) {
+                BlockPos from = _here;
+                BasePack.Take t = BasePack.next(_active, _bag.get(), id -> countIn(mod, from, item(id)), _triedHere, freeSlots(mod), true);
+                Item item = t == null ? null : item(t.id());
+                if (item != null) {
+                    startTake(mod, from, t, item, Math.min(t.count(), countIn(mod, from, item)), true, now);
+                    return _take;
+                }
+            }
+            _here = null;
+        }
         BlockPos unlooked = nearest(mod, _containers.stream().filter(c -> !_looked.contains(c)).toList());
+        // as it goes, before the next look: once the loadout is met, the later lines (asked once); and what the containers read
+        // so far hold of a line still short (a take there that brought nothing, a later line)
+        if (asItGoes && unlooked != null) {
+            ToIntFunction<String> bag = _bag.get();
+            if (!_moreAsked && BasePack.missing(_lines, bag).isEmpty()) askMore(mod);
+            if (takeFromMemory(mod, bag, true, now)) return _take;
+        }
         if (unlooked != null) {
             _look = new Look(unlooked);
             _lookSince = _lookBegan = now;
+            _lookRan = 0;
+            _lookOpened = false;
+            _lookGiveUps = InteractWithBlockTask.clicksGivenUp;
             setDebugState("Looking into the base's containers");
             return _look;
         }
-        // then the take, one line at a time
-        if (_take != null) {
-            int have = mod.getItemStorage().getItemCountInventoryOnly(_takeItem);
-            if (have > _takeMax || !open) {
-                _takeMax = Math.max(_takeMax, have);
-                _takeMovedAt = now;
-            }
-            if (!_take.isFinished(mod) && now - _takeMovedAt <= TAKE_STALL_TICKS && now - _takeBegan <= REACH_TICKS) {
-                setDebugState("Taking " + _takeId + " from the base");
-                return _take;
-            }
-            if (have > _takeBefore) _took.merge(_takeId, have - _takeBefore, Integer::sum);
-            // a take that brought nothing is not asked again; one that brought some is, while the chests hold more
-            else _tried.add(_takeKey);
-            _take = null;
-            closeContainer();
-        }
+        // then the take, one line at a time; the loadout through, the later lines once, from the bag as it is now
         ToIntFunction<String> bag = _bag.get();
         while (true) {
-            BasePack.Take t = BasePack.next(_active, bag, id -> cached(mod, item(id)), _tried, freeSlots(mod));
-            if (t == null) {
-                // the loadout through: the later lines once, from the bag as it is now
-                if (_moreAsked) break;
-                _moreAsked = true;
-                List<BasePack.Line> more = _more.get();
-                if (more == null || more.isEmpty()) break;
-                List<BasePack.Line> all = new ArrayList<>(_lines);
-                all.addAll(more);
-                _active = List.copyOf(all);
-                protect(mod, more);
-                continue;
-            }
-            Item item = item(t.id());
-            BlockPos from = item == null ? null : source(mod, item, t.count());
-            if (from == null) {
-                _tried.add(BasePack.key(t.line(), t.id()));
-                continue;
-            }
-            Optional<ContainerCache> c = mod.getItemStorage().getContainerAtPosition(from);
-            int n = Math.min(t.count(), c.map(cc -> cc.getItemCount(item)).orElse(0));
-            _takeItem = item;
-            _takeId = t.id();
-            _takeKey = BasePack.key(t.line(), t.id());
-            _takeBefore = _takeMax = mod.getItemStorage().getItemCountInventoryOnly(item);
-            _takeMovedAt = _takeBegan = now;
-            _take = new PickupFromContainerTask(from, new ItemTarget(item, _takeBefore + n));
-            _take.fromWhereAPlayerStands();
-            setDebugState("Taking " + _takeId + " from the base");
-            return _take;
+            if (takeFromMemory(mod, bag, false, now)) return _take;
+            if (_moreAsked || !askMore(mod)) break;
         }
         _missing = BasePack.missing(_active, bag);
         _done = true;
         setDebugState("Packed");
         return null;
+    }
+
+    // the next line the bag does not meet, from the nearest container with enough by the container memory (read: only those
+    // looked into in this pass); false with none left to take
+    private boolean takeFromMemory(AltoClef mod, ToIntFunction<String> bag, boolean read, long now) {
+        while (true) {
+            BasePack.Take t = BasePack.next(_active, bag, id -> cached(mod, item(id), read), _tried, freeSlots(mod));
+            if (t == null) return false;
+            Item item = item(t.id());
+            BlockPos from = item == null ? null : source(mod, item, t.count(), read);
+            if (from == null) {
+                _tried.add(BasePack.key(t.line(), t.id()));
+                continue;
+            }
+            startTake(mod, from, t, item, Math.min(t.count(), countIn(mod, from, item)), false, now);
+            return true;
+        }
+    }
+
+    // the later lines, once: true when there are some, taken from now on with the loadout's
+    private boolean askMore(AltoClef mod) {
+        _moreAsked = true;
+        List<BasePack.Line> more = _more.get();
+        if (more == null || more.isEmpty()) return false;
+        List<BasePack.Line> all = new ArrayList<>(_lines);
+        all.addAll(more);
+        _active = List.copyOf(all);
+        protect(mod, more);
+        return true;
+    }
+
+    private void startTake(AltoClef mod, BlockPos from, BasePack.Take t, Item item, int n, boolean here, long now) {
+        _takeFrom = from;
+        _takeHere = here;
+        _takeItem = item;
+        _takeId = t.id();
+        _takeKey = BasePack.key(t.line(), t.id());
+        _takeBefore = _takeMax = mod.getItemStorage().getItemCountInventoryOnly(item);
+        _takeMovedAt = _takeBegan = now;
+        _takeRan = 0;
+        _takeOpened = false;
+        _takeGiveUps = InteractWithBlockTask.clicksGivenUp;
+        _take = new PickupFromContainerTask(from, new ItemTarget(item, _takeBefore + n));
+        _take.fromWhereAPlayerStands();
+        setDebugState("Taking " + _takeId + " from the base");
+    }
+
+    // the walk to the container gave up since the mark was taken (InteractWithBlockTask's count of give-ups and the last one's block)
+    private static boolean walkGaveUp(BlockPos pos, int mark) {
+        return InteractWithBlockTask.clicksGivenUp != mark && pos.equals(InteractWithBlockTask.givenUpAt);
+    }
+
+    private void passOver(BlockPos pos, String why) {
+        if (_passed.add(pos)) Debug.logInternal("base pack: passed over the container at " + pos.toShortString() + " for the rest of the pass, " + why);
+    }
+
+    // what one container holds of it, by the container memory's last look
+    private static int countIn(AltoClef mod, BlockPos c, Item item) {
+        if (item == null) return 0;
+        return mod.getItemStorage().getContainerAtPosition(c).map(cc -> cc.getItemCount(item)).orElse(0);
     }
 
     @Override
@@ -228,30 +326,36 @@ public class PackFromBaseTask extends Task {
         return _active;
     }
 
-    /** The containers looked into, and those passed over after two failed looks. */
+    /** The containers looked into, and those passed over (after two failed looks; as it goes, also a walk given up or no opening in time). */
     public int looked() {
-        return _looked.size() - _skipped;
+        return _read;
     }
 
     public int skipped() {
-        return _skipped;
+        return _passed.size();
     }
 
     // what the base's own containers hold of it, by the container memory's last look
-    private int cached(AltoClef mod, Item item) {
+    private int cached(AltoClef mod, Item item, boolean read) {
         if (item == null) return 0;
         int n = 0;
-        for (BlockPos c : _containers) n += mod.getItemStorage().getContainerAtPosition(c).map(cc -> cc.getItemCount(item)).orElse(0);
+        for (BlockPos c : _containers) if (takesFrom(c, read)) n += countIn(mod, c, item);
         return n;
     }
 
+    // a container to take from: not passed over, and (read) looked into in this pass
+    private boolean takesFrom(BlockPos c, boolean read) {
+        return !_passed.contains(c) && (!read || _looked.contains(c));
+    }
+
     // the nearest base container with enough of it; failing that, the one with the most
-    private BlockPos source(AltoClef mod, Item item, int want) {
+    private BlockPos source(AltoClef mod, Item item, int want, boolean read) {
         List<BlockPos> enough = new ArrayList<>();
         BlockPos most = null;
         int mostN = 0;
         for (BlockPos c : _containers) {
-            int n = mod.getItemStorage().getContainerAtPosition(c).map(cc -> cc.getItemCount(item)).orElse(0);
+            if (!takesFrom(c, read)) continue;
+            int n = countIn(mod, c, item);
             if (n >= want) enough.add(c);
             if (n > mostN) {
                 mostN = n;
