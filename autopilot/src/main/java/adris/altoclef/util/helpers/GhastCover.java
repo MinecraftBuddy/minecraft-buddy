@@ -181,6 +181,16 @@ public final class GhastCover {
         return pick(walk, body, ax, ay, az, (x, y, z) -> true, radius);
     }
 
+    // (ghast_shelter_trail64) the same, and with neither the last ground within far back, still that: on a long bridge of the
+    // buddy's own the way back along it is known, the nearest ground within radius is none, and the last ground lies past back.
+    // a nearer ground keeps its place first, as before
+    public static int[] ground(CliffAvoidance.Cells walk, CliffAvoidance.Cells body, int ax, int ay, int az, int[] last, double back, int radius,
+            double far) {
+        int[] c = ground(walk, body, ax, ay, az, last, back, radius);
+        if (c != null || far <= back || last == null) return c;
+        return Math.hypot(last[0] - ax, last[2] - az) <= far && safeGround(walk, body, last[0], last[1], last[2]) ? last.clone() : null;
+    }
+
     // the cells as Baritone reads them, for the drops
     public static CliffAvoidance.Cells walkCells(AltoClef mod) {
         return CliffAvoidance.of(new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));

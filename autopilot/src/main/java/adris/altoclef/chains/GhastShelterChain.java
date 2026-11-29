@@ -58,6 +58,22 @@ public class GhastShelterChain extends SingleTaskChain {
     static final double DEEP_DROP = 10;
     static final int GROUND_RADIUS = 16;
     static final double GROUND_BACK = 32;
+    // (Tuning ghast_shelter_trail64, a fix of 29 Nov 2026, on) with no ground within GROUND_BACK or GROUND_RADIUS, the last solid
+    // ground with room is gone back to from as far as the rim's walk back reaches (RimRetreat.RANGE): on a bridge of the
+    // buddy's own 40 to 52 blocks out over the sea the last such ground was past GROUND_BACK and none lay within GROUND_RADIUS,
+    // so the shelter said "no cover from it and no solid ground with room within 16" and left the buddy on the bridge in the
+    // ghast's line till a ball knocked the buddy off
+    static final double GROUND_BACK_LONG = 64;
+
+    // how far back the last solid ground with room is gone back to at most: GROUND_BACK_LONG with ghast_shelter_trail64, else
+    // GROUND_BACK
+    public static double groundBack(boolean trail64) {
+        return trail64 ? GROUND_BACK_LONG : GROUND_BACK;
+    }
+
+    static boolean trail64On() {
+        return adris.altoclef.util.helpers.Tuning.get("ghast_shelter_trail64", 0) > 0;
+    }
     // the last solid ground with room is looked at this often (its check reads some 700 cells), and a failed search for one
     // not tried again for GROUND_RETRY
     static final int GROUND_EVERY = 10;
@@ -321,7 +337,8 @@ public class GhastShelterChain extends SingleTaskChain {
         if (cover == null && bridge) {
             cover = ground(mod, cells, now);
             back = cover != null;
-            if (cover == null) say(now, "no cover from it and no solid ground with room within " + GROUND_RADIUS + (exposed ? ", on a rim" : ", a crossing ahead"));
+            if (cover == null) say(now, "no cover from it and no solid ground with room within " + GROUND_RADIUS + " (nor the last stood on within "
+                    + (int) groundBack(trail64On()) + " back)" + (exposed ? ", on a rim" : ", a crossing ahead"));
         }
         // (Tuning ghast_wait_double: the same ghast again within 30 s of a release: the wait doubled, and the cover of that
         // release taken again while the ghast cannot see it, GhastCover.streak)
@@ -387,13 +404,13 @@ public class GhastShelterChain extends SingleTaskChain {
         }
     }
 
-    // (ghast_bridge) where to go back to with no cover out of the ghast's sight, GhastCover.ground; a search that found none
-    // is not made again for GROUND_RETRY ticks
+    // (ghast_bridge) where to go back to with no cover out of the ghast's sight, GhastCover.ground (with none, the last ground
+    // stood on within groundBack, ghast_shelter_trail64); a search that found none is not made again for GROUND_RETRY ticks
     private BlockPos ground(AltoClef mod, CliffAvoidance.Cells walk, long now) {
         if (_groundFailAt != Long.MIN_VALUE && now >= _groundFailAt && now - _groundFailAt < GROUND_RETRY) return null;
         BlockPos at = mod.getPlayer().blockPosition();
         int[] c = GhastCover.ground(walk, adris.altoclef.util.helpers.SafeStand.cells(mod.getWorld()), at.getX(), at.getY(), at.getZ(), _lastGround,
-                GROUND_BACK, GROUND_RADIUS);
+                GROUND_BACK, GROUND_RADIUS, groundBack(trail64On()));
         if (c == null) {
             _groundFailAt = now;
             return null;

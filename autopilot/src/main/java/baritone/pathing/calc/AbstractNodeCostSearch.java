@@ -266,23 +266,81 @@ public abstract class AbstractNodeCostSearch implements IPathFinder, Helper {
         return Optional.ofNullable(mostRecentConsidered).map(node -> new Path(realStart, startNode, node, 0, goal, context));
     }
 
+    // (the buddy's fork) the best so far while the search still runs, for the tick thread's check and the renderers: never cut
+    // by partial_path_firm, whose look at the world belongs to the search's own thread
     @Override
     public Optional<IPath> bestPathSoFar() {
-        return bestSoFar(false, 0);
+        return bestSoFar(false, 0, false);
     }
 
+    // the search's result with no node in the goal, on the search's own thread
     protected Optional<IPath> bestSoFar(boolean logInfo, int numNodes) {
+        return bestSoFar(logInfo, numNodes, context.partialPathFirm);
+    }
+
+    // (Tuning partial_path_firm, a switched rule of 29 Nov 2026, off; the nether only, CalculationContext.partialPathFirm) a
+    // partial path that ends over the lava sea or a drop of FIRM_DEPTH or more, not on fortress brick, is cut back to its newest
+    // firm node (firmEnd); a tier whose cut path no longer goes MIN_DIST_PATH, or with no firm node at all, is passed over for
+    // the next. the tiers of 20 and 50 were added for slow tunnels, and at them a step of sneak-bridging out over the sea
+    // "pays": the fallback sent the buddy dozens of blocks out over the sea toward a goal 125 blocks off, every search failed
+    // at the bridge's tip, and a ghast's ball knocked the buddy off (fortress a2 and a3). a path to the goal is never cut: a
+    // crossing the search priced in full still goes
+    static final int FIRM_DEPTH = 10;
+
+    // whether feet at (x, y, z) stand firm (CliffAvoidance.firmStand)
+    @FunctionalInterface
+    interface Firm {
+        boolean at(int x, int y, int z);
+    }
+
+    // the node a partial path ending at end ends at under partial_path_firm: end itself when it stands firm, else the newest
+    // node before it that does, else null. pure over the chain, so a test can hand in a chain and a world of its own. bounded,
+    // in case a chain ever loops
+    static PathNode firmEnd(PathNode end, Firm firm) {
+        int left = 1 << 20;
+        for (PathNode n = end; n != null && left-- > 0; n = n.previous) {
+            if (firm.at(n.x, n.y, n.z)) {
+                return n;
+            }
+        }
+        return null;
+    }
+
+    private Optional<IPath> bestSoFar(boolean logInfo, int numNodes, boolean firmOnly) {
         if (startNode == null) {
             return Optional.empty();
         }
+        Firm firm = null;
+        if (firmOnly) {
+            baritone.pathing.movement.CliffAvoidance.Cells cells = baritone.pathing.movement.CliffAvoidance.of(context.bsi);
+            firm = (x, y, z) -> baritone.pathing.movement.CliffAvoidance.firmStand(cells,
+                    baritone.pathing.movement.CliffAvoidance.onFortressBricks(context.get(x, y - 1, z)), x, y, z, FIRM_DEPTH);
+        }
+        int passed = 0;
         double bestDist = 0;
         for (int i = 0; i < COEFFICIENTS.length; i++) {
-            if (bestSoFar[i] == null) {
+            PathNode end = bestSoFar[i];
+            if (end == null) {
                 continue;
             }
-            double dist = getDistFromStartSq(bestSoFar[i]);
+            double dist = getDistFromStartSq(end);
             if (dist > bestDist) {
                 bestDist = dist;
+            }
+            if (firm != null && dist > MIN_DIST_PATH * MIN_DIST_PATH && !goal.isInGoal(end.x, end.y, end.z)) {
+                PathNode cut = firmEnd(end, firm);
+                if (cut != end) {
+                    if (cut == null || getDistFromStartSq(cut) <= MIN_DIST_PATH * MIN_DIST_PATH) {
+                        passed++;
+                        continue;
+                    }
+                    if (logInfo) {
+                        logDebug("partial_path_firm: the end at " + end.x + " " + end.y + " " + end.z + " stands over the sea or a deep drop, cut back to "
+                                + cut.x + " " + cut.y + " " + cut.z);
+                    }
+                    end = cut;
+                    dist = getDistFromStartSq(cut);
+                }
             }
             if (dist > MIN_DIST_PATH * MIN_DIST_PATH) { // square the comparison since distFromStartSq is squared
                 if (logInfo) {
@@ -294,11 +352,15 @@ public abstract class AbstractNodeCostSearch implements IPathFinder, Helper {
                     System.out.println("Path goes for " + Math.sqrt(dist) + " blocks");
                     logDebug("A* cost coefficient " + COEFFICIENTS[i]);
                 }
-                return Optional.of(new Path(realStart, startNode, bestSoFar[i], numNodes, goal, context));
+                return Optional.of(new Path(realStart, startNode, end, numNodes, goal, context));
             }
         }
         // instead of returning bestSoFar[0], be less misleading
         // if it actually won't find any path, don't make them think it will by rendering a dark blue that will never actually happen
+        if (logInfo && passed > 0) {
+            logDebug("partial_path_firm: " + passed + " of the tiers ended over the sea or a deep drop with no firm node " + (int) MIN_DIST_PATH
+                    + " blocks out, passed over");
+        }
         if (logInfo) {
             // (the buddy's fork, Tuning station_no_step_ban) not one node nearer the goal than the start (PathingBehavior.noStepHere)
             noStep = bestDist == 0;

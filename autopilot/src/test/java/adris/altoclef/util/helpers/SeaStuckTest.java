@@ -1,8 +1,11 @@
 package adris.altoclef.util.helpers;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import baritone.pathing.movement.CliffAvoidance.Cell;
+import baritone.pathing.movement.CliffAvoidance.Cells;
 import org.junit.Test;
 
 // the watch for a stand over the lava sea that the searches find no way on from (sea_stuck_retreat)
@@ -68,5 +71,52 @@ public class SeaStuckTest {
         w.tick(0, true, 0);
         assertTrue(w.tick(SeaStuck.STUCK_TICKS, true, 3));
         assertFalse(w.tick(SeaStuck.STUCK_TICKS + 1, true, 3));
+    }
+
+    // (sea_stuck_deep) a one-wide bridge at y 63 along x from ground that stands solid from y 63 down (x 0 and less); under the
+    // bridge open air down to an island's top at islandTop (no lava anywhere), or down to lava at y 30 with lava true
+    private static Cells bridge(int islandTop, boolean lava) {
+        return (x, y, z) -> {
+            if (x <= 0) return y <= 63 ? Cell.SOLID : Cell.OPEN;
+            if (y == 63 && z == 0) return Cell.SOLID;
+            if (lava) return y <= 30 ? Cell.LAVA : Cell.OPEN;
+            return y <= islandTop ? Cell.SOLID : Cell.OPEN;
+        };
+    }
+
+    @Test
+    public void theTipOverAnIslandFarDownIsOverTheSeaWithTheDeepRule() {
+        // a3's tip: the island's top 29 blocks under the bridge, no lava under it
+        Cells c = bridge(34, false);
+        assertFalse(SeaStuck.overSea(c, false, 20, 64, 0, false));
+        assertTrue(SeaStuck.overSea(c, false, 20, 64, 0, true));
+    }
+
+    @Test
+    public void overLavaItIsOverTheSeaEitherWay() {
+        Cells c = bridge(0, true);
+        assertTrue(SeaStuck.overSea(c, false, 20, 64, 0, false));
+        assertTrue(SeaStuck.overSea(c, false, 20, 64, 0, true));
+    }
+
+    @Test
+    public void aDropOfTenUnderTheFloorCountsAndNineDoesNot() {
+        // the floor at 63; open cells 62 down to the island's top + 1: ten of them over an island at 52, nine over one at 53
+        assertTrue(SeaStuck.overSea(bridge(52, false), false, 20, 64, 0, true));
+        assertFalse(SeaStuck.overSea(bridge(53, false), false, 20, 64, 0, true));
+    }
+
+    @Test
+    public void groundIsNoSeaAndFortressBrickNeverIs() {
+        Cells c = bridge(34, false);
+        assertFalse(SeaStuck.overSea(c, false, -3, 64, 0, true));
+        // a fortress bridge stands over the deep too and is what the sea is crossed on
+        assertFalse(SeaStuck.overSea(c, true, 20, 64, 0, true));
+        assertFalse(SeaStuck.overSea(bridge(0, true), true, 20, 64, 0, true));
+    }
+
+    @Test
+    public void theDeepRuleIsOnByDefault() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("sea_stuck_deep"), 0);
     }
 }

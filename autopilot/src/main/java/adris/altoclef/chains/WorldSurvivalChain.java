@@ -374,8 +374,9 @@ public class WorldSurvivalChain extends SingleTaskChain {
     private boolean _overSea;
     private static final int SEA_LOOK_EVERY = 5;
 
-    // the walk back to firm ground from a stand over the lava sea that the searches found no way on from (SeaStuck), urged on
-    // RimRetreat whatever task asked for the searches; it keeps the wheel till it is over. null when none is due
+    // the walk back to firm ground from a stand over the lava sea (or a deep drop, sea_stuck_deep) that the searches found no
+    // way on from (SeaStuck), urged on RimRetreat whatever task asked for the searches; it keeps the wheel till it is over.
+    // null when none is due
     private Task seaStuckBack(AltoClef mod) {
         var player = mod.getPlayer();
         if (!adris.altoclef.util.helpers.SeaStuck.on() || WorldHelper.getCurrentDimension() != Dimension.NETHER || player == null) {
@@ -399,17 +400,19 @@ public class WorldSurvivalChain extends SingleTaskChain {
                     && adris.altoclef.util.helpers.SeaStuck.overSea(cells, fortress, feet.getX(), feet.getY(), feet.getZ());
         }
         if (!_seaStuck.tick(now, _overSea, mod.getClientBaritone().getPathingBehavior().calcFailures())) return null;
+        // (sea_stuck_deep: a drop of SeaStuck.DEEP or more counts too, and the line says so)
+        String over = adris.altoclef.util.helpers.SeaStuck.deepOn() ? " s over the lava sea or a deep drop at " : " s over the lava sea at ";
         _seaRim.urge();
         Task back = _seaRim.next(mod);
         if (back == null) {
             Debug.logInternal("sea stuck: " + adris.altoclef.util.helpers.SeaStuck.FAILS + " searches with no way on in "
-                    + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + " s over the lava sea at " + player.blockPosition().toShortString()
+                    + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + over + player.blockPosition().toShortString()
                     + ", no firm ground known to go back to (sea_stuck_retreat)");
             return null;
         }
         _seaBackOn = true;
         Debug.logInternal("sea stuck: " + adris.altoclef.util.helpers.SeaStuck.FAILS + " searches with no way on in "
-                + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + " s over the lava sea at " + player.blockPosition().toShortString()
+                + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + over + player.blockPosition().toShortString()
                 + ": " + _seaRim.what() + " (sea_stuck_retreat)");
         return back;
     }

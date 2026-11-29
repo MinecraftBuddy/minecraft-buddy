@@ -145,6 +145,9 @@ public class CalculationContext {
     public boolean lavaEdges;
     // a diagonal edging round a blocked corner needs a floor under the open corner (MovementDiagonal.cost)
     public boolean diagEdgeFloor;
+    // (Tuning partial_path_firm, off) the nether only: a partial path that ends over the lava sea or a deep drop is cut back to
+    // its newest firm node (AbstractNodeCostSearch.bestSoFar). read once here, on the tick thread; not final so a test can set it
+    public boolean partialPathFirm;
     // (Tuning flow_escape) water near where a search began with the feet in a current, walked through; see FlowEscape. both
     // A* and calculateCost read it, or the executor's recheck would cancel the wade out. set by the search too (a context
     // built before the note), never cleared on a context
@@ -304,6 +307,8 @@ public class CalculationContext {
         this.lavaEdges = !nether || adris.altoclef.util.helpers.Tuning.get("nether_lava_edges", 0) > 0;
         // (Tuning diag_edge_floor, a fix of 22 Nov 2026, on) see MovementDiagonal.cost
         this.diagEdgeFloor = adris.altoclef.util.helpers.Tuning.get("diag_edge_floor", 0) > 0;
+        // (Tuning partial_path_firm, a switched rule of 29 Nov 2026, off) see AbstractNodeCostSearch.bestSoFar
+        this.partialPathFirm = nether && adris.altoclef.util.helpers.Tuning.get("partial_path_firm", 0) > 0;
         this.fastModeMinHealth = Baritone.settings().fastModeMinHealth.value;
         this.fallDamageCost = Baritone.settings().fallDamageCost.value;
         this.jumpBias = ExperimentalMovement.jumpBias();

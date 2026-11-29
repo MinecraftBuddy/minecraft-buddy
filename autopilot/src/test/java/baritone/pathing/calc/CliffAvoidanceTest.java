@@ -29,6 +29,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -303,5 +304,53 @@ public class CliffAvoidanceTest {
         List<BetterBlockPos> path = search(deck(2), true);
         assertNotNull(path);
         assertEquals(10, path.get(path.size() - 1).x);
+    }
+
+    // (partial_path_firm) ground solid from y 56 to 63 for x -12 to 2, z -7 to 7; past it the lava sea at y 60 out to x 60 and a
+    // one-wide cobblestone bridge of the buddy's own at y 63 along z 0 from x 3 to 40. the start two blocks from the ground's
+    // edge, the goal far over the sea at x 100: only the tier of 50 gets more than five blocks out, along the bridge
+    private static MapWorld groundAndBridge() {
+        MapWorld w = new MapWorld();
+        for (int x = -12; x <= 2; x++) {
+            for (int z = -7; z <= 7; z++) {
+                for (int y = 56; y <= 63; y++) {
+                    w.set(x, y, z, Blocks.STONE.defaultBlockState());
+                }
+            }
+        }
+        for (int x = 3; x <= 60; x++) {
+            for (int z = -7; z <= 7; z++) {
+                w.set(x, 60, z, Blocks.LAVA.defaultBlockState());
+            }
+        }
+        for (int x = 3; x <= 40; x++) {
+            w.set(x, 63, 0, Blocks.COBBLESTONE.defaultBlockState());
+        }
+        return w;
+    }
+
+    private static Optional<IPath> searchFar(MapWorld w, boolean firm) {
+        Ctx ctx = new Ctx(w, true);
+        ctx.partialPathFirm = firm;
+        BetterBlockPos start = new BetterBlockPos(0, 64, 0);
+        AStarPathFinder pf = new AStarPathFinder(start, start.x, start.y, start.z, new GoalBlock(100, 64, 0), new Favoring(null, ctx), ctx);
+        pf.quiet();
+        try {
+            ctx.claimSearchCaches();
+            return pf.calculate0(10000, 10000);
+        } finally {
+            ctx.releaseSearchCaches();
+        }
+    }
+
+    @Test
+    public void aPartialPathOutOverTheSeaIsRefusedWithTheFirmRuleOnly() {
+        // off: the search's fallback walks out along the bridge over the sea, as before
+        Optional<IPath> off = searchFar(groundAndBridge(), false);
+        assertTrue(off.isPresent());
+        BetterBlockPos end = off.get().getDest();
+        assertTrue("ends at " + end, end.x > 5);
+        // on: its end over the sea cut back to the ground's edge, two blocks from the start, is no path
+        assertFalse(searchFar(groundAndBridge(), true).isPresent());
     }
 }

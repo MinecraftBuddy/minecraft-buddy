@@ -126,6 +126,16 @@ public final class CliffAvoidance {
         return true;
     }
 
+    // (Tuning partial_path_firm) feet at (x, y, z) stand firm: a floor at y - 1 that is there now (not one a bridge step is
+    // still to place), and under it no lava sea nor a drop of depth or more (deepUnder), unless the floor is fortress brick,
+    // the floor the sea is crossed on
+    public static boolean firmStand(Cells cells, boolean fortressFloor, int x, int y, int z, int depth) {
+        if (cells.at(x, y - 1, z) != Cell.SOLID) {
+            return false;
+        }
+        return fortressFloor || !deepUnder(cells, x, y, z, depth);
+    }
+
     public static boolean onFortressBricks(BlockState floor) {
         return floor.is(Blocks.NETHER_BRICKS) || floor.is(Blocks.NETHER_BRICK_SLAB) || floor.is(Blocks.NETHER_BRICK_STAIRS);
     }

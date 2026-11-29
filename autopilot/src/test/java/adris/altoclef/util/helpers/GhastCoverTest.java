@@ -89,6 +89,44 @@ public class GhastCoverTest {
         assertArrayEquals(new int[]{0, 64, 2}, GhastCover.ground(c, c, 0, 64, 12, new int[]{0, 64, 5}, 32, 16));
     }
 
+    // (ghast_shelter_trail64) the yard and a bridge of its own out to z 60, 40 to 52 blocks as on the fortress starts
+    private static Cells yardAndLongBridge() {
+        return (x, y, z) -> {
+            boolean yard = Math.abs(x) <= 30 && z >= -30 && z <= 6;
+            boolean bridge = x == 0 && z > 6 && z <= 60;
+            if (y == 63 && (yard || bridge)) return Cell.SOLID;
+            if (y <= 20) return Cell.SOLID;
+            return Cell.OPEN;
+        };
+    }
+
+    @Test
+    public void onALongBridgeTheLastGroundUpTo64BackWithTheSwitch() {
+        Cells c = yardAndLongBridge();
+        int[] last = {0, 64, 2};
+        double off = adris.altoclef.chains.GhastShelterChain.groundBack(false);
+        double on = adris.altoclef.chains.GhastShelterChain.groundBack(true);
+        // 50 back from the tip at z 52: past 32, and no ground within 16 of the tip
+        assertNull(GhastCover.ground(c, c, 0, 64, 52, last, 32, 16));
+        assertNull(GhastCover.ground(c, c, 0, 64, 52, last, 32, 16, off));
+        assertArrayEquals(last, GhastCover.ground(c, c, 0, 64, 52, last, 32, 16, on));
+        // past 64 still none
+        assertNull(GhastCover.ground(c, c, 0, 64, 52, new int[]{0, 64, -14}, 32, 16, on));
+        // a last one that is no ground with room any more is none either
+        assertNull(GhastCover.ground(c, c, 0, 64, 52, new int[]{0, 64, 5}, 32, 16, on));
+        assertTrue(Tuning.DEFAULTS.get("ghast_shelter_trail64") == 1.0);
+    }
+
+    @Test
+    public void nearerGroundStillComesBeforeTheFarLastOne() {
+        // 12 out on the bridge at z 18, the last ground at z -30 (48 back): the yard within 16 is picked, as without the switch
+        Cells c = yardAndLongBridge();
+        int[] far = {0, 64, -30};
+        int[] near = GhastCover.ground(c, c, 0, 64, 18, far, 32, 16);
+        assertArrayEquals(near, GhastCover.ground(c, c, 0, 64, 18, far, 32, 16, adris.altoclef.chains.GhastShelterChain.groundBack(true)));
+        assertTrue(near[2] <= 2);
+    }
+
     // route jar 8: the same ghast again within 30 s of a release doubles the wait (t1 run 11: 10 to 12 shelters in 3 minutes)
     @Test
     public void theSameGhastAgainDoublesTheWait() {

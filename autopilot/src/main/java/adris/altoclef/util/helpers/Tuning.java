@@ -1565,7 +1565,21 @@ public final class Tuning {
             // out of a shut box, under weakness, with a creeper close, lava near or another shooter's line, and the witch is never
             // walked after (WitchRules.closeFight, CombatCommit). a draw run at 6.8 hp took the witch cover with the witch 1.2 to 1.9
             // off; the hands were off while the pillbox went in, the hole stayed open, and its harming potions killed the buddy
-            java.util.Map.entry("witch_close_fight", 0.0));
+            java.util.Map.entry("witch_close_fight", 0.0),
+            // (29 Nov 2026, a fix, rule 55) the sea-stuck watch counts a stand with a drop of 10 or more under its floor as one
+            // over the sea, fortress brick left out (SeaStuck.overSea, CliffAvoidance.deepUnder): a bridge's tip 29 blocks over
+            // an island was never "over the sea", so the walk back never came and a ghast's ball knocked the buddy off
+            java.util.Map.entry("sea_stuck_deep", 1.0),
+            // (29 Nov 2026, a fix, rule 55) the ghast shelter's way back to the last solid ground with room reaches 64 blocks, as
+            // the rim's walk back does (GhastShelterChain.groundBack): on a bridge of 40 to 52 blocks it found "no cover and no
+            // solid ground within 16", stayed put in the ghast's line, and the ball knocked the buddy off
+            java.util.Map.entry("ghast_shelter_trail64", 1.0),
+            // (off: a switched rule for a paired A/B block, 29 Nov 2026) in the nether a partial path (the goal not reached) that
+            // ends over the lava sea or a drop of 10 or more, not on fortress brick, is cut back to its newest firm node, and a
+            // search tier with none is passed over (AbstractNodeCostSearch.bestSoFar): the search's fallback sent the buddy
+            // sneak-bridging dozens of blocks out over the sea toward a far goal, where every search then failed and a ghast's
+            // ball knocked the buddy off. a full path to the goal still crosses as the search priced it
+            java.util.Map.entry("partial_path_firm", 0.0));
 
     private static Path file;
     private static Properties props = new Properties();
