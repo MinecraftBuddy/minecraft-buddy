@@ -511,13 +511,18 @@ final class Alto {
 	}
 
 	/**
-	 * (the autopilot's creeper_bow_hunt, off) Why this order's creeper hunt gave up, once: two blasts that hurt the buddy, or ten
-	 * game minutes of the hunt without a gunpowder. Null while it goes on, and without the autopilot (or an older one).
+	 * (the autopilot's creeper_bow_hunt and creeper_hunt_giveup) Why this order's creeper hunt gave up: two blasts that hurt the
+	 * buddy, or ten game minutes of the hunt without a gunpowder. Null while it goes on, and without the autopilot (or an older
+	 * one). The give-up holds for the rest of the order (the tally starts again only at the next order's start), so one whose
+	 * reason is gone still ends the order: an autopilot before obtain.109 took the reason itself while a run from a creeper
+	 * held the wheel, the hunt's task did nothing more, and the buddy set the task again and stood idle by it for 28 minutes.
 	 */
 	static String creeperHuntGaveUp() {
 		if (!present()) return null;
 		try {
-			return adris.altoclef.util.helpers.CreeperBowHunt.ORDER.take();
+			var tally = adris.altoclef.util.helpers.CreeperBowHunt.ORDER;
+			String why = tally.take();
+			return why != null ? why : tally.gaveUp() ? "given up, the reason already taken" : null;
 		} catch (LinkageError e) {
 			return null;
 		}

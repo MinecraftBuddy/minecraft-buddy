@@ -620,7 +620,9 @@ final class Obtain {
 		}
 		// (an order of blaze rods counts as done only once out of the nether: the route's way out, Alto.routeExitHolds)
 		if (finished(p)) return finish(p);
-		// (the autopilot's creeper_bow_hunt, off) the order's creeper hunt gave up alive: the order ends here, given up with its reason
+		// (the autopilot's creeper_bow_hunt) the order's creeper hunt gave up alive: the order ends here, given up with its reason.
+		// a give-up while another chain of the autopilot held the wheel (a run from a creeper) waits for this tick: the order is
+		// not ended in the middle of the run, which would turn the autopilot and its run down with it
 		String hunt = Alto.creeperHuntGaveUp();
 		if (hunt != null) {
 			Exchange.emit("obtain", "action", "gives up", "item", item, "why", hunt);
