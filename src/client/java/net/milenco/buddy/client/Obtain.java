@@ -128,6 +128,9 @@ final class Obtain {
 				}
 			}
 			o.addProperty("since", since);
+			// the turns home for gold of this order (GOLD_TURNS), and the base's gold still to take
+			if (goldTurns > 0) o.addProperty("gold_turns", goldTurns);
+			if (goldPending) o.addProperty("gold_pending", true);
 			java.nio.file.Files.writeString(file(), o.toString());
 		} catch (java.io.IOException ignored) {}
 	}
@@ -182,6 +185,8 @@ final class Obtain {
 				storeTotal = o.has("stored") ? o.get("stored").getAsInt() : 0;
 			}
 			if (o.has("since")) since = o.get("since").getAsLong();
+			if (o.has("gold_turns")) goldTurns = o.get("gold_turns").getAsInt();
+			goldPending = homeBed != null && o.has("gold_pending") && o.get("gold_pending").getAsBoolean();
 			save();
 			Exchange.emit("obtain", "action", "resumed", "item", item, "count", count);
 		} catch (Exception ignored) {}
@@ -326,6 +331,12 @@ final class Obtain {
 	 */
 	private static boolean storePending;
 	private static int storeKeep, storeFails, storeTotal, storeSaid;
+	/**
+	 * (29 Nov 2026) The turns home for gold this order made (ObtainKit.GOLD_TURNS), and on an order from a base the golden
+	 * piece still to take from its chests once the turn is out of the nether (goldTick).
+	 */
+	private static int goldTurns;
+	private static boolean goldPending;
 	private static long storeWaitSaidAt;
 	private static String storeWaitWhy;
 
@@ -340,6 +351,8 @@ final class Obtain {
 		storeKeep = storeFails = storeTotal = storeSaid = 0;
 		storeWaitWhy = null;
 		storeWaitSaidAt = 0;
+		goldTurns = 0;
+		goldPending = false;
 		Alto.storeForget();
 		sopranoEnds = 0;
 		deep = null;
@@ -987,6 +1000,12 @@ final class Obtain {
 			Exchange.emit("obtain", "action", "step", "step", "a hole till the morning: hurt, nothing to eat, the night out there", "way", "shelter", "hp", p.getHealth());
 			return true;
 		}
+		// (29 Nov 2026) a turn home for gold on an order from a base, out of the nether: a golden piece from the base's chests
+		// before the food and the order. After the night's rules, as the store
+		if (goldPending && p.level().dimension().equals(Level.OVERWORLD) && !(exec instanceof Alto.Run turnHome && turnHome.home())) {
+			Boolean gt = goldTick(mc, p, now);
+			if (gt != null) return gt;
+		}
 		// (base_store_home) the order's count back by the bed with nobody to hand it to: into the base's chests before done.
 		// After the night's rules above, which may stop it for the hole; it begins again after them
 		if (storePending) return storeTick(mc, p, now);
@@ -1076,7 +1095,17 @@ final class Obtain {
 			// game minutes, and the other pieces go on meanwhile: a wait after the shield had come sent it down to the diamonds
 			// in its clothes for ten minutes, where a creeper and skeletons killed it
 			if (b.food()) { foodTriedAt = now; ObtainRoute.foodRunEnded(); }
-			else if (b.home()) { homeTriedAt = now; foodAfterHome = p.level().dimension().equals(net.minecraft.world.level.Level.OVERWORLD); }
+			else if (b.home()) {
+				homeTriedAt = now;
+				foodAfterHome = p.level().dimension().equals(net.minecraft.world.level.Level.OVERWORLD);
+				// (29 Nov 2026) out of the nether after the last turn for gold with none to take at a base: given up here, alive
+				if (foodAfterHome && !goldPending && ObtainKit.goldGivesUp(goldTurns, !Alto.wantsGold(p))) {
+					exec.stop();
+					exec = null;
+					step = null;
+					return goldGiveUp(p, "nothing golden worn after " + goldTurns + " turns home for gold");
+				}
+			}
 			else if (b.kit()) { Alto.Run next = Alto.kit(p, now); if (br == ObtainSteps.Result.FAIL || next != null && next.detail().equals(b.detail())) Alto.kitFailed(b, now); }
 			else boatTriedAt = now;
 			exec.stop();
@@ -1104,7 +1133,7 @@ final class Obtain {
 				if (exec != null) exec.stop();
 				step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:gold", 1, null, 0, List.of(), "the golden boots");
 				stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
-				exec = Alto.spareGold();
+				exec = Alto.spareGold(p);
 				Exchange.emit("obtain", "action", "step", "step", "the golden boots on, nothing golden was worn", "way", "soprano:gold");
 				return true;
 			}
@@ -1122,12 +1151,23 @@ final class Obtain {
 			// to a frame the exit had passed over, 10 minutes and 159 searches "no path" till the stall, box 3 heel-232-mc3 r3)
 			boolean lastOne = lastOneFirst(count, ObtainSteps.count(p, item), Alto.foodScore(false));
 			if (!lastOne && now - homeTriedAt > 180_000 && Alto.wantsHome(p) && homeIsSafe(p)) {
+				// (29 Nov 2026) a turn for gold: on an order from a base the base's chests give a golden piece after it
+				// (goldTick); past ObtainKit.GOLD_TURNS the order is given up. The glowstone run went in and out of the
+				// base's portal 47 times in 40 minutes, home for gold, food, in again, with no gold anywhere on the way
+				boolean forGold = Alto.wantsGold(p);
+				if (forGold) {
+					ObtainKit.GoldTurn turn = ObtainKit.goldTurn(goldTurns, homeBed != null);
+					if (turn == ObtainKit.GoldTurn.GIVE_UP) return goldGiveUp(p, "nothing golden worn after " + goldTurns + " turns home for gold");
+					goldTurns++;
+					goldPending = turn == ObtainKit.GoldTurn.HOME_TO_THE_CHESTS;
+					save();
+				}
 				if (exec != null) exec.stop();
 				step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:home", 1, null, 0, List.of(), "home for food by Soprano");
 				stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
 				exec = Alto.homeForFood();
-				String why = Alto.goldOn(p) ? "home for food, " + Alto.foodScore(false) + " points in the bag" : "home for gold, nothing golden worn";
-				Exchange.emit("obtain", "action", "step", "step", why, "way", "soprano:home");
+				String why = forGold ? "home for gold, nothing golden worn" : "home for food, " + Alto.foodScore(false) + " points in the bag";
+				Exchange.emit("obtain", "action", "step", "step", why, "way", "soprano:home", "turn", forGold ? goldTurns : 0);
 				return true;
 			}
 			// and home, the food run at once, before the order takes it straight back through the portal: the sky rule may not
@@ -1487,7 +1527,8 @@ final class Obtain {
 		ObtainKit.Danger most = ObtainKit.Danger.SURFACE;
 		if (pl != null && pl.steps() != null)
 			for (ObtainPlan.Step s : pl.steps()) { ObtainKit.Danger sd = ObtainKit.of(s, gh.dim()); if (sd.ordinal() > most.ordinal()) most = sd; }
-		return most;
+		// (29 Nov 2026) and the nether when the autopilot fetches the item there: the plan found glowstone dust on a witch
+		return ObtainKit.orderDanger(most, Alto.fetchesInNether(item));
 	}
 
 	// ---------- an order from a stocked base (steering 212) ----------
@@ -1502,7 +1543,7 @@ final class Obtain {
 	private static long packSince;
 
 	/** The stocking pass under way: the bag's armour stays where it is meanwhile (Stash.wearBest), or a piece put on is taken twice. */
-	static boolean packing() { return item != null && exec instanceof Alto.Run r && r.pack(); }
+	static boolean packing() { return item != null && exec instanceof Alto.Run r && (r.pack() || r.goldHome()); }
 
 	/**
 	 * The order names its base and the autopilot plays it whole (also while its gate is shut for a moment): the walk home
@@ -1622,6 +1663,74 @@ final class Obtain {
 	/** The order's way goes into the nether: its plan's deepest step, or the autopilot's catalogue for an item it plays whole. */
 	private static boolean intoNether(ObtainKit.Danger leg) {
 		return leg.ordinal() >= ObtainKit.Danger.NETHER.ordinal() || Alto.needsNether(item);
+	}
+
+	/** How far from the base's bed a turn home for gold takes the chests' gold without walking to the bed first. */
+	private static final int GOLD_NEAR = 48;
+
+	/**
+	 * (29 Nov 2026) The base's gold after a turn home for gold (goldPending, in the overworld): the walk to the bed when the
+	 * portal let the buddy out far from it, then one golden piece from the base's chests (Alto.packGold), said with what came
+	 * ({@code gold from the base}). After the last turn (ObtainKit.GOLD_TURNS) with none got, the order is given up. Null when
+	 * there is nothing to do here.
+	 */
+	private static Boolean goldTick(Minecraft mc, LocalPlayer p, long now) {
+		if (exec instanceof Alto.Run r && (r.goldWalk() || r.goldHome())) {
+			ObtainSteps.Result gr = exec.tick(mc, p, now);
+			if (gr == ObtainSteps.Result.RUN || gr == ObtainSteps.Result.WAIT) return gr == ObtainSteps.Result.RUN;
+			String why = gr == ObtainSteps.Result.FAIL ? exec.why() : null;
+			boolean walked = r.goldWalk();
+			exec.stop();
+			exec = null;
+			step = null;
+			// at the bed: the chests next tick
+			if (walked && gr != ObtainSteps.Result.FAIL) return true;
+			goldPending = false;
+			save();
+			Map<String, Object> res = walked ? Map.of() : Alto.packResult(p);
+			Exchange.emit("obtain", "action", "gold from the base", "took", res.get("took"), "missing", res.get("missing"),
+				"turn", goldTurns, "why", walked ? "the walk to the bed: " + why : why);
+			return goldEnd(p);
+		}
+		double d = homeDist(p);
+		if (d < 0) return null;
+		if (exec != null) exec.stop();
+		stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+		if (d > GOLD_NEAR) {
+			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:gold-walk", 1, null, 0, List.of(), "to the base for gold");
+			exec = Alto.goldWalk(homeBed);
+			Exchange.emit("obtain", "action", "step", "step", "to the base's bed for its gold", "way", "soprano:gold", "dist", Math.round(d));
+			return true;
+		}
+		List<BlockPos> chests = Base.containers(p.level(), homeBed, PACK_NEAR);
+		if (chests.isEmpty()) {
+			step = null;
+			exec = null;
+			goldPending = false;
+			save();
+			Exchange.emit("obtain", "action", "gold from the base", "took", Map.of(), "missing", List.of("golden armour"), "turn", goldTurns,
+				"why", "no chest in the base");
+			return goldEnd(p);
+		}
+		step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:gold", 1, null, 0, List.of(), "gold from the base");
+		exec = Alto.packGold(chests);
+		Exchange.emit("obtain", "action", "step", "step", "a golden piece from the base's chests", "way", "soprano:gold", "chests", chests.size(),
+			"turn", goldTurns);
+		return true;
+	}
+
+	/** The base's gold taken or not: the order goes on, or after the last turn with nothing golden it is given up. */
+	private static boolean goldEnd(LocalPlayer p) {
+		if (ObtainKit.goldGivesUp(goldTurns, !Alto.wantsGold(p)))
+			return goldGiveUp(p, "nothing golden worn after " + goldTurns + " turns home for gold, and none in the base's chests");
+		return true;
+	}
+
+	/** The order given up for want of gold (ObtainKit.GOLD_TURNS), alive, with the reason. */
+	private static boolean goldGiveUp(LocalPlayer p, String why) {
+		Exchange.emit("obtain", "action", "gives up", "item", item, "why", why, "dim", Work.dimOf(p.level()));
+		giveUp(why);
+		return false;
 	}
 
 	private static long brewSince;

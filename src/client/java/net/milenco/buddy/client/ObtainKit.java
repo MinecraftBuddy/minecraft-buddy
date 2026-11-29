@@ -171,6 +171,47 @@ final class ObtainKit {
 	static final int CREEPER_ARROWS = 64;
 
 	/**
+	 * The order's danger for its kit and its pack: its plan's deepest step, and the nether at least when the autopilot plays
+	 * the order whole and its catalogue fetches the item there (TaskCatalogue.needsNether: glowstone dust and glowstone, quartz,
+	 * soul sand and soil, nether wart, magma cream, blaze rods and powder, netherrack, nether bricks, basalt, blackstone, the
+	 * nether woods, shroomlight, ancient debris and netherite scrap, and what is made of them). The buddy's own plan may find
+	 * another way: it got glowstone dust off a witch, so an order of 16 was classed DEEP and packed no golden boots, and the
+	 * autopilot went through the base's portal all the same and was sent home for gold at once, 47 times in 40 minutes.
+	 */
+	static Danger orderDanger(Danger plan, boolean autopilotNether) {
+		return autopilotNether && plan.ordinal() < Danger.NETHER.ordinal() ? Danger.NETHER : plan;
+	}
+
+	/** The golden armour, the boots first (the kit's piece, steering 202): any one of them worn keeps the piglins off. */
+	static final List<String> GOLDEN = List.of("golden_boots", "golden_helmet", "golden_leggings", "golden_chestplate");
+
+	/** The golden piece in the bag to put on, the boots first; null for none. */
+	static String goldPiece(java.util.function.ToIntFunction<String> bag) {
+		for (String g : GOLDEN) if (bag.applyAsInt(g) > 0) return g;
+		return null;
+	}
+
+	/**
+	 * Turns home for gold in one order before it is given up. A turn home takes the buddy out of the nether, and on an order
+	 * from a base to its chests for a golden piece; a third turn would be the round of the glowstone run, where each turn
+	 * came back without gold (in through the portal, home for gold, food, in again).
+	 */
+	static final int GOLD_TURNS = 2;
+
+	/** What a turn home for gold comes to, with this many made already in the order. */
+	enum GoldTurn { HOME, HOME_TO_THE_CHESTS, GIVE_UP }
+
+	static GoldTurn goldTurn(int made, boolean fromBase) {
+		if (made >= GOLD_TURNS) return GoldTurn.GIVE_UP;
+		return fromBase ? GoldTurn.HOME_TO_THE_CHESTS : GoldTurn.HOME;
+	}
+
+	/** After a turn home (and the base's chests, on an order from a base): the order given up with no gold worn or carried. */
+	static boolean goldGivesUp(int made, boolean goldNow) {
+		return made >= GOLD_TURNS && !goldNow;
+	}
+
+	/**
 	 * The order's way hunts creepers: a step of its plan kills them, or gets gunpowder (tnt and whatever else is made of it,
 	 * by the plan's own recipe tree). False without a plan.
 	 */

@@ -32,8 +32,10 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
 chest and barrel within 16 blocks of the bed (a double chest once), then takes what the order's deepest leg needs: the
 best armour, sword and pickaxes the chests hold, a shield, food, blocks, torches, a water bucket, a bow and arrows,
-flint and steel, and for the nether also obsidian, a bed, sticks, a slime ball and up to four potions (any potion counts
-as fire resistance). When none of those is fire resistance, it also takes a magma cream, a nether wart, a blaze powder,
+flint and steel, and for the nether also golden boots, obsidian, a bed, sticks, a slime ball and up to four potions (any
+potion counts as fire resistance). An item the autopilot fetches in the nether (glowstone dust, quartz, soul sand, nether
+wart, magma cream, blaze rods, netherrack, nether bricks, basalt, blackstone, the nether woods, shroomlight, ancient
+debris, and what is made of them) counts as a nether order, whatever other way there is to it. When none of those is fire resistance, it also takes a magma cream, a nether wart, a blaze powder,
 redstone and glass bottles, and brews up to three potions of fire resistance at a brewing stand within 16 blocks of the
 bed before it sets out.
 The glass bottles are filled at water near the bed, or at the water bucket's water, poured where it washes nothing away and
@@ -342,7 +344,9 @@ hunted; their meat is picked up.
 - **In the nether**: little food to eat (under 36 points) means a trip home to the overworld for more (not with an order of
   four or more one short: the last one first, unless under 12 points), begun once nothing in sight is on
   the buddy and the fire is out (or the food is all but gone); away from the rim of a bridge or a ledge; never there
-  without something golden on.
+  without something golden on. With nothing golden worn or in the bag the buddy goes home for gold: on an order from a
+  base it takes a golden piece from the base's chests (the boots first, walking to the bed when the portal is far from
+  it) and puts it on in the nether. After two such trips with no gold the order is given up (event `gives up`).
 
 ## Settings
 

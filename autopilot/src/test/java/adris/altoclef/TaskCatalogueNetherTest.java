@@ -44,6 +44,22 @@ public class TaskCatalogueNetherTest {
         assertTrue(TaskCatalogue.needsNether(item("warped_door")));
     }
 
+    // what a player fetches in the nether: the catalogue sends the autopilot there for each, so the buddy classes an order of
+    // any of them NETHER and packs the nether kit (ObtainKit.orderDanger). ghast tears have no entry: the buddy's plan has them
+    @Test
+    public void whatAPlayerFetchesThereSaysNether() {
+        String[] there = {"glowstone_dust", "glowstone", "quartz", "soul_sand", "soul_soil", "nether_wart", "magma_cream", "blaze_rod",
+                "blaze_powder", "netherrack", "nether_bricks", "basalt", "blackstone", "crimson_stem", "warped_stem", "crimson_planks",
+                "warped_planks", "shroomlight", "ancient_debris", "netherite_scrap"};
+        List<String> not = new ArrayList<>();
+        for (String name : there) {
+            if (!TaskCatalogue.needsNether(item(name))) {
+                not.add(name);
+            }
+        }
+        assertTrue("not classed nether: " + not, not.isEmpty());
+    }
+
     @Test
     public void theOverworldOnesDoNot() {
         assertFalse(TaskCatalogue.needsNether(item("cobblestone")));

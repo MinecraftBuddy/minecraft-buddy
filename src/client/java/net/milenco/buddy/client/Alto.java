@@ -596,7 +596,8 @@ final class Alto {
 			() -> new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD));
 	}
 
-	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home";
+	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home",
+		GOLD_HOME = "gold from the base", GOLD_WALK = "to the base for gold";
 
 	/** The autopilot's base_pack switch (steering 212, on): an order that carries its base packs from it first; off without the autopilot. */
 	static boolean packOn() {
@@ -659,6 +660,14 @@ final class Alto {
 	/** The autopilot's base_brew_home switch (on): an order into the nether from a stocked base brews at the base's stand; off without the autopilot. */
 	static boolean brewHomeOn() {
 		return present() && adris.altoclef.util.helpers.HomeBrew.on();
+	}
+
+	/**
+	 * The autopilot plays the order whole and its catalogue fetches the item in the nether (needsNether): the order goes
+	 * there whatever the buddy's own plan finds (ObtainKit.orderDanger).
+	 */
+	static boolean fetchesInNether(String item) {
+		return (knows(item) || playsWhole(item)) && needsNether(item);
 	}
 
 	/** The autopilot's catalogue says the item needs the nether (a blaze rod somewhere in its making); false for a name of no item. */
@@ -925,7 +934,17 @@ final class Alto {
 	 */
 	static boolean wantsHome(net.minecraft.client.player.LocalPlayer p) {
 		return on() && p.level().dimension().equals(net.minecraft.world.level.Level.NETHER)
-			&& (foodScore(false) < netherFoodReserve(p) || wantsFood(p) || !goldOn(p) && ObtainSteps.count(p, GOLD_PIECE) == 0);
+			&& (foodScore(false) < netherFoodReserve(p) || wantsFood(p) || wantsGold(p));
+	}
+
+	/** Nothing golden worn and no golden piece in the bag to put on: the piglins turn on the buddy in the nether. */
+	static boolean wantsGold(net.minecraft.client.player.LocalPlayer p) {
+		return !goldOn(p) && goldInBag(p) == null;
+	}
+
+	/** The golden armour piece in the bag to put on, the boots first (ObtainKit.goldPiece); null for none. */
+	static String goldInBag(net.minecraft.client.player.LocalPlayer p) {
+		return ObtainKit.goldPiece(id -> ObtainSteps.count(p, id));
 	}
 
 	/**
@@ -966,14 +985,41 @@ final class Alto {
 	/** The piglins' piece (steering 202 of 19 Nov 2026, his word): one pair of golden boots, no golden helmet, no spare. */
 	static final String GOLD_PIECE = "golden_boots";
 
-	/** In the nether with nothing golden worn and the golden boots in the bag: those on, at once (wantsHome otherwise). */
+	/**
+	 * In the nether with nothing golden worn and a golden piece in the bag (the boots first, or any other one a base's chests
+	 * gave): that one on, at once (wantsHome otherwise).
+	 */
 	static boolean wantsSpareGold(net.minecraft.client.player.LocalPlayer p) {
-		return on() && p.level().dimension().equals(net.minecraft.world.level.Level.NETHER) && !goldOn(p)
-			&& ObtainSteps.count(p, GOLD_PIECE) > 0;
+		return on() && p.level().dimension().equals(net.minecraft.world.level.Level.NETHER) && !goldOn(p) && goldInBag(p) != null;
 	}
 
-	static Run spareGold() {
-		return new Run("equip " + GOLD_PIECE, 60_000L, () -> new adris.altoclef.tasks.misc.EquipArmorTask(new adris.altoclef.util.ItemTarget(GOLD_PIECE, 1)));
+	static Run spareGold(net.minecraft.client.player.LocalPlayer p) {
+		String piece = goldInBag(p) != null ? goldInBag(p) : GOLD_PIECE;
+		return new Run("equip " + piece, 60_000L, () -> new adris.altoclef.tasks.misc.EquipArmorTask(new adris.altoclef.util.ItemTarget(piece, 1)));
+	}
+
+	/**
+	 * (29 Nov 2026) A turn home for gold on an order from a base: one golden piece from the base's chests, the boots first, the
+	 * way the stocking pass takes its lines (PackFromBaseTask). Before, the turn went out of the nether and back with nothing
+	 * golden, round after round. Put on in the nether by wantsSpareGold.
+	 */
+	static Run packGold(java.util.List<net.minecraft.core.BlockPos> chests) {
+		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = java.util.List.of(
+			new adris.altoclef.util.helpers.BasePack.Line("golden armour", ObtainKit.GOLDEN, 1));
+		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
+			var p = net.minecraft.client.Minecraft.getInstance().player;
+			if (p == null) return id -> 0;
+			Obtain.GameHave gh = new Obtain.GameHave(p);
+			return id -> gh.inv(id) + gh.worn(id);
+		};
+		var task = new adris.altoclef.tasks.container.PackFromBaseTask(chests, lines, bag);
+		packTask = task;
+		return new Run(GOLD_HOME, 3 * 60_000L, () -> task);
+	}
+
+	/** The walk to the base's bed for its chests' gold, when the turn home came out of the nether far from it. */
+	static Run goldWalk(net.minecraft.core.BlockPos bed) {
+		return new Run(GOLD_WALK, 10 * 60_000L, () -> new adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask(bed, 3));
 	}
 
 	/** An item by AltoClef's catalogue, the way its #get takes: done when the bag holds {@code count}. */
@@ -2143,6 +2189,11 @@ final class Alto {
 
 		/** The store at home of an order from a stocked base (Alto.store). */
 		boolean store() { return what.equals(STORE_HOME); }
+
+		/** A turn home for gold at the base: the walk to its bed (goldWalk) or the take from its chests (packGold). */
+		boolean goldWalk() { return what.equals(GOLD_WALK); }
+
+		boolean goldHome() { return what.equals(GOLD_HOME); }
 
 		boolean kit() { return what.startsWith("equip ") || what.startsWith("kit "); }
 
