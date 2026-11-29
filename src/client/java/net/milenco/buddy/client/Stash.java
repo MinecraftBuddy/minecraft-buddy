@@ -1124,6 +1124,27 @@ final class Stash {
 		return a;
 	}
 
+	private static final ArmourSync SYNC = new ArmourSync();
+
+	/** The armour points of the pieces the client shows worn (an elytra none). */
+	private static int shownArmour(LocalPlayer p) {
+		double a = 0;
+		for (EquipmentSlot slot : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET })
+			for (ItemAttributeModifiers.Entry e : p.getItemBySlot(slot).getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers())
+				if (e.slot().test(slot) && e.attribute().value() == Attributes.ARMOR.value()) a += e.modifier().amount();
+		return (int) Math.floor(a);
+	}
+
+	/**
+	 * The whole inventory from the server again: a click outside the window with nothing carried (nothing moves), sent with a
+	 * state the server does not have, which it answers with every slot, the armour slots too.
+	 */
+	private static void resyncInventory(Minecraft mc, LocalPlayer p) {
+		p.inventoryMenu.incrementStateId();
+		Game.click(mc.gameMode, p.inventoryMenu.containerId, -999, p);
+		Exchange.emit("helper", "action", "armour resync", "shown", shownArmour(p), "armor", p.getArmorValue());
+	}
+
 	/** The best worn or carried for that slot. */
 	private static double bestArmour(LocalPlayer p, EquipmentSlot slot) {
 		double best = armour(p.getItemBySlot(slot), slot);
@@ -1140,12 +1161,23 @@ final class Stash {
 	 * takes clicks without one). A worse piece that is worn comes off first, into the inventory.
 	 */
 	static void wearBest(Minecraft mc, LocalPlayer p) {
+		long now = System.currentTimeMillis();
+		// not in bed, nor just after: the server drops a sleeper's clicks while the client shows the piece worn (ArmourSync)
+		boolean awake = SYNC.mayWear(p.isSleeping(), now);
+		boolean resync = SYNC.resyncDue(shownArmour(p), p.getArmorValue(), awake, now);
+		if (!awake) return;
 		// not while carrying a dead player's things: one of them would go on
 		if (Corpse.holding()) return;
 		// nor during an order's pass of the base's chests: a piece put on leaves the bag, and the pass would take another
 		if (Obtain.packing()) return;
-		long now = System.currentTimeMillis();
 		if (now < nextWear || mc.gameMode == null || p.containerMenu != p.inventoryMenu || AfkHelperClient.isEating()) return;
+		// armour shown worn that the server does not count: the whole inventory again, then wearBest sees the bag as it is
+		if (resync && p.inventoryMenu.getCarried().isEmpty()) {
+			SYNC.resynced(now);
+			resyncInventory(mc, p);
+			nextWear = now + 1000;
+			return;
+		}
 		// a chest or a crafting table clicked a moment ago may open any tick: a click on the armour now would be lost
 		if (now - Recorder.lastUseAt < 1500) return;
 		// a person takes a moment between two pieces, never the same moment (21 Oct 2026, after SoulFire's random min-max delays)

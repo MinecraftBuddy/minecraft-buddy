@@ -129,6 +129,16 @@ final class ObtainKit {
 	 * potion from a water bottle.
 	 */
 	static List<Need> loadout(Danger d, int sticks) {
+		return loadout(d, sticks, false);
+	}
+
+	/**
+	 * As loadout, and for an order that hunts creepers (creepers) a bow and 64 arrows at any danger: the autopilot's creeper
+	 * hunt shoots them from range (creeper_bow_hunt), and with the bow packed only from the nether up a gunpowder order went
+	 * out at the deep's kit and never began it (118 sword chases, 6 blasts, no creeper killed). Packed with the hunt on or off,
+	 * so both arms of a test start from the same bag.
+	 */
+	static List<Need> loadout(Danger d, int sticks, boolean creepers) {
 		Danger at = d.ordinal() < Danger.DEEP.ordinal() ? Danger.DEEP : d;
 		List<Need> out = new ArrayList<>();
 		for (Need n : kit(at)) {
@@ -147,7 +157,30 @@ final class ObtainKit {
 			out.add(new Need("slime ball", List.of("slime_ball"), 1));
 			out.add(new Need("fire resistance", List.of("potion"), 4));
 		}
+		if (creepers) {
+			if (out.stream().noneMatch(n -> n.name().equals("bow"))) out.add(new Need("bow", List.of("bow"), 1));
+			int i = -1;
+			for (int j = 0; j < out.size(); j++) if (out.get(j).name().equals("arrows")) i = j;
+			if (i < 0) out.add(new Need("arrows", List.of("arrow"), CREEPER_ARROWS));
+			else if (out.get(i).count() < CREEPER_ARROWS) out.set(i, new Need("arrows", out.get(i).any(), CREEPER_ARROWS));
+		}
 		return out;
+	}
+
+	/** The arrows packed for a creeper hunt. */
+	static final int CREEPER_ARROWS = 64;
+
+	/**
+	 * The order's way hunts creepers: a step of its plan kills them, or gets gunpowder (tnt and whatever else is made of it,
+	 * by the plan's own recipe tree). False without a plan.
+	 */
+	static boolean creepers(ObtainPlan.Plan plan) {
+		if (plan == null || plan.steps() == null) return false;
+		for (ObtainPlan.Step s : plan.steps()) {
+			if ("gunpowder".equals(s.item())) return true;
+			if (s.act() == ObtainPlan.Act.KILL && s.sources() != null && s.sources().contains("creeper")) return true;
+		}
+		return false;
 	}
 
 	/** How dangerous a step is: where it takes the buddy. */

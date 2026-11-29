@@ -1572,9 +1572,11 @@ final class Obtain {
 		step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:pack", 1, null, 0, List.of(), "pack from the base");
 		stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
 		packSince = now;
-		exec = Alto.pack(chests, leg, fire);
+		// (creeper_bow_hunt, on or off) an order that hunts creepers takes a bow and arrows at any danger
+		boolean creepers = ObtainKit.creepers(ObtainPlan.plan(item, count, new GameHave(p)));
+		exec = Alto.pack(chests, leg, fire, creepers);
 		Exchange.emit("obtain", "action", "step", "step", "the loadout from the base's chests", "way", "soprano:pack", "chests", chests.size(),
-			"danger", leg.name());
+			"danger", leg.name(), "creepers", creepers);
 		return true;
 	}
 

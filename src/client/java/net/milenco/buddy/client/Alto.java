@@ -611,9 +611,9 @@ final class Alto {
 	 * (ObtainKit.loadout) taken line by line, the best tier first, the bag counted again after each take (the autopilot's
 	 * PackFromBaseTask). The bag is counted as the buddy's kit counts it: carried and worn, worn-out pieces not.
 	 */
-	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire) {
+	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire, boolean creepers) {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
-		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted()))
+		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted(), creepers))
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line(n.name(), n.any(), n.count()));
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;
