@@ -237,6 +237,8 @@ public class AltoClef {
             adris.altoclef.util.helpers.BlazeShelter.tickHide(this);
             // (creeper_bow_hunt) the order's creeper hunt, its blasts, arrows, gunpowder and give-up, whoever has the wheel
             adris.altoclef.tasks.entity.CreeperBowHuntTask.watch(this);
+            // (base_guard_give_way) the base guard lets go a little when the buddy is shut in in the base, whoever has the wheel
+            adris.altoclef.util.helpers.BaseGuard.watch(this);
             _monitors.onActiveTick(this);
         }
 

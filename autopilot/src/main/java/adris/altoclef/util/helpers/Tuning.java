@@ -715,6 +715,13 @@ public final class Tuning {
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes
             java.util.Map.entry("base_own_cells", 1.0),
+            // (29 Nov 2026, a fix) base_no_break never leaves the buddy without a way out: shut in in the base's box (ten seconds
+            // within two blocks of one spot with three searches that searched every cell they could reach) or hit by lava or fire
+            // there, blocks may go into lava, fire and air in the box; thirty seconds on and still shut in, natural blocks (stone,
+            // dirt, deepslate, netherrack, ores) may be broken too, never a container, bed, station, door, glass or building block;
+            // it holds again ten seconds after the buddy left the spot (BaseGuard.GiveWay): the base's lava farm burnt open and
+            // its lava ran over the storage room's floor, and the buddy stood 18 minutes among the chests with no way out
+            java.util.Map.entry("base_guard_give_way", 1.0),
             // (29 Nov 2026, a fix, his rule 55) ten seconds over the lava sea with three searches finding no way on, whichever
             // task asked: the survival chain walks the buddy back to firm ground (or back along the way it came) over that task
             // (SeaStuck, RimRetreat): the camp's walk and the fortress search shuttled four minutes on the tip of the buddy's own

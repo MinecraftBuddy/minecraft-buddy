@@ -38,6 +38,29 @@ public final class BaseGuard {
         return Tuning.get("base_own_cells", 0) > 0;
     }
 
+    // (Tuning base_guard_give_way, a fix of 29 Nov 2026, on) the guard never leaves the buddy without a way out: shut in inside
+    // the box (GiveWay.STUCK_TICKS within two blocks of one spot, with GiveWay.FAILS searches in that time that searched every
+    // cell they could reach: no way to anywhere, not one goal out of reach in an open base), or hit by
+    // lava or fire there, it first lets blocks go into lava, fire and air in the box (a pillar, a bridge, lava covered); still
+    // shut in GiveWay.BREAK_TICKS later, the natural blocks of the box may be broken too (stone, dirt, deepslate, netherrack, the
+    // ores: natural), never a container, a bed, a station, a door, glass or a building block. it holds again once the buddy has
+    // stood GiveWay.CLEAR_TICKS more than GiveWay.CLEAR_DIST from the spot, or left the box. the base's own lava farm burnt
+    // open and its lava ran over the storage room's floor: the guard kept every place and break in the box, and the buddy
+    // stood 18 minutes among the chests, 5372 searches with no way out
+    public static boolean giveWayOn() {
+        return Tuning.get("base_guard_give_way", 0) > 0;
+    }
+
+    // how far the guard gives way now: 0 not at all, 1 places into lava, fire and air, 2 the breaks of natural blocks too
+    private static volatile int _give;
+
+    public static int giveWay() {
+        return _give;
+    }
+
+    // the watch of the order under way, on the game's thread
+    private static final GiveWay WATCH = new GiveWay();
+
     // the base's box: every cell no more than r blocks from the bed on each axis
     public record Box(int x, int y, int z, int r) {
         public boolean contains(int px, int py, int pz) {
@@ -62,7 +85,11 @@ public final class BaseGuard {
         Box box = new Box(bed.getX(), bed.getY(), bed.getZ(), r);
         String ore = oreOf(item);
         // the order taken up again round the same bed keeps the buddy's own cells; another box starts with none
-        if (!box.equals(_box)) _own.clear();
+        if (!box.equals(_box)) {
+            _own.clear();
+            WATCH.startOver();
+            _give = 0;
+        }
         _box = box;
         AltoClefSettings.getInstance().guardOrder(pos -> guards(box, pos, ore, true), pos -> guards(box, pos, ore, false));
     }
@@ -70,7 +97,164 @@ public final class BaseGuard {
     public static void clear() {
         _box = null;
         _own.clear();
+        WATCH.startOver();
+        _give = 0;
         AltoClefSettings.getInstance().guardOrder(null, null);
+    }
+
+    // (base_guard_give_way) once a tick, whoever has the wheel: whether the buddy is shut in in the box or hit by lava or fire
+    // there, and how far the guard gives way for it
+    public static void watch(adris.altoclef.AltoClef mod) {
+        Box box = _box;
+        if (box == null || !giveWayOn() || mod.getPlayer() == null || mod.getWorld() == null) {
+            if (_give != 0) {
+                _give = 0;
+                WATCH.startOver();
+            }
+            return;
+        }
+        net.minecraft.client.player.LocalPlayer p = mod.getPlayer();
+        int x = p.getBlockX(), y = p.getBlockY(), z = p.getBlockZ();
+        boolean in = WorldHelper.getCurrentDimension() == Dimension.OVERWORLD && box.contains(x, y, z);
+        net.minecraft.world.damagesource.DamageSource source = p.hurtTime > 0 ? p.getLastDamageSource() : null;
+        String type = source == null ? null : source.typeHolder().unwrapKey().map(k -> k.identifier().getPath()).orElse(null);
+        boolean hit = p.isInLava() || FireDanger.fireHit(type);
+        String line = WATCH.tick(mod.getWorld().getGameTime(), in, x, y, z,
+                mod.getClientBaritone().getPathingBehavior().calcExhausted(), hit);
+        _give = WATCH.level();
+        if (line != null) adris.altoclef.Debug.logInternal("base guard: " + line + " (base_guard_give_way)");
+    }
+
+    /**
+     * (base_guard_give_way) The watch of one order, pure: the caller hands in the clock, whether the feet are in the box, where
+     * they are, baritone's count of empty searches that searched every cell they could reach (calcExhausted) and whether lava
+     * or fire hurt the buddy this tick. {@link #tick} gives one plain line whenever the level changes, null otherwise.
+     */
+    public static final class GiveWay {
+        // shut in: this long within STUCK_DIST of one spot, with FAILS exhausted searches in the last STUCK_TICKS
+        public static final int STUCK_TICKS = 200;
+        public static final int STUCK_DIST = 2;
+        public static final int FAILS = 3;
+        // still shut in this long after the places were let go: the breaks too
+        public static final int BREAK_TICKS = 600;
+        // the guard holds again after the feet stood this long more than CLEAR_DIST from the spot it gave way at
+        public static final int CLEAR_TICKS = 200;
+        public static final int CLEAR_DIST = 3;
+
+        private int _level;
+        private long _last = Long.MIN_VALUE;
+        // the spot the feet keep to and since when
+        private int _ax, _ay, _az;
+        private long _anchorAt = Long.MIN_VALUE;
+        // the game ticks of the last FAILS exhausted searches, a ring
+        private final long[] _fails = new long[FAILS];
+        private int _failCount;
+        private int _lastExhausted = Integer.MIN_VALUE;
+        // where and when the guard gave way, and since when the feet are away from there
+        private int _gx, _gy, _gz;
+        private long _gaveAt, _awaySince = Long.MIN_VALUE;
+
+        public int level() {
+            return _level;
+        }
+
+        public void startOver() {
+            _level = 0;
+            _anchorAt = Long.MIN_VALUE;
+            _failCount = 0;
+            _awaySince = Long.MIN_VALUE;
+        }
+
+        public String tick(long now, boolean inBox, int x, int y, int z, int exhausted, boolean hit) {
+            if (_last != Long.MIN_VALUE && now < _last) startOver();
+            _last = now;
+            if (_lastExhausted != Integer.MIN_VALUE && exhausted > _lastExhausted) {
+                for (int i = 0; i < Math.min(FAILS, exhausted - _lastExhausted); i++) {
+                    _fails[_failCount % FAILS] = now;
+                    _failCount++;
+                }
+            }
+            _lastExhausted = exhausted;
+            if (!inBox) {
+                int was = _level;
+                startOver();
+                return was > 0 ? "holds again, the buddy is out of the base's box" : null;
+            }
+            if (_anchorAt == Long.MIN_VALUE || far(x, y, z, _ax, _ay, _az, STUCK_DIST)) {
+                _ax = x;
+                _ay = y;
+                _az = z;
+                _anchorAt = now;
+            }
+            boolean stuck = now - _anchorAt >= STUCK_TICKS && failsSince(now - STUCK_TICKS) >= FAILS;
+            if (_level == 0) {
+                if (!hit && !stuck) return null;
+                giveWay(1, now, x, y, z);
+                return "gives way to blocks put into lava, fire and air in the base's box: " + (hit
+                        ? "lava or fire hurt the buddy at " + x + " " + y + " " + z
+                        : "no way from " + x + " " + y + " " + z + " for " + (now - _anchorAt) / 20 + " s");
+            }
+            if (far(x, y, z, _gx, _gy, _gz, CLEAR_DIST) && !hit) {
+                if (_awaySince == Long.MIN_VALUE) _awaySince = now;
+                if (now - _awaySince >= CLEAR_TICKS) {
+                    startOver();
+                    return "holds again, the buddy is " + CLEAR_DIST + " blocks or more from " + _gx + " " + _gy + " " + _gz
+                            + " for " + CLEAR_TICKS / 20 + " s";
+                }
+            } else {
+                _awaySince = Long.MIN_VALUE;
+            }
+            if (_level == 1 && stuck && now - _gaveAt >= BREAK_TICKS) {
+                giveWay(2, now, x, y, z);
+                return "gives way to breaking natural blocks in the base's box too (stone, dirt, deepslate, netherrack, ores): "
+                        + "still no way from " + x + " " + y + " " + z + " " + BREAK_TICKS / 20 + " s after the places";
+            }
+            return null;
+        }
+
+        private void giveWay(int level, long now, int x, int y, int z) {
+            _level = level;
+            _gx = x;
+            _gy = y;
+            _gz = z;
+            _gaveAt = now;
+            _awaySince = Long.MIN_VALUE;
+        }
+
+        private int failsSince(long from) {
+            int n = 0;
+            for (int i = 0; i < Math.min(FAILS, _failCount); i++) {
+                if (_fails[i] >= from) n++;
+            }
+            return n;
+        }
+
+        private static boolean far(int x, int y, int z, int ax, int ay, int az, int d) {
+            return Math.abs(x - ax) > d || Math.abs(y - ay) > d || Math.abs(z - az) > d;
+        }
+    }
+
+    // (base_guard_give_way) a block may go into this cell while the guard gives way: air, lava (still or flowing) or fire
+    static boolean placeGives(String block) {
+        if (block == null) return false;
+        return switch (BasePack.plain(block)) {
+            case "air", "cave_air", "void_air", "lava", "fire", "soul_fire" -> true;
+            default -> false;
+        };
+    }
+
+    // (base_guard_give_way) a block of the ground, not of a building, that may be broken at level 2: stone and its kinds,
+    // the soils, sand and gravel, netherrack and the nether's ground, the ores. not cobblestone, planks, bricks, glass, wool
+    static boolean natural(String block) {
+        if (block == null) return false;
+        String b = BasePack.plain(block);
+        if (b.endsWith("_ore")) return true;
+        return switch (b) {
+            case "stone", "granite", "diorite", "andesite", "tuff", "calcite", "deepslate", "dirt", "coarse_dirt", "rooted_dirt",
+                 "grass_block", "podzol", "mycelium", "mud", "clay", "gravel", "sand", "red_sand", "dripstone_block", "netherrack",
+                 "soul_sand", "soul_soil", "basalt", "blackstone", "end_stone", "magma_block", "moss_block", "snow_block" -> true;
+            default -> false;
+        };
     }
 
     // (base_own_cells) the buddy's own cells of the box during the order, packed (pack); read on the pather's thread
@@ -138,11 +322,19 @@ public final class BaseGuard {
         if (!box.contains(pos.getX(), pos.getY(), pos.getZ()) || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return false;
         // (base_own_cells) a cell the buddy dug out or built in during this order is no part of the base
         if (ownCell(pos.getX(), pos.getY(), pos.getZ())) return false;
-        if (!breaking || ore == null) return true;
+        int give = _give;
+        if (give == 0 && (!breaking || ore == null)) return true;
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return true;
         String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).getPath();
-        return !mineable(ore, id);
+        return !gives(give, breaking, ore, id);
+    }
+
+    // the block (by its id) may be broken (breaking) or a block put into its cell, as the guard stands: the ore of the order
+    // always, and as far as the guard gives way (base_guard_give_way) lava, fire and air to put into, natural blocks to break
+    static boolean gives(int give, boolean breaking, String ore, String block) {
+        if (breaking) return mineable(ore, block) || give >= 2 && natural(block);
+        return give >= 1 && placeGives(block);
     }
 
     // the ore an order of this item mines it from, by its plain name ("iron", "diamond", "quartz", "ancient_debris"); null for an

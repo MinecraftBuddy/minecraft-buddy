@@ -67,7 +67,11 @@ side, so that a click a little off still lands; the walk to it ends where such a
 stand or a mob in front of one too). While the order runs, the buddy breaks and places nothing within 16 blocks of the
 bed, except the ore of the ordered item and the cells the buddy dug out or built in during the order, such as a night's
 shelter (the switch `base_own_cells`, on by default), so the way out of a shelter stays open; the water of a dunk when it
-burns is scooped up again. Without `base` nothing of this happens.
+burns is scooped up again. Shut in there (ten seconds with no way to anywhere) or hurt by lava or fire, the buddy may put
+blocks into lava, fire and air near the bed; still shut in thirty seconds later, also break stone, dirt and other
+natural ground, never a chest, a bed, a door, glass or what the house is built of. The rule holds again ten seconds
+after the buddy has left that spot (the switch `base_guard_give_way`, on by default). Without `base` nothing of this
+happens.
 
 A chest out of reach, or one whose opening was given up twice in ten game minutes, is not walked back to for an item: the
 item is made or mined instead (the switch `container_given_up_skip`, on by default).

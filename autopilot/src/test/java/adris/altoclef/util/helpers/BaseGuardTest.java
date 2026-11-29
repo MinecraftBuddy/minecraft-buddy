@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -103,5 +104,113 @@ public class BaseGuardTest {
         // a bucket's water, or nothing put there
         assertFalse(BaseGuard.placedIn(true, true));
         assertFalse(BaseGuard.placedIn(false, true));
+    }
+
+    // (base_guard_give_way) the guard never leaves the buddy without a way out
+    @Test
+    public void giveWayOnByDefault() {
+        assertTrue(BaseGuard.giveWayOn());
+    }
+
+    @Test
+    public void aHitByLavaInTheBoxLetsThePlacesGo() {
+        BaseGuard.GiveWay w = new BaseGuard.GiveWay();
+        assertNull(w.tick(100, true, 5, 64, 5, 0, false));
+        assertEquals(0, w.level());
+        String line = w.tick(101, true, 5, 64, 5, 0, true);
+        assertNotNull(line);
+        assertTrue(line.contains("lava or fire"));
+        assertEquals(1, w.level());
+        // out of the box: the guard holds again at once
+        assertNotNull(w.tick(102, false, 30, 64, 5, 0, false));
+        assertEquals(0, w.level());
+        // a hit outside the box changes nothing
+        assertNull(w.tick(103, false, 30, 64, 5, 0, true));
+        assertEquals(0, w.level());
+    }
+
+    @Test
+    public void shutInItGivesWayInTwoSteps() {
+        BaseGuard.GiveWay w = new BaseGuard.GiveWay();
+        long t = 1000;
+        int exhausted = 0;
+        w.tick(t, true, 5, 64, 5, exhausted, false);
+        // ten seconds at one spot, a search that searched all it could reach every two seconds
+        String gave = null;
+        for (int i = 1; i <= BaseGuard.GiveWay.STUCK_TICKS; i++) {
+            if (i % 40 == 0) exhausted++;
+            String line = w.tick(t + i, true, 5 + (i % 2), 64, 5, exhausted, false);
+            if (line != null) gave = line;
+        }
+        assertNotNull(gave);
+        assertTrue(gave.contains("no way"));
+        assertEquals(1, w.level());
+        t += BaseGuard.GiveWay.STUCK_TICKS;
+        // still shut in: the breaks thirty seconds after the places
+        String broke = null;
+        for (int i = 1; i <= BaseGuard.GiveWay.BREAK_TICKS; i++) {
+            if (i % 40 == 0) exhausted++;
+            String line = w.tick(t + i, true, 5, 64, 5, exhausted, false);
+            if (line != null) broke = line;
+        }
+        assertNotNull(broke);
+        assertTrue(broke.contains("breaking natural blocks"));
+        assertEquals(2, w.level());
+        t += BaseGuard.GiveWay.BREAK_TICKS;
+        // out: four blocks from the spot for ten seconds, and the guard holds again
+        String held = null;
+        for (int i = 1; i <= BaseGuard.GiveWay.CLEAR_TICKS + 1; i++) {
+            String line = w.tick(t + i, true, 9, 64, 5, exhausted, false);
+            if (line != null) held = line;
+        }
+        assertNotNull(held);
+        assertTrue(held.contains("holds again"));
+        assertEquals(0, w.level());
+    }
+
+    @Test
+    public void walkingAboutOrSearchesThatRanOutAreNoTrap() {
+        BaseGuard.GiveWay w = new BaseGuard.GiveWay();
+        int exhausted = 0;
+        // the feet move on every two seconds: the spot starts over, whatever the searches do
+        for (int i = 0; i <= 2 * BaseGuard.GiveWay.STUCK_TICKS; i++) {
+            if (i % 20 == 0) exhausted++;
+            assertNull(w.tick(i, true, i / 40 * 3, 64, 5, exhausted, false));
+        }
+        assertEquals(0, w.level());
+        // at one spot with only two exhausted searches in ten seconds: no trap either
+        BaseGuard.GiveWay v = new BaseGuard.GiveWay();
+        exhausted = 0;
+        for (int i = 0; i <= 2 * BaseGuard.GiveWay.STUCK_TICKS; i++) {
+            if (i % 120 == 60) exhausted++;
+            assertNull(v.tick(i, true, 5, 64, 5, exhausted, false));
+        }
+        assertEquals(0, v.level());
+    }
+
+    @Test
+    public void whatTheGuardLetsGoAtEachLevel() {
+        // nothing at level 0 but the order's ore
+        assertFalse(BaseGuard.gives(0, false, null, "air"));
+        assertFalse(BaseGuard.gives(0, false, null, "lava"));
+        assertFalse(BaseGuard.gives(0, true, null, "stone"));
+        assertTrue(BaseGuard.gives(0, true, "iron", "iron_ore"));
+        // level 1: a block into lava, fire or air, no break
+        assertTrue(BaseGuard.gives(1, false, null, "lava"));
+        assertTrue(BaseGuard.gives(1, false, null, "minecraft:fire"));
+        assertTrue(BaseGuard.gives(1, false, null, "air"));
+        assertFalse(BaseGuard.gives(1, false, null, "water"));
+        assertFalse(BaseGuard.gives(1, false, null, "chest"));
+        assertFalse(BaseGuard.gives(1, true, null, "stone"));
+        // level 2: natural blocks broken too, never the base's own
+        assertTrue(BaseGuard.gives(2, true, null, "stone"));
+        assertTrue(BaseGuard.gives(2, true, null, "dirt"));
+        assertTrue(BaseGuard.gives(2, true, null, "deepslate"));
+        assertTrue(BaseGuard.gives(2, true, null, "netherrack"));
+        assertTrue(BaseGuard.gives(2, true, null, "deepslate_coal_ore"));
+        for (String kept : new String[]{"chest", "barrel", "yellow_bed", "crafting_table", "furnace", "oak_door", "glass",
+                "oak_planks", "cobblestone", "stone_bricks", "white_wool", "brewing_stand", "obsidian"}) {
+            assertFalse(kept, BaseGuard.gives(2, true, null, kept));
+        }
     }
 }
