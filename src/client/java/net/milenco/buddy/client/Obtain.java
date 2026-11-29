@@ -1116,6 +1116,18 @@ final class Obtain {
 				step = null;
 				return true;
 			}
+			// (the autopilot's base_portal_cast) a piece of the route under way with the buddy out of the overworld: the route is
+			// behind, and the order goes on from where the buddy is. A step to the base's chest after the portal at home walked
+			// through that portal, and the piece (48 cobblestone) went on in the nether for 18 minutes till the stall, the order
+			// never begun there (smoke of 29 Nov 2026, lane t2)
+			if (b.kit() && ObtainRoute.pieceBehind(b.routePiece(), Alto.basePortalOn(), p.level().dimension().equals(Level.OVERWORLD))) {
+				Exchange.emit("obtain", "action", "piece gives way", "piece", b.detail(), "why", "out of the overworld: the route is behind, the order goes on from here");
+				ObtainRoute.out();
+				exec.stop();
+				exec = null;
+				step = null;
+				return true;
+			}
 			// (12 Nov 2026, the goudslijm smoke: a piece runs up to 40 minutes and only the check above broke into it. the shield
 			// wore out mid "kit gold" with its makings in the bag, and a creeper's blast at full health killed twice; the food
 			// floor and a slime met on the way never got their turn. every 30 s a piece now gives way to a shield, food or the

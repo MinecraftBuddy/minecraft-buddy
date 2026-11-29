@@ -2299,6 +2299,9 @@ final class Alto {
 
 		Run piece(String key) { piece = key; return this; }
 
+		/** The route's piece this step is (ObtainRoute's key), or null. */
+		String routePiece() { return piece; }
+
 		boolean food() { return what.startsWith("collect food"); }
 
 		boolean home() { return what.equals("home for food"); }

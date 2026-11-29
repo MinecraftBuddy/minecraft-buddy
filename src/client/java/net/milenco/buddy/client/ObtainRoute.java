@@ -418,6 +418,15 @@ final class ObtainRoute {
 	static void out() { if (on) through = true; }
 
 	/**
+	 * (the autopilot's base_portal_cast) Whether a step under way stops because the route is behind it: a piece of the route
+	 * (its key) with the buddy out of the overworld. The portal at home stands by the base's chests, and a piece's walk to
+	 * them can take the buddy through it; the order then goes on from the nether, not the piece.
+	 */
+	static boolean pieceBehind(String pieceKey, boolean switchOn, boolean overworld) {
+		return switchOn && pieceKey != null && !overworld;
+	}
+
+	/**
 	 * The order's danger is known (Obtain.deepOrder): the route on for an order into the nether begun in the overworld,
 	 * from the phase after the highest the bag meets already; that phase's line said.
 	 */

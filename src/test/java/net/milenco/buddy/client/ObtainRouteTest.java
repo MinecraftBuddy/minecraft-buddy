@@ -898,4 +898,14 @@ class ObtainRouteTest {
 		ObtainRoute.reset(true);
 		assertEquals(0, ObtainRoute.slimeSpent());
 	}
+
+	/** (the autopilot's base_portal_cast) a piece of the route under way stops once the buddy is out of the overworld. */
+	@Test
+	void aPieceOfTheRouteStopsOutOfTheOverworld() {
+		assertTrue(ObtainRoute.pieceBehind("m3.4/rest", true, false));
+		// in the overworld the piece goes on; a step that is no piece of the route too; and with the switch off
+		assertFalse(ObtainRoute.pieceBehind("m3.4/rest", true, true));
+		assertFalse(ObtainRoute.pieceBehind(null, true, false));
+		assertFalse(ObtainRoute.pieceBehind("m3.4/rest", false, false));
+	}
 }
