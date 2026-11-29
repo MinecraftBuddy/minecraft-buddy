@@ -53,6 +53,25 @@ public class ForcedBowTaskTest {
         assertFalse(ForcedBowTask.onTarget(EYE, 0, -90, BLAZE));
     }
 
+    // (creeper_bow_hunt) a target on the ground: a creeper 0.6 wide and 1.7 tall, its feet at the buddy's feet (64)
+    private static double[] creeperAt(double z) {
+        return new double[]{-0.3, 64, z - 0.3, 0.3, 65.7, z + 0.3};
+    }
+
+    @Test
+    public void theAimMeetsACreeperOnTheGround() {
+        double[] eye = {0, 65.62, 0};
+        for (double z : new double[]{6, 11, 16}) {
+            double[] box = creeperAt(z);
+            double[] point = ForcedBowTask.aimPoint(eye, new double[]{0, 64.85, z}, box[4]);
+            float[] r = ForcedBowTask.rotationTo(eye, point);
+            assertTrue("a creeper " + z + " off", ForcedBowTask.onTarget(eye, r[0], r[1], box));
+        }
+        // looked at its middle from 24 the arrow drops under its feet: the raise is what lands it
+        float[] flat = ForcedBowTask.rotationTo(eye, new double[]{0, 64.85, 24});
+        assertFalse(ForcedBowTask.onTarget(eye, flat[0], flat[1], creeperAt(24)));
+    }
+
     @Test
     public void theDirectionMatchesTheGame() {
         // yaw 0 looks to +z, yaw 90 to -x, pitch -90 straight up

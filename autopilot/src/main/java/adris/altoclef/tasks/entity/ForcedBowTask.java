@@ -45,9 +45,17 @@ public class ForcedBowTask extends Task {
     // draws begun, for the shot's line: many draws to a shot is a draw that keeps being cut short
     private int _draws;
     private boolean _wasDrawing;
+    // (creeper_bow_hunt) no arrow through another body: a player, an animal or another mob on the way to the target is a
+    // missing line (CreeperBowHuntTask; the forced fight's and the blaze fight's bows go as before)
+    private boolean _spareOthers;
 
     public ForcedBowTask(Entity target) {
         _target = target;
+    }
+
+    public ForcedBowTask spareOthers() {
+        _spareOthers = true;
+        return this;
     }
 
     // another mob for the same bow: the draw under way is kept, the aim goes over to it
@@ -91,6 +99,17 @@ public class ForcedBowTask extends Task {
     public static boolean clear(AltoClef mod, Vec3 from, Vec3 to) {
         return mod.getWorld().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mod.getPlayer()))
                 .getType() == HitResult.Type.MISS;
+    }
+
+    // a body other than the target and the buddy on the arrow's way from `from` to `to`: anything an arrow can hit (a player, an
+    // animal, another mob), its box widened by the arrow's own half width and a little more
+    public static boolean bodyInTheWay(AltoClef mod, Vec3 from, Vec3 to, Entity target) {
+        LocalPlayer player = mod.getPlayer();
+        for (Entity e : mod.getWorld().getEntities(player, new AABB(from, to).inflate(1),
+                x -> x != target && x.isAlive() && x.canBeHitByProjectile() && !x.isSpectator())) {
+            if (e.getBoundingBox().inflate(0.3).clip(from, to).isPresent()) return true;
+        }
+        return false;
     }
 
     // where to aim: the middle of the mob raised by how far the arrow falls on its way there (no higher than a little over
@@ -172,7 +191,7 @@ public class ForcedBowTask extends Task {
         boolean drawing = player.isUsingItem() && player.getUseItem().is(Items.BOW);
         if (drawing && !_wasDrawing) _draws++;
         _wasDrawing = drawing;
-        if (!clear(mod, eyeV, c) || !clear(mod, eyeV, aim)) {
+        if (!clear(mod, eyeV, c) || !clear(mod, eyeV, aim) || _spareOthers && bodyInTheWay(mod, eyeV, aim, _target)) {
             // no line: no draw begun and none loosed (a draw under way stays held); the chain closes in after a while
             setDebugState("no line");
             return null;

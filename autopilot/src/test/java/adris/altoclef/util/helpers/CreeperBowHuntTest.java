@@ -1,0 +1,221 @@
+package adris.altoclef.util.helpers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import adris.altoclef.util.helpers.CreeperBowHunt.Act;
+import adris.altoclef.util.helpers.CreeperBowHunt.End;
+import adris.altoclef.util.helpers.CreeperBowHunt.Plan;
+import adris.altoclef.util.helpers.CreeperBowHunt.Seen;
+import adris.altoclef.util.helpers.CreeperBowHunt.Tally;
+import java.util.List;
+import org.junit.Test;
+
+// the creeper bow hunt: the bow from 6 to 16 with a line, a step back inside 6, never a shot at a lit or charged one and out
+// of its 7, no walk within 5 of a creeper, and the order's give-up after two blasts that hurt or ten minutes without gunpowder
+public class CreeperBowHuntTest {
+
+    // an unlit creeper, in view or not, that the walk may go to
+    private static Seen calm(int id, double distance, boolean line) {
+        return new Seen(id, distance, false, false, line, true);
+    }
+
+    private static Plan plan(List<Seen> seen) {
+        return CreeperBowHunt.plan(seen, -1, false, false, -1, -1);
+    }
+
+    private static void is(Act act, int id, Plan plan) {
+        assertEquals(act, plan.act());
+        assertEquals(id, plan.id());
+    }
+
+    @Test
+    public void theBowFromSixToSixteenWithALine() {
+        assertTrue(CreeperBowHunt.shootable(calm(1, 6, true)));
+        assertTrue(CreeperBowHunt.shootable(calm(1, 11, true)));
+        assertTrue(CreeperBowHunt.shootable(calm(1, 16, true)));
+        assertFalse(CreeperBowHunt.shootable(calm(1, 5.9, true)));
+        assertFalse(CreeperBowHunt.shootable(calm(1, 16.1, true)));
+        // never through a block
+        assertFalse(CreeperBowHunt.shootable(calm(1, 10, false)));
+        is(Act.SHOOT, 1, plan(List.of(calm(1, 12, true))));
+    }
+
+    @Test
+    public void aLitOrChargedCreeperIsNotShot() {
+        Seen lit = new Seen(1, 10, true, true, true, true);
+        Seen draining = new Seen(2, 10, false, true, true, true);
+        assertTrue(CreeperBowHunt.skip(lit));
+        assertTrue(CreeperBowHunt.skip(draining));
+        assertFalse(CreeperBowHunt.shootable(lit));
+        assertFalse(CreeperBowHunt.shootable(draining));
+        assertFalse(CreeperBowHunt.finishable(lit));
+        // past 7 it is left to drain: no shot, no walk to it
+        assertEquals(Act.NONE, plan(List.of(lit, draining)).act());
+    }
+
+    @Test
+    public void outOfALitCreepersSeven() {
+        is(Act.LEAVE, 1, plan(List.of(new Seen(1, 6.5, true, true, false, true))));
+        // one with charge left, deflating: only while its line is on us
+        is(Act.LEAVE, 2, plan(List.of(new Seen(2, 5, false, true, true, true))));
+        assertEquals(Act.WAIT, plan(List.of(new Seen(2, 5, false, true, false, true), calm(3, 10, false))).act());
+        // the leave beats a draw under way at another
+        is(Act.LEAVE, 1, CreeperBowHunt.plan(List.of(new Seen(1, 6, true, true, true, true), calm(4, 12, true)), 4, true, true, -1, -1));
+    }
+
+    @Test
+    public void insideSixAStepBackBeforeTheNextDraw() {
+        is(Act.BACK_OFF, 1, plan(List.of(calm(1, 5, true), calm(2, 12, true))));
+        // the draw under way at it is loosed first, down to the step's trigger
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(List.of(calm(1, 5, true)), 1, true, true, -1, -1));
+        is(Act.BACK_OFF, 1, CreeperBowHunt.plan(List.of(calm(1, CreeperStep.TRIGGER, true)), 1, true, true, -1, -1));
+        // the step back goes on to 8, then the bow
+        is(Act.BACK_OFF, 1, CreeperBowHunt.plan(List.of(calm(1, 7.5, true)), -1, false, false, 1, -1));
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(List.of(calm(1, 8.1, true)), -1, false, false, 1, -1));
+        // one whose step back ran out of time is shot from where the buddy is
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(List.of(calm(1, 5, true)), -1, false, false, -1, 1));
+        // one out of view inside 6 is no step back
+        assertEquals(Act.WAIT, plan(List.of(calm(1, 5, false))).act());
+    }
+
+    @Test
+    public void theBowStaysOnItsCreeper() {
+        List<Seen> two = List.of(calm(1, 14, true), calm(2, 9, true));
+        is(Act.SHOOT, 2, plan(two));
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(two, 1, false, true, -1, -1));
+        // a short loss of the line keeps it, with or without a draw under way
+        List<Seen> hidden = List.of(calm(1, 13, false));
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(hidden, 1, false, true, -1, -1));
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(hidden, 1, true, true, -1, -1));
+        is(Act.APPROACH, 1, CreeperBowHunt.plan(hidden, 1, false, false, -1, -1));
+    }
+
+    @Test
+    public void walkedUpToFromAfarWaitedForNear() {
+        is(Act.APPROACH, 1, plan(List.of(calm(1, 30, true))));
+        is(Act.APPROACH, 1, plan(List.of(calm(1, 14, false))));
+        is(Act.WAIT, 1, plan(List.of(calm(1, 10, false))));
+        // one the walk may not go to (set aside, too far below, no way) is no walk
+        assertEquals(Act.NONE, plan(List.of(new Seen(1, 30, false, false, true, false))).act());
+    }
+
+    @Test
+    public void noWalkWithinFiveOfACreeper() {
+        List<int[]> nodes = List.of(new int[]{0, 64, 0}, new int[]{1, 64, 0}, new int[]{2, 64, 0});
+        assertEquals(-1, CreeperBowHunt.pathNear(nodes, List.of(new double[]{8, 64, 0.5})));
+        assertEquals(1, CreeperBowHunt.pathNear(nodes, List.of(new double[]{20, 64, 0}, new double[]{7, 64, 0.5})));
+        // one deep below the path is no creeper by the way
+        assertEquals(-1, CreeperBowHunt.pathNear(nodes, List.of(new double[]{1.5, 58, 0.5})));
+    }
+
+    @Test
+    public void giveUpAfterTwoBlastsOrTenMinutesDry() {
+        assertNull(CreeperBowHunt.giveUpWhy(1, 11_999));
+        assertNotNull(CreeperBowHunt.giveUpWhy(2, 0));
+        assertNotNull(CreeperBowHunt.giveUpWhy(0, CreeperBowHunt.DRY_TICKS));
+    }
+
+    @Test
+    public void howAnEngagedCreeperEnded() {
+        assertEquals(End.SHOT, CreeperBowHunt.dead(true, false));
+        assertEquals(End.STRUCK, CreeperBowHunt.dead(false, true));
+        assertEquals(End.DIED, CreeperBowHunt.dead(false, false));
+        assertEquals(End.BLOWN, CreeperBowHunt.gone(true, 3));
+        assertEquals(End.LOST, CreeperBowHunt.gone(false, 3));
+        assertEquals(End.LOST, CreeperBowHunt.gone(true, 30));
+        assertTrue(CreeperBowHunt.lost(CreeperBowHunt.LOST_TICKS, 10));
+        assertTrue(CreeperBowHunt.lost(0, 40));
+        assertFalse(CreeperBowHunt.lost(50, 10));
+    }
+
+    @Test
+    public void theClockRunsWhileHuntingAndStopsAtAGunpowder() {
+        Tally t = new Tally();
+        t.watched(0);
+        assertEquals(0, t.dry());
+        assertTrue(t.hunted(0));
+        assertFalse(t.hunted(1));
+        for (long now = 1; now <= 100; now++) t.watched(now);
+        assertEquals(100, t.dry());
+        // the hunt's task not ticked for longer than HUNT_GAP: the clock stands
+        for (long now = 101; now <= 100 + 2 * CreeperBowHunt.HUNT_GAP; now++) t.watched(now);
+        assertEquals(1 + CreeperBowHunt.HUNT_GAP, t.dry());
+        assertEquals(0, t.gunpowder(2));
+        assertEquals(0, t.gunpowder(2));
+        assertEquals(1, t.gunpowder(3));
+        assertEquals(0, t.dry());
+        // a gunpowder used up (tnt crafted) is no gain
+        assertEquals(0, t.gunpowder(0));
+    }
+
+    @Test
+    public void tenMinutesWithoutGunpowderGiveUpOnce() {
+        Tally t = new Tally();
+        for (long now = 0; now <= CreeperBowHunt.DRY_TICKS; now++) {
+            t.hunted(now);
+            t.watched(now);
+        }
+        String why = t.check(CreeperBowHunt.DRY_TICKS);
+        assertNotNull(why);
+        assertNull(t.check(CreeperBowHunt.DRY_TICKS + 1));
+        assertTrue(t.gaveUp());
+        assertFalse(t.untaken(CreeperBowHunt.DRY_TICKS + 1));
+        assertTrue(t.untaken(CreeperBowHunt.DRY_TICKS + CreeperBowHunt.GIVE_UP_UNTAKEN_TICKS));
+        assertEquals(why, t.take());
+        assertNull(t.take());
+        t.reset();
+        assertFalse(t.gaveUp());
+        assertFalse(t.begun());
+    }
+
+    @Test
+    public void aBlastThatHurtCountsOneThatTookNothingDoesNot() {
+        Tally t = new Tally();
+        t.hunted(0);
+        Object arrow = new Object(), blast1 = new Object(), blast2 = new Object(), blast3 = new Object();
+        assertEquals(-1, t.hit(0, null, false, 20), 0);
+        assertEquals(-1, t.hit(1, arrow, false, 18), 0);
+        // the hit comes a tick before its health
+        assertEquals(-1, t.hit(2, blast1, true, 18), 0);
+        assertEquals(-1, t.hit(3, blast1, true, 10.5), 0);
+        for (long now = 4; now < 2 + CreeperBowHunt.BLAST_READ_TICKS; now++) assertEquals(-1, t.hit(now, blast1, true, 10.5), 0);
+        assertEquals(7.5, t.hit(2 + CreeperBowHunt.BLAST_READ_TICKS, blast1, true, 10.5), 1e-9);
+        assertEquals(1, t.blasts());
+        assertNull(t.check(20));
+        // the shield took it all
+        t.hit(30, blast2, true, 10.5);
+        double none = -1;
+        for (long now = 31; now <= 30 + CreeperBowHunt.BLAST_READ_TICKS; now++) none = Math.max(none, t.hit(now, blast2, true, 10.5));
+        assertEquals(0, none, 0);
+        assertEquals(1, t.blasts());
+        // the second that hurt gives the order up
+        t.hit(60, blast3, true, 4);
+        for (long now = 61; now <= 60 + CreeperBowHunt.BLAST_READ_TICKS; now++) t.hit(now, blast3, true, 4);
+        assertEquals(2, t.blasts());
+        assertEquals(14, t.hpLost(), 1e-9);
+        assertNotNull(t.check(80));
+    }
+
+    @Test
+    public void arrowsGoOnTheCreeperTheBowIsOn() {
+        Tally t = new Tally();
+        assertEquals(0, t.arrows(64));
+        assertTrue(t.target(7, 0, 14));
+        assertFalse(t.target(7, 5, 12));
+        assertEquals(1, t.arrows(63));
+        assertEquals(1, t.arrows(62));
+        // arrows picked up, a stack stored: no shots
+        assertEquals(0, t.arrows(63));
+        assertEquals(0, t.arrows(31));
+        assertEquals(2, t.engaged().get(0).arrows);
+        assertNotNull(t.end(7, End.SHOT));
+        assertEquals(1, t.ends(End.SHOT));
+        assertEquals(-1, t.target());
+        assertTrue(t.engaged().isEmpty());
+        assertEquals(2, t.arrowsUsed());
+    }
+}

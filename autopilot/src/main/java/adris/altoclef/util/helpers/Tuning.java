@@ -1445,7 +1445,13 @@ public final class Tuning {
             java.util.Map.entry("rim_trail_back", 1.0),
             // a fix of 28 Nov 2026: the gold step's hold with no search point left walks off a rim first, and ends the step at
             // once with nowhere firm to go (TradeGold, TradeGoldRules.RIM_HOLD_END): 12 of 94 holds on a rim died in the hold
-            java.util.Map.entry("gold_hold_off_rim", 1.0));
+            java.util.Map.entry("gold_hold_off_rim", 1.0),
+            // (off: the bow hunt for gunpowder, 29 Nov 2026) an order whose item drops from creepers (gunpowder, tnt's gunpowder)
+            // hunts them with the bow, a bow and arrows in the bag: shot from 6 to 16 with a clear line, let walk in, a step back
+            // to 8 inside 6, never shot lit or with charge in the fuse, no walk within 5 of a creeper; the order gives up alive after
+            // 2 blasts that hurt or 10 game minutes of the hunt without a gunpowder (CreeperBowHunt, CreeperBowHuntTask). the sword
+            // hunt never landed: a stocked-base smoke lit 27 creepers for no kill, six blasts in 3.5 minutes and a death
+            java.util.Map.entry("creeper_bow_hunt", 0.0));
 
     private static Path file;
     private static Properties props = new Properties();

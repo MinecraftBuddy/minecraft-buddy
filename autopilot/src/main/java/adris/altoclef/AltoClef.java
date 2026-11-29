@@ -235,6 +235,8 @@ public class AltoClef {
             // (the buddy's fork: the way back into a blaze fight's hiding place, measured every tick, whoever has the wheel)
             adris.altoclef.util.helpers.BlazeShelter.tickClock(this);
             adris.altoclef.util.helpers.BlazeShelter.tickHide(this);
+            // (creeper_bow_hunt) the order's creeper hunt, its blasts, arrows, gunpowder and give-up, whoever has the wheel
+            adris.altoclef.tasks.entity.CreeperBowHuntTask.watch(this);
             _monitors.onActiveTick(this);
         }
 

@@ -47,4 +47,14 @@ public class KillAndLootPursuitTest {
         assertEquals(Double.MAX_VALUE, KillAndLootTask.chaseDistance(3, -41, 4), 0);
         assertEquals(5.0, KillAndLootTask.chaseDistance(3, -40, 4), 1e-9);
     }
+
+    // (creeper_bow_hunt) the bow hunt only for a hunt of any creeper, the switch on, a bow and arrows in the bag
+    @Test
+    public void creepersAreShotOnlyWithTheSwitchAndABow() {
+        assertTrue(KillAndLootTask.bowHuntWanted(true, -1, true, true));
+        assertFalse(KillAndLootTask.bowHuntWanted(true, -1, false, true));
+        assertFalse(KillAndLootTask.bowHuntWanted(true, -1, true, false));
+        assertFalse(KillAndLootTask.bowHuntWanted(false, -1, true, true));
+        assertFalse(KillAndLootTask.bowHuntWanted(true, 42, true, true));
+    }
 }

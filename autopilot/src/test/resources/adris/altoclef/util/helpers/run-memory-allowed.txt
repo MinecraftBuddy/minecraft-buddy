@@ -97,6 +97,7 @@ adris.altoclef.util.helpers.BrewBox#why unreviewed at 33b6aca: a time stamp or a
 adris.altoclef.util.helpers.CampReentry#camp,door,left,leftAt,markedAt,saidAt,watch unreviewed at 33b6aca: a time stamp or a mark of the work under way, as it was
 adris.altoclef.util.helpers.CatalogueBook#_byItem tables worked out once from the game's data or constants, the same every run
 adris.altoclef.util.helpers.ConfigHelper#_loadedConfigs settings loaded from the config files
+adris.altoclef.util.helpers.CreeperBowHunt#ORDER the creeper hunt's tally of the order under way, begun anew at every order's start (RunMemory.orderStart)
 adris.altoclef.util.helpers.CubeWay#SIDES a constant table (the scan sees an array store beside a read of it)
 adris.altoclef.util.helpers.DangerShadow#after,errors,hp1,hp2,last,lastRods,lastSource,patience,pendingAfter,pendingAt,pendingBefore,pendingKind,pendingLow,spots,spotsAt,spotsTick,threats,tick,track,wasDead unreviewed at 33b6aca: a time stamp or a mark of the work under way, as it was
 adris.altoclef.util.helpers.DeathStash#lastLavaHit,lastSeen unreviewed at 33b6aca: a time stamp or a mark of the work under way, as it was

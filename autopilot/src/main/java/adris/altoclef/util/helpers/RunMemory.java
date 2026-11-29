@@ -91,6 +91,8 @@ public final class RunMemory {
     // and with fresh_run on all of it forgotten. the fields of the measure line: each memory's size under "memory", the
     // positions known per block, the farthest wart known, Baritone's regions in RAM and region files on disk, and cleared
     public static Map<String, Object> orderStart(String source) {
+        // the order's own tallies start from nothing, fresh run or not (the creeper hunt's blasts and minutes, CreeperBowHunt)
+        CreeperBowHunt.orderStart();
         double value = Tuning.now(SWITCH, 0);
         boolean fresh = clearsNow(value);
         Map<String, Object> out = new LinkedHashMap<>();

@@ -163,7 +163,22 @@ public class KillAndLootTask extends ResourceTask {
             return new TimeoutWanderTask();
         }
         // We found the mob!
+        // (Tuning creeper_bow_hunt, off) a creeper's drop with a bow and arrows in the bag: the bow hunt, not the sword's chase,
+        // which CreeperStep's step from 4 never lets reach the sword's 3 (CreeperBowHunt). no bow or no arrows: the chase as before
+        if (bowHuntWanted(_toKill == net.minecraft.world.entity.monster.Creeper.class, _onlyId, adris.altoclef.util.helpers.CreeperBowHunt.on(),
+                adris.altoclef.tasks.entity.ForcedBowTask.canShoot(mod))) {
+            if (_bowHunt == null) _bowHunt = new adris.altoclef.tasks.entity.CreeperBowHuntTask();
+            return _bowHunt;
+        }
         return _killTask;
+    }
+
+    // (creeper_bow_hunt) the hunt of this task, made at its first use
+    private adris.altoclef.tasks.entity.CreeperBowHuntTask _bowHunt;
+
+    // (creeper_bow_hunt) the bow hunt for a hunt of any creeper (not one given animal), with the switch on and a bow and arrows
+    static boolean bowHuntWanted(boolean creepers, int onlyId, boolean on, boolean canShoot) {
+        return creepers && onlyId < 0 && on && canShoot;
     }
 
     // slimes of the overworld live in slime chunks below y 40 (a swamp's at night never came: 243 of 270 slimes seen in the

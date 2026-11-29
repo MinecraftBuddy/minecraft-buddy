@@ -568,6 +568,13 @@ final class Obtain {
 		}
 		// (an order of blaze rods counts as done only once out of the nether: the route's way out, Alto.routeExitHolds)
 		if (finished(p)) { done(p); return false; }
+		// (the autopilot's creeper_bow_hunt, off) the order's creeper hunt gave up alive: the order ends here, given up with its reason
+		String hunt = Alto.creeperHuntGaveUp();
+		if (hunt != null) {
+			Exchange.emit("obtain", "action", "gives up", "item", item, "why", hunt);
+			giveUp("the creeper hunt: " + hunt);
+			return false;
+		}
 		// Soprano first: an item its catalogue knows is got by it whole, and the buddy's own layer (the kit, the night's
 		// hole, out of the water, digging out, throwing junk away) keeps out of its way; the order, its status, a stop and
 		// the delivery stay the buddy's

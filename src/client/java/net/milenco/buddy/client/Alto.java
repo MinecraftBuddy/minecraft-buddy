@@ -509,6 +509,19 @@ final class Alto {
 		Exchange.emit("run_memory", adris.altoclef.util.helpers.RunMemory.orderStart("obtain"));
 	}
 
+	/**
+	 * (the autopilot's creeper_bow_hunt, off) Why this order's creeper hunt gave up, once: two blasts that hurt the buddy, or ten
+	 * game minutes of the hunt without a gunpowder. Null while it goes on, and without the autopilot (or an older one).
+	 */
+	static String creeperHuntGaveUp() {
+		if (!present()) return null;
+		try {
+			return adris.altoclef.util.helpers.CreeperBowHunt.ORDER.take();
+		} catch (LinkageError e) {
+			return null;
+		}
+	}
+
 	/** The things a step for food gathers: AltoClef's food task does that better than a hunt for one kind. */
 	private static final java.util.Set<String> FOODISH = new java.util.HashSet<>(ObtainKit.ANY_FOOD);
 	static {
