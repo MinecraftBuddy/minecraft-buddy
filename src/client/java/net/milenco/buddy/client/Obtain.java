@@ -1318,6 +1318,9 @@ final class Obtain {
 		// hole shut it in for the night with the bed beside it, over a quarter of an order in holes)
 		// (and a bed on the ground Soprano is taking back: ObtainSafe.bedDropNear)
 		if (!ObtainSafe.needsShelter(p) || Alto.bedTonight(p) || ObtainSafe.bedNear(p, 6) || ObtainSafe.bedDropNear(p, 6)) return false;
+		// (an order from a base: its bed within 16 blocks is the night's, the autopilot sleeps in it; a draw run walled itself
+		// in at nightfall seven blocks from the base's bed and slept there only after the hole, 29 Nov 2026)
+		if (baseBedNear(p, 16)) return false;
 		// (the autopilot's food_one_trip, a fix of 13 Nov 2026: on the route's deep stretch the mine is the night's shelter, the
 		// order's staircase takes the buddy down and the mine goes on through the night; Alto.deepNight)
 		if (Alto.deepNight(p)) {
@@ -1469,6 +1472,12 @@ final class Obtain {
 	}
 
 	/** How far the buddy stands from the base's bed, in the overworld; -1 elsewhere. */
+	/** The order's base bed standing within r blocks in the overworld. */
+	private static boolean baseBedNear(LocalPlayer p, double r) {
+		double d = homeDist(p);
+		return d >= 0 && d <= r && p.level().getBlockState(homeBed).getBlock() instanceof net.minecraft.world.level.block.BedBlock;
+	}
+
 	private static double homeDist(LocalPlayer p) {
 		if (homeBed == null || !p.level().dimension().equals(Level.OVERWORLD)) return -1;
 		return p.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(homeBed));
