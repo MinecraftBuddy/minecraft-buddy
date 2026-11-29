@@ -697,6 +697,10 @@ public final class Tuning {
             // (BasePortal, DefaultGoToDimensionTask): a lit portal by the base went unseen in about half the anchor runs and the
             // buddy built its own beside it
             java.util.Map.entry("base_portal_known", 1.0),
+            // (29 Nov 2026, a fix) the base's bed is a bed for the night: the block tracker reads the loaded chunks round the feet
+            // for the beds it tracks at every scan, not only baritone's chunk cache (BaseBed, BlockTracker): at dusk the night's
+            // build said "no bed known" with the base's bed 15 blocks off, placed after its chunk had loaded
+            java.util.Map.entry("base_bed_known", 1.0),
             // (29 Nov 2026, a fix) the click that opens a container aims at a point of its faces the game's own crosshair meets
             // clear of every entity in front of it (an item frame, a painting, an armour stand, a mob), and waits while that
             // crosshair is on an entity; the base's walk takes a stand only with such a point in reach (ClearClick, ClearAim,

@@ -43,7 +43,9 @@ The glass bottles are filled at water near the bed, or at the water bucket's wat
 scooped up again. A stand with someone else's bottles in it is left alone. When the brew cannot be done (no stand, the
 makings short, two minutes without progress), the potions are traded or brewed on the way as before. The autopilot's plan
 starts from that bag. A nether portal that stands near the base, or anywhere in the loaded world around the buddy, is
-used; one is built only when there is none (the switch `base_portal_known`, on by default). With the count in the bag the buddy goes back to the bed, through the portal it
+used; one is built only when there is none (the switch `base_portal_known`, on by default). The base's bed, or any bed in
+the loaded world around the buddy, counts for the night's sleep in the same way (the switch `base_bed_known`, on by
+default). With the count in the bag the buddy goes back to the bed, through the portal it
 came by when needed, and the order is done once it stands within six blocks of the bed. With nobody to hand the goods to
 (nobody named, or that player not online), the buddy first puts them into the base's chests: the ordered count, every
 kind of a general name such as `log`, into the chests and barrels within 16 blocks of the bed, the nearest to the bed with

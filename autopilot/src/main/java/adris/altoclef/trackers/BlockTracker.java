@@ -9,6 +9,7 @@ import adris.altoclef.eventbus.events.ChunkUnloadEvent;
 import baritone.api.utils.Dimension;
 import adris.altoclef.util.helpers.AntiXray;
 import adris.altoclef.util.helpers.BaritoneHelper;
+import adris.altoclef.util.helpers.BaseBed;
 import adris.altoclef.util.helpers.BasePortal;
 import adris.altoclef.util.helpers.ConfigHelper;
 import adris.altoclef.util.helpers.FluidSources;
@@ -28,6 +29,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -642,6 +644,25 @@ public class BlockTracker extends Tracker {
                     null);
             found.put(Blocks.NETHER_PORTAL, BasePortal.mergeNearest(loaded, found.get(Blocks.NETHER_PORTAL),
                     ctx.getBaritone().getPlayerContext().playerFeet(), _config.maxCacheSizePerBlockType));
+        }
+        if (BaseBed.on()) {
+            // (Tuning base_bed_known, a fix of 29 Nov 2026, on) and the beds the same way: the night's build said "no bed known"
+            // with the base's bed 15 blocks off, for the cache lacked a bed placed after its chunk had loaded (BaseBed). one
+            // look for every colour tracked, its hits capped as the portals' are, each to its own colour
+            Map<Block, List<BlockPos>> beds = new HashMap<>();
+            for (Map.Entry<Block, List<BlockPos>> entry : found.entrySet()) {
+                if (entry.getKey() instanceof BedBlock) beds.put(entry.getKey(), entry.getValue());
+            }
+            if (!beds.isEmpty()) {
+                List<BlockPos> loaded = FasterWorldScanner.INSTANCE.scanNearest(
+                        ctx.getBaritone().getPlayerContext(),
+                        new BlockOptionalMetaLookup(beds.keySet().toArray(new Block[0])),
+                        _config.maxCacheSizePerBlockType,
+                        BasePortal.SCAN_CHUNK_RADIUS,
+                        null);
+                found.putAll(BaseBed.mergeByKind(loaded, blockAt, beds,
+                        ctx.getBaritone().getPlayerContext().playerFeet(), _config.maxCacheSizePerBlockType));
+            }
         }
         if (!legitOres.isEmpty()) {
             // (Tuning ore_scan_exposed, a fix of 19 Nov 2026, on) an ore with no open face is dropped at the hit, before it counts
