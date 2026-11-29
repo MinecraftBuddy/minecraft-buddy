@@ -1765,7 +1765,7 @@ final class Obtain {
 	}
 
 	/**
-	 * The store at home: the autopilot's StoreAtBaseTask from the bed (the base's single chests within 16 blocks of it, the
+	 * The store at home: the autopilot's StoreAtBaseTask from the bed (the base's chests and barrels within 16 blocks of it, the
 	 * nearest to the bed with room first), each container the goods went into said ({@code store}); a store that ends short
 	 * is begun again once, then the order is done with the rest in the bag ({@code store failed}, with why). A store stopped
 	 * from outside (the night's hole) is begun again after it, no try counted.

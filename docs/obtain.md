@@ -30,18 +30,19 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
   steps). `"base":[x,y,z]` names the bed of a stocked base (see below).
 
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
-single chest within 16 blocks of the bed, then takes what the order's deepest leg needs: the best armour, sword and
-pickaxes the chests hold, a shield, food, blocks, torches, a water bucket, a bow and arrows, flint and steel, and for the
-nether also obsidian, a bed, sticks, a slime ball and up to four potions (any potion counts as fire resistance). When
-none of those is fire resistance, it also takes a magma cream, a nether wart, a blaze powder, redstone and glass bottles,
-and brews up to three potions of fire resistance at a brewing stand within 16 blocks of the bed before it sets out. The
-glass bottles are filled at water near the bed, or at the water bucket's water, poured where it washes nothing away and
+chest and barrel within 16 blocks of the bed (a double chest once), then takes what the order's deepest leg needs: the
+best armour, sword and pickaxes the chests hold, a shield, food, blocks, torches, a water bucket, a bow and arrows,
+flint and steel, and for the nether also obsidian, a bed, sticks, a slime ball and up to four potions (any potion counts
+as fire resistance). When none of those is fire resistance, it also takes a magma cream, a nether wart, a blaze powder,
+redstone and glass bottles, and brews up to three potions of fire resistance at a brewing stand within 16 blocks of the
+bed before it sets out.
+The glass bottles are filled at water near the bed, or at the water bucket's water, poured where it washes nothing away and
 scooped up again. A stand with someone else's bottles in it is left alone. When the brew cannot be done (no stand, the
 makings short, two minutes without progress), the potions are traded or brewed on the way as before. The autopilot's plan
 starts from that bag. With the count in the bag the buddy goes back to the bed, through the portal it
 came by when needed, and the order is done once it stands within six blocks of the bed. With nobody to hand the goods to
 (nobody named, or that player not online), the buddy first puts them into the base's chests: the ordered count, every
-kind of a general name such as `log`, into the single chests within 16 blocks of the bed, the nearest to the bed with
+kind of a general name such as `log`, into the chests and barrels within 16 blocks of the bed, the nearest to the bed with
 room first, more than one when one is full. A chest whose contents are not known yet is opened and looked into. While a
 hostile mob is within 8 blocks, or under 10 health, the buddy shuts the chest and waits. After two stores that end short
 (no room, a chest that will not open or cannot be reached) the order is done with the rest in the bag. The switch
@@ -50,8 +51,8 @@ on the way are got again. After three walks home that end without it (away from 
 goods lost), the order ends where the count is in the bag. A death ends an order from a base: after the respawn the
 buddy gives it up (event `died`, with the item, the count and where the things lie) and does not go back for them; a
 `!obtain` sent by Telegram gets one line saying so, with the place. The bed is the order's only: it does not become the
-buddy's base. A chest with a block on its lid, double chests, barrels and shulker boxes are not looked into yet. Without `base`
-nothing of this happens.
+buddy's base. A chest the game keeps shut (a block or a sitting cat on its lid, or on the other half's) is left
+out, and so are ender chests and shulker boxes. Without `base` nothing of this happens.
 
 A count runs from 1 to 2304 (a full inventory). Only the panel's trusted players and the bridge's admins can order.
 

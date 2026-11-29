@@ -5,6 +5,7 @@ import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.util.helpers.BaseStore;
+import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.slots.Slot;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -28,9 +29,9 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * The store at home of an order from a stocked base (Tuning base_store_home, BaseStore): back by the base's bed with the
- * order's count and nobody to hand it to, the goods go into the base's containers, the nearest to the bed with room first
- * (BaseStore.split). A container whose contents the container memory does not know is opened and looked into, and the same
- * visit puts the goods in. With the chest open the bag's stacks of the goods go in by shift-click, one stack per slot action,
+ * order's count and nobody to hand it to, the goods go into the base's containers (chests, double chests and barrels), the
+ * nearest to the bed with room first (BaseStore.split). A container whose contents the container memory does not know is
+ * opened and looked into, and the same visit puts the goods in. With the chest open the bag's stacks of the goods go in by shift-click, one stack per slot action,
  * until the bag is down to what it held besides the order's count or the chest has no room left for them; then the chest is
  * shut and the next one taken. A visit that does not come off twice (the chest will not open, or cannot be reached) passes
  * that container over. No store while a hostile mob is within 8 blocks or the buddy is under 10 health: the chest is shut and
@@ -184,7 +185,9 @@ public class StoreAtBaseTask extends Task {
                 for (Item it : _items) held.add(cache.get().getItemCount(it));
                 room = BaseStore.roomFromLook(cache.get().getEmptySlotCount(), max, held);
             }
-            out.add(new BaseStore.Box(i, toBed, known, room, _passed.contains(c)));
+            // a double chest's 54 slots for one not looked into yet (either half opens them; Base.containers lists one)
+            int slots = WorldHelper.doubleChestPartner(mod.getWorld(), c) != null ? BaseStore.DOUBLE_CHEST_SLOTS : BaseStore.CHEST_SLOTS;
+            out.add(new BaseStore.Box(i, toBed, known, room, _passed.contains(c), slots));
         }
         return out;
     }

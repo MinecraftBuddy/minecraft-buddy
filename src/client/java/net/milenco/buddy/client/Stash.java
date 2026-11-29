@@ -670,10 +670,6 @@ final class Stash {
 		lastRun = System.currentTimeMillis();
 	}
 
-	/**
-	 * A chest the game will not open: a solid block on top of it, or a cat sitting on it (vanilla's
-	 * ChestBlock.isChestBlockedAt). A barrel and a shulker box have their own rules and are never taken for blocked here.
-	 */
 	/** A chest (or its other half) with a hopper above it: what a farm collects. */
 	static boolean collects(Level level, BlockPos pos) {
 		if (level.getBlockEntity(pos.above()) instanceof net.minecraft.world.level.block.entity.HopperBlockEntity) return true;
@@ -688,8 +684,19 @@ final class Stash {
 		return other != null && level.getBlockEntity(other.below()) instanceof net.minecraft.world.level.block.entity.HopperBlockEntity;
 	}
 
-	static boolean blocked(Level level, BlockPos pos) {
-		if (!(level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ChestBlock)) return false;
+	/**
+	 * The half of a chest the game will not open, null when it opens: a solid block on top of it, or a cat sitting on it
+	 * (vanilla's ChestBlock.isChestBlockedAt), on this half or on a double chest's other half (DoubleBlockCombiner gives no
+	 * menu when either half is blocked). A barrel and a shulker box have their own rules and are never taken for blocked here.
+	 */
+	static BlockPos shutHalf(Level level, BlockPos pos) {
+		if (!(level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ChestBlock)) return null;
+		if (lidShut(level, pos)) return pos;
+		BlockPos other = otherHalf(level, pos);
+		return other != null && lidShut(level, other) ? other : null;
+	}
+
+	private static boolean lidShut(Level level, BlockPos pos) {
 		BlockPos up = pos.above();
 		if (level.getBlockState(up).isRedstoneConductor(level, up)) return true;
 		return !level.getEntitiesOfClass(net.minecraft.world.entity.animal.feline.Cat.class, new net.minecraft.world.phys.AABB(up)).isEmpty();
@@ -733,11 +740,12 @@ final class Stash {
 		var home = t == p ? Tap.baseAt(dim, p.position(), Base.RADIUS) : null;
 		for (Chest c : chests) {
 			if (!mine(c) || !c.dim.equals(dim) || skip.containsKey(c.pos)) continue;
-			if (blocked(level, c.pos)) {
+			BlockPos shut = shutHalf(level, c.pos);
+			if (shut != null) {
 				// the game itself keeps such a chest shut: no walk and three clicks for nothing every few seconds
 				skip.put(c.pos, now + 300_000);
 				Exchange.emit("helper", "action", "chest blocked", "x", c.pos.getX(), "y", c.pos.getY(), "z", c.pos.getZ(),
-					"above", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(c.pos.above()).getBlock()).getPath());
+					"above", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(shut.above()).getBlock()).getPath());
 				continue;
 			}
 			// a chest that empties into a hopper (on a composter, a furnace, a sorter) is no store: what goes in is gone

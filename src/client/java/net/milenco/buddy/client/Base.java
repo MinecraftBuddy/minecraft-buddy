@@ -1,6 +1,11 @@
 package net.milenco.buddy.client;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.client.Minecraft;
@@ -11,6 +16,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
@@ -101,26 +107,83 @@ final class Base {
 	}
 
 	/**
-	 * The single chests within this many blocks of the bed, in the loaded chunks: the stock an order from the base packs from
-	 * (Alto.pack). Double chests, barrels and shulker boxes are left out for now: a double's two halves are one inventory, and
-	 * neither a barrel's menu nor a shulker box's inside has been tried with the autopilot's container memory. A chest that
-	 * does not open as it stands (a block or a cat on its lid) is left out too: the autopilot would break the block above it.
+	 * The containers within this many blocks of the bed, in the loaded chunks: the stock an order from the base packs from
+	 * (Alto.pack) and stores its goods into (Alto.store). Single chests, double chests once (one half stands for the 54 slots:
+	 * the game opens the same menu from either half), trapped and copper chests the same, and barrels; nearest to the bed
+	 * first. A chest the game would not open as it stands is left out: the autopilot would break the block on its lid. The
+	 * game's rule (ChestBlock, 26.3): {@code isChestBlockedAt(level, pos)} is
+	 * {@code isBlockedChestByBlock(level, pos) || isCatSittingOnChest(level, pos)}, the first being
+	 * {@code level.getBlockState(above).isRedstoneConductor(level, above)}; and {@code DoubleBlockCombiner.combineWithNeigbour}
+	 * returns {@code acceptNone} (no menu) when {@code blockedChecker.test(level, pos)} holds for the clicked half or
+	 * {@code blockedChecker.test(level, neighborPos)} for the other one. A barrel opens with anything on it
+	 * ({@code BarrelBlock.useWithoutItem} calls {@code player.openMenu(barrelBlockEntity)} with no such test). Ender chests and
+	 * shulker boxes are left out: their block entities are neither chests nor barrels.
 	 */
-	static java.util.List<BlockPos> containers(Level level, BlockPos bed, int radius) {
-		java.util.List<BlockPos> found = new java.util.ArrayList<>();
+	static List<BlockPos> containers(Level level, BlockPos bed, int radius) {
+		List<Found> found = new ArrayList<>();
 		for (int cx = (bed.getX() - radius) >> 4; cx <= (bed.getX() + radius) >> 4; cx++)
 			for (int cz = (bed.getZ() - radius) >> 4; cz <= (bed.getZ() + radius) >> 4; cz++) {
 				if (!level.hasChunk(cx, cz)) continue;
 				for (BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
+					BlockPos q = be.getBlockPos().immutable();
+					if (be instanceof BarrelBlockEntity) { found.add(new Found(q, Kind.BARREL, null, false, false)); continue; }
 					if (!(be instanceof ChestBlockEntity)) continue;
-					BlockPos q = be.getBlockPos();
-					var st = level.getBlockState(q);
-					if (!st.hasProperty(ChestBlock.TYPE) || st.getValue(ChestBlock.TYPE) != ChestType.SINGLE) continue;
-					if (ChestBlock.isChestBlockedAt(level, q)) continue;
-					if (Vec3.atCenterOf(q).distanceTo(Vec3.atCenterOf(bed)) <= radius) found.add(q.immutable());
+					BlockState st = level.getBlockState(q);
+					if (!(st.getBlock() instanceof ChestBlock)) continue;
+					BlockPos other = otherHalf(level, q, st);
+					found.add(new Found(q, Kind.CHEST, other, ChestBlock.isChestBlockedAt(level, q), other != null && ChestBlock.isChestBlockedAt(level, other)));
 				}
 			}
-		return found;
+		return pick(found, bed, radius);
+	}
+
+	/**
+	 * The other half of a double chest as the game pairs them, null for a single chest or a half without its partner (the game
+	 * then opens it as a single chest of 27 slots). DoubleBlockCombiner.combineWithNeigbour, 26.3: the neighbour at
+	 * {@code pos.relative(connectionResolver.apply(state))} counts when {@code neighbourState.is(state.getBlock())},
+	 * {@code neighbourType != BlockType.SINGLE && type != neighbourType} and its facing is the same.
+	 */
+	static BlockPos otherHalf(Level level, BlockPos pos, BlockState st) {
+		if (!(st.getBlock() instanceof ChestBlock) || st.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return null;
+		BlockPos o = ChestBlock.getConnectedBlockPos(pos, st);
+		BlockState os = level.getBlockState(o);
+		if (!os.is(st.getBlock()) || os.getValue(ChestBlock.TYPE) == ChestType.SINGLE || os.getValue(ChestBlock.TYPE) == st.getValue(ChestBlock.TYPE)
+			|| os.getValue(ChestBlock.FACING) != st.getValue(ChestBlock.FACING)) return null;
+		return o.immutable();
+	}
+
+	/** A container block by the bed, for {@link #pick}: a chest (single, or one half of a double) or a barrel. */
+	enum Kind { CHEST, BARREL }
+
+	/**
+	 * One container block found by the bed: where it stands, what it is, the other half of a double chest (null for a single
+	 * chest and a barrel), and whether the game keeps this half's lid or the other half's shut (never for a barrel).
+	 */
+	record Found(BlockPos pos, Kind kind, BlockPos other, boolean blocked, boolean otherBlocked) {}
+
+	/**
+	 * The containers kept of those found, nearest to the bed first: a double chest once, whichever of its halves was found,
+	 * at the half nearer to the bed (either opens its 54 slots); a chest left out when its lid or its other half's is shut; a
+	 * barrel always; none further from the bed than the radius.
+	 */
+	static List<BlockPos> pick(List<Found> found, BlockPos bed, int radius) {
+		Map<BlockPos, BlockPos> at = new HashMap<>();
+		Set<BlockPos> shut = new HashSet<>();
+		for (Found f : found) {
+			// one key per double chest from either half: the lesser of the two positions
+			BlockPos key = f.other() == null || f.pos().compareTo(f.other()) <= 0 ? f.pos() : f.other();
+			if (f.kind() == Kind.CHEST && (f.blocked() || f.other() != null && f.otherBlocked())) { shut.add(key); continue; }
+			BlockPos near = key;
+			if (f.other() != null) {
+				BlockPos o = key.equals(f.pos()) ? f.other() : f.pos();
+				if (o.distSqr(bed) < key.distSqr(bed)) near = o;
+			}
+			at.putIfAbsent(key, near);
+		}
+		List<BlockPos> out = new ArrayList<>();
+		for (var e : at.entrySet()) if (!shut.contains(e.getKey()) && e.getValue().distSqr(bed) <= (double) radius * radius) out.add(e.getValue());
+		out.sort(Comparator.comparingDouble((BlockPos q) -> q.distSqr(bed)).thenComparing(Comparator.naturalOrder()));
+		return out;
 	}
 
 	/** A chest or barrel of the base the buddy does not know: tried as one of the owner's. */

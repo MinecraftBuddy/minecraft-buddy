@@ -109,7 +109,9 @@ public class ContainerSubTracker extends Tracker {
             }
         }
         if (_containerOpen && _lastBlockPosInteraction != null && _lastBlockInteraction != null) {
-            BlockPos containerPos = _lastBlockPosInteraction;
+            // a double chest under its one position, whichever half was clicked: both open the same 54 slots, and two
+            // entries would count its contents twice
+            BlockPos containerPos = WorldHelper.containerKey(_mod.getWorld(), _lastBlockPosInteraction);
             AbstractContainerMenu handler = Minecraft.getInstance().player.containerMenu;
             if (handler == null)
                 return;
@@ -161,6 +163,8 @@ public class ContainerSubTracker extends Tracker {
     }
 
     public Optional<ContainerCache> getContainerAtPosition(Dimension dimension, BlockPos pos) {
+        // either half of a double chest finds its one entry (onServerTick keeps it under WorldHelper.containerKey)
+        if (dimension == WorldHelper.getCurrentDimension()) pos = WorldHelper.containerKey(_mod.getWorld(), pos);
         Optional<ContainerCache> cache = Optional.ofNullable(_containerCaches.get(dimension).getOrDefault(pos, null));
         if (cache.isPresent() && !isContainerCacheValid(dimension, cache.get())) {
             _containerCaches.get(dimension).remove(pos);

@@ -121,6 +121,28 @@ public class BaseStoreTest {
         assertEquals(10, (int) s.into().get(1));
     }
 
+    @Test
+    public void anUnknownDoubleChestIsPlannedWithItsFiftyFourSlots() {
+        // the double chest takes 54 stacks before the single chest behind it gets the rest
+        List<BaseStore.Box> boxes = List.of(new BaseStore.Box(0, 2, false, 0, false, BaseStore.DOUBLE_CHEST_SLOTS), unknown(1, 3));
+        BaseStore.Split s = BaseStore.split(boxes, 54 * 64 + 10, 64);
+        assertEquals(54 * 64, (int) s.into().get(0));
+        assertEquals(10, (int) s.into().get(1));
+        assertEquals(0, s.left());
+        // a kind that does not stack: one per slot
+        assertEquals(54, (int) BaseStore.split(boxes, 60, 1).into().get(0));
+    }
+
+    @Test
+    public void aDoubleChestsRoomFromItsLastLook() {
+        // 40 of its 54 slots empty and 100 of the goods held (a stack and one of 36): 40 stacks and 28 on top
+        assertEquals(40 * 64 + 28, BaseStore.roomFromLook(40, 64, List.of(100)));
+        // all 54 empty, known: the whole double chest's room goes into the split
+        List<BaseStore.Box> boxes = List.of(new BaseStore.Box(0, 2, true, BaseStore.roomFromLook(54, 64, List.of(0)), false, BaseStore.DOUBLE_CHEST_SLOTS));
+        assertEquals(54 * 64, (int) BaseStore.split(boxes, 54 * 64 + 1, 64).into().get(0));
+        assertEquals(1, BaseStore.split(boxes, 54 * 64 + 1, 64).left());
+    }
+
     // ---- the stack shift-clicked next
 
     @Test

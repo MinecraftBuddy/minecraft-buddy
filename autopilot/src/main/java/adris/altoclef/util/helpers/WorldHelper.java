@@ -21,6 +21,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.PortalProcessor;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -197,6 +198,34 @@ public interface WorldHelper {
             return posWithChest.relative(facing.getCounterClockWise());
         }
         return null;
+    }
+
+    /**
+     * The other half of a double chest as the game pairs them, null for a single chest, a half without its partner (the game
+     * opens that one as a single chest of 27 slots) or no chest. DoubleBlockCombiner.combineWithNeigbour, 26.3: the neighbour
+     * at {@code pos.relative(connectionResolver.apply(state))} counts when {@code neighbourState.is(state.getBlock())},
+     * {@code neighbourType != BlockType.SINGLE && type != neighbourType} and its facing is the same; either half then opens
+     * the one menu of 54 slots ({@code ChestMenu.sixRows} over a {@code CompoundContainer} of the two).
+     */
+    static BlockPos doubleChestPartner(BlockGetter level, BlockPos pos) {
+        if (level == null || pos == null) return null;
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof ChestBlock) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return null;
+        BlockPos other = ChestBlock.getConnectedBlockPos(pos, state);
+        BlockState os = level.getBlockState(other);
+        if (!os.is(state.getBlock()) || os.getValue(ChestBlock.TYPE) == ChestType.SINGLE || os.getValue(ChestBlock.TYPE) == state.getValue(ChestBlock.TYPE)
+                || os.getValue(ChestBlock.FACING) != state.getValue(ChestBlock.FACING)) return null;
+        return other.immutable();
+    }
+
+    /**
+     * The one position a container is known by: a double chest's left half (as getChestLeft), so both halves name the same
+     * 54 slots; any other position as it is.
+     */
+    static BlockPos containerKey(BlockGetter level, BlockPos pos) {
+        BlockPos other = doubleChestPartner(level, pos);
+        if (other == null) return pos;
+        return level.getBlockState(pos).getValue(ChestBlock.TYPE) == ChestType.LEFT ? pos : other;
     }
 
     static boolean isChestBig(AltoClef mod, BlockPos posWithChest) {
