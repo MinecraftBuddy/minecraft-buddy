@@ -25,7 +25,7 @@ class ObtainRouteTest {
 	static final class Kit implements ObtainRoute.Bag {
 		final Map<String, Integer> items = new HashMap<>();
 		final Map<String, String> worn = new HashMap<>();
-		boolean bedNear, rest, slimeNear, kitAgain, goldClockFix, rawGoldSmelt, netherGold, spareShield, makings, cookRaw, noBall;
+		boolean bedNear, rest, slimeNear, kitAgain, goldClockFix, rawGoldSmelt, netherGold, spareShield, makings, cookRaw, noBall, portal;
 		int netherSticks, cookable;
 
 		Kit give(String item, int n) { items.merge(item, n, Integer::sum); return this; }
@@ -71,6 +71,8 @@ class ObtainRouteTest {
 		public boolean cookRawOn() { return cookRaw; }
 
 		public int cookableMeat() { return cookable; }
+
+		public boolean portalStands() { return portal; }
 	}
 
 	private final List<String> said = new ArrayList<>();
@@ -222,6 +224,40 @@ class ObtainRouteTest {
 		Kit m4 = m4start();
 		m4.netherGold = true;
 		assertTrue(ObtainRoute.start(m4) > ObtainRoute.M3_3);
+	}
+
+	/**
+	 * (base_portal_cast) The portal made at home from the base's obsidian or lava buckets stands: its frame holds the obsidian,
+	 * so neither M3.2 nor M3.4 asks for ten more, and M3.2 counts as met (a bag with none left starts past it).
+	 */
+	@Test
+	void theBasesPortalStandsForTheObsidian() {
+		Kit cast = new Kit();
+		cast.portal = true;
+		assertEquals(Set.of("m3.2"), met(cast, false));
+		ObtainRoute.Piece m32 = ObtainRoute.piece(ObtainRoute.PHASES.get(ObtainRoute.M3_2) + "/obsidian");
+		ObtainRoute.Piece m34 = ObtainRoute.piece(ObtainRoute.PHASES.get(ObtainRoute.M3_4) + "/obsidian");
+		cast.kitAgain = true;
+		assertFalse(m32.wanted().test(cast));
+		assertFalse(m34.wanted().test(cast));
+		Kit none = new Kit();
+		none.kitAgain = true;
+		assertTrue(m32.wanted().test(none));
+		assertTrue(m34.wanted().test(none));
+		// the M4START kit with its obsidian built into the base's portal: the route starts past the obsidian and asks none
+		Kit built = m4start().take("obsidian").give("gold_ingot", 96).give("slime_ball");
+		built.kitAgain = true;
+		built.portal = true;
+		walk(built);
+		assertEquals(ObtainRoute.M3_4, ObtainRoute.phase());
+		for (int i = 0; i < 40; i++) {
+			ObtainRoute.Piece pc = ObtainRoute.next(built, say);
+			if (pc == null) break;
+			assertFalse(pc.name().equals("obsidian"), pc.key());
+			ObtainRoute.tried(pc.key());
+			ObtainRoute.tried(pc.key());
+			ObtainRoute.tried(pc.key());
+		}
 	}
 
 	@Test

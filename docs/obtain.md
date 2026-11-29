@@ -45,7 +45,13 @@ The glass bottles are filled at water near the bed, or at the water bucket's wat
 scooped up again. A stand with someone else's bottles in it is left alone. When the brew cannot be done (no stand, the
 makings short, two minutes without progress), the potions are traded or brewed on the way as before. The autopilot's plan
 starts from that bag. A nether portal that stands near the base, or anywhere in the loaded world around the buddy, is
-used; one is built only when there is none (the switch `base_portal_known`, on by default). The base's bed, or any bed in
+used; one is built only when there is none (the switch `base_portal_known`, on by default). For an order into the nether
+with no portal within 48 blocks of the bed, the portal is made at home before the buddy sets out: a frame of ten obsidian
+from the base, or with fewer, a portal cast from the base's lava buckets and its water bucket (the pass takes as many lava
+buckets as the obsidian leaves short; the obsidian goes into the frame's sides). It stands on firm, natural ground 19 to
+32 blocks from the bed, outside the 16 blocks the order keeps whole, and is lit; the buddy goes into the nether through it
+and comes back by it. With neither, the order finds its way in the world as before (the switch `base_portal_cast`, on by
+default). The base's bed, or any bed in
 the loaded world around the buddy, counts for the night's sleep in the same way (the switch `base_bed_known`, on by
 default). With the count in the bag the buddy goes back to the bed, through the portal it
 came by when needed, and the order is done once it stands within six blocks of the bed. With nobody to hand the goods to

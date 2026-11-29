@@ -603,7 +603,7 @@ final class Alto {
 	}
 
 	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home",
-		GOLD_HOME = "gold from the base", GOLD_WALK = "to the base for gold";
+		GOLD_HOME = "gold from the base", GOLD_WALK = "to the base for gold", BASE_PORTAL = "portal at home";
 
 	/** The autopilot's base_pack switch (steering 212, on): an order that carries its base packs from it first; off without the autopilot. */
 	static boolean packOn() {
@@ -628,7 +628,8 @@ final class Alto {
 	 * (ObtainKit.loadout) taken line by line, the best tier first, the bag counted again after each take (the autopilot's
 	 * PackFromBaseTask). The bag is counted as the buddy's kit counts it: carried and worn, worn-out pieces not.
 	 */
-	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire, boolean creepers) {
+	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire, boolean creepers,
+			net.minecraft.core.BlockPos bed) {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
 		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted(), creepers))
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line(n.name(), n.any(), n.count()));
@@ -647,6 +648,9 @@ final class Alto {
 			return adris.altoclef.util.helpers.HomeBrew.makings(wa[0] + wa[1]);
 		};
 		var task = new adris.altoclef.tasks.container.PackFromBaseTask(chests, lines, bag, more);
+		// (base_portal_cast) once every chest is looked into, for an order into the nether: the lava buckets of a cast at home,
+		// when no portal stands at the base and its obsidian is short of a frame
+		task.afterLooks(base -> fire ? portalLines(base, bed) : java.util.List.of());
 		packTask = task;
 		// (eight game minutes: six chests looked into and some 25 takes)
 		return new Run(PACK, 8 * 60_000L, () -> task);
@@ -679,6 +683,84 @@ final class Alto {
 	static java.util.function.ToIntFunction<String> packBag(net.minecraft.client.player.LocalPlayer p) {
 		Obtain.GameHave gh = new Obtain.GameHave(p);
 		return id -> adris.altoclef.util.helpers.BasePack.kind(id) ? adris.altoclef.util.helpers.PotionHelper.countKind(p, id) : gh.inv(id) + gh.worn(id);
+	}
+
+	/**
+	 * (the autopilot's base_portal_cast) What the pass takes for a cast at home, from what the bag and the base's chests hold
+	 * together (HomePortal.packLines): the lava buckets the obsidian leaves short of a frame, the water bucket and the flint and
+	 * steel; none with a portal standing within 48 blocks of the bed. One line in the autopilot's log says what and why.
+	 */
+	private static java.util.List<adris.altoclef.util.helpers.BasePack.Line> portalLines(java.util.function.ToIntFunction<String> base,
+			net.minecraft.core.BlockPos bed) {
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		var mod = instance();
+		if (!basePortalOn() || p == null || mod == null || bed == null) return java.util.List.of();
+		var bag = packBag(p);
+		java.util.function.ToIntFunction<String> both = id -> bag.applyAsInt(id) + base.applyAsInt(id);
+		int obsidian = both.applyAsInt("obsidian"), lava = both.applyAsInt("lava_bucket");
+		int water = both.applyAsInt("water_bucket"), flint = both.applyAsInt("flint_and_steel");
+		var standing = adris.altoclef.util.helpers.HomePortal.standingNear(mod, bed);
+		var lines = adris.altoclef.util.helpers.HomePortal.packLines(true, standing.isPresent(), obsidian, lava, water, flint);
+		String held = "the bag and the base hold " + obsidian + " obsidian, " + lava + " lava buckets, " + water + " water buckets, "
+			+ flint + " flint and steel";
+		if (!lines.isEmpty())
+			adris.altoclef.Debug.logInternal("base pack: " + lines.get(0).count() + " lava buckets for a cast at home, no portal within 48 blocks of the bed; "
+				+ held + " (base_portal_cast)");
+		else if (standing.isEmpty() && obsidian < adris.altoclef.util.helpers.HomePortal.FRAME)
+			adris.altoclef.Debug.logInternal("base pack: no cast at home, " + held + " (base_portal_cast)");
+		return lines;
+	}
+
+	/** The autopilot's base_portal_cast switch (on): an order into the nether from a stocked base makes its portal at home; off without the autopilot. */
+	static boolean basePortalOn() {
+		return present() && adris.altoclef.util.helpers.HomePortal.on();
+	}
+
+	/** The portal at home under way or last run, for its outcome (basePortalResult). */
+	private static adris.altoclef.tasks.construction.compound.HomePortalTask portalTask;
+
+	/**
+	 * The portal at home (base_portal_cast): a portal standing within 48 blocks of the bed is the base's; else a frame of the
+	 * bag's obsidian or a cast from its lava buckets, near the bed outside the r blocks the order keeps whole, lit (the
+	 * autopilot's HomePortalTask). Ends lit, found, or with no way at home; the order then goes its own way.
+	 */
+	static Run basePortal(net.minecraft.core.BlockPos bed, int r) {
+		var task = new adris.altoclef.tasks.construction.compound.HomePortalTask(bed, r);
+		portalTask = task;
+		// (a quarter of an hour: a cast of ten cells at some 30 s each, the walk out and the inside cleared)
+		return new Run(BASE_PORTAL, 15 * 60_000L, () -> task);
+	}
+
+	/** What the last portal at home came to: standing, a frame of obsidian, a cast from lava buckets or none; why; where. */
+	static java.util.Map<String, Object> basePortalResult() {
+		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+		var t = portalTask;
+		if (t == null) return out;
+		out.put("way", t.result());
+		out.put("why", t.why());
+		var at = t.portal();
+		if (at != null) out.put("at", java.util.List.of(at.getX(), at.getY(), at.getZ()));
+		out.put("sites", t.sites().size());
+		out.put("obsidian", t.obsidian());
+		out.put("lava buckets", t.lava());
+		return out;
+	}
+
+	/** The base's portal of the order under way (built, cast or found at home), null for none or without the autopilot. */
+	static net.minecraft.core.BlockPos homePortal() {
+		return present() ? adris.altoclef.util.helpers.HomePortal.portal() : null;
+	}
+
+	/** The base's portal taken up again (an order resumed after a restart), or forgotten (null: a new order, the order's end). */
+	static void homePortal(net.minecraft.core.BlockPos at) {
+		if (!present()) return;
+		if (at == null) adris.altoclef.util.helpers.HomePortal.forget();
+		else adris.altoclef.util.helpers.HomePortal.remember(at);
+	}
+
+	/** The base's portal stands (base_portal_cast): the route asks no obsidian for a frame of its own. */
+	static boolean homePortalStands() {
+		return basePortalOn() && adris.altoclef.util.helpers.HomePortal.standing(instance());
 	}
 
 	/** The autopilot's base_brew_home switch (on): an order into the nether from a stocked base brews at the base's stand; off without the autopilot. */
@@ -1670,6 +1752,8 @@ final class Alto {
 
 			public int foodPoints() { return m34FoodPointsOn() ? foodScore(false) : -1; }
 
+			public boolean portalStands() { return homePortalStands(); }
+
 			public int obsidianInFrames() {
 				if (!present() || adris.altoclef.util.helpers.Tuning.get("frame_obsidian_counts", 0) <= 0) return 0;
 				var mod = instance();
@@ -2229,6 +2313,9 @@ final class Alto {
 
 		/** The brew at home of an order from a stocked base (Alto.brewHome). */
 		boolean brewHome() { return what.equals(BREW_HOME); }
+
+		/** The portal at home of an order from a stocked base (Alto.basePortal). */
+		boolean basePortal() { return what.equals(BASE_PORTAL); }
 
 		/** The store at home of an order from a stocked base (Alto.store). */
 		boolean store() { return what.equals(STORE_HOME); }

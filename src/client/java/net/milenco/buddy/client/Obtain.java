@@ -119,6 +119,16 @@ final class Obtain {
 				// the pass is not run again after a restart once it ran, nor the brew at home
 				o.addProperty("packed", !packPending);
 				o.addProperty("brewed", !brewPending);
+				// and the portal at home, with the base's portal it made or found (base_portal_cast)
+				o.addProperty("portal_home", !portalPending);
+				BlockPos hp = Alto.homePortal();
+				if (hp != null) {
+					com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+					a.add(hp.getX());
+					a.add(hp.getY());
+					a.add(hp.getZ());
+					o.add("base_portal", a);
+				}
 				// (base_store_home) a store under way goes on after a restart down to the same bag count
 				if (storePending) {
 					o.addProperty("storing", true);
@@ -178,6 +188,12 @@ final class Obtain {
 			if (packed) packPending = false;
 			// (an order saved before the brew at home: brewed once packed)
 			if (o.has("brewed") ? o.get("brewed").getAsBoolean() : packed) brewPending = false;
+			// (an order saved before the portal at home: done once brewed)
+			if (o.has("portal_home") ? o.get("portal_home").getAsBoolean() : !brewPending) portalPending = false;
+			if (o.has("base_portal") && o.get("base_portal").isJsonArray() && o.get("base_portal").getAsJsonArray().size() == 3) {
+				var a = o.get("base_portal").getAsJsonArray();
+				Alto.homePortal(new BlockPos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt()));
+			}
 			if (o.has("storing") && o.get("storing").getAsBoolean()) {
 				storePending = true;
 				storeKeep = o.has("store_keep") ? o.get("store_keep").getAsInt() : 0;
@@ -215,6 +231,7 @@ final class Obtain {
 			if (r.food()) return "a food run";
 			if (r.pack()) return "the pass of the base's chests";
 			if (r.brewHome()) return "the brew at home";
+			if (r.basePortal()) return "the portal at home";
 			if (r.store()) return "the store at home";
 			if (r.baseHome()) return "the walk home to the base";
 		}
@@ -259,8 +276,9 @@ final class Obtain {
 	}
 
 	private static void ended(String how, String why) {
-		// the base's guard is the order's: off with it
+		// the base's guard is the order's: off with it, and so is the base's portal
 		Alto.guardBase(null, 0, null);
+		Alto.homePortal(null);
 		last = new java.util.LinkedHashMap<>();
 		last.put("item", item);
 		last.put("count", count);
@@ -320,6 +338,8 @@ final class Obtain {
 	private static boolean packPending, gotSaid;
 	/** The brew at home is still to come (or under way): after the pass, before the order sets out (brewTick). */
 	private static boolean brewPending;
+	/** The portal at home is still to come (or under way): after the brew, before the order sets out (portalTick). */
+	private static boolean portalPending;
 	private static int homeTries;
 	/** The home run under way began in the overworld: its end there away from the bed counts as a try. */
 	private static boolean homeRunHere;
@@ -346,6 +366,9 @@ final class Obtain {
 		homeBed = base;
 		packPending = base != null && Alto.packOn();
 		brewPending = base != null;
+		portalPending = base != null;
+		// the last order's base portal is not this one's (an order resumed takes its own up again from the file)
+		Alto.homePortal(null);
 		gotSaid = false;
 		homeTries = 0;
 		homeOff = false;
@@ -950,6 +973,11 @@ final class Obtain {
 		if (brewPending) {
 			Boolean br = brewTick(mc, p, now);
 			if (br != null) return br;
+		}
+		// and the portal made at home when none stands there (base_portal_cast), last before the order sets out
+		if (portalPending) {
+			Boolean pt = portalTick(mc, p, now);
+			if (pt != null) return pt;
 		}
 		// the night without a bed: Soprano's own night is a bed (its evening's wool and bed, SleepThroughNightsTask), and
 		// where it has none by sunset, or its bed would not take it (put down where it had no room, then left behind), it
@@ -1671,7 +1699,7 @@ final class Obtain {
 		packSince = now;
 		// (creeper_bow_hunt, on or off) an order that hunts creepers takes a bow and arrows at any danger
 		boolean creepers = ObtainKit.creepers(ObtainPlan.plan(item, count, new GameHave(p)));
-		exec = Alto.pack(chests, leg, fire, creepers);
+		exec = Alto.pack(chests, leg, fire, creepers, homeBed);
 		Exchange.emit("obtain", "action", "step", "step", "the loadout from the base's chests", "way", "soprano:pack", "chests", chests.size(),
 			"danger", leg.name(), "creepers", creepers);
 		return true;
@@ -1811,6 +1839,59 @@ final class Obtain {
 	/** No brew at home for this order: not asked again, and the order goes on this tick. */
 	private static Boolean brewOver() {
 		brewPending = false;
+		save();
+		return null;
+	}
+
+	private static long portalSince;
+
+	/**
+	 * The portal at home (the autopilot's base_portal_cast, on; the maintainer's rule: a portal that stands at the base is used,
+	 * else one is built there from the base's obsidian, else cast there from its lava buckets, only then from the world). After
+	 * the pass and the brew, an order whose way goes into the nether, begun in the overworld by the bed: the autopilot's
+	 * HomePortalTask finds a portal within 48 blocks of the bed, or builds or casts one near the bed outside the blocks the
+	 * order keeps whole, and lights it. Said at its begin and end ({@code base portal}: the way, where, why). Null once there
+	 * is none (over, or not begun), and the order goes on; with no way at home the order goes its own way as before.
+	 */
+	private static Boolean portalTick(Minecraft mc, LocalPlayer p, long now) {
+		if (exec instanceof Alto.Run r && r.basePortal()) {
+			ObtainSteps.Result pr = exec.tick(mc, p, now);
+			if (pr == ObtainSteps.Result.RUN || pr == ObtainSteps.Result.WAIT) return pr == ObtainSteps.Result.RUN;
+			String why = pr == ObtainSteps.Result.FAIL ? exec.why() : null;
+			exec.stop();
+			exec = null;
+			step = null;
+			portalPending = false;
+			save();
+			// the route's first phase from the bag as the portal left it: deepOrder asked afresh
+			deep = null;
+			Map<String, Object> res = Alto.basePortalResult();
+			Exchange.emit("obtain", "action", "base portal", "phase", "end", "way", res.get("way"), "at", res.get("at"),
+				"sites", res.get("sites"), "obsidian", res.get("obsidian"), "lava buckets", res.get("lava buckets"),
+				"s", (now - portalSince) / 1000, "why", why != null ? why : res.get("why"));
+			return true;
+		}
+		// (portalPending stays up while the run is under way, as brewPending does)
+		if (!Alto.basePortalOn() || !intoNether(orderMost(p))) return portalOver();
+		double d = homeDist(p);
+		if (d < 0 || d > PACK_NEAR) {
+			Exchange.emit("obtain", "action", "base portal", "phase", "skip", "why", "the order began away from the base", "dist", Math.round(d));
+			return portalOver();
+		}
+		if (exec != null) exec.stop();
+		step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:portal", 1, null, 0, List.of(), "portal at home");
+		stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+		portalSince = now;
+		exec = Alto.basePortal(homeBed, PACK_NEAR);
+		Exchange.emit("obtain", "action", "base portal", "phase", "begin", "obsidian", ObtainSteps.count(p, "obsidian"),
+			"lava buckets", ObtainSteps.count(p, "lava_bucket"), "water bucket", ObtainSteps.count(p, "water_bucket"),
+			"flint and steel", ObtainSteps.count(p, "flint_and_steel"));
+		return true;
+	}
+
+	/** No portal at home for this order: not asked again, and the order goes on this tick. */
+	private static Boolean portalOver() {
+		portalPending = false;
 		save();
 		return null;
 	}

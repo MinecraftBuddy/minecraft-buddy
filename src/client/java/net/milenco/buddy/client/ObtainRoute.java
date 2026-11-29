@@ -119,6 +119,13 @@ final class ObtainRoute {
 		default int obsidianInFrames() { return 0; }
 
 		/**
+		 * (the autopilot's base_portal_cast) The base's portal stands: made at home before the order set out (a frame of the
+		 * base's obsidian or a cast from its lava buckets), or found there. The frame's obsidian is in it, so no obsidian is
+		 * asked: the way into the nether goes back through it.
+		 */
+		default boolean portalStands() { return false; }
+
+		/**
 		 * The bag's food points as the nether's food rule counts them, with the autopilot's m34_food_points switch on; -1
 		 * without, and the portal phase's food piece asks the count of food alone.
 		 */
@@ -213,7 +220,8 @@ final class ObtainRoute {
 		List.of(piece(M3_1, "diamonds", b -> !anyOf(b, "diamond_pickaxe", "netherite_pickaxe") || !anyOf(b, "diamond_sword", "netherite_sword")),
 			piece(M3_1, "redstone", b -> b.inv("redstone") < 1)),
 		// ten obsidian for the frame, and the bucket full again after the lava
-		List.of(piece(M3_2, "obsidian", b -> b.inv("obsidian") < 10),
+		// (base_portal_cast: none while the base's portal stands)
+		List.of(piece(M3_2, "obsidian", b -> b.inv("obsidian") < 10 && !b.portalStands()),
 			piece(M3_2, "water bucket", b -> b.inv("water_bucket") < 1)),
 		// the golden helmet first (worn, 15 armour with the iron: the mine then takes the cave gold it sees, not only its
 		// tunnel's walls; steering 170), then the gold for the trade and the spare, and the spare in the bag
@@ -261,7 +269,7 @@ final class ObtainRoute {
 			// (frame_obsidian_counts, a fix of 20 Nov 2026) the obsidian in the frame begun counts: after a food run the piece saw
 			// 2 in the bag, mined the 8 of the buddy's own frame back out, and the new site's search then looped for 43 minutes
 			// (look 154)
-			piece(M3_4, "obsidian", b -> b.kitAgain() && b.inv("obsidian") + b.obsidianInFrames() < 10),
+			piece(M3_4, "obsidian", b -> b.kitAgain() && b.inv("obsidian") + b.obsidianInFrames() < 10 && !b.portalStands()),
 			// (gold_raw_smelt, a fix of 19 Nov 2026) once no more gold is mined, the raw gold in the bag smelted: a piglin trades
 			// only ingots, and goudsmoke3's run 4 went through the portal with 27 ingots and 12 raw gold from the slime dig
 			piece(M3_4, "raw gold", b -> b.kitAgain() && b.rawGoldSmelt() && b.inv("raw_gold") > 0
@@ -490,7 +498,8 @@ final class ObtainRoute {
 	/**
 	 * Whether the bag meets the phase, as the practice rig reads it: a pickaxe; a stone one or better and a furnace held at
 	 * some time; eight food and a bed; three iron (or better) pieces worn and a shield; two iron pickaxes, an iron sword and
-	 * a water bucket; a diamond pickaxe and sword and redstone; ten obsidian; 96 gold with a golden helmet worn and a spare;
+	 * a water bucket; a diamond pickaxe and sword and redstone; ten obsidian, or the base's portal standing (base_portal_cast);
+	 * 96 gold with a golden helmet worn and a spare;
 	 * that gold and a slime ball, or fire resistance that wants no ball (Bag.noBallWanted) (a ball alone is no progress: a
 	 * bare start may carry one).
 	 * The portal's phase is the nether itself, never the bag.
@@ -503,7 +512,7 @@ final class ObtainRoute {
 			case M2_1 -> ironUpWorn(b) + (goldBoots(b) ? 1 : 0) >= 4 && anyOf(b, "shield");
 			case M2_2 -> picksUp(b) >= 2 && anyOf(b, "iron_sword", "diamond_sword", "netherite_sword") && anyOf(b, "water_bucket");
 			case M3_1 -> anyOf(b, "diamond_pickaxe", "netherite_pickaxe") && anyOf(b, "diamond_sword", "netherite_sword") && anyOf(b, "redstone");
-			case M3_2 -> all(b, "obsidian") >= 10;
+			case M3_2 -> all(b, "obsidian") >= 10 || b.portalStands();
 			case M3_3 -> all(b, "gold_ingot") >= tradeGold(b) && goldBoots(b);
 			case M3_3B -> met(M3_3, b, furnaceHeld) && (all(b, "slime_ball") >= 1 || b.noBallWanted());
 			default -> false;
