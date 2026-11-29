@@ -35,6 +35,26 @@ public final class CampStallRules {
         return on && best != null && best > NEAR && stallTicks >= Math.round(STALL_S * 20);
     }
 
+    // (Tuning camp_stall_gaps, a fix of 29 Nov 2026, on) the stall clock of the give-up counts the time between two of the
+    // walk's own ticks too, up to GAP_MAX a gap: the chases of blazes 7-12 blocks above with no path to them took the wheel
+    // from the walk again and again, the walk's own ticks added up to 90 s only after 15 minutes at the spawner, and the run
+    // stalled out there (cascade realfort-t1a r35, 29 Nov). A rod gained in between starts the clock again: the fight got
+    // somewhere without the camp
+    public static final long GAP_MAX = 1200;
+
+    public static boolean gapsOn() {
+        return Tuning.get("camp_stall_gaps", 0) > 0;
+    }
+
+    // the ticks a step of the walk adds to the give-up's clock: the step's own (RouteRules.exitTicks), or with the gaps on the
+    // whole time since the walk's last tick, at most GAP_MAX
+    public static long clockTicks(boolean gaps, long lastTick, long now) {
+        if (lastTick < 0 || now < lastTick) return 0;
+        long gap = now - lastTick;
+        if (gap <= 20) return gap;
+        return gaps ? Math.min(gap, GAP_MAX) : 0;
+    }
+
     // whether that give-up bans the spawner for the run: near enough, or dropped so once before
     public static boolean forRun(double best, boolean droppedBefore) {
         return best <= RUN_RANGE || droppedBefore;

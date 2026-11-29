@@ -2783,6 +2783,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private BlockPos _campWalkFor;
     private Double _campWalkBest;
     private long _campWalkStall;
+    // (camp_stall_gaps) the give-up's own clock, with the chases between the walk's ticks, and the rods at the walk's last tick
+    private long _campWalkStallAll;
+    private int _campWalkRods = -1;
     private long _campWalkAt = -1;
     private boolean _campWalkNear;
 
@@ -2832,18 +2835,26 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkFor = camp;
             _campWalkBest = null;
             _campWalkStall = 0;
+            _campWalkStallAll = 0;
+            _campWalkRods = -1;
             _campWalkAt = -1;
             _campWalkNear = false;
         }
         long now = mod.getWorld().getGameTime();
         long step = adris.altoclef.util.helpers.RouteRules.exitTicks(_campWalkAt, now);
+        long stepAll = adris.altoclef.util.helpers.CampStallRules.clockTicks(adris.altoclef.util.helpers.CampStallRules.gapsOn(), _campWalkAt, now);
         _campWalkAt = now;
+        int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
+        boolean rodGained = _campWalkRods >= 0 && rods > _campWalkRods;
+        _campWalkRods = rods;
         double d = mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp));
         if (adris.altoclef.util.helpers.RouteRules.campCloser(_campWalkBest, d)) {
             _campWalkBest = d;
             _campWalkStall = 0;
+            _campWalkStallAll = 0;
         } else {
             _campWalkStall += step;
+            _campWalkStallAll = rodGained ? 0 : _campWalkStallAll + stepAll;
         }
         // (Tuning camp_corner_giveup, a fix of 12 Nov 2026, on by default: a corner picked as the camp, with no potion on, that the
         // walk comes no closer to in CAMP_CORNER_S is dropped and shut out, and the camp picked again without it (another
@@ -2883,7 +2894,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         // (Tuning camp_stall, a fix of 23 Nov 2026, on; CampStallRules) every camp's walk, the fire-proof one too: no closer for
         // STALL_S while still beyond NEAR, the spawner dropped for the run and the search for another (look 235: 20 minutes on a
         // ridge's tip across a lava-sea gap from the fire-proof camp, which neither give-up here covered)
-        if (_foundBlazeSpawner != null && adris.altoclef.util.helpers.CampStallRules.giveUp(adris.altoclef.util.helpers.CampStallRules.on(), _campWalkStall, _campWalkBest)) {
+        if (_foundBlazeSpawner != null && adris.altoclef.util.helpers.CampStallRules.giveUp(adris.altoclef.util.helpers.CampStallRules.on(), _campWalkStallAll, _campWalkBest)) {
             BlockPos spawner = _foundBlazeSpawner.immutable();
             boolean forRun = adris.altoclef.util.helpers.CampStallRules.forRun(_campWalkBest, _campFarDropped.contains(spawner));
             Debug.logInternal("blaze camp: the walk to the camp at " + camp.toShortString() + (_campFireproof ? " (fire-proof)" : "") + " came no closer than "

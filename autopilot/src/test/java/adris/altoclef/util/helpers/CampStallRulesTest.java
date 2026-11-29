@@ -2,6 +2,7 @@ package adris.altoclef.util.helpers;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -35,5 +36,18 @@ public class CampStallRulesTest {
         assertTrue(CampStallRules.forRun(CampStallRules.RUN_RANGE, false));
         assertFalse("heel-234 r4: 183 blocks off, the first time", CampStallRules.forRun(183, false));
         assertTrue("the same spawner dropped so before", CampStallRules.forRun(183, true));
+    }
+
+    // (camp_stall_gaps) the give-up's clock counts a gap between two of the walk's ticks, up to a minute, with the gaps on;
+    // off, as the walk's own clock: a gap counts nothing
+    @Test
+    public void theGapsBetweenTheWalksTicksCountWithTheSwitch() {
+        assertEquals(0, CampStallRules.clockTicks(true, -1, 100));
+        assertEquals(5, CampStallRules.clockTicks(true, 100, 105));
+        assertEquals(5, CampStallRules.clockTicks(false, 100, 105));
+        assertEquals(400, CampStallRules.clockTicks(true, 100, 500));
+        assertEquals(0, CampStallRules.clockTicks(false, 100, 500));
+        assertEquals(CampStallRules.GAP_MAX, CampStallRules.clockTicks(true, 100, 100 + 6000));
+        assertEquals(0, CampStallRules.clockTicks(true, 500, 100));
     }
 }

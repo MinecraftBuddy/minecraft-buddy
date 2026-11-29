@@ -667,6 +667,9 @@ public final class Tuning {
             // gunpowder): CreeperStep's step at 4 never lets the sword's 3 land, and a tnt order chased 137 creepers for 40
             // minutes with none killed (CreeperBowHunt.tallied, KillAndLootTask)
             java.util.Map.entry("creeper_hunt_giveup", 1.0),
+            // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
+            // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
+            java.util.Map.entry("camp_stall_gaps", 1.0),
             java.util.Map.entry("route_trade_hoglin_buddy", 0.0),
             // (11 Nov 2026, a fix: the pillbox the route's brew was made in stayed the fight's camp and corner under the brewed
             // potion, as the brewed one followed the traded one with no gap; once the brew is through and the potion on, the camp
