@@ -211,6 +211,17 @@ public class InteractWithBlockTask extends Task {
         return this;
     }
 
+    // (the buddy's fork, Tuning base_open_any_side) goalFor's goal even where the cell over the target is kept from breaking:
+    // in a base under the order's guard every container's is, and the four cells beside it at its level are no stand for the
+    // middle chest of a stack along a wall. the walk's goal is the container's stands (ContainerStand)
+    private boolean _goalFirst;
+
+    public InteractWithBlockTask standAt(Function<BlockPos, Goal> goalFor) {
+        _goalFor = goalFor;
+        _goalFirst = true;
+        return this;
+    }
+
     // for a parent that put us on the exact cell itself (the lava mold). out of reach means "tell me", not "walk": the
     // stock goal for a bucket on a frame cell walks straight into the cell the lava is going in. the parent reads
     // getClickStatus / stillAiming and decides
@@ -420,7 +431,9 @@ public class InteractWithBlockTask extends Task {
 
         int reachDistance = 0;
         Goal moveGoal;
-        if (mod.getExtraBaritoneSettings().shouldAvoidBreaking(_target.above())) {
+        if (_goalFirst && _goalFor != null) {
+            moveGoal = _goalFor.apply(_target);
+        } else if (mod.getExtraBaritoneSettings().shouldAvoidBreaking(_target.above())) {
             // (the buddy's fork: beside the target on any side, not north alone: north was a wall's cell of the pillbox, and the
             // douse of a fire in the box's front cell walked to it, never got there and gave up while the buddy burned outside,
             // realfort-b-raised2 run 3. a switch until 5 Nov 2026, on for good since)
@@ -506,7 +519,7 @@ public class InteractWithBlockTask extends Task {
             if (task._toUse != null && !task._toUse.equals(_toUse)) return false;
             if (!task._target.equals(_target)) return false;
             if (!task._interactInput.equals(_interactInput)) return false;
-            return task._walkInto == _walkInto && task._scoop == _scoop && task._stayPut == _stayPut && task._onlyWith == _onlyWith && Objects.equals(task._goalFor, _goalFor);
+            return task._walkInto == _walkInto && task._scoop == _scoop && task._stayPut == _stayPut && task._onlyWith == _onlyWith && task._goalFirst == _goalFirst && Objects.equals(task._goalFor, _goalFor);
         }
         return false;
     }

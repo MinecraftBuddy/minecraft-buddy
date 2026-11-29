@@ -308,6 +308,8 @@ public class StoreAtBaseTask extends Task {
 
         Visit(BlockPos pos) {
             _pos = pos;
+            // opened from where a player stands, never from on top of it (base_open_any_side)
+            fromWhereAPlayerStands();
         }
 
         BlockPos pos() {

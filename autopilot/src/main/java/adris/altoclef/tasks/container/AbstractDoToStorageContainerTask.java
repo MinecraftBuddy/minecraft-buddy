@@ -7,6 +7,7 @@ import adris.altoclef.tasks.movement.TimeoutWanderTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.trackers.storage.ContainerType;
+import adris.altoclef.util.helpers.BaseStand;
 import adris.altoclef.util.helpers.WorldHelper;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -18,6 +19,19 @@ import net.minecraft.world.level.block.Block;
 public abstract class AbstractDoToStorageContainerTask extends Task {
 
     private ContainerType _currentContainerType = null;
+
+    // (Tuning base_open_any_side) set by fromWhereAPlayerStands: the walk ends where a player stands to open the container
+    // (ContainerStand), and no block on a chest's lid is broken first. for the base's containers, whose list holds only chests
+    // the game opens as they stand (the buddy's Base.containers)
+    private boolean _anySide;
+    private ContainerStand _stand;
+    private InteractWithBlockTask _open;
+    private BlockPos _openFor;
+
+    public AbstractDoToStorageContainerTask fromWhereAPlayerStands() {
+        _anySide = true;
+        return this;
+    }
 
     @Override
     protected void onStart(AltoClef mod) {
@@ -53,6 +67,16 @@ public abstract class AbstractDoToStorageContainerTask extends Task {
         if (mod.getChunkTracker().isChunkLoaded(targetPos)) {
             Block type = mod.getWorld().getBlockState(targetPos).getBlock();
             _currentContainerType = ContainerType.getFromBlock(type);
+        }
+        if (_anySide && BaseStand.on()) {
+            if (_stand == null) _stand = new ContainerStand(mod);
+            if (_open == null || !targetPos.equals(_openFor)) {
+                _openFor = targetPos.immutable();
+                _open = new InteractWithBlockTask(targetPos).standAt(_stand);
+            }
+            _stand.watch(_open);
+            setDebugState("Opening container: " + targetPos.toShortString());
+            return _open;
         }
         if (WorldHelper.isChest(mod, targetPos) && WorldHelper.isSolid(mod, targetPos.above()) && WorldHelper.canBreak(mod, targetPos.above())) {
             setDebugState("Clearing block above chest");

@@ -177,6 +177,7 @@ public class PackFromBaseTask extends Task {
             _takeBefore = _takeMax = mod.getItemStorage().getItemCountInventoryOnly(item);
             _takeMovedAt = _takeBegan = now;
             _take = new PickupFromContainerTask(from, new ItemTarget(item, _takeBefore + n));
+            _take.fromWhereAPlayerStands();
             setDebugState("Taking " + _takeId + " from the base");
             return _take;
         }
@@ -310,6 +311,8 @@ public class PackFromBaseTask extends Task {
 
         Look(BlockPos pos) {
             _pos = pos;
+            // opened from where a player stands, never from on top of it (base_open_any_side)
+            fromWhereAPlayerStands();
         }
 
         BlockPos pos() {
