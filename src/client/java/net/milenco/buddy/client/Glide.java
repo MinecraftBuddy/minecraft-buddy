@@ -306,12 +306,26 @@ final class Glide {
 	 * A place to land near this one: open ground, the nearest in a ring of up to {@code radius}. A block to stand on
 	 * that is no leaves, no lava or the like, with the three by three around it free for two blocks up, so that the slow
 	 * last metres come down in the open and not into a tree (18 Oct 2026: a landing beside trees hung in a crown for 13 s).
-	 * Water counts: coming down in it costs nothing. Null when there is none: then the plan lands where it can.
+	 * Water counts only when there is no dry spot in the ring: coming down in it costs nothing, but the buddy cannot take
+	 * off from water (cannotFly), and a flight drill that landed in a lake twice in four could not fly back (29 Nov 2026).
+	 * Null when there is none: then the plan lands where it can.
 	 */
 	private static Vec3 spotNear(Level level, Vec3 around, int radius) {
+		Vec3[] near = spots(level, around, radius);
+		if (near[0] != null || radius >= DRY_REACH) return near[0] != null ? near[0] : near[1];
+		// a lake under the goal: dry ground a little further off before the water
+		Vec3 dry = spots(level, around, DRY_REACH)[0];
+		return dry != null ? dry : near[1];
+	}
+
+	/** How far round a goal over water the landing looks for dry ground before it comes down in the water. */
+	private static final int DRY_REACH = 24;
+
+	/** The nearest dry spot and the nearest one on water in the ring, either null. */
+	private static Vec3[] spots(Level level, Vec3 around, int radius) {
 		int cx = Mth.floor(around.x), cz = Mth.floor(around.z);
-		Vec3 best = null;
-		double bestD = Double.MAX_VALUE;
+		Vec3 best = null, wet = null;
+		double bestD = Double.MAX_VALUE, wetD = Double.MAX_VALUE;
 		for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
 			int x = cx + dx, z = cz + dz;
 			if (!level.hasChunkAt(x, z)) continue;
@@ -323,9 +337,11 @@ final class Glide {
 			if (st.is(net.minecraft.tags.BlockTags.LEAVES)) continue;
 			if (!open(level, x, y, z)) continue;
 			double d = dx * dx + dz * dz + Math.abs(y - around.y) * 0.5;
-			if (d < bestD) { bestD = d; best = new Vec3(x + 0.5, y, z + 0.5); }
+			if (st.getFluidState().is(FluidTags.WATER)) {
+				if (d < wetD) { wetD = d; wet = new Vec3(x + 0.5, y, z + 0.5); }
+			} else if (d < bestD) { bestD = d; best = new Vec3(x + 0.5, y, z + 0.5); }
 		}
-		return best;
+		return new Vec3[] { best, wet };
 	}
 
 	/** The three by three around (x, z) free of anything solid from y up two blocks. */

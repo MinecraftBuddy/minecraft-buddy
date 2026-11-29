@@ -109,7 +109,7 @@ final class Base {
 	/**
 	 * The containers within this many blocks of the bed, in the loaded chunks: the stock an order from the base packs from
 	 * (Alto.pack) and stores its goods into (Alto.store). Single chests, double chests once (one half stands for the 54 slots:
-	 * the game opens the same menu from either half), trapped and copper chests the same, and barrels; nearest to the bed
+	 * the game opens the same menu from either half), copper chests the same, and barrels; nearest to the bed
 	 * first. A chest the game would not open as it stands is left out: the autopilot would break the block on its lid. The
 	 * game's rule (ChestBlock, 26.3): {@code isChestBlockedAt(level, pos)} is
 	 * {@code isBlockedChestByBlock(level, pos) || isCatSittingOnChest(level, pos)}, the first being
@@ -130,6 +130,9 @@ final class Base {
 					if (!(be instanceof ChestBlockEntity)) continue;
 					BlockState st = level.getBlockState(q);
 					if (!(st.getBlock() instanceof ChestBlock)) continue;
+					// a trapped chest is left out: opening it powers redstone next to it (TrappedChestBlock's signal while
+					// open), and in a player's base that can set something off
+					if (st.getBlock() instanceof net.minecraft.world.level.block.TrappedChestBlock) continue;
 					BlockPos other = otherHalf(level, q, st);
 					found.add(new Found(q, Kind.CHEST, other, ChestBlock.isChestBlockedAt(level, q), other != null && ChestBlock.isChestBlockedAt(level, other)));
 				}
