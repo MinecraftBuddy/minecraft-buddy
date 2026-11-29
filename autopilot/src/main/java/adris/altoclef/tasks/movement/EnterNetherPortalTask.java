@@ -132,6 +132,11 @@ public class EnterNetherPortalTask extends Task {
         return usablePortal(mod, goodPortal, from, p -> false);
     }
 
+    // the same pick among cells the caller found itself (HomePortal.standingNear: the loaded chunks round the base's bed)
+    public static Optional<BlockPos> usableAmong(AltoClef mod, List<BlockPos> cells, Vec3 from) {
+        return pickUsable(cells, portalAt(mod), standablePortal(mod, ANY_PORTAL), p -> false, from);
+    }
+
     private static Optional<BlockPos> usablePortal(AltoClef mod, Predicate<BlockPos> goodPortal, Vec3 from, Predicate<BlockPos> banned) {
         if (!mod.getBlockTracker().isTracking(Blocks.NETHER_PORTAL)) {
             return Optional.empty();

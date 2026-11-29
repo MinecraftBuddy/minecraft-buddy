@@ -294,6 +294,29 @@ public class ConstructNetherPortalObsidianTask extends Task {
         return _origin != null || lastFrame(mod) != null;
     }
 
+    // (Tuning base_portal_cast) the frame at home (HomePortalTask): at a site given, not where the buddy stands. a site dropped
+    // (frame_new_site) is followed by the next from sites, never a wander for one; with none left the frame stops (noSite)
+    private java.util.function.Function<AltoClef, BlockPos> _sites;
+    private boolean _noSite;
+
+    public ConstructNetherPortalObsidianTask at(BlockPos site, java.util.function.Function<AltoClef, BlockPos> sites) {
+        _origin = site;
+        _sites = sites;
+        _lastOrigin = site;
+        _lastDimension = WorldHelper.getCurrentDimension();
+        return this;
+    }
+
+    // the frame at home has no site left
+    public boolean noSite() {
+        return _noSite;
+    }
+
+    // the frame's origin now, null while there is none
+    public BlockPos origin() {
+        return _origin;
+    }
+
     @Override
     protected void onStart(AltoClef mod) {
         _reachSwitches = 0;
@@ -352,6 +375,21 @@ public class ConstructNetherPortalObsidianTask extends Task {
             setDebugState("Getting obsidian");
             _fetchTick = mod.getWorld().getGameTime();
             return TaskCatalogue.getItemTask(Items.OBSIDIAN, neededObsidian);
+        }
+
+        // (base_portal_cast) the next site near the base
+        if (_origin == null && _sites != null) {
+            _origin = _sites.apply(mod);
+            if (_origin == null) {
+                _noSite = true;
+                setDebugState("No site left for the portal at the base");
+                return null;
+            }
+            _lastOrigin = _origin;
+            _lastDimension = WorldHelper.getCurrentDimension();
+            _lastCount = obsidianIn(mod, _origin);
+            // the frame's cells are read for the new site next tick
+            return null;
         }
 
         // Find spot

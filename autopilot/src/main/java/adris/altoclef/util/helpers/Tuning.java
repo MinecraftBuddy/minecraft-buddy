@@ -703,6 +703,13 @@ public final class Tuning {
             // (BasePortal, DefaultGoToDimensionTask): a lit portal by the base went unseen in about half the anchor runs and the
             // buddy built its own beside it
             java.util.Map.entry("base_portal_known", 1.0),
+            // (29 Nov 2026, the maintainer's rule, no A/B choice) the portal of an order into the nether from a stocked base is
+            // made at home before the buddy sets out: with no portal within 48 blocks of the bed, a frame of the bag's ten
+            // obsidian, else a cast from the lava buckets the stocking pass takes from the base (as many as the obsidian leaves
+            // short, the obsidian in the frame's sides first) with its water bucket and flint and steel, on firm ground near the
+            // bed outside the base guard's box, lit; only then the world. the way into the nether walks back to that portal, and
+            // the route asks no obsidian while it stands (HomePortal, HomePortalTask, PackFromBaseTask.afterLooks)
+            java.util.Map.entry("base_portal_cast", 1.0),
             // (29 Nov 2026, a fix) the base's bed is a bed for the night: the block tracker reads the loaded chunks round the feet
             // for the beds it tracks at every scan, not only baritone's chunk cache (BaseBed, BlockTracker): at dusk the night's
             // build said "no bed known" with the base's bed 15 blocks off, placed after its chunk had loaded

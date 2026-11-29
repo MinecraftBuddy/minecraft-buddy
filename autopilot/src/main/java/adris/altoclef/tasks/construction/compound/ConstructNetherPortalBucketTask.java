@@ -7,6 +7,7 @@ import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.construction.ClearLiquidTask;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.construction.CastLava;
+import adris.altoclef.tasks.construction.PlaceBlockTask;
 import adris.altoclef.tasks.construction.PlaceObsidianBucketTask;
 import adris.altoclef.tasks.resources.CollectBucketLiquidTask;
 import adris.altoclef.tasks.movement.PickupDroppedItemTask;
@@ -127,6 +128,35 @@ public class ConstructNetherPortalBucketTask extends Task {
     // tell a slow cast from a stuck one
     public BlockPos portalOrigin() {
         return _portalOrigin;
+    }
+
+    // (Tuning base_portal_cast) the cast at home (HomePortalTask): the frame goes at a site given, not by a lava lake. when the
+    // site is dropped (a ruined cast, a frame cell banned, no progress) the next comes from sites, never a lake; with none left
+    // the cast stops (noSite). the lava comes from the bag's buckets, and only a cast short of them fetches lava in the world
+    private java.util.function.Function<AltoClef, BlockPos> _sites;
+    private boolean _noSite;
+    // the bag's obsidian into the frame's sides first (HomePortal.SIDES): the side cell being placed and since when, and the
+    // ones whose place did not come in PLACE_TICKS (cast instead)
+    private BlockPos _placeCell;
+    private long _placeSince;
+    private final Set<BlockPos> _placeGivenUp = new HashSet<>();
+    static final long PLACE_TICKS = 30 * 20;
+
+    public ConstructNetherPortalBucketTask at(BlockPos site, java.util.function.Function<AltoClef, BlockPos> sites) {
+        _portalOrigin = site;
+        _sites = sites;
+        return this;
+    }
+
+    // the cast at home has no site left
+    public boolean noSite() {
+        return _noSite;
+    }
+
+    // the cell of the frame at this index is a side cell (the first six of PORTAL_FRAME, each column bottom up), where the
+    // cast at home puts the bag's obsidian
+    static boolean sideCell(int index) {
+        return index < adris.altoclef.util.helpers.HomePortal.SIDES;
     }
 
     // nothing to fetch lava from: no lake in reach, or the fetch finds no source it can use. PortalPhase counts that as no lava
@@ -277,6 +307,17 @@ public class ConstructNetherPortalBucketTask extends Task {
         }
 
         boolean needsToLookForPortal = _portalOrigin == null;
+        // (base_portal_cast) the cast at home: the next site near the base, never a lake
+        if (needsToLookForPortal && _sites != null) {
+            _portalOrigin = _sites.apply(mod);
+            _cast = null;
+            if (_portalOrigin == null) {
+                _noSite = true;
+                setDebugState("No site left for the portal at the base");
+                return null;
+            }
+            needsToLookForPortal = false;
+        }
         if (needsToLookForPortal) {
             _progressChecker.reset();
             // Get water before searching, just for convenience.
@@ -322,7 +363,8 @@ public class ConstructNetherPortalBucketTask extends Task {
         }
 
         // We have a portal, now build it.
-        for (Vec3i framePosRelative : PORTAL_FRAME) {
+        for (int i = 0; i < PORTAL_FRAME.length; i++) {
+            Vec3i framePosRelative = PORTAL_FRAME[i];
             BlockPos framePos = _portalOrigin.offset(framePosRelative);
             Block frameBlock = mod.getWorld().getBlockState(framePos).getBlock();
             if (frameBlock == Blocks.OBSIDIAN) {
@@ -341,6 +383,27 @@ public class ConstructNetherPortalBucketTask extends Task {
                 _portalOrigin = null;
                 _cast = null;
                 return null;
+            }
+
+            // (base_portal_cast) at home the bag's obsidian goes into the frame's sides first, each block on the one under it;
+            // a side cell with a block in it, or whose place has not come in PLACE_TICKS, is cast like the rest
+            if (_sites != null && sideCell(i) && mod.getItemStorage().hasItem(Items.OBSIDIAN) && !_placeGivenUp.contains(framePos)) {
+                BlockState inCell = mod.getWorld().getBlockState(framePos);
+                if (inCell.canBeReplaced() && inCell.getFluidState().isEmpty()) {
+                    long now = mod.getWorld().getGameTime();
+                    if (!framePos.equals(_placeCell)) {
+                        _placeCell = framePos;
+                        _placeSince = now;
+                    }
+                    if (now >= _placeSince && now - _placeSince <= PLACE_TICKS) {
+                        setDebugState("Placing the bag's obsidian in the frame's side");
+                        _progressChecker.reset();
+                        return new PlaceBlockTask(framePos, new Block[]{Blocks.OBSIDIAN}, false, false);
+                    }
+                    _placeGivenUp.add(framePos);
+                    Debug.logInternal("base portal: the obsidian did not go in at " + framePos.toShortString() + " in " + PLACE_TICKS / 20
+                            + " s, that cell is cast (base_portal_cast)");
+                }
             }
 
             // We need to place obsidian here.

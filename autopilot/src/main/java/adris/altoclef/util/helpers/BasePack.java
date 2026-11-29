@@ -15,10 +15,25 @@ public final class BasePack {
     private BasePack() {}
 
     // one line of the loadout: any of these items, this many in all (carried or worn). counts: items that meet the line as
-    // well but are never taken for it (the brew's second blaze powder is met by a magma cream in the bag: no cream to craft)
-    public record Line(String name, List<String> any, int count, List<String> counts) {
+    // well but are never taken for it (the brew's second blaze powder is met by a magma cream in the bag: no cream to craft).
+    // whole: never a stock, taken whatever room the bag has left (a cast's lava buckets: emptied at home before the order
+    // sets out, and a cast short of them fetches its lava in the world)
+    public record Line(String name, List<String> any, int count, List<String> counts, boolean whole) {
         public Line(String name, List<String> any, int count) {
-            this(name, any, count, List.of());
+            this(name, any, count, List.of(), false);
+        }
+
+        public Line(String name, List<String> any, int count, List<String> counts) {
+            this(name, any, count, counts, false);
+        }
+
+        public static Line whole(String name, List<String> any, int count) {
+            return new Line(name, any, count, List.of(), true);
+        }
+
+        // a stock (food, blocks, torches, arrows): it waits while the bag is nearly full, and takes no upgrade
+        public boolean stock() {
+            return !whole && count >= STOCK;
         }
     }
 
@@ -94,7 +109,7 @@ public final class BasePack {
         for (Line l : lines) {
             int have = have(l, bag);
             if (have >= l.count()) {
-                if (!upgrade || l.count() >= STOCK) continue;
+                if (!upgrade || l.stock() || l.whole()) continue;
                 int held = bestHeld(l, bag);
                 for (String id : ranked(l.any())) {
                     String i = plain(id);
@@ -106,7 +121,7 @@ public final class BasePack {
                 }
                 continue;
             }
-            if (l.count() >= STOCK && freeSlots <= STOCK_FREE) continue;
+            if (l.stock() && freeSlots <= STOCK_FREE) continue;
             for (String id : ranked(l.any())) {
                 String i = plain(id);
                 if (tried.contains(key(l.name(), i))) continue;

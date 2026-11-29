@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
@@ -62,6 +63,13 @@ public class PackFromBaseTask extends Task {
     private boolean _moreAsked;
     // the lines being taken: the loadout's, then the loadout's and the later ones
     private List<BasePack.Line> _active;
+    // (base_portal_cast) the lines asked once every container has been looked into, from what the base's containers hold then
+    // (by item id, what the pass took out of them already left out): a cast at home's lava buckets (HomePortal.packLines).
+    // asked once, before the later lines, empty for none
+    private Function<ToIntFunction<String>, List<BasePack.Line>> _afterLooks;
+    private boolean _afterLooksAsked;
+    private List<BasePack.Line> _lookedLines = List.of();
+    private List<BasePack.Line> _moreLines = List.of();
 
     private final Set<BlockPos> _looked = new HashSet<>();
     private final Map<BlockPos, Integer> _lookFails = new HashMap<>();
@@ -107,6 +115,12 @@ public class PackFromBaseTask extends Task {
         _active = _lines;
         _bag = bag;
         _more = more;
+    }
+
+    // (base_portal_cast) lines asked once every container has been looked into, from what the base's containers hold then
+    public PackFromBaseTask afterLooks(Function<ToIntFunction<String>, List<BasePack.Line>> lines) {
+        _afterLooks = lines;
+        return this;
     }
 
     @Override
@@ -213,6 +227,8 @@ public class PackFromBaseTask extends Task {
             setDebugState("Looking into the base's containers");
             return _look;
         }
+        // every container looked into: the lines asked of what the base holds, once, before the later lines
+        if (!_afterLooksAsked) askAfterLooks(mod);
         // then the take, one line at a time; the loadout through, the later lines once, from the bag as it is now
         ToIntFunction<String> bag = _bag.get();
         while (true) {
@@ -247,11 +263,28 @@ public class PackFromBaseTask extends Task {
         _moreAsked = true;
         List<BasePack.Line> more = _more.get();
         if (more == null || more.isEmpty()) return false;
-        List<BasePack.Line> all = new ArrayList<>(_lines);
-        all.addAll(more);
-        _active = List.copyOf(all);
-        protect(mod, more);
+        _moreLines = List.copyOf(more);
+        activate(mod, more);
         return true;
+    }
+
+    // (base_portal_cast) the lines of what the base holds, once every container has been looked into
+    private void askAfterLooks(AltoClef mod) {
+        _afterLooksAsked = true;
+        if (_afterLooks == null) return;
+        List<BasePack.Line> lines = _afterLooks.apply(id -> cached(mod, id, false));
+        if (lines == null || lines.isEmpty()) return;
+        _lookedLines = List.copyOf(lines);
+        activate(mod, lines);
+    }
+
+    // the lines taken from now on: the loadout's, those of what the base holds, the later ones
+    private void activate(AltoClef mod, List<BasePack.Line> added) {
+        List<BasePack.Line> all = new ArrayList<>(_lines);
+        all.addAll(_lookedLines);
+        all.addAll(_moreLines);
+        _active = List.copyOf(all);
+        protect(mod, added);
     }
 
     private void startTake(AltoClef mod, BlockPos from, BasePack.Take t, Item item, int n, boolean here, long now) {

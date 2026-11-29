@@ -8,6 +8,7 @@ import adris.altoclef.tasksystem.Task;
 import baritone.api.utils.Dimension;
 import adris.altoclef.util.helpers.BaseGuard;
 import adris.altoclef.util.helpers.BasePortal;
+import adris.altoclef.util.helpers.HomePortal;
 import adris.altoclef.util.helpers.ScanWait;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.ui.HudText;
@@ -161,6 +162,17 @@ public class DefaultGoToDimensionTask extends Task {
         if (portalLookPending(mod)) {
             setDebugState("Looking for a standing portal before building one");
             return null;
+        }
+        // (Tuning base_portal_cast, on) the portal made or found at the base before the order set out is the way in while it
+        // stands, walked back to when the tracker knows no portal nearer: out of its sight the tracker forgets it, and a frame
+        // begun here wants obsidian the bag no longer holds (HomePortal)
+        Optional<BlockPos> home = HomePortal.wayIn(mod);
+        if (home.isPresent()) {
+            noteChoice("home " + home.get().toShortString(), () -> String.format(Locale.ROOT,
+                    "portal: back to the base's portal at %s, %.0f blocks off, none built (base_portal_cast)",
+                    home.get().toShortString(), Math.sqrt(home.get().distToCenterSqr(mod.getPlayer().position()))));
+            setDebugState("Going back to the base's portal");
+            return new GetToBlockTask(home.get());
         }
         return switch (Baritone.settings().altoOverworldToNetherBehaviour.value) {
             case BUILD_PORTAL_VANILLA -> {
