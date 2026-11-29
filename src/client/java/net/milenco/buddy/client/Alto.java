@@ -200,7 +200,8 @@ final class Alto {
 			if (wishing) { adris.altoclef.takealong.TakeAlong.off(); wishing = false; }
 			return;
 		}
-		long t = p.level().getGameTime();
+		// (on the orders' clock, OrderClock, which does not jump at a change of dimension as the world's game time does)
+		long t = OrderClock.ticks(p.level());
 		int bag = bag(p);
 		if (!wishing || bag != wishedBag || t - wishedAt >= WISH_TICKS || t < wishedAt) {
 			if (!wishing) {
@@ -1959,7 +1960,9 @@ final class Alto {
 	 * not eat is in the order's status (eatblock).
 	 */
 	static boolean starving(net.minecraft.client.player.LocalPlayer p) {
-		long t = p.level().getGameTime();
+		// (on the orders' clock, OrderClock: the world's game time jumps at a change of dimension, and the ten seconds read
+		// as over at once on the other side)
+		long t = OrderClock.ticks(p.level());
 		if (p.getFoodData().getFoodLevel() > 6 || foodScore() <= 0) { hungrySince = -1; return false; }
 		if (hungrySince < 0) hungrySince = t;
 		return t - hungrySince > 200;
@@ -2060,7 +2063,8 @@ final class Alto {
 				&& !Obtain.dark(p) && !climbGivenUp(p)) {
 			if (!ObtainRoute.topUpSaid) {
 				ObtainRoute.topUpSaid = true;
-				ObtainRoute.topUpAt = p.level().getGameTime() * 50;
+				// (on the orders' clock, as the whole order's now that topUpRunOver compares it with)
+				ObtainRoute.topUpAt = OrderClock.ms(p.level());
 				Exchange.emit("obtain", "action", "food top-up before the obsidian", "food", score, "phase", ObtainRoute.phase(), "y", p.getBlockY());
 			}
 			return true;

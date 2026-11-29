@@ -527,7 +527,7 @@ final class Obtain {
 	private static void throwJunk(Minecraft mc) {
 		LocalPlayer p = mc.player;
 		if (junkAsk < 0 || p == null || mc.gameMode == null) return;
-		long tk = p.level().getGameTime();
+		long tk = OrderClock.ticks(p.level());
 		// (12 Nov 2026, the goudslijm smoke run 1: a nearly full bag threw four kinds in turn, 1.8 a second for 25 minutes, and
 		// picked each back up in the pit it stood in; each throw took the watch off the kind before, so none was ever held.
 		// over JUNK_BRAKE throws in a game minute, no throw for three)
@@ -608,7 +608,7 @@ final class Obtain {
 				"yaw", Math.round(p.getYRot()), "pitch", Math.round(p.getXRot()),
 				// what the food step goes by: it starved at 4 hp with no food step, and these say why next time
 				"hunger", p.getFoodData().getFoodLevel(), "food", Alto.present() ? Alto.foodScore() : -1, "wantsfood", Alto.wantsFood(p),
-				"foodago", (p.level().getGameTime() * 50 - foodTriedAt) / 1000, "eatblock", Alto.present() ? Alto.eatBlock() : "",
+				"foodago", (OrderClock.ms(p.level()) - foodTriedAt) / 1000, "eatblock", Alto.present() ? Alto.eatBlock() : "",
 				// the client's ticks and the world's time, to see the game keep up with a faster tick rate (practiceFastTicks)
 				"ticks", Follow.ticks(), "gametime", p.level().getGameTime());
 		}
@@ -630,14 +630,16 @@ final class Obtain {
 		// Soprano first: an item its catalogue knows is got by it whole, and the buddy's own layer (the kit, the night's
 		// hole, out of the water, digging out, throwing junk away) keeps out of its way; the order, its status, a stop and
 		// the delivery stay the buddy's
-		// on the world's clock (its game time in ms): its checks and waits then take the same game time at any tick rate, a
-		// practice server's five times the speed included, where the wall clock made them five times as slow in the game
+		// on the orders' game clock (OrderClock, in ms): its checks and waits then take the same game time at any tick rate, a
+		// practice server's five times the speed included, where the wall clock made them five times as slow in the game; and
+		// unlike the world's own game time it does not jump at a change of dimension (on Paper the nether's ran five minutes
+		// ahead of the overworld's, and the 180 s wait after a turn home for gold read over at once)
 		// nearly full: what is worth nothing out first, between two of its clicks; for Soprano's order too (a staircase's
 		// cobblestone filled 29 slots, there was no room for iron or wood, and the kit went round for three hours). Over 96
 		// blocks of stone and the like go, the rest stays for steps, pillars and the night's hole; in the nether (nether_keep_rack)
 		// 96 of netherrack, blackstone and basalt stay whatever the count, and the barter's junk goes first. Asked here, thrown at
 		// the start of the next tick (throwJunk)
-		long tk = p.level().getGameTime();
+		long tk = OrderClock.ticks(p.level());
 		watchJunk(p, tk);
 		if (Work.freeSlots(p) <= 3 && p.containerMenu == p.inventoryMenu && now >= nextThrow) {
 			int j = ObtainSafe.junkSlot(p, id -> junkHeld.getOrDefault(id, Long.MIN_VALUE) > tk);
@@ -648,7 +650,7 @@ final class Obtain {
 			}
 		}
 		stretchHoleLine(p, tk * 50);
-		if (Alto.knows(item)) return whole(mc, p, p.level().getGameTime() * 50);
+		if (Alto.knows(item)) return whole(mc, p, tk * 50);
 		// (steering 212) the goods in the bag on an order from a base while the autopilot is held (the panel's hands, its gate):
 		// the walk home is its, so the order waits for it rather than the buddy's own planner ending it away from the bed
 		if (homeWalks() && ObtainSteps.count(p, item) >= count) return false;

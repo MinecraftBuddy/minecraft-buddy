@@ -540,6 +540,8 @@ public class AfkHelperClient implements ClientModInitializer {
 
 	private void onStartTick(Minecraft mc) {
 		HeldKeys.startTick(mc);
+		// the orders' game clock read every tick, so that a change of world loses it no more than a tick (OrderClock)
+		if (mc.player != null) OrderClock.ticks(mc.player.level());
 		// A bite or a sip the server has just ended (its event is handled before this tick): the key up before
 		// Minecraft.handleKeybinds, which with the key down and nothing in use clicks whatever the crosshair is on. Let go
 		// at the end of the tick, it was one tick late: a chest minecart ahead opened at every bite (22 Oct 2026).

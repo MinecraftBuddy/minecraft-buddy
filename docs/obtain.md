@@ -311,7 +311,8 @@ hunted; their meat is picked up.
   head, never a walk to another spot first. Not over water or lava, a cave or a drop, and not into stone without a
   pickaxe: then the next spot within two steps, else the walk to ground that will do. Any full block in the bag counts for
   the walls and the top (logs, planks, stone, dirt), the junk blocks first; sand and gravel do not, nor a crafting table,
-  furnace, chest or bed.
+  furnace, chest or bed. A block goes against a crafting table, a loom or another block a click would use only when no
+  plain block is in reach, and then crouched, as a player places one there.
 - **Sleep only outside**: the autopilot's bed at dusk goes down only outside in the overworld. Deep under the ground the buddy
   does not sleep (phantoms come only under the open sky); back outside at night, the bed goes down at once.
 - **Hurt**: under half health with no fight on and food to heal by, a hole until healed; with nothing to eat, food first.

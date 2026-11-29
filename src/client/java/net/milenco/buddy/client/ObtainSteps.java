@@ -1720,6 +1720,10 @@ final class ObtainSteps {
 		}
 
 		String detail() { return "phase " + phase + (o != null ? " at " + o.toShortString() + " " + along.getName() : ""); }
+
+		/** A crouch a placer held for a block against one with a use of its own is let go. */
+		@Override
+		void stop() { obsidian.uncrouch(AfkHelperClient.mc()); corner.uncrouch(AfkHelperClient.mc()); }
 	}
 
 	/**

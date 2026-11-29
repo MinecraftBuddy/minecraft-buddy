@@ -518,6 +518,10 @@ final class ObtainSafe {
 
 		/** The leaks' blocks are placed by the click at the start of the tick: without it the placer only aimed. */
 		void startTick(Minecraft mc) { placer.startTick(mc); }
+
+		/** A crouch the placer held for a leak against a block with a use of its own is let go. */
+		@Override
+		void stop() { placer.uncrouch(AfkHelperClient.mc()); }
 	}
 
 	// ---------- a night in a bed ----------
@@ -1168,6 +1172,15 @@ final class ObtainSafe {
 	}
 
 	/**
+	 * A click on this block does something of its own (SafeLook.interactable): a crafting table, a loom or a smithing table
+	 * opens its menu, a note block plays. A block is put against it only crouched, as a player does, and the Placer takes such
+	 * a face only when no plain one is in reach.
+	 */
+	static boolean useNeedsCrouch(Level level, BlockPos c) {
+		return SafeLook.interactable(level.getBlockState(c));
+	}
+
+	/**
 	 * A block placed into a cell from a solid face beside it: the crosshair on that face within reach and in sight, the
 	 * click at the start of the tick. One placement at a time.
 	 */
@@ -1188,6 +1201,13 @@ final class ObtainSafe {
 
 		/** RUN while it aims or clicks, DONE once the cell is solid, FAIL when it cannot. */
 		ObtainSteps.Result tick(Minecraft mc, LocalPlayer p, BlockPos target) {
+			crouchWanted = false;
+			ObtainSteps.Result r = aimTick(mc, p, target);
+			crouchFor(mc, r == ObtainSteps.Result.RUN && crouchWanted);
+			return r;
+		}
+
+		private ObtainSteps.Result aimTick(Minecraft mc, LocalPlayer p, BlockPos target) {
 			Level level = p.level();
 			long now = System.currentTimeMillis();
 			settleJump(mc, p, now);
@@ -1208,10 +1228,14 @@ final class ObtainSafe {
 					Follow.aim(p, new Vec3(mid.x, p.getEyeY() - 1.2, mid.z));
 					HeldKeys.set(mc.options.keyShift, true);
 					HeldKeys.set(mc.options.keyUp, true);
+					// (and tick's crouchFor does not let go of this crouch)
+					crouchWanted = true;
 					return ObtainSteps.Result.RUN;
 				}
 			}
 			if (centred > 0) { HeldKeys.set(mc.options.keyUp, false); HeldKeys.set(mc.options.keyShift, false); centred = 0; }
+			// (a face already chosen keeps its crouch while the block comes into the hand)
+			crouchWanted = on != null && useNeedsCrouch(level, on);
 			if (!ObtainSteps.hold(mc, p, item, itemName)) return ObtainSteps.Result.RUN;
 			Vec3 eye = p.getEyePosition();
 			if (on == null) {
@@ -1225,10 +1249,14 @@ final class ObtainSafe {
 					BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(eye, pt.add(Vec3.atLowerCornerOf(d.getUnitVec3i()).scale(0.02)),
 						net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
 					if (hit.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(n) || hit.getDirection() != d.getOpposite()) continue;
-					if (dist < best) { best = dist; on = n; face = d.getOpposite(); }
+					// a block a click uses (a crafting table, a loom, a note block: whole blocks with no block entity, which
+					// placeFace lets through) only when no plain face is in reach, and then crouched (useNeedsCrouch)
+					double cost = dist + (useNeedsCrouch(level, n) ? 100 : 0);
+					if (cost < best) { best = cost; on = n; face = d.getOpposite(); }
 				}
 				if (on == null) return ObtainSteps.Result.FAIL;
 			}
+			crouchWanted = useNeedsCrouch(level, on);
 			Vec3 pt = Vec3.atCenterOf(on).add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(0.5));
 			Follow.stand();
 			Follow.aimExact(p, pt);
@@ -1258,6 +1286,10 @@ final class ObtainSafe {
 			boolean into = !aimed && bh.getBlockPos().equals(cell) && intoReplaceableOn() && placesInto(p, bh, cell);
 			if (!aimed && !into) return;
 			if (!item.test(p.getMainHandItem())) return;
+			// a click on a block with a use of its own goes only crouched, as a player places against a crafting table: unsneaked
+			// it opens the block's menu, and the night shelter's clicks opened a crafting table over 150 times with no block
+			// placed. The crouch is held from the tick before (tick, crouchFor), so the server has it before the click
+			if (useNeedsCrouch(p.level(), bh.getBlockPos()) && !p.isShiftKeyDown()) return;
 			long now = System.currentTimeMillis();
 			if (now - clickAt < 300) return;
 			clickAt = now;
@@ -1306,6 +1338,13 @@ final class ObtainSafe {
 		 * is solid, FAIL when it cannot (no such face in sight from the jump's top, or five jumps with no block in the cell).
 		 */
 		ObtainSteps.Result jumpTick(Minecraft mc, LocalPlayer p, BlockPos target, long now) {
+			ObtainSteps.Result r = jumpAim(mc, p, target, now);
+			// (and the jump's face crouched where a click uses that block, held through the jump)
+			crouchFor(mc, r == ObtainSteps.Result.RUN && jumping && jumpCell != null && useNeedsCrouch(p.level(), jumpCell.below()));
+			return r;
+		}
+
+		private ObtainSteps.Result jumpAim(Minecraft mc, LocalPlayer p, BlockPos target, long now) {
 			Level level = p.level();
 			settleJump(mc, p, now);
 			if (solid(level, target)) { letGo(mc); jumping = false; return ObtainSteps.Result.DONE; }
@@ -1340,6 +1379,28 @@ final class ObtainSafe {
 			if (++jumps == 1) Exchange.emit("obtain", "action", "place jump", "x", target.getX(), "y", target.getY(), "z", target.getZ(),
 				"on", jumpCell.below().toShortString());
 			return ObtainSteps.Result.RUN;
+		}
+
+		/** The aim of this tick is on a block a click uses (useNeedsCrouch), and whether the Placer holds the crouch for it. */
+		private boolean crouchWanted, crouchHeld;
+
+		/**
+		 * The crouch for a click on a block with a use of its own: held while such a face is aimed at, let go once it is not
+		 * (another face, the cell done or given up). Only a crouch the Placer pressed is let go, never the shelter's own in its
+		 * wait.
+		 */
+		void crouchFor(Minecraft mc, boolean want) {
+			if (want) {
+				HeldKeys.set(mc.options.keyShift, true);
+				crouchHeld = true;
+			} else uncrouch(mc);
+		}
+
+		/** The Placer's crouch let go, if it holds one; for its callers' stop too. */
+		void uncrouch(Minecraft mc) {
+			if (!crouchHeld) return;
+			HeldKeys.set(mc.options.keyShift, false);
+			crouchHeld = false;
 		}
 
 		/** The jump key back up once the buddy is off the ground, or a moment after the press (held on, it jumps again on landing). */
@@ -2010,7 +2071,7 @@ final class ObtainSafe {
 		}
 
 		@Override
-		void stop() { uncrouch(AfkHelperClient.mc()); placer.letGo(AfkHelperClient.mc()); }
+		void stop() { uncrouch(AfkHelperClient.mc()); placer.letGo(AfkHelperClient.mc()); placer.uncrouch(AfkHelperClient.mc()); }
 
 		BlockPos site;
 		long siteSince;
