@@ -364,7 +364,10 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (airborne && !_dunkGaveUp) {
             return Float.NEGATIVE_INFINITY;
         }
-        if (mod.getItemStorage().hasItem(Items.WATER_BUCKET) && !_dunkGaveUp && WorldHelper.canPlace(mod, feet)) {
+        // (base_no_break) in a base under the order's guard the water goes down all the same: it is scooped up again
+        boolean placeable = WorldHelper.canPlace(mod, feet)
+                || mod.getExtraBaritoneSettings().onlyTheOrderAvoidsPlacingAt(feet) && WorldHelper.canReach(mod, feet);
+        if (mod.getItemStorage().hasItem(Items.WATER_BUCKET) && !_dunkGaveUp && placeable) {
             for (DunkRules.Face face : DunkRules.candidates(mod.getWorld(), feet)) {
                 Optional<Rotation> reach = LookHelper.getReach(face.hit(), face.face());
                 if (reach.isEmpty()) {

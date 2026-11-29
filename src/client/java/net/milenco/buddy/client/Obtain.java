@@ -259,6 +259,8 @@ final class Obtain {
 	}
 
 	private static void ended(String how, String why) {
+		// the base's guard is the order's: off with it
+		Alto.guardBase(null, 0, null);
 		last = new java.util.LinkedHashMap<>();
 		last.put("item", item);
 		last.put("count", count);
@@ -368,6 +370,8 @@ final class Obtain {
 		if (on()) stop("a new order");
 		// what this order starts with, one event, and on a fresh run (the practice rig) all of it forgotten first
 		Alto.orderStart();
+		// nothing of the base broken or built while the order runs (after the stop above, which clears the last order's)
+		Alto.guardBase(base, PACK_NEAR, it);
 		item = it;
 		count = n;
 		by = who;

@@ -55,8 +55,9 @@ buddy gives it up (event `died`, with the item, the count and where the things l
 `!obtain` sent by Telegram gets one line saying so, with the place. The bed is the order's only: it does not become the
 buddy's base. A chest the game keeps shut (a block or a sitting cat on its lid, or on the other half's) is left
 out, and so are ender chests and shulker boxes. A chest or barrel is opened from a spot a player would stand on, within
-reach and with nothing in between, the nearest first; from on top of it only when there is no other spot. Without `base`
-nothing of this happens.
+reach and with nothing in between, the nearest first; from on top of it only when there is no other spot. While the order
+runs, the buddy breaks and places nothing within 16 blocks of the bed, except the ore of the ordered item; the water of a
+dunk when it burns is scooped up again. Without `base` nothing of this happens.
 
 A count runs from 1 to 2304 (a full inventory). Only the panel's trusted players and the bridge's admins can order.
 

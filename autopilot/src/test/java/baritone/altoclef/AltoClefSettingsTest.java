@@ -45,6 +45,32 @@ public class AltoClefSettingsTest {
         s.setProtectedReserve(Map.of());
         s.setInteractionPaused(false);
         s.capReserve(Map.of(), Long.MIN_VALUE);
+        s.guardOrder(null, null);
+    }
+
+    // (base_no_break) the order's own rules ride in every snapshot after the lists' and outlive a clear of the lists, which is
+    // what a behaviour state's pop does
+    @Test
+    public void theOrdersGuardOutlivesTheLists() {
+        BlockPos in = new BlockPos(1, 2, 3), out = new BlockPos(50, 2, 3);
+        Predicate<BlockPos> box = p -> p.getX() < 10;
+        s.guardOrder(box, box);
+        assertTrue(s.shouldAvoidBreaking(in));
+        assertTrue(s.shouldAvoidBreaking(in.getX(), in.getY(), in.getZ()));
+        assertTrue(s.shouldAvoidPlacingAt(in));
+        assertFalse(s.shouldAvoidBreaking(out));
+        assertTrue(s.snapshot().hasPathingRules());
+        s.getBreakAvoiders().add(p -> p.getY() == 2);
+        s.getBreakAvoiders().clear();
+        assertTrue(s.shouldAvoidBreaking(in));
+        // the water of a dunk: kept out by the order's rule alone, not by a task's
+        assertTrue(s.onlyTheOrderAvoidsPlacingAt(in));
+        s.getPlaceAvoiders().add(p -> p.getZ() == 3);
+        assertFalse(s.onlyTheOrderAvoidsPlacingAt(in));
+        assertFalse(s.onlyTheOrderAvoidsPlacingAt(out));
+        s.guardOrder(null, null);
+        assertFalse(s.shouldAvoidBreaking(in));
+        assertFalse(s.onlyTheOrderAvoidsPlacingAt(in));
     }
 
     // there is no registry in a unit test, so no real Item to protect. null is a fine key for a HashSet and a HashMap,

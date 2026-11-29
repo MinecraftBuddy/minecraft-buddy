@@ -83,6 +83,12 @@ public class AltoClefSettings {
     // null means a list changed and whoever asks next builds a new one. EMPTY to start so the idle case never builds anything
     private volatile Snapshot snapshot = Snapshot.EMPTY;
 
+    // (the buddy's fork, Tuning base_no_break) the rules of an order rather than of a task: the base of an order from a stocked
+    // base, where nothing is broken or placed (BaseGuard). set at the order's start and cleared at its end, outside the lists
+    // the task runner's behaviour states copy in and out, so no push or pop of a task takes them away; every snapshot holds
+    // them after the lists' own
+    private Predicate<BlockPos> orderNoBreak, orderNoPlace;
+
     public static AltoClefSettings getInstance() {
         return INSTANCE;
     }
@@ -173,14 +179,47 @@ public class AltoClefSettings {
     private Snapshot buildSnapshot() {
         return new Snapshot(
                 blocksToAvoidBreaking.isEmpty() ? null : packed(blocksToAvoidBreaking),
-                breakAvoiders.isEmpty() ? null : breakAvoiders.toArray(new Predicate[0]),
-                placeAvoiders.isEmpty() ? null : placeAvoiders.toArray(new Predicate[0]),
+                withOrder(breakAvoiders, orderNoBreak),
+                withOrder(placeAvoiders, orderNoPlace),
                 forceCanWalkOn.isEmpty() ? null : forceCanWalkOn.toArray(new Predicate[0]),
                 forceAvoidWalkThrough.isEmpty() ? null : forceAvoidWalkThrough.toArray(new Predicate[0]),
                 forceUseTool.isEmpty() ? null : forceUseTool.toArray(new BiPredicate[0]),
                 protectedItems.isEmpty() ? null : new HashSet<>(protectedItems),
                 protectedReserve.isEmpty() ? null : new HashMap<>(protectedReserve)
         );
+    }
+
+    // the list's predicates and the order's after them, null for none
+    @SuppressWarnings("unchecked")
+    private static Predicate<BlockPos>[] withOrder(List<Predicate<BlockPos>> own, Predicate<BlockPos> order) {
+        if (order == null) {
+            return own.isEmpty() ? null : own.toArray(new Predicate[0]);
+        }
+        Predicate<BlockPos>[] out = own.toArray(new Predicate[own.size() + 1]);
+        out[own.size()] = order;
+        return out;
+    }
+
+    // the order's own rules (BaseGuard): no break where noBreak says so, no place where noPlace does; null for none
+    public void guardOrder(Predicate<BlockPos> noBreak, Predicate<BlockPos> noPlace) {
+        synchronized (lock) {
+            orderNoBreak = noBreak;
+            orderNoPlace = noPlace;
+            dirty();
+        }
+    }
+
+    // the order's rule alone keeps this cell from a place: the water of the burning buddy's dunk goes down there all the same,
+    // it is scooped up again and builds nothing
+    @SuppressWarnings("unchecked")
+    public boolean onlyTheOrderAvoidsPlacingAt(BlockPos pos) {
+        Predicate<BlockPos> order;
+        Predicate<BlockPos>[] own;
+        synchronized (lock) {
+            order = orderNoPlace;
+            own = placeAvoiders.isEmpty() ? null : placeAvoiders.toArray(new Predicate[0]);
+        }
+        return order != null && Snapshot.anyMatch(new Predicate[]{order}, pos) && !Snapshot.anyMatch(own, pos);
     }
 
     private static LongOpenHashSet packed(Collection<BlockPos> positions) {

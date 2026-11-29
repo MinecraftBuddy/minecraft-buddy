@@ -604,6 +604,16 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.BasePack.on();
 	}
 
+	/**
+	 * (the autopilot's base_no_break, on) The order from the base at bed keeps its base whole: no block within r of the bed
+	 * broken or placed by the autopilot, only the ore of the item itself mined there (BaseGuard); a null bed clears it.
+	 */
+	static void guardBase(net.minecraft.core.BlockPos bed, int r, String item) {
+		if (!present()) return;
+		if (bed == null) adris.altoclef.util.helpers.BaseGuard.clear();
+		else adris.altoclef.util.helpers.BaseGuard.set(bed, r, item);
+	}
+
 	/** The pass under way or last run, for its outcome (packResult). */
 	private static adris.altoclef.tasks.container.PackFromBaseTask packTask;
 
