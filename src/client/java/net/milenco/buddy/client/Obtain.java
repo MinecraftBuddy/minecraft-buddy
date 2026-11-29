@@ -417,16 +417,22 @@ final class Obtain {
 	 */
 	private static void newLife(LocalPlayer p) {
 		var dim = p.level().dimension();
-		boolean other = lastPlayer != null && lastPlayer != p, moved = lastDim != null && !lastDim.equals(dim);
+		LocalPlayer was = lastPlayer;
+		boolean other = was != null && was != p, moved = lastDim != null && !lastDim.equals(dim);
 		lastPlayer = p;
 		lastDim = dim;
 		if (!other && !moved && p.isAlive()) return;
+		// a death: the buddy seen dead (the respawn waits 4 to 10 s on the death screen), or a new player object whose last one
+		// was at no health. A portal's crossing makes a new player object too, with the old one alive: no death (taken for one,
+		// it ended every order from a base at its first portal and left the buddy standing in the nether, box 2's smoke of
+		// 29 Nov 2026)
+		boolean died = !p.isAlive() || other && was.getHealth() <= 0;
 		// (steering 212) a death: the walk home with the goods is over, the count is got again before the next one
-		if (other || !p.isAlive()) gotSaid = false;
+		if (died) gotSaid = false;
 		// (steering 213, 29 Nov 2026: a death ends an order from a base) the order is given up and reported, with what was
 		// ordered and where the buddy died (the pile): no second go, no packing again, no trip to the pile. Not the night's
 		// shelter of a give-up: the respawn is at the base's bed
-		if (homeBed != null && item != null && (other || !p.isAlive())) {
+		if (homeBed != null && item != null && died) {
 			String it = item;
 			int n = count;
 			net.minecraft.world.phys.Vec3 at = p.isAlive() ? null : p.position();
@@ -1605,18 +1611,18 @@ final class Obtain {
 				"why", why != null ? why : res.get("why"));
 			return true;
 		}
-		brewPending = false;
-		save();
-		if (!intoNether(orderMost(p))) return null;
+		// (brewPending stays up while the brew's run is under way: whole() asks this tick only while it is, and the kit and the
+		// order's own run took the wheel from a brew begun a tick before, which never ran; box 2's smoke, 29 Nov 2026)
+		if (!intoNether(orderMost(p))) return brewOver();
 		double d = homeDist(p);
 		if (d < 0 || d > PACK_NEAR) {
 			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", "the order began away from the base", "dist", Math.round(d));
-			return null;
+			return brewOver();
 		}
 		Alto.BrewPlan plan = Alto.brewPlan(p, homeBed);
 		if (plan.why() != null) {
 			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", plan.why(), "makings", Alto.brewMakings(p));
-			return null;
+			return brewOver();
 		}
 		if (exec != null) exec.stop();
 		step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:brew", 1, null, 0, List.of(), "brew at home");
@@ -1627,6 +1633,13 @@ final class Obtain {
 		Exchange.emit("obtain", "action", "brew home", "phase", "begin", "count", plan.count(), "stand", List.of(st.getX(), st.getY(), st.getZ()),
 			"makings", Alto.brewMakings(p));
 		return true;
+	}
+
+	/** No brew at home for this order: not asked again, and the order goes on this tick. */
+	private static Boolean brewOver() {
+		brewPending = false;
+		save();
+		return null;
 	}
 
 	/**
