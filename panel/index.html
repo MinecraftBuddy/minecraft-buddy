@@ -1380,7 +1380,7 @@ function obRows(since) {
     else if (e.type === 'death_cause') { text = 'Died: ' + e.text; cls = 'bad'; }
     else {
       text = obTidy(eventText(e));
-      if (e.type === 'obtain') cls = ['gives up', 'stop', 'kit unmet'].includes(e.action) ? 'bad' : ['start', 'resumed', 'step', 'done'].includes(e.action) ? 'plan' : '';
+      if (e.type === 'obtain') cls = ['gives up', 'stop', 'kit unmet', 'died'].includes(e.action) ? 'bad' : ['start', 'resumed', 'step', 'done'].includes(e.action) ? 'plan' : '';
       else if (e.action === 'task') cls = 'plan';
     }
     if (last && !last.key.startsWith('do|') && last.text === text) { last.n++; continue; }
@@ -2562,6 +2562,8 @@ function orderText(e) {
   const why = e.why ? ' (' + e.why + ')' : '';
   return ({start: () => 'Order: fetch ' + n, resumed: () => 'Order picked up again: ' + n, done: () => 'Order done: ' + n,
     'gives up': () => 'Order given up: ' + n + why, stop: () => 'Order stopped: ' + n + why, step: () => 'Step: ' + e.step,
+    died: () => 'Order given up after a death: ' + n, home: () => 'Home with the goods', store: () => 'Stored in a chest: ' + n,
+    'store failed': () => 'Goods kept in the bag' + why,
     'step done': () => 'Step done: ' + e.step, 'order danger': () => 'The order goes deep: armour, a shield and a sword first'}[e.action] ||
     (() => 'Order · ' + e.action + Object.entries(e).filter(([k]) => !SKIP.has(k)).map(([k, v]) => ', ' + k.replace(/_/g, ' ') + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join('')))();
 }

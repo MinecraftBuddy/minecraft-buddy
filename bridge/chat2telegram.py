@@ -644,6 +644,15 @@ def obtain(rest, mc, usage):
             return None
         if e.get("action") == "done":
             return f"📦 {escape(me())} has {e.get('have')} {escape(item)}" + (f" and brings them to {escape(to)}" if to else "")
+        # an order from a base ends at a death (the mod's "died" event just before the stop): what was ordered and where
+        # the things lie, not the mod's reason
+        if e.get("action") == "stop" and str(e.get("why") or "").startswith("died"):
+            d = answer_of(since, ("obtain",), 1.0, lambda x: x.get("action") == "died" and x.get("item") == item)
+            where = ""
+            if d and all(isinstance(d.get(k), int) for k in ("x", "y", "z")):
+                where = (f" The things lie at X: {d['x']}, Y: {d['y']}, Z: {d['z']}"
+                         + escape(dimension_name("minecraft:" + str(d.get("world") or "overworld"))) + ".")
+            return f"💀 {escape(me())} died fetching {count} {escape(item)} and gave the order up.{where}"
         if e.get("action") == "stop" and e.get("why") != "a new order":
             return f"📦 The order for {escape(item)} ended: {escape(str(e.get('why')))}"
         return None

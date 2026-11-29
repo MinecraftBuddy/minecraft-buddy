@@ -47,8 +47,10 @@ hostile mob is within 8 blocks, or under 10 health, the buddy shuts the chest an
 (no room, a chest that will not open or cannot be reached) the order is done with the rest in the bag. The switch
 `base_store_home` (on by default) turns the store off. Food or blocks of the order used
 on the way are got again. After three walks home that end without it (away from the bed, short of the count, or the
-goods lost), the order ends where the count is in the bag. The bed is the order's only: it does not become the buddy's
-base. A chest with a block on its lid, double chests, barrels and shulker boxes are not looked into yet. Without `base`
+goods lost), the order ends where the count is in the bag. A death ends an order from a base: after the respawn the
+buddy gives it up (event `died`, with the item, the count and where the things lie) and does not go back for them; a
+`!obtain` sent by Telegram gets one line saying so, with the place. The bed is the order's only: it does not become the
+buddy's base. A chest with a block on its lid, double chests, barrels and shulker boxes are not looked into yet. Without `base`
 nothing of this happens.
 
 A count runs from 1 to 2304 (a full inventory). Only the panel's trusted players and the bridge's admins can order.
