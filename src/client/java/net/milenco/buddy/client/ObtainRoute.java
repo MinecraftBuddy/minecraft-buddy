@@ -81,6 +81,13 @@ final class ObtainRoute {
 		/** A slime in sight or a slime ball on the ground near: one met on the way, taken along. */
 		default boolean slimeNear() { return false; }
 
+		/**
+		 * (the autopilot's base_cream_home) The bag's fire resistance covers the route's own trade and brew (route_base_fire): no
+		 * slime ball is asked for a cream. The brew at home of an order from a stocked base may have crafted the ball the pass
+		 * took into the potions' cream, and the slime phase then dug forty minutes for a ball nothing needs.
+		 */
+		default boolean noBallWanted() { return false; }
+
 		/** The nether kit's rest has something to fetch (a good sword, torches, blocks). */
 		default boolean restMissing() { return false; }
 
@@ -215,7 +222,7 @@ final class ObtainRoute {
 		// the gold for it, or a helmet)
 		// (12 Nov 2026: the gold and the slime ball are fetched in one stretch under the ground; a slime met in the gold mine
 		// is taken at once, its ball the next phase's, rather than looked for again in a dig of its own afterwards)
-		List.of(piece(M3_3, "slime ball", b -> b.inv("slime_ball") < 1 && b.slimeNear()),
+		List.of(piece(M3_3, "slime ball", b -> b.inv("slime_ball") < 1 && b.slimeNear() && !b.noBallWanted()),
 			// (steering 202 of 19 Nov 2026, his word: one pair of golden boots, 4 gold, for the piglins; no golden helmet, no spare)
 			piece(M3_3, "golden boots", b -> !goldBoots(b)),
 			piece(M3_3, "golden boots again", b -> !goldBoots(b) && (b.inv("golden_boots") > 0 || b.inv("gold_ingot") >= BOOTS_GOLD)),
@@ -226,7 +233,7 @@ final class ObtainRoute {
 		// (m33b_boots_again, a fix of 22 Nov 2026) the golden boots on again first when they are in the bag: a stick craft's cursor
 		// steps put the iron boots back on, and the phase ended short with the ball in the bag (mc-test1 t7, heel-170s)
 		List.of(piece(M3_3B, "golden boots again", b -> !goldBoots(b) && b.inv("golden_boots") > 0),
-			new Piece(M3_3B, "slime ball", SLIME_TRIES, b -> b.inv("slime_ball") < 1)),
+			new Piece(M3_3B, "slime ball", SLIME_TRIES, b -> b.inv("slime_ball") < 1 && !b.noBallWanted())),
 		// up again: flint and steel, the rest of the nether's kit, the bottles filled; then the whole order builds the portal
 		// (m34_kit_again, a fix of 14 Nov 2026: M4 begins with the whole kit, his word. A run lost its table, its wood, the
 		// bucket, the bed and every pickaxe above wood on the way through M3, and the bottles, which need a table, stalled the
@@ -484,7 +491,8 @@ final class ObtainRoute {
 	 * Whether the bag meets the phase, as the practice rig reads it: a pickaxe; a stone one or better and a furnace held at
 	 * some time; eight food and a bed; three iron (or better) pieces worn and a shield; two iron pickaxes, an iron sword and
 	 * a water bucket; a diamond pickaxe and sword and redstone; ten obsidian; 96 gold with a golden helmet worn and a spare;
-	 * that gold and a slime ball (a ball alone is no progress: a bare start may carry one).
+	 * that gold and a slime ball, or fire resistance that wants no ball (Bag.noBallWanted) (a ball alone is no progress: a
+	 * bare start may carry one).
 	 * The portal's phase is the nether itself, never the bag.
 	 */
 	static boolean met(int i, Bag b, boolean furnaceHeld) {
@@ -497,7 +505,7 @@ final class ObtainRoute {
 			case M3_1 -> anyOf(b, "diamond_pickaxe", "netherite_pickaxe") && anyOf(b, "diamond_sword", "netherite_sword") && anyOf(b, "redstone");
 			case M3_2 -> all(b, "obsidian") >= 10;
 			case M3_3 -> all(b, "gold_ingot") >= tradeGold(b) && goldBoots(b);
-			case M3_3B -> met(M3_3, b, furnaceHeld) && all(b, "slime_ball") >= 1;
+			case M3_3B -> met(M3_3, b, furnaceHeld) && (all(b, "slime_ball") >= 1 || b.noBallWanted());
 			default -> false;
 		};
 	}

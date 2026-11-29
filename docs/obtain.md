@@ -38,7 +38,9 @@ fire resistance (drunk, splash or lingering, the long ones first; water bottles 
 wart, magma cream, blaze rods, netherrack, nether bricks, basalt, blackstone, the nether woods, shroomlight, ancient
 debris, and what is made of them) counts as a nether order, whatever other way there is to it. When none of those is fire resistance, it also takes a magma cream, a nether wart, a blaze powder,
 redstone and glass bottles, and brews up to three potions of fire resistance at a brewing stand within 16 blocks of the
-bed before it sets out.
+bed before it sets out. With no magma cream in the base, it takes a slime ball and a second blaze powder and crafts the
+cream there when the stand needs it (the switch `base_cream_home`, on by default); with the potions brewed, no slime ball
+is looked for on the way.
 The glass bottles are filled at water near the bed, or at the water bucket's water, poured where it washes nothing away and
 scooped up again. A stand with someone else's bottles in it is left alone. When the brew cannot be done (no stand, the
 makings short, two minutes without progress), the potions are traded or brewed on the way as before. The autopilot's plan

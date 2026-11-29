@@ -638,7 +638,8 @@ final class Alto {
 			return packBag(p);
 		};
 		// (base_brew_home) after the loadout, for an order into the nether whose bag then holds no fire resistance: the brew's
-		// makings (HomeBrew.makings), brewed at the base's stand before the order sets out (Obtain.brewTick)
+		// makings (HomeBrew.makings), brewed at the base's stand before the order sets out (Obtain.brewTick); with
+		// base_cream_home a slime ball and a second blaze powder where the base holds no magma cream, for a cream crafted there
 		java.util.function.Supplier<java.util.List<adris.altoclef.util.helpers.BasePack.Line>> more = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;
 			if (!fire || !brewHomeOn() || p == null || fireResPotions(p) > 0) return java.util.List.of();
@@ -686,6 +687,18 @@ final class Alto {
 	}
 
 	/**
+	 * (the autopilot's base_cream_home) The bag's fire resistance covers the route's own trade and brew (route_base_fire): the
+	 * route asks no slime ball for a cream, whose ball the brew at home may have crafted. False without the autopilot.
+	 */
+	static boolean routeNeedsNoBall() {
+		if (!present()) return false;
+		var mod = instance();
+		if (mod == null || mod.getPlayer() == null) return false;
+		return adris.altoclef.util.helpers.HomeBrew.routeNeedsNoBall(adris.altoclef.util.helpers.HomeBrew.creamOn(),
+			adris.altoclef.tasks.resources.FireResTrade.fireTicks(mod), adris.altoclef.util.helpers.RouteRules.baseFireTicks());
+	}
+
+	/**
 	 * The autopilot plays the order whole and its catalogue fetches the item in the nether (needsNether): the order goes
 	 * there whatever the buddy's own plan finds (ObtainKit.orderDanger).
 	 */
@@ -730,8 +743,10 @@ final class Alto {
 		// water for the glass bottles: the bag's bucket, or a source near the bed (looked for only when it is wanted)
 		boolean waterAt = glass > 0 && wa[0] + wa[1] < adris.altoclef.util.helpers.BrewRules.BATCH
 			&& (ObtainSteps.count(p, "water_bucket") > 0 || adris.altoclef.tasks.container.BrewAtHomeTask.waterNear(p.level(), bed, r) != null);
-		var batch = adris.altoclef.util.helpers.HomeBrew.batch(wa[0], wa[1], glass, waterAt, ObtainSteps.count(p, "nether_wart"),
-			ObtainSteps.count(p, "magma_cream"));
+		// (base_cream_home) a slime ball and a blaze powder count as the cream: it is crafted at the base when the stand asks for it
+		int creams = adris.altoclef.util.helpers.HomeBrew.creams(ObtainSteps.count(p, "magma_cream"), ObtainSteps.count(p, "slime_ball"),
+			ObtainSteps.count(p, "blaze_powder"), adris.altoclef.util.helpers.HomeBrew.creamOn());
+		var batch = adris.altoclef.util.helpers.HomeBrew.batch(wa[0], wa[1], glass, waterAt, ObtainSteps.count(p, "nether_wart"), creams);
 		String why = adris.altoclef.util.helpers.HomeBrew.skip(adris.altoclef.util.helpers.HomeBrew.on(), true, fireResPotions(p), stand != null, batch);
 		return new BrewPlan(stand, batch.count(), why);
 	}
@@ -742,7 +757,7 @@ final class Alto {
 		int[] wa = brewBottles(p);
 		out.put("water_bottle", wa[0]);
 		out.put("awkward", wa[1]);
-		for (String id : new String[] { "glass_bottle", "nether_wart", "magma_cream", "blaze_powder", "redstone", "water_bucket" })
+		for (String id : new String[] { "glass_bottle", "nether_wart", "magma_cream", "slime_ball", "blaze_powder", "redstone", "water_bucket" })
 			out.put(id, ObtainSteps.count(p, id));
 		return out;
 	}
@@ -1630,6 +1645,8 @@ final class Alto {
 			public boolean deepUnder() { return ObtainSafe.deepUnder(p); }
 
 			public boolean slimeNear() { return ObtainSafe.slimeNear(p, ObtainSafe.SLIME_SIGHT); }
+
+			public boolean noBallWanted() { return routeNeedsNoBall(); }
 
 			public boolean restMissing() { return !routeRest(p, new java.util.ArrayList<>()).isEmpty(); }
 

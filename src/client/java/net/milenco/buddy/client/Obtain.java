@@ -613,7 +613,7 @@ final class Obtain {
 				"ticks", Follow.ticks(), "gametime", p.level().getGameTime());
 		}
 		// (steering 212) the count in the bag on an order from a base: said once, the walk home then (whole's home branch)
-		if (homeWalks() && !gotSaid && !storePending && ObtainSteps.count(p, item) >= count) {
+		if (homeWalks() && !gotSaid && !storePending && !brewingHome() && ObtainSteps.count(p, item) >= count) {
 			gotSaid = true;
 			Exchange.emit("obtain", "action", "got", "item", item, "have", ObtainSteps.count(p, item), "dim", Work.dimOf(p.level()),
 				"s", (now - since) / 1000);
@@ -1613,6 +1613,9 @@ final class Obtain {
 	private static boolean finished(LocalPlayer p) {
 		// (base_store_home) the store at home ends the order itself (storeEnd)
 		if (storePending) return false;
+		// (base_cream_home) nor while the brew at home runs: a magma cream crafted there for the potions is in the bag until the
+		// stand takes it, and on an order of magma cream it is no goods
+		if (brewingHome()) return false;
 		if (ObtainSteps.count(p, item) < count || Alto.routeExitHolds(p, item)) return false;
 		if (!homeWalks()) return true;
 		if (!atHome(p)) return false;
@@ -1753,7 +1756,8 @@ final class Obtain {
 	 * The brew at home (the autopilot's base_brew_home, on; steering 212, "all preparation at home"): after the pass, an order
 	 * whose way goes into the nether brews its fire resistance at the base's own stand from the makings the pass took, so that
 	 * nothing is brewed on the way that could be brewed at home. Begun in the overworld by the bed, with no fire resistance in
-	 * the bag, a stand within 16 blocks of the bed and the makings for one round; said at its begin and end ({@code brew home}:
+	 * the bag, a stand within 16 blocks of the bed and the makings for one round (with base_cream_home a slime ball and a blaze
+	 * powder count as the cream, crafted at the base); said at its begin and end ({@code brew home}:
 	 * what was brewed, or why not). Null once there is none (over, or not begun), and the order goes on; a brew given up
 	 * leaves the route's own trade and brew on the way.
 	 */
@@ -1797,6 +1801,11 @@ final class Obtain {
 		Exchange.emit("obtain", "action", "brew home", "phase", "begin", "count", plan.count(), "stand", List.of(st.getX(), st.getY(), st.getZ()),
 			"makings", Alto.brewMakings(p));
 		return true;
+	}
+
+	/** The brew at home is under way (Alto.brewHome). */
+	private static boolean brewingHome() {
+		return exec instanceof Alto.Run r && r.brewHome();
 	}
 
 	/** No brew at home for this order: not asked again, and the order goes on this tick. */
@@ -2205,7 +2214,7 @@ final class Obtain {
 	private static boolean slimeWayWanted(LocalPlayer p, long now) {
 		if (!Alto.slimeOnWayOn() || !ObtainRoute.on()) return false;
 		return ObtainRoute.slimeWayDue(ObtainRoute.phase(), now, slimeWayNext, slimeWays, ObtainSteps.count(p, "slime_ball"), inMenuNow(p))
-			&& ObtainSafe.slimeNear(p, ObtainSafe.SLIME_SIGHT);
+			&& ObtainSafe.slimeNear(p, ObtainSafe.SLIME_SIGHT) && !Alto.routeNeedsNoBall();
 	}
 
 	private static long retryAt, nextThrow, lastMovedAt, upFailedAt, dryFailedAt, scanWaitFrom, kitRetryAt;

@@ -25,7 +25,7 @@ class ObtainRouteTest {
 	static final class Kit implements ObtainRoute.Bag {
 		final Map<String, Integer> items = new HashMap<>();
 		final Map<String, String> worn = new HashMap<>();
-		boolean bedNear, rest, slimeNear, kitAgain, goldClockFix, rawGoldSmelt, netherGold, spareShield, makings, cookRaw;
+		boolean bedNear, rest, slimeNear, kitAgain, goldClockFix, rawGoldSmelt, netherGold, spareShield, makings, cookRaw, noBall;
 		int netherSticks, cookable;
 
 		Kit give(String item, int n) { items.merge(item, n, Integer::sum); return this; }
@@ -49,6 +49,8 @@ class ObtainRouteTest {
 		public boolean bedNear() { return bedNear; }
 
 		public boolean slimeNear() { return slimeNear; }
+
+		public boolean noBallWanted() { return noBall; }
 
 		public boolean restMissing() { return rest; }
 
@@ -530,6 +532,30 @@ class ObtainRouteTest {
 		ObtainRoute.tried("m3.3b/slime ball");
 		assertEquals("flint and steel", next(k));
 		assertEquals(ObtainRoute.M3_4, ObtainRoute.phase());
+	}
+
+	/**
+	 * (base_cream_home) The brew at home crafted the pass's slime ball into the potions' cream: with fire resistance that covers
+	 * the route's brew in the bag, no slime ball is asked, neither the search nor one met on the way, and the route starts at
+	 * the portal's phase.
+	 */
+	@Test
+	void noSlimeBallUnderFireResistanceBrewedAtHome() {
+		Kit k = from("m3.3b");
+		k.noBall = true;
+		assertEquals(ObtainRoute.M3_4, ObtainRoute.start(k));
+		walk(k);
+		assertEquals(ObtainRoute.M3_4, ObtainRoute.phase());
+		assertNotEquals("slime ball", next(k));
+		Kit gold = from("m3.3");
+		gold.slimeNear = true;
+		gold.noBall = true;
+		walk(gold);
+		assertNotEquals("slime ball", next(gold));
+		// a ball alone is still no progress
+		Kit bare = new Kit().give("slime_ball");
+		bare.noBall = true;
+		assertEquals(ObtainRoute.M1_1, ObtainRoute.start(bare));
 	}
 
 	@Test
