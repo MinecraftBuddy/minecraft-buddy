@@ -214,6 +214,8 @@ public final class NetherSweepPlanner {
     private final Map<String, Point> pocketPoints = new HashMap<>();
     // the waypoint on the clock gets this long before the no progress rule may end it, scaled to the leg when it became current
     private double softSeconds;
+    // (leashToPortal) how many cells out from the portal's own cell the sweep may walk, -1 = no leash: the pick nearest the player
+    private int portalRings = -1;
 
     // read by the path predicate on the pathing threads, so snapshots and volatiles only
     private volatile int[] avoidXZ = new int[0];
@@ -239,6 +241,16 @@ public final class NetherSweepPlanner {
 
     public void setLog(Consumer<String> log) {
         this.log = log;
+    }
+
+    // (the obtain path's sweep, ObtainSweep, Tuning fortress_sweep) the next cell is the one nearest the portal
+    // (state.netherPortal), the portal's own cell first, and none past `rings` of the portal's cell; once those are all swept
+    // the sweep fails. the pick nearest the player walked a 2x2 serpentine that ends on the far side of its cell, so the next
+    // nearest cell was always the one further on, and the sweep marched off along one axis and never turned back: an offline
+    // check of 15 rig starts walked about 5 km and missed 6 fortresses that lay one cell the other way or in the start's own
+    // cell. with no portal known the pick stays the one nearest the player. NetherPhase never calls this
+    public void leashToPortal(int rings) {
+        this.portalRings = rings;
     }
 
     public int cellsStarted(Goal goal) {
@@ -368,6 +380,23 @@ public final class NetherSweepPlanner {
         giveUpFortress(null);
     }
 
+    // (the obtain path's sweep, ObtainSweep) a fortress the old search dropped by one of its spawners: the sightings within the
+    // exhausted radius of the spot go, and the spot itself counts as given up, so bricks seen near it later are not taken for a
+    // new fortress. unlike giveUpFortress a spot far from every sighting costs none of them (the old search may drop a fortress
+    // the sweep never saw), and the cell being swept goes on
+    public void dropFortressNear(RunState.Pos near) {
+        long radius2 = (long) EXHAUSTED_BLOCKS * EXHAUSTED_BLOCKS;
+        List<RunState.Pos> gone = new ArrayList<>();
+        for (RunState.Pos k : state.fortress) {
+            if (dist2(k.x, k.z, near.x, near.z) < radius2) {
+                gone.add(k);
+            }
+        }
+        state.fortress.removeAll(gone);
+        state.fortressExhausted.addAll(gone);
+        state.fortressExhausted.add(near);
+    }
+
     // everything inside the exhausted radius is the same fortress. a spawner further out than that from every sighting
     // (they are spots on the edge we looked at from) still costs us the closest one, or the dud would be picked again
     private void dropFortressesAround(RunState.Pos near) {
@@ -484,14 +513,18 @@ public final class NetherSweepPlanner {
         }
         RunState.Pos home = state.netherPortal;
         Point portal = home == null ? null : new Point(home.x, home.z);
+        // (leashToPortal) the obtain path's sweep: nearest the portal, inside its rings
+        boolean anchored = portalRings >= 0 && portal != null;
         // the warped forest search walks cells nearest the player, so every pick pulled it farther out. a miss falls through to
         // a forest-less pearl hunt anyway, so it stays near the portal (the fortress is not leashed, it really is far)
-        boolean leashed = goal == Goal.WARPED && portal != null;
-        Optional<Cell> next = leashed
-                ? grid.nextCellWithin(px, pz, spent, waiting, portal, portal, WARPED_LEASH_RINGS)
+        boolean leashed = !anchored && goal == Goal.WARPED && portal != null;
+        Optional<Cell> next = anchored ? nearPortal(portal, spent, waiting)
+                : leashed ? grid.nextCellWithin(px, pz, spent, waiting, portal, portal, WARPED_LEASH_RINGS)
                 : grid.nextCell(px, pz, spent, waiting, portal);
         if (next.isEmpty()) {
-            return new Action(Kind.FAIL, px, pz, leashed ? "warped sweep: past the portal leash" : "ran out of cells");
+            int side = 2 * portalRings + 1;
+            return new Action(Kind.FAIL, px, pz, anchored ? "swept the " + side * side + " cells round the portal and found nothing"
+                    : leashed ? "warped sweep: past the portal leash" : "ran out of cells");
         }
         cell = next.get();
         cellStartX = px;
@@ -509,6 +542,17 @@ public final class NetherSweepPlanner {
         freshWaypoint();
         beginLeg(px, pz);
         return null;
+    }
+
+    // (leashToPortal) the portal's own cell first while it is free: a portal near the cell's edge is nearer the next cell's
+    // candidate centre than its own, and the cell it stands in came second. after it the free cell nearest the
+    // portal inside the rings, the deferred ones once no fresh one is left there; empty once they are all swept
+    private Optional<Cell> nearPortal(Point portal, Set<String> spent, Set<String> waiting) {
+        Cell own = NetherComplexGrid.cellOf(portal.x(), portal.z());
+        if (!spent.contains(own.key()) && !waiting.contains(own.key())) {
+            return Optional.of(own);
+        }
+        return grid.nextCellWithin(portal.x(), portal.z(), spent, waiting, portal, portal, portalRings);
     }
 
     // the second go at a cell a pocket ate: the waypoints that were dead or retried get a clean slate, the walk starts at

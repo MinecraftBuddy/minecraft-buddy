@@ -1241,11 +1241,17 @@ public class CollectBlazeRodsTask extends ResourceTask {
             }
             ObtainSweep sweep = ObtainSweep.of(mod);
             sweep.scan(mod);
+            sweepHearsChunkDrop(mod, sweep);
             Task walk = sweep.step(mod);
             if (walk != null) {
+                _sweepOldChunk = null;
                 setDebugState("Sweeping the nether's structure cells for a fortress");
                 return walk;
             }
+            if (sweep.handedOver() != null) noteSweepOldChunk();
+            else _sweepOldChunk = null;
+            // (the sweep's 3x3 round the portal swept with no fortress: the old search as before. nothing the buddy's order reads
+            // gives the order of rods up from here, only the creeper hunt's tally does that)
             if (sweep.failed() && !_sweepFailLogged) {
                 _sweepFailLogged = true;
                 Debug.logInternal("fortress sweep: gave up (" + sweep.failure() + "), the old search");
@@ -1266,6 +1272,33 @@ public class CollectBlazeRodsTask extends ResourceTask {
 
     private boolean _sweepTracking;
     private boolean _sweepFailLogged;
+    // (fortress_sweep) the chunk the old search heads for while the sweep has handed it a fortress, noted only while it is not
+    // dropped (a search kept from before may still head for a chunk dropped long ago)
+    private net.minecraft.world.level.ChunkPos _sweepOldChunk;
+
+    private void noteSweepOldChunk() {
+        net.minecraft.world.level.ChunkPos[] to = new net.minecraft.world.level.ChunkPos[1];
+        _searcher.thisOrChildSatisfies(task -> {
+            if (task instanceof adris.altoclef.tasks.movement.GetToChunkTask g) {
+                to[0] = g.chunk();
+                return true;
+            }
+            return false;
+        });
+        if (to[0] != null && !adris.altoclef.util.helpers.ChunkUnreachable.has(WorldHelper.getCurrentDimension().name(), to[0].x(), to[0].z())) {
+            _sweepOldChunk = to[0];
+        }
+    }
+
+    // (fortress_sweep) the chunk the old search headed for was dropped (sea_stuck_drop_chunk, and the whole chunk search with
+    // it): the sweep gives up the fortress it handed over and walks on to its next cell. without it the sweep handed the same
+    // fortress over again, and the old search, its chunks gone, wandered for ever
+    private void sweepHearsChunkDrop(AltoClef mod, ObtainSweep sweep) {
+        net.minecraft.world.level.ChunkPos c = _sweepOldChunk;
+        if (c == null || !adris.altoclef.util.helpers.ChunkUnreachable.has(WorldHelper.getCurrentDimension().name(), c.x(), c.z())) return;
+        _sweepOldChunk = null;
+        sweep.oldSearchDropped(mod, "the old search's chunk search dropped at chunk [" + c.x() + ", " + c.z() + "] (sea_stuck_drop_chunk)");
+    }
 
     // (the buddy's fork: a cube for the cream only in the fortress, on our own level, clear of lava and of any drop. one eleven
     // blocks down by a lava sea drew the hunt off a ledge into it, 24 seconds into the nether (attempt 223); with lava only
@@ -2881,6 +2914,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
             mod.getBans().ban(adris.altoclef.trackers.Bans.Key.block(WorldHelper.getCurrentDimension(), spawner.getX(), spawner.getY(), spawner.getZ()),
                     "no way to its blaze camp", adris.altoclef.trackers.Bans.RUN);
             if (spawner.equals(_rodSpawner)) _rodSpawner = null;
+            // (fortress_sweep) the sweep hears it: the fortress round this spawner is given up there too, so the sweep walks on to
+            // its next cell rather than handing the same fortress back to the old search, which walked back to it
+            ObtainSweep.fortressDropped(mod, spawner, "camp_stall");
         } else {
             _campFarDropped.add(spawner);
         }

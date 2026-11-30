@@ -817,4 +817,157 @@ public class NetherSweepPlannerTest {
         assertTrue(planner.isKnownBastion(pos(250 + 63, 0)));
         assertFalse(planner.isKnownBastion(pos(250 + 65, 0)));
     }
+
+    // ---- leashToPortal: the obtain path's sweep, nearest the portal and its 3x3 only
+
+    // a portal near the east edge of its cell (x 0..431), level with the candidate centres: the east cell's centre (616) is
+    // nearer it than its own cell's (184)
+    private static final int EDGE_X = 425;
+    private static final int MID_Z = 184;
+
+    private static long dist2(Point a, Point b) {
+        long dx = (long) a.x() - b.x();
+        long dz = (long) a.z() - b.z();
+        return dx * dx + dz * dz;
+    }
+
+    // walks the real grid from (px, pz), straight onto each waypoint a second apart, until the planner stops saying GOTO.
+    // the cells in the order they were started, the last action at the end
+    private static List<String> sweepOut(NetherSweepPlanner p, int px, int pz, Action[] last) {
+        List<String> started = new java.util.ArrayList<>();
+        double now = 0;
+        Action a;
+        int steps = 0;
+        while (true) {
+            a = p.step(Goal.FORTRESS, px, pz, now);
+            if (a.kind() != Kind.GOTO) {
+                break;
+            }
+            assertEquals(NetherComplexGrid.cellOf(a.x(), a.z()).key(), p.currentCellKey());
+            if (started.isEmpty() || !started.get(started.size() - 1).equals(p.currentCellKey())) {
+                started.add(p.currentCellKey());
+            }
+            px = a.x();
+            pz = a.z();
+            now += 1;
+            assertTrue("never ends", ++steps < 1000);
+        }
+        last[0] = a;
+        return started;
+    }
+
+    @Test
+    public void thePortalLeashSweepsTheOwnCellFirstThenNearestThePortalAndStopsAtItsNine() {
+        state.netherPortal = pos(EDGE_X, MID_Z);
+        Point portal = new Point(EDGE_X, MID_Z);
+        Cell own = NetherComplexGrid.cellOf(EDGE_X, MID_Z);
+        // the case it is for: the next cell's candidate centre is nearer the portal than its own cell's
+        assertTrue(dist2(portal, NetherComplexGrid.cellCentre(new Cell(own.cx() + 1, own.cz())))
+                < dist2(portal, NetherComplexGrid.cellCentre(own)));
+        NetherSweepPlanner real = new NetherSweepPlanner(state, cfg);
+        real.leashToPortal(1);
+        Action[] last = new Action[1];
+        List<String> started = sweepOut(real, EDGE_X, MID_Z, last);
+        assertEquals(own.key(), started.get(0));
+        // the 3x3 round the portal's cell, each once, and nothing past it
+        assertEquals(9, started.size());
+        assertEquals(9, new java.util.HashSet<>(started).size());
+        for (String key : started) {
+            assertTrue(key, NetherComplexGrid.inLeash(Cell.parse(key), own, 1));
+        }
+        // after the own cell, each next one is the nearest the portal of those left, wherever the walk ended
+        for (int i = 2; i < started.size(); i++) {
+            assertTrue(started.toString(), dist2(portal, NetherComplexGrid.cellCentre(Cell.parse(started.get(i - 1))))
+                    <= dist2(portal, NetherComplexGrid.cellCentre(Cell.parse(started.get(i)))));
+        }
+        assertEquals(Kind.FAIL, last[0].kind());
+        assertEquals("swept the 9 cells round the portal and found nothing", last[0].why());
+        assertEquals(new java.util.HashSet<>(started), state.visitedCells);
+    }
+
+    @Test
+    public void withoutThePortalLeashThePickStaysNearestThePlayerAndRunsPastTheNine() {
+        // the gamer's NetherPhase never leashes: the same start takes the east cell first and walks on to the cap
+        state.netherPortal = pos(EDGE_X, MID_Z);
+        Cell own = NetherComplexGrid.cellOf(EDGE_X, MID_Z);
+        NetherSweepPlanner real = new NetherSweepPlanner(state, cfg);
+        Action[] last = new Action[1];
+        List<String> started = sweepOut(real, EDGE_X, MID_Z, last);
+        assertEquals(new Cell(own.cx() + 1, own.cz()).key(), started.get(0));
+        assertEquals(cfg.maxCells, started.size());
+        assertTrue(started.stream().anyMatch(k -> !NetherComplexGrid.inLeash(Cell.parse(k), own, 1)));
+        assertEquals(Kind.FAIL, last[0].kind());
+        assertEquals("swept " + cfg.maxCells + " cells and found nothing", last[0].why());
+    }
+
+    @Test
+    public void thePortalNotThePlayerPicksTheNextCell() {
+        state.netherPortal = pos(EDGE_X, MID_Z);
+        Cell own = NetherComplexGrid.cellOf(EDGE_X, MID_Z);
+        state.visitedCells.add(own.key());
+        NetherSweepPlanner real = new NetherSweepPlanner(state, cfg);
+        real.leashToPortal(1);
+        // the player far out west: the cell nearest the portal is still the east one
+        Action a = real.step(Goal.FORTRESS, EDGE_X - 3000, MID_Z, 0);
+        assertEquals(Kind.GOTO, a.kind());
+        assertEquals(new Cell(own.cx() + 1, own.cz()).key(), real.currentCellKey());
+    }
+
+    @Test
+    public void aCellDeferredByAPocketGetsItsRevisitInsideTheLeashBeforeTheSweepFails() {
+        state.netherPortal = pos(EDGE_X, MID_Z);
+        Cell own = NetherComplexGrid.cellOf(EDGE_X, MID_Z);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                state.visitedCells.add(new Cell(own.cx() + dx, own.cz() + dz).key());
+            }
+        }
+        String west = new Cell(own.cx() - 1, own.cz()).key();
+        state.visitedCells.remove(west);
+        state.deferredCells.put(west, 0);
+        NetherSweepPlanner real = new NetherSweepPlanner(state, cfg);
+        real.leashToPortal(1);
+        assertEquals(Kind.GOTO, real.step(Goal.FORTRESS, EDGE_X, MID_Z, 0).kind());
+        assertEquals(west, real.currentCellKey());
+        assertEquals(Integer.valueOf(1), state.deferredCells.get(west));
+    }
+
+    @Test
+    public void aFortressDroppedNearItsSpawnerGoesAndTheSweepWalksOnNearestThePortal() {
+        state.netherPortal = pos(EDGE_X, MID_Z);
+        Cell own = NetherComplexGrid.cellOf(EDGE_X, MID_Z);
+        NetherSweepPlanner real = new NetherSweepPlanner(state, cfg);
+        real.leashToPortal(1);
+        assertEquals(own.key(), sweepTo(real));
+        // bricks seen in the own cell: found
+        assertTrue(real.report(Sight.FORTRESS, pos(300, 150)));
+        assertEquals(Kind.FOUND, real.step(Goal.FORTRESS, 300, 150, 1).kind());
+        // the old search dropped its spawner 90 blocks off: that fortress goes, its spot counts as given up
+        real.dropFortressNear(pos(300, 240));
+        assertTrue(state.fortress.isEmpty());
+        assertTrue(real.isGivenUp(pos(300, 150)));
+        assertTrue(real.isGivenUp(pos(300, 240)));
+        assertFalse(real.report(Sight.FORTRESS, pos(320, 260)));
+        // and the sweep walks on, to the cell nearest the portal that is left
+        Action a = real.step(Goal.FORTRESS, 300, 150, 2);
+        assertEquals(Kind.GOTO, a.kind());
+        assertEquals(new Cell(own.cx() + 1, own.cz()).key(), real.currentCellKey());
+    }
+
+    @Test
+    public void aSpawnerFarFromEverySightingCostsNoneOfThemButIsGivenUpItself() {
+        planner.report(Sight.FORTRESS, pos(150, 40));
+        planner.dropFortressNear(pos(2000, 2000));
+        assertEquals(1, state.fortress.size());
+        assertTrue(planner.isGivenUp(pos(2000 + 100, 2000)));
+        assertFalse(planner.report(Sight.FORTRESS, pos(2000 + 100, 2000)));
+        assertEquals(1, state.fortress.size());
+    }
+
+    // one step from the portal, the cell it started
+    private String sweepTo(NetherSweepPlanner p) {
+        Action a = p.step(Goal.FORTRESS, EDGE_X, MID_Z, 0);
+        assertEquals(Kind.GOTO, a.kind());
+        return p.currentCellKey();
+    }
 }

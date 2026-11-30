@@ -15,6 +15,8 @@ import adris.altoclef.tasks.speedrun.gamer.tasks.NetherSweepPlanner.Sight;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.Recent;
 import adris.altoclef.util.helpers.WorldHelper;
+import adris.altoclef.world.NetherComplexGrid;
+import baritone.api.utils.Dimension;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -30,7 +32,10 @@ import net.minecraft.world.level.block.Blocks;
 // dimension, across orders, deaths, relogs and restarts, in a file beside #gamer's. it is never keyed by or reset on the
 // seed the server sends: that is a hash only, and an anti-seedcracker sends another one every hour. the world counts as
 // changed only on proof: the game time going back, or a remembered fortress whose chunk is loaded and shows none of its
-// blocks; then that world's memory is forgotten, and the log says which proof it was
+// blocks; then that world's memory is forgotten, and the log says which proof it was. (30 Nov 2026) the cells are walked
+// nearest the portal the buddy came in by first, its own cell first, and only its 3x3 (anchor, RINGS): then the sweep gives
+// up. a fortress the old search drops (camp_stall, sea_stuck_drop_chunk) or whose walk gains nothing is given up here too,
+// and the sweep walks on to its next cell
 public final class ObtainSweep {
     private static final Map<String, ObtainSweep> BY_WORLD = new HashMap<>();
 
@@ -57,6 +62,15 @@ public final class ObtainSweep {
     }
     // a remembered fortress this far off is walked to before the old search takes over by it (blocks)
     static final int WALK_TO_REMEMBERED = 64;
+    // the walk to a remembered fortress is given up once it gained no WALK_GAIN blocks on its best distance in WALK_STALL_TICKS
+    // of its own ticks (60 s). it was uncapped: a fortress across a lava sea or behind a wall was walked at for ever
+    static final int WALK_GAIN = 8;
+    static final long WALK_STALL_TICKS = 1200;
+    // a gap this long between two ticks of the walk (a fight, a meal, a spawner's camp on the way) is no walking time (ticks)
+    static final long WALK_GAP_TICKS = 100;
+    // how many cells out from the portal's own cell the sweep walks (chebyshev): its 3x3. an offline check of 15 rig starts
+    // found every fortress in the start's own cell or one ring out
+    static final int RINGS = 1;
     // the sightings are scanned this often (ticks), one kind a time
     static final int SCAN_TICKS = 20;
     // the game time may go back this much (a lag, a rounding) before it is proof of another world (ticks)
@@ -71,6 +85,11 @@ public final class ObtainSweep {
     private long lastScan = Long.MIN_VALUE;
     private int rotation;
     private long lastSave = Long.MIN_VALUE;
+    // the walk to a remembered fortress and its clock (WALK_STALL_TICKS)
+    private final WalkClock walk = new WalkClock();
+    // the remembered fortress the last step left to the old search (it was within WALK_TO_REMEMBERED), null while the sweep
+    // walks itself or gave up: a drop of the old search's (oldSearchDropped) is about this one
+    private RunState.Pos handed;
 
     private ObtainSweep(String key, Path file) {
         this.key = key;
@@ -112,6 +131,10 @@ public final class ObtainSweep {
         planner = new NetherSweepPlanner(state, n);
         planner.setGround(new NetherGround(mod, () -> n.waypointShiftBlocks));
         planner.setLog(Debug::logInternal);
+        // the cells nearest the portal the buddy came in by first (anchor), none past RINGS of its cell
+        planner.leashToPortal(RINGS);
+        walk.reset();
+        handed = null;
         startedAt = mod.getWorld().getGameTime();
         find = new FindNetherStructureTask(planner, Goal.FORTRESS, () -> (mod.getWorld().getGameTime() - startedAt) / 20.0);
     }
@@ -185,17 +208,130 @@ public final class ObtainSweep {
     // the sweep's step: null when a fortress is known near (the old search takes it from there), else the walk to a
     // remembered one or through the next cell; failed() when the sweep gave up
     Task step(AltoClef mod) {
-        Optional<RunState.Pos> known = state.fortress.stream().filter(f -> !planner.isGivenUp(f))
-                .min(java.util.Comparator.comparingDouble(f -> mod.getPlayer().blockPosition().distSqr(new BlockPos(f.x, f.y, f.z))));
-        if (known.isPresent()) {
+        anchor(mod);
+        BlockPos me = mod.getPlayer().blockPosition();
+        long now = mod.getWorld().getGameTime();
+        // (each pass either returns or gives up one fortress, so it ends)
+        while (true) {
+            Optional<RunState.Pos> known = state.fortress.stream().filter(f -> !planner.isGivenUp(f))
+                    .min(java.util.Comparator.comparingDouble(f -> me.distSqr(new BlockPos(f.x, f.y, f.z))));
+            if (known.isEmpty()) break;
             RunState.Pos f = known.get();
-            if (mod.getPlayer().blockPosition().distSqr(new BlockPos(f.x, mod.getPlayer().blockPosition().getY(), f.z)) > (double) WALK_TO_REMEMBERED * WALK_TO_REMEMBERED) {
-                return new GetToXZTask(f.x, f.z);
+            double d = Math.sqrt(me.distSqr(new BlockPos(f.x, me.getY(), f.z)));
+            if (d <= WALK_TO_REMEMBERED) {
+                walk.reset();
+                handed = f;
+                return null;
             }
-            return null;
+            handed = null;
+            if (!walk.stalled(f, d, now)) return new GetToXZTask(f.x, f.z);
+            giveUp(mod, f, "the walk to it came no closer than " + Math.round(walk.best()) + " blocks in "
+                    + WALK_STALL_TICKS / 20 + " s, " + Math.round(d) + " blocks off");
         }
+        walk.reset();
+        handed = null;
         if (find.failure() != null) return null;
         return find;
+    }
+
+    // the portal the buddy came in by is the sweep's anchor (state.netherPortal, kept in the memory): its cells nearest it
+    // first, none past RINGS. with no portal known (a drill's start is a teleport), where the sweep began. a portal used later
+    // in another cell is another way in: the sweep starts again round it, its cells, fortresses and give-ups kept
+    private void anchor(AltoClef mod) {
+        BlockPos in = mod.getMiscBlockTracker().getLastUsedNetherPortal(Dimension.NETHER).orElse(null);
+        RunState.Pos was = state.netherPortal;
+        if (was != null && (in == null || NetherComplexGrid.cellOf(in.getX(), in.getZ()).equals(NetherComplexGrid.cellOf(was.x, was.z)))) {
+            return;
+        }
+        BlockPos at = in != null ? in : mod.getPlayer().blockPosition();
+        if (was != null) {
+            // a fresh planner and search, so a give-up round the old portal does not hold round this one
+            build(mod, state);
+        }
+        state.netherPortal = new RunState.Pos(at.getX(), at.getY(), at.getZ());
+        Debug.logInternal("fortress sweep: anchored at " + (in != null ? "the portal the buddy came in by" : "where the sweep began, no portal known")
+                + " at " + at.toShortString() + ", cell " + NetherComplexGrid.cellOf(at.getX(), at.getZ()).key() + " and the cells round it"
+                + (was != null ? " (was " + was.x + " " + was.z + ")" : ""));
+        save(mod, true);
+    }
+
+    // a remembered fortress given up: the planner forgets it (and every sighting of the same fortress) and the sweep walks on
+    // to its next cell
+    private void giveUp(AltoClef mod, RunState.Pos f, String why) {
+        Debug.logInternal("fortress sweep: the fortress at " + f.x + " " + f.y + " " + f.z + " given up, " + why);
+        planner.giveUpFortress(f);
+        walk.reset();
+        if (f.equals(handed)) handed = null;
+        save(mod, true);
+    }
+
+    // the remembered fortress the last step left to the old search, null with none
+    RunState.Pos handedOver() {
+        return handed;
+    }
+
+    // the old search lost the fortress the sweep handed it (its chunk search dropped, sea_stuck_drop_chunk): given up here too,
+    // so the next step walks on to the sweep's next cell instead of handing the same fortress over again
+    void oldSearchDropped(AltoClef mod, String why) {
+        if (handed != null) giveUp(mod, handed, why);
+    }
+
+    // (camp_stall) the old search dropped a blaze spawner for the run: the fortress round it is given up to the sweep, so the
+    // sweep does not walk back to it or hand it to the old search again; one the sweep never saw is kept as given up, so its
+    // bricks seen later are not taken for a new fortress. only with the sweep on, in the nether
+    static void fortressDropped(AltoClef mod, BlockPos spawner, String why) {
+        if (adris.altoclef.util.helpers.Tuning.get("fortress_sweep", 0) <= 0 || WorldHelper.getCurrentDimension() != Dimension.NETHER) return;
+        ObtainSweep s = of(mod);
+        int before = s.state.fortress.size();
+        RunState.Pos at = new RunState.Pos(spawner.getX(), spawner.getY(), spawner.getZ());
+        s.planner.dropFortressNear(at);
+        if (s.handed != null && s.planner.isGivenUp(s.handed)) s.handed = null;
+        s.walk.reset();
+        Debug.logInternal("fortress sweep: the spawner at " + spawner.toShortString() + " dropped by the old search (" + why + "), "
+                + (before - s.state.fortress.size()) + " of " + before + " remembered fortress sightings given up with it");
+        s.save(mod, true);
+    }
+
+    // (fortress_sweep) the walk to one remembered fortress: stalled once it gained no WALK_GAIN blocks on its best distance in
+    // WALK_STALL_TICKS of its own ticks. a gap between two ticks longer than WALK_GAP_TICKS is no walking time, and whatever
+    // took the wheel moved the buddy, so the best starts again from where the walk goes on. pure, for the test
+    static final class WalkClock {
+        private Object target;
+        private double best;
+        private long stall;
+        private long at;
+
+        // one tick of the walk to target, d blocks off at game tick now. true once it has stalled
+        boolean stalled(Object target, double d, long now) {
+            if (!target.equals(this.target)) {
+                this.target = target;
+                best = d;
+                stall = 0;
+                at = now;
+                return false;
+            }
+            long step = now - at;
+            at = now;
+            if (step < 0 || step > WALK_GAP_TICKS) {
+                best = d;
+                return false;
+            }
+            if (d <= best - WALK_GAIN) {
+                best = d;
+                stall = 0;
+                return false;
+            }
+            stall += step;
+            return stall >= WALK_STALL_TICKS;
+        }
+
+        double best() {
+            return best;
+        }
+
+        void reset() {
+            target = null;
+        }
     }
 
     boolean failed() {
