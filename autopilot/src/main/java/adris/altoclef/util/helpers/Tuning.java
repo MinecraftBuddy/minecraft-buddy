@@ -690,6 +690,12 @@ public final class Tuning {
             // before the shield's held key, which drew the bow instead: every creeper blast that hurt in the bow hunt
             // (ShieldRaise.handClear)
             java.util.Map.entry("shield_hand_clear", 1.0),
+            // (30 Nov 2026, a fix) on an order from a base the bag's iron or diamond pickaxe digs the rock: no stone pickaxes,
+            // sticks or next pickaxe made on the way, no walk home for wood (BranchMineTask.baseDigs): the slime dig's stalls
+            java.util.Map.entry("base_pick_digs", 1.0),
+            // (30 Nov 2026, a fix) a night's wool hunt under way runs to its 3 wool, whatever a bed on the radius says
+            // (NightPrep): 3.5 minutes of flipping between the order and the wool hunt, look 245
+            java.util.Map.entry("night_wool_hold", 1.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest

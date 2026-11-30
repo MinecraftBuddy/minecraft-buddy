@@ -420,7 +420,7 @@ public class BranchMineTask extends Task {
         // (gold_rock_iron) which pick digs the rock, before the hotbar is filled for it
         rockPick(mod, now);
         // (kit_diamond_off_rock) the kit's diamond pickaxe off the rock while another pickaxe digs it, for the next 30 s
-        if (kitOffOn()) ToolPick.kitOffRock(System.currentTimeMillis() + 30_000);
+        if (kitOffOn(mod)) ToolPick.kitOffRock(System.currentTimeMillis() + 30_000);
         // the cheap pick for the rock into the hotbar, where baritone's tools can see it (it looks at the hotbar only). first of
         // all: the walk away from sculk digs too, and the iron one went on it with a stone one in the bag (attempt 84)
         HotbarTools.forBlocks(mod, Blocks.STONE, Blocks.DEEPSLATE);
@@ -1643,8 +1643,10 @@ public class BranchMineTask extends Task {
             _tableUntil = now + 600;
             return null;
         }
+        // (base_pick_digs) from a base the bag's pickaxe digs the rock: no stone one made on the way
+        if (baseDigs(mod)) return null;
         // (kit_diamond_off_rock) the kit's diamond pickaxe and wood at most for the rock: a stone one is made first
-        boolean kitOnly = kitOffOn() && kitOnlyForRock(mod);
+        boolean kitOnly = kitOffOn(mod) && kitOnlyForRock(mod);
         if (!kitOnly) _kitSaid = false;
         // (gold_rock_iron) no stone pickaxes made while an iron one is free for the rock
         if (now < _cheapAfter || !(needsBetterThanStone(_blocks) || kitOnly) || cheapPicks(mod) > 0 || _rockIron) {
@@ -1727,7 +1729,7 @@ public class BranchMineTask extends Task {
             return new IdleTask();
         }
         _picksWorn = false;
-        if (!keepPicksOn() || !gold(_blocks) || System.currentTimeMillis() >= goldTryUntil) return null;
+        if (!keepPicksOn() || !gold(_blocks) || System.currentTimeMillis() >= goldTryUntil || baseDigs(mod)) return null;
         int good = goodAboveWood(mod);
         if (good > 0) return null;
         var bag = mod.getItemStorage();
@@ -1771,6 +1773,12 @@ public class BranchMineTask extends Task {
     // (stick_reserve) sticks made now, the next pickaxe made now, or the table for it out of four planks, or null
     private Task pickAhead(AltoClef mod, long now) {
         if (!adris.altoclef.util.helpers.StickReserve.on()) {
+            return null;
+        }
+        // (base_pick_digs) from a base no sticks nor the next pickaxe made on the way, nor a walk for their wood
+        if (baseDigs(mod)) {
+            _aheadCraft = null;
+            _woodTrip = null;
             return null;
         }
         var bag = mod.getItemStorage();
@@ -1887,7 +1895,7 @@ public class BranchMineTask extends Task {
     // slime dig, done for this task, not on the surface (more than LogReach.ROOF under the sky's height) or within 8 of the
     // mine's height, or a fetch of the order ran out of its time less than SURFACE_OFF ago
     private Task surfaceKit(AltoClef mod, BlockPos feet, int y, long now) {
-        if (_surfaceDone || !gold(_blocks) || !wideBand(_y) || !adris.altoclef.util.helpers.StickReserve.surfaceOn()) {
+        if (_surfaceDone || !gold(_blocks) || !wideBand(_y) || !adris.altoclef.util.helpers.StickReserve.surfaceOn() || baseDigs(mod)) {
             return null;
         }
         int depth = mod.getWorld().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ()) - y;
@@ -2035,9 +2043,21 @@ public class BranchMineTask extends Task {
         return false;
     }
 
-    // (kit_diamond_off_rock) in the wide band's scope (gold and the slime dig), as gold_rock_iron
-    private boolean kitOffOn() {
-        return wideBand(_y) && adris.altoclef.util.helpers.Tuning.get("kit_diamond_off_rock", 0) > 0;
+    // (kit_diamond_off_rock) in the wide band's scope (gold and the slime dig), as gold_rock_iron; not on an order from a base
+    // (base_pick_digs)
+    private boolean kitOffOn(AltoClef mod) {
+        return wideBand(_y) && adris.altoclef.util.helpers.Tuning.get("kit_diamond_off_rock", 0) > 0 && !baseDigs(mod);
+    }
+
+    // (Tuning base_pick_digs, a fix of 30 Nov 2026, on) on an order from a base (BaseGuard holds its box) with an iron, diamond or
+    // netherite pickaxe in the bag, that pickaxe digs the rock as a player's would. The rules that spared the kit's pickaxe in a
+    // bare start (stone pickaxes made for the rock, sticks and the next pickaxe made ahead, the pickaxes fetched on the surface
+    // before the gold mine, the gold try ended with only the kit's left) make nothing on the way that the base held (his rule of
+    // 29 Nov): a slime dig at y -17 made stone pickaxes beside a diamond one in the bag and walked 5 to 7 minutes back to the
+    // base's chest for planks for sticks (box 2, 30 Nov, every stalled slime order)
+    static boolean baseDigs(AltoClef mod) {
+        return adris.altoclef.util.helpers.Tuning.get("base_pick_digs", 0) > 0 && adris.altoclef.util.helpers.BaseGuard.box() != null
+                && mod.getItemStorage().getItemCount(Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE) > 0;
     }
 
     // (slime_dig_needs_pick) a mine for an ore stone cannot take, or the slime dig

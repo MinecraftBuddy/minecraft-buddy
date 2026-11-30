@@ -82,6 +82,14 @@ public final class NightPrep {
         // (the expensive questions wait for the evening: sheep, a bed standing close, the table)
         // (latched: this check flipped yes and no every few steps, and every flip swapped the craft and the phase)
         boolean ready = readyLatch.see(bedReady.getAsBoolean(), gameTime, dayId);
+        // (Tuning night_wool_hold, a fix of 30 Nov 2026, on) a wool hunt under way runs to its 3 wool: a bed standing in the world
+        // right on the radius flipped "ready" 22 times in three minutes while the order walked past 40 blocks and the wool hunt
+        // walked back inside it, and the two handed the wheel to each other until a sheep chase led away (box 3, look 245). a bed
+        // in the bag goes wherever the order goes
+        if (ready && running == Prep.WOOL && woolTask != null && wool < 3
+                && adris.altoclef.util.helpers.Tuning.get("night_wool_hold", 0) > 0) {
+            ready = false;
+        }
         boolean sheep = false;
         if (!ready && wool < 3 && timeOfDay >= NightSleep.EARLIEST_WINDOW - woolLead) {
             // (a hunt in progress stays a hunt, see wool(); it ends on 3 wool, the clock or the task, not on a sheep drifting out)
