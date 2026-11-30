@@ -57,6 +57,9 @@ final class RunMemoryFork {
         // (camp_stall) the spawners dropped once for a far walk to their camp
         RunMemory.register("camp_far_dropped", () -> CollectBlazeRodsTask.campFarDropped(), () -> CollectBlazeRodsTask.forgetCampFarDropped(),
                 P + "tasks.resources.CollectBlazeRodsTask#_campFarDropped");
+        // (sea_stuck_drop_chunk) the chunks a repeated sea-stuck walk back dropped from the chunk searches
+        RunMemory.register("chunk_unreachable", () -> ChunkUnreachable.size(), () -> ChunkUnreachable.forget(),
+                P + "util.helpers.ChunkUnreachable#_chunks");
         RunMemory.register("portal_frame", () -> ConstructNetherPortalObsidianTask.remembered(), () -> ConstructNetherPortalObsidianTask.forgetRun(),
                 P + "tasks.construction.compound.ConstructNetherPortalObsidianTask#_lastOrigin",
                 P + "tasks.construction.compound.ConstructNetherPortalObsidianTask#_lastDimension",

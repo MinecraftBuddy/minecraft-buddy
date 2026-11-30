@@ -107,8 +107,8 @@ abstract class ChunkSearchTask extends Task {
             _justLoaded.clear();
         }
 
-        // Now that we have an updated map, go to the nearest
-        ChunkPos closest = getBestChunk(mod, _searchLater);
+        // Now that we have an updated map, go to the nearest (sea_stuck_drop_chunk: a chunk dropped as out of reach left out)
+        ChunkPos closest = getBestChunk(mod, reachable(_searchLater));
         // (chunk_search_requeue: a best chunk already loaded, whose load event never reached us, is searched here rather than
         // walked to while the buddy stands in it; at most a few a tick, each then out of the queue)
         for (int i = 0; i < 4 && closest != null && adris.altoclef.util.helpers.Tuning.get("chunk_search_requeue", 0) > 0
@@ -116,7 +116,7 @@ abstract class ChunkSearchTask extends Task {
             synchronized (_searchMutex) {
                 if (trySearchChunk(mod, closest)) _searchLater.remove(closest);
             }
-            closest = getBestChunk(mod, _searchLater);
+            closest = getBestChunk(mod, reachable(_searchLater));
         }
 
         if (closest == null) {
@@ -127,6 +127,18 @@ abstract class ChunkSearchTask extends Task {
         }
 
         return new GetToChunkTask(closest);
+    }
+
+    // (Tuning sea_stuck_drop_chunk, SeaStuckRepeat) the chunks to pick from: all, less those a repeated sea-stuck walk back
+    // dropped in this dimension. with none dropped, the list itself
+    private static List<ChunkPos> reachable(List<ChunkPos> chunks) {
+        if (adris.altoclef.util.helpers.ChunkUnreachable.size() == 0) return chunks;
+        String dimension = adris.altoclef.util.helpers.WorldHelper.getCurrentDimension().name();
+        List<ChunkPos> open = new ArrayList<>(chunks.size());
+        for (ChunkPos chunk : chunks) {
+            if (!adris.altoclef.util.helpers.ChunkUnreachable.has(dimension, chunk.x(), chunk.z())) open.add(chunk);
+        }
+        return open;
     }
 
     // Virtual

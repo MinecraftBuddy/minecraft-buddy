@@ -17,6 +17,11 @@ public class GetToChunkTask extends CustomBaritoneGoalTask {
         _pos = pos;
     }
 
+    // the chunk walked to (sea_stuck_drop_chunk drops it when the walk keeps ending on the same stand with no way on)
+    public ChunkPos chunk() {
+        return _pos;
+    }
+
     @Override
     protected Goal newGoal(AltoClef mod) {
         return new GoalChunk(_pos);

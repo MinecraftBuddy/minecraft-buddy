@@ -1570,6 +1570,10 @@ public final class Tuning {
             // over the sea, fortress brick left out (SeaStuck.overSea, CliffAvoidance.deepUnder): a bridge's tip 29 blocks over
             // an island was never "over the sea", so the walk back never came and a ghast's ball knocked the buddy off
             java.util.Map.entry("sea_stuck_deep", 1.0),
+            // (30 Nov 2026, a fix) a sea-stuck walk back that starts within a block of an earlier one (ten game minutes) drops
+            // the chunk the chunk search heads for, for the run (SeaStuckRepeat, ChunkUnreachable): the part path to one far
+            // chunk ended on the tip of the buddy's own bridge each time, and 52 walks back in 21 minutes went nowhere
+            java.util.Map.entry("sea_stuck_drop_chunk", 1.0),
             // (29 Nov 2026, a fix, rule 55) the ghast shelter's way back to the last solid ground with room reaches 64 blocks, as
             // the rim's walk back does (GhastShelterChain.groundBack): on a bridge of 40 to 52 blocks it found "no cover and no
             // solid ground within 16", stayed put in the ghast's line, and the ball knocked the buddy off

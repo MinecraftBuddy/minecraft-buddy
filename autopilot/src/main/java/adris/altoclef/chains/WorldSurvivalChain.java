@@ -400,6 +400,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
                     && adris.altoclef.util.helpers.SeaStuck.overSea(cells, fortress, feet.getX(), feet.getY(), feet.getZ());
         }
         if (!_seaStuck.tick(now, _overSea, mod.getClientBaritone().getPathingBehavior().calcFailures())) return null;
+        dropChunkOnRepeat(mod, player.blockPosition(), now);
         // (sea_stuck_deep: a drop of SeaStuck.DEEP or more counts too, and the line says so)
         String over = adris.altoclef.util.helpers.SeaStuck.deepOn() ? " s over the lava sea or a deep drop at " : " s over the lava sea at ";
         _seaRim.urge();
@@ -415,6 +416,35 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + over + player.blockPosition().toShortString()
                 + ": " + _seaRim.what() + " (sea_stuck_retreat)");
         return back;
+    }
+
+    // (Tuning sea_stuck_drop_chunk, SeaStuckRepeat) a walk back from about the same stand as an earlier one drops the chunk the
+    // chunk search heads for: its part path ends on that stand each time, and the search would take the same chunk again
+    private final adris.altoclef.util.helpers.SeaStuckRepeat _seaRepeat = new adris.altoclef.util.helpers.SeaStuckRepeat();
+
+    private void dropChunkOnRepeat(AltoClef mod, BlockPos feet, long now) {
+        if (!adris.altoclef.util.helpers.SeaStuckRepeat.on()) return;
+        if (!_seaRepeat.start(now, feet.getX(), feet.getY(), feet.getZ())) return;
+        Task user = mod.getUserTaskChain().getCurrentTask();
+        adris.altoclef.tasks.movement.GetToChunkTask[] walk = new adris.altoclef.tasks.movement.GetToChunkTask[1];
+        if (user != null) {
+            user.thisOrChildSatisfies(task -> {
+                if (task instanceof adris.altoclef.tasks.movement.GetToChunkTask g) {
+                    walk[0] = g;
+                    return true;
+                }
+                return false;
+            });
+        }
+        if (walk[0] == null) {
+            Debug.logInternal("sea stuck: again from " + feet.toShortString() + ", no chunk search under way to drop a chunk from (sea_stuck_drop_chunk)");
+            return;
+        }
+        net.minecraft.world.level.ChunkPos chunk = walk[0].chunk();
+        boolean fresh = adris.altoclef.util.helpers.ChunkUnreachable.mark(WorldHelper.getCurrentDimension().name(), chunk.x(), chunk.z());
+        Debug.logInternal("sea stuck: again from " + feet.toShortString() + ": chunk [" + chunk.x() + ", " + chunk.z() + "] "
+                + (fresh ? "dropped from the chunk searches" : "already dropped") + ", " + adris.altoclef.util.helpers.ChunkUnreachable.size()
+                + " dropped this run (sea_stuck_drop_chunk)");
     }
 
     // pure so it can be tested: on magma and nobody walking us anywhere. onGround has no say: sneaking on a ladder cancels the
