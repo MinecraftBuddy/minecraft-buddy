@@ -149,4 +149,14 @@ public class GhastCoverTest {
         assertFalse(GhastCover.ghastGone(true, 70));
         assertFalse(GhastCover.ghastGone(true, 40));
     }
+
+    // (ghast_can_shoot, test schuilen) a ghast counts within 4 of our height, charging, or with a fireball near lately
+    @Test
+    public void aGhastCountsOnlyWhenItCanShoot() {
+        org.junit.Assert.assertTrue(GhastCover.canShoot(3.5, false, false));
+        org.junit.Assert.assertTrue(GhastCover.canShoot(-4, false, false));
+        org.junit.Assert.assertFalse(GhastCover.canShoot(20, false, false));
+        org.junit.Assert.assertTrue(GhastCover.canShoot(20, true, false));
+        org.junit.Assert.assertTrue(GhastCover.canShoot(20, false, true));
+    }
 }

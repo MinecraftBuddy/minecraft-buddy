@@ -717,6 +717,9 @@ public final class Tuning {
             // (30 Nov 2026, a fix) a portal the way out of the nether passed over counts for no pick this run, so the way home
             // finds another or builds one from the bag (EnterNetherPortalTask.passedOver): look 247
             java.util.Map.entry("portal_passed_skip", 1.0),
+            // (30 Nov 2026, off: test schuilen) the ghast shelter counts only a ghast that can shoot: within 4 of the buddy's
+            // height, charging, or a fireball near in the last 6 s (GhastCover.canShoot): look 248
+            java.util.Map.entry("ghast_can_shoot", 0.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest

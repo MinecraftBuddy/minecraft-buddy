@@ -107,13 +107,39 @@ public final class GhastCover {
         return _what;
     }
 
+    // (Tuning ghast_can_shoot, off: a block, the critic's simpler way of 30 Nov 2026) a ghast counts only when it can shoot: within
+    // SHOOT_DY of the buddy's height (a ghast picks a target only within 4 blocks of its own, Ghast's target goal), charging (synced
+    // to the client), or any ghast while a fireball was near within BALL_RECENT_MS (a ghast keeps a target it picked). the
+    // shelter took cover from ghasts hovering high above that never shot, and each release walked out into the sight of the
+    // same one: 199-378 s in the shelter in runs of Monday's anchor (cascade, look 248)
+    static final double SHOOT_DY = 4;
+    static final long BALL_RECENT_MS = 6000;
+    private static long _ballSeenAt = Long.MIN_VALUE;
+
+    public static boolean canShootOn() {
+        return Tuning.get("ghast_can_shoot", 0) > 0;
+    }
+
+    public static boolean canShoot(double dy, boolean charging, boolean ballRecent) {
+        return Math.abs(dy) <= SHOOT_DY || charging || ballRecent;
+    }
+
     // the nearest ghast within sight blocks with a clear line to our eyes
     public static Ghast seeingGhast(AltoClef mod, double sight) {
         var player = mod.getPlayer();
         Ghast best = null;
         double bestD = Double.MAX_VALUE;
+        boolean canShoot = canShootOn();
+        boolean ballRecent = false;
+        if (canShoot) {
+            long nowMs = System.currentTimeMillis();
+            if (!mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball.class,
+                    player.getBoundingBox().inflate(32)).isEmpty()) _ballSeenAt = nowMs;
+            ballRecent = _ballSeenAt != Long.MIN_VALUE && nowMs - _ballSeenAt < BALL_RECENT_MS;
+        }
         for (Ghast g : mod.getEntityTracker().getTrackedEntities(Ghast.class)) {
             if (!g.isAlive()) continue;
+            if (canShoot && !canShoot(g.getY() - player.getY(), g.isCharging(), ballRecent)) continue;
             double d = g.distanceTo(player);
             if (d > sight || d >= bestD) continue;
             if (!clear(mod.getWorld(), g.getEyePosition(), player.getEyePosition(), player)) continue;
