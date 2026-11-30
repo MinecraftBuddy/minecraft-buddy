@@ -52,4 +52,9 @@ public final class ContainerSkip {
     public static void forget() {
         COUNTS.clear();
     }
+
+    // (RunMemory container_skip) how many containers have give-ups kept
+    public static int size() {
+        return COUNTS.size();
+    }
 }

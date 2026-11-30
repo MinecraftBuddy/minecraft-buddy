@@ -60,6 +60,19 @@ final class RunMemoryFork {
         // (sea_stuck_drop_chunk) the chunks a repeated sea-stuck walk back dropped from the chunk searches
         RunMemory.register("chunk_unreachable", () -> ChunkUnreachable.size(), () -> ChunkUnreachable.forget(),
                 P + "util.helpers.ChunkUnreachable#_chunks");
+        // (container_given_up_skip) the containers whose open was given up lately: the base's chests are the same cells next run
+        RunMemory.register("container_skip", () -> ContainerSkip.size(), () -> ContainerSkip.forget(),
+                P + "util.helpers.ContainerSkip#COUNTS");
+        // the order's mine state in BranchMineTask's static fields, and the spots any mine gave its depth up at
+        RunMemory.register("mine_order", () -> adris.altoclef.tasks.movement.BranchMineTask.orderStateKept(),
+                () -> adris.altoclef.tasks.movement.BranchMineTask.forgetOrderState(),
+                P + "tasks.movement.BranchMineTask#surfaceOffUntil", P + "tasks.movement.BranchMineTask#deepBegunAt",
+                P + "tasks.movement.BranchMineTask#deepOpen", P + "tasks.movement.BranchMineTask#fallbackAt",
+                P + "tasks.movement.BranchMineTask#fallbackDx", P + "tasks.movement.BranchMineTask#fallbackDz",
+                P + "tasks.movement.BranchMineTask#SHARED_PLACE", P + "tasks.movement.BranchMineTask#SHARED_FIRES",
+                P + "tasks.movement.BranchMineTask#sharedDim");
+        RunMemory.register("mine_leave", () -> MineLeave.GIVEN_UP.size(), () -> MineLeave.GIVEN_UP.clear(),
+                P + "util.helpers.MineLeave#GIVEN_UP");
         // (portal_passed_skip) the portals the way out passed over
         RunMemory.register("portals_passed", () -> adris.altoclef.tasks.movement.EnterNetherPortalTask.passedCount(),
                 () -> adris.altoclef.tasks.movement.EnterNetherPortalTask.forgetPassed(),

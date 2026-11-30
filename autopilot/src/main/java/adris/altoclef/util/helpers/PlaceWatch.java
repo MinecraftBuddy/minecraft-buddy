@@ -18,6 +18,11 @@ public final class PlaceWatch {
     }
 
     // true when it fires: within radius of the spot for longer than limit
+    // (RunMemory mine_order) a fresh run starts the watch again
+    public void reset() {
+        has = false;
+    }
+
     public boolean tick(int x, int z, long now) {
         double dx = x - ax, dz = z - az;
         if (!has || now < since || now - last > gap || dx * dx + dz * dz > radius * radius) {

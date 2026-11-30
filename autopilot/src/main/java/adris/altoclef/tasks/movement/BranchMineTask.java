@@ -111,6 +111,27 @@ public class BranchMineTask extends Task {
     private static final adris.altoclef.util.helpers.PlaceWatch.Fires SHARED_FIRES = new adris.altoclef.util.helpers.PlaceWatch.Fires(3, 12000, 10);
     private static String sharedDim;
 
+    // (RunMemory mine_order, a fix of 30 Nov 2026) the order's mine state kept in static fields (the surface fetch's off time, the
+    // deep fetch under way, the fallback heading, the shared place watch and its fires) is the last run's at a fresh run on the
+    // rig, where one client plays run after run: a gold mine within 30 game minutes skipped its kit fetch or gave its depth up
+    // sooner for the last run's sake (the static fields' read of 30 Nov)
+    public static int orderStateKept() {
+        return (surfaceOffUntil != Long.MIN_VALUE ? 1 : 0) + (deepBegunAt != Long.MIN_VALUE ? 1 : 0) + (fallbackAt != Long.MIN_VALUE ? 1 : 0)
+                + (sharedDim != null ? 1 : 0);
+    }
+
+    public static void forgetOrderState() {
+        surfaceOffUntil = Long.MIN_VALUE;
+        deepBegunAt = Long.MIN_VALUE;
+        deepOpen = false;
+        fallbackAt = Long.MIN_VALUE;
+        fallbackDx = 0;
+        fallbackDz = 0;
+        SHARED_PLACE.reset();
+        SHARED_FIRES.clear();
+        sharedDim = null;
+    }
+
     private adris.altoclef.util.helpers.PlaceWatch place() {
         if (!leaveDryOn()) return _place;
         shareDim();
