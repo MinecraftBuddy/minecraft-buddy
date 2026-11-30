@@ -116,6 +116,16 @@ public class WorldSurvivalChain extends SingleTaskChain {
     private long _fireStepSince, _fireStepUntil, _fireStepNextAt = Long.MIN_VALUE;
     private static final long FIRE_STEP_TICKS = 60;
     private static final long FIRE_STEP_AGAIN = 10;
+    // (Tuning fire_avoid_cells, a fix of 30 Nov 2026, on) the cells the body stood in at a fire hit, kept out of the paths for
+    // BURNT_MS: after each step out the fortress search's wander spliced its path back through the same burning cell, 16 step
+    // outs and 22 hits in 90 s, ended by chance (cascade, look 246). the client saw the fire beside the body, not in its cells,
+    // so its own fire test let the path through
+    private static final long BURNT_MS = 30_000;
+    private static final java.util.Map<BlockPos, Long> _burnt = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.function.Predicate<BlockPos> BURNT = p -> {
+        Long until = _burnt.get(p);
+        return until != null && System.currentTimeMillis() < until;
+    };
 
     public WorldSurvivalChain(TaskRunner runner) {
         super(runner);
@@ -1124,6 +1134,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (!FireDanger.stepOut(true, adris.altoclef.util.helpers.FireRes.has(player), player.isInLava(), body, hit, hit && fireNear(world, player))) {
             return null;
         }
+        if (adris.altoclef.util.helpers.Tuning.get("fire_avoid_cells", 0) > 0) burnt(mod, player);
         FireStep.Spot spot = FireStep.find((x, y, z) -> DangerForceChain.fireCell(world, x, y, z), player.getBlockX(), player.getBlockY(), player.getBlockZ());
         if (spot == null) {
             _fireStepNextAt = now + 20;
@@ -1136,6 +1147,26 @@ public class WorldSurvivalChain extends SingleTaskChain {
         Debug.logInternal("fire: " + (body ? "in fire" : "hit by " + type) + " at " + player.getHealth() + " hp, steps out to " + spot.x() + " "
                 + spot.y() + " " + spot.z() + (spot.byFire() ? ", beside fire" : ""));
         return _fireStep;
+    }
+
+    // (fire_avoid_cells) the body box's cells at the hit kept out of the paths for BURNT_MS; the predicate goes into the running
+    // task's behaviour once a cell is new to the list (a task's end drops it with its behaviour; the next new cell adds it again)
+    private static void burnt(AltoClef mod, LocalPlayer player) {
+        long now = System.currentTimeMillis();
+        _burnt.values().removeIf(until -> until <= now);
+        net.minecraft.world.phys.AABB box = player.getBoundingBox();
+        boolean added = false;
+        for (int x = (int) Math.floor(box.minX); x <= (int) Math.floor(box.maxX); x++) {
+            for (int y = (int) Math.floor(box.minY); y <= (int) Math.floor(box.maxY - 1e-3); y++) {
+                for (int z = (int) Math.floor(box.minZ); z <= (int) Math.floor(box.maxZ); z++) {
+                    added |= _burnt.put(new BlockPos(x, y, z), now + BURNT_MS) == null;
+                }
+            }
+        }
+        if (added) {
+            mod.getBehaviour().avoidWalkingThrough(BURNT);
+            Debug.logInternal("fire: " + _burnt.size() + " cells kept out of the paths for " + BURNT_MS / 1000 + " s (fire_avoid_cells)");
+        }
     }
 
     // fire or lava in a cell beside the body (its box and one block round it)

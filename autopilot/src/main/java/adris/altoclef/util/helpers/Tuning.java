@@ -703,6 +703,9 @@ public final class Tuning {
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups
             java.util.Map.entry("creeper_approach_watch", 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
+            // (30 Nov 2026, a fix) the body's cells at a fire hit kept out of the paths for 30 s (WorldSurvivalChain.burnt):
+            // the wander walked back through the same burning cell 16 times in 90 s, look 246
+            java.util.Map.entry("fire_avoid_cells", 1.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest
