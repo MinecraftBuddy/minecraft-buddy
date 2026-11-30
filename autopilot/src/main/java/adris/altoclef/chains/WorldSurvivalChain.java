@@ -398,6 +398,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (!nether) {
             _wayOutTried = false;
             _wayOutWalk = null;
+            _wayBest = Double.MAX_VALUE;
         }
         if (!adris.altoclef.util.helpers.SeaStuck.on() || !nether || player == null) {
             _seaBackOn = false;
@@ -406,6 +407,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
         long now = mod.getWorld().getGameTime();
         Task wayOut = wayOutWalk(mod, now);
+        if (wayOut == null) wayOut = wayOutStill(mod, now);
         if (wayOut != null) return wayOut;
         if (_seaBackOn) {
             Task back = _seaRim.next(mod);
@@ -424,7 +426,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (!_seaStuck.tick(now, _overSea, mod.getClientBaritone().getPathingBehavior().calcFailures())) return null;
         dropChunkOnRepeat(mod, player.blockPosition(), now);
         // (way_out_trail) stuck over the sea on the way to the portal: back the way the buddy came in, once a visit
-        Task wayBack = wayOutStart(mod, now);
+        Task wayBack = toOverworld(mod) ? wayOutStart(mod, now, "sea stuck") : null;
         if (wayBack != null) return wayBack;
         // (sea_stuck_deep: a drop of SeaStuck.DEEP or more counts too, and the line says so)
         String over = adris.altoclef.util.helpers.SeaStuck.deepOn() ? " s over the lava sea or a deep drop at " : " s over the lava sea at ";
@@ -452,16 +454,52 @@ public class WorldSurvivalChain extends SingleTaskChain {
     private long _wayOutSince;
     private boolean _wayOutTried;
 
-    private Task wayOutStart(AltoClef mod, long now) {
-        if (!adris.altoclef.util.helpers.WayOut.on() || _wayOutTried || !toOverworld(mod)) return null;
+    // (way_out_trail, 30 Nov 17:45) the second way in: no step WAY_OUT_GAIN nearer the portal's end of the way for WAY_OUT_STILL
+    // ticks on the way to the overworld, with WAY_OUT_FAILS failed searches meanwhile. The smoke omweg r1 (box 1) stood 15
+    // minutes on a fortress bridge at y 96, 14 above and 21 across from its portal: fortress bricks are no sea, so the sea
+    // trigger never fired (look 247 the same, 16 minutes). Stricter than the critic's dropped arm (3 failed searches in 30 s):
+    // a minute with no gain and five failures, which a shelter (no searches) or a walk that gains does not meet
+    static final long WAY_OUT_STILL = 1200;
+    static final double WAY_OUT_GAIN = 4;
+    static final int WAY_OUT_FAILS = 5;
+    private double _wayBest = Double.MAX_VALUE;
+    private long _wayBestAt;
+    private int _wayFailsAt;
+
+    private Task wayOutStill(AltoClef mod, long now) {
+        if (!adris.altoclef.util.helpers.WayOut.on() || _wayOutTried) return null;
+        if (now % 10 != 0) return null;
+        int[] end = adris.altoclef.util.helpers.WayOut.first();
+        if (end == null || !toOverworld(mod)) {
+            _wayBest = Double.MAX_VALUE;
+            return null;
+        }
+        BlockPos feet = mod.getPlayer().blockPosition();
+        double d = Math.sqrt(feet.distSqr(new BlockPos(end[0], end[1], end[2])));
+        int fails = mod.getClientBaritone().getPathingBehavior().calcFailures();
+        if (d < _wayBest - WAY_OUT_GAIN || now < _wayBestAt) {
+            _wayBest = d;
+            _wayBestAt = now;
+            _wayFailsAt = fails;
+            return null;
+        }
+        if (d <= 8 || now - _wayBestAt < WAY_OUT_STILL || fails - _wayFailsAt < WAY_OUT_FAILS) return null;
+        return wayOutStart(mod, now, "no step nearer the portal in " + (now - _wayBestAt) / 20 + " s, " + (fails - _wayFailsAt)
+                + " failed searches");
+    }
+
+    private Task wayOutStart(AltoClef mod, long now, String why) {
+        if (!adris.altoclef.util.helpers.WayOut.on() || _wayOutTried) return null;
         java.util.List<int[]> way = adris.altoclef.util.helpers.WayOut.wayBack();
         if (way == null) return null;
         _wayOutTried = true;
+        // (a rim retreat under way gives way: the walk back takes the buddy off the stand as well)
+        _seaBackOn = false;
         int[] end = way.get(way.size() - 1);
         BlockPos feet = mod.getPlayer().blockPosition();
         _wayOutWalk = new adris.altoclef.tasks.movement.TrailBackTask(way, "way_out_trail");
         _wayOutSince = now;
-        Debug.logInternal("sea stuck on the way to the portal at " + feet.toShortString() + ": back the way came in, " + way.size()
+        Debug.logInternal(why + " on the way to the portal at " + feet.toShortString() + ": back the way came in, " + way.size()
                 + " points to " + end[0] + ", " + end[1] + ", " + end[2] + " (" + Math.round(Math.sqrt(feet.distSqr(new BlockPos(end[0], end[1], end[2]))))
                 + " blocks straight) (way_out_trail)");
         return _wayOutWalk;
