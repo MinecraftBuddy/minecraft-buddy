@@ -100,7 +100,8 @@ public class CreeperBowHuntTask extends Task {
                 boolean lit = lit(c);
                 boolean fusing = lit || c.getSwelling(1) > 0.001f;
                 boolean line = d <= CreeperBowHunt.SCAN && ForcedBowTask.clear(mod, eye, c.getBoundingBox().getCenter());
-                double dyMax = CreeperBowHunt.approachWatchOn() && c.getId() == _approachFor ? CreeperBowHunt.APPROACH_DY_KEEP : CreeperBowHunt.APPROACH_DY;
+                double dyMax = CreeperBowHunt.approachDy(CreeperBowHunt.dayBelowOn(), CreeperBowHunt.day(mod.getWorld().getOverworldClockTime()),
+                        CreeperBowHunt.approachWatchOn() && c.getId() == _approachFor);
                 boolean approachable = Math.abs(c.getY() - player.getY()) <= dyMax && !aside(c.getId(), now)
                         && mod.getEntityTracker().isEntityReachable(c);
                 seen.add(new Seen(c.getId(), d, lit, fusing, line, approachable));
@@ -127,6 +128,11 @@ public class CreeperBowHuntTask extends Task {
         if (plan.act() != Act.WAIT) _waitFor = -1;
         if (plan.act() != Act.BACK_OFF) _backing = -1;
         if (plan.act() != Act.APPROACH) _blockedFor = -1;
+        // (creeper_drop_fetch) gunpowder lying within reach is fetched before a walk, a wait or the search
+        if ((plan.act() == Act.APPROACH || plan.act() == Act.WAIT || plan.act() == Act.NONE) && !drainingNear && CreeperBowHunt.dropFetchOn()) {
+            Task fetch = dropFetch(mod, player, now);
+            if (fetch != null) return fetch;
+        }
         switch (plan.act()) {
             case LEAVE: {
                 if (_saidLeave != plan.id()) {
@@ -260,6 +266,42 @@ public class CreeperBowHuntTask extends Task {
             _stepFrom = id;
         }
         return _step;
+    }
+
+    // (creeper_drop_fetch) the drop being fetched, since when, the bag's gunpowder then, and the drops left as out of reach
+    private adris.altoclef.tasks.movement.PickupDroppedItemTask _fetch;
+    private int _fetchFor = -1;
+    private long _fetchSince;
+    private int _fetchHad;
+    private final java.util.Set<Integer> _fetchLeft = new java.util.HashSet<>();
+
+    private Task dropFetch(AltoClef mod, LocalPlayer player, long now) {
+        int have = mod.getItemStorage().getItemCount(Items.GUNPOWDER);
+        java.util.Optional<net.minecraft.world.entity.item.ItemEntity> drop = mod.getEntityTracker().getClosestItemDrop(player.position(),
+                e -> !_fetchLeft.contains(e.getId()), Items.GUNPOWDER);
+        if (drop.isEmpty()) {
+            _fetchFor = -1;
+            return null;
+        }
+        net.minecraft.world.entity.item.ItemEntity d = drop.get();
+        if (!CreeperBowHunt.dropWorthFetch(d.getX() - player.getX(), d.getY() - player.getY(), d.getZ() - player.getZ())) return null;
+        if (_fetchFor != d.getId()) {
+            _fetchFor = d.getId();
+            _fetchSince = now;
+            _fetchHad = have;
+            _fetch = new adris.altoclef.tasks.movement.PickupDroppedItemTask(Items.GUNPOWDER, have + d.getItem().getCount(), true);
+            log("gunpowder lying " + CreeperBowHunt.num(player.distanceTo(d)) + " blocks off, fetched (" + d.getItem().getCount() + ")");
+        } else if (have > _fetchHad) {
+            _fetchSince = now;
+            _fetchHad = have;
+        } else if (GameClock.since(_fetchSince, now) >= CreeperBowHunt.DROP_FETCH_TICKS) {
+            _fetchLeft.add(d.getId());
+            log("gunpowder at " + CreeperBowHunt.num(player.distanceTo(d)) + " blocks not reached in " + CreeperBowHunt.DROP_FETCH_TICKS / 20 + " s, left");
+            _fetchFor = -1;
+            return null;
+        }
+        setDebugState("Picking up gunpowder " + CreeperBowHunt.num(player.distanceTo(d)) + " blocks off");
+        return _fetch;
     }
 
     // (creeper_approach_watch) the creeper walked up to, since when, and the closest the walk got: kept through the ticks the

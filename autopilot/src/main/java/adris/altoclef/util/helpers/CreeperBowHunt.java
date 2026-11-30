@@ -203,6 +203,43 @@ public final class CreeperBowHunt {
         return null;
     }
 
+    // (Tuning creeper_day_below, off: test kruitdag, the critic's way of 30 Nov 2026) by day the walk goes to a creeper the client
+    // tracks at any height when a path reaches it, not only within APPROACH_DY. nothing spawns on the surface by day (block light 0
+    // and a dark sky needed) and on the rig the night ends in seconds once one trainee sleeps, but the cave cap stays full and the
+    // tracker sees those creepers through the rock: the hunt passed them over and wandered the empty surface, 7 of 7 orders given
+    // up after 10 dry minutes (box 2, the kruit3 smoke). the walk still ends APPROACH off, and one with no line there is set aside
+    // after LINE_WAIT_TICKS as now
+    public static boolean dayBelowOn() {
+        return Tuning.get("creeper_day_below", 0) > 0;
+    }
+
+    // day by the clock of the day (0 is sunrise; the sky darkens from about 12,500), the height limit of the walk by day and night
+    public static boolean day(long dayTime) {
+        long t = Math.floorMod(dayTime, 24000L);
+        return t < 12500;
+    }
+
+    public static double approachDy(boolean dayBelow, boolean day, boolean walkedTo) {
+        if (dayBelow && day) return Double.MAX_VALUE;
+        return walkedTo ? APPROACH_DY_KEEP : APPROACH_DY;
+    }
+
+    // (Tuning creeper_drop_fetch, a fix of 30 Nov 2026, on) gunpowder lying within DROP_FETCH (WalkCost.estimate: across plus 4 a
+    // block of height) is fetched by the hunt itself when no creeper is to be shot or stepped from. ResourceTask's own pickup walks
+    // only to a drop within 32 by that measure, and a creeper shot 13 blocks off and a few blocks lower left its 2 gunpowder lying
+    // while the hunt went on (box 2, the kruit3 smoke: 2 lying at 2 s and still at 15 s, the buddy 53 blocks off by then). a drop
+    // fetched for DROP_FETCH_TICKS with no gunpowder gained is left (set aside by its entity)
+    public static final double DROP_FETCH = 64;
+    public static final long DROP_FETCH_TICKS = 600;
+
+    public static boolean dropFetchOn() {
+        return Tuning.get("creeper_drop_fetch", 0) > 0;
+    }
+
+    public static boolean dropWorthFetch(double dx, double dy, double dz) {
+        return WalkCost.estimate(dx, dy, dz) <= DROP_FETCH;
+    }
+
     // (Tuning creeper_approach_watch, a fix of 30 Nov 2026, on) a walk up to a creeper that comes no closer than its best by
     // a block in APPROACH_STALL_TICKS, counted from its first tick and through the ticks the plan looked elsewhere, sets the
     // creeper aside: the plan flipped between the walk and the search every one or two seconds for 7.5 of the 10 dry minutes

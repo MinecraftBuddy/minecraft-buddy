@@ -277,4 +277,25 @@ public class CreeperBowHuntTest {
         assertFalse("not yet", CreeperBowHunt.approachStalled(46, 46, 100, 100 + t - 1));
         assertFalse("a block gained", CreeperBowHunt.approachStalled(46, 45, 100, 100 + t));
     }
+
+    // (creeper_drop_fetch) a drop within 64 by across plus 4 a block of height is fetched: one 13 across and 5 below (33) is,
+    // which the pickup's own 32 left lying
+    @Test
+    public void aDropWithin64IsFetched() {
+        assertTrue(CreeperBowHunt.dropWorthFetch(13, -5, 0));
+        assertTrue(CreeperBowHunt.dropWorthFetch(0, 0, 64));
+        assertFalse(CreeperBowHunt.dropWorthFetch(40, 7, 0));
+    }
+
+    // (creeper_day_below, test kruitdag) by day with the switch any height; else 6, or 8 for the creeper walked to
+    @Test
+    public void byDayTheWalkTakesAnyHeightWithTheSwitch() {
+        assertEquals(Double.MAX_VALUE, CreeperBowHunt.approachDy(true, true, false), 0);
+        assertEquals(CreeperBowHunt.APPROACH_DY, CreeperBowHunt.approachDy(true, false, false), 0);
+        assertEquals(CreeperBowHunt.APPROACH_DY, CreeperBowHunt.approachDy(false, true, false), 0);
+        assertEquals(CreeperBowHunt.APPROACH_DY_KEEP, CreeperBowHunt.approachDy(false, true, true), 0);
+        assertTrue(CreeperBowHunt.day(1000));
+        assertTrue(CreeperBowHunt.day(24000 * 3 + 6000));
+        assertFalse(CreeperBowHunt.day(18000));
+    }
 }

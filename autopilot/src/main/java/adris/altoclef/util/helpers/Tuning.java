@@ -706,6 +706,12 @@ public final class Tuning {
             // (30 Nov 2026, a fix) the body's cells at a fire hit kept out of the paths for 30 s (WorldSurvivalChain.burnt):
             // the wander walked back through the same burning cell 16 times in 90 s, look 246
             java.util.Map.entry("fire_avoid_cells", 1.0),
+            // (30 Nov 2026, a fix) the creeper hunt fetches gunpowder lying within 64 (across plus 4 a block of height) when no
+            // creeper threatens; the pickup's own budget of 32 left a kill's drop lying (CreeperBowHunt.dropWorthFetch)
+            java.util.Map.entry("creeper_drop_fetch", 1.0),
+            // (30 Nov 2026, off: test kruitdag) by day the creeper hunt walks to a creeper the client tracks at any height
+            // (CreeperBowHunt.approachDy)
+            java.util.Map.entry("creeper_day_below", 0.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest
