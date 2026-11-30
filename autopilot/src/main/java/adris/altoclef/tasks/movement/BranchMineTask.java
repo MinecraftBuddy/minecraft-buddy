@@ -2177,7 +2177,9 @@ public class BranchMineTask extends Task {
     // looked into by the stocking pass), within the chest range: taken from there before a stone one is made. the slime smoke
     // slijm2 (box 3, runs 1 and 3) wore out the packed iron and diamond pickaxes, walked to the base's chest for sticks and made
     // two stone pickaxes beside the base's spare iron one (his rule of 28 Nov: what the base holds is taken before anything is made)
-    private static final net.minecraft.world.item.Item[] STORED_PICKS = {Items.NETHERITE_PICKAXE, Items.DIAMOND_PICKAXE, Items.IRON_PICKAXE};
+    // (a List.of, not an array: the static guard reads an array that a method with an array store reads as state)
+    private static final java.util.List<net.minecraft.world.item.Item> STORED_PICKS = java.util.List.of(Items.NETHERITE_PICKAXE,
+            Items.DIAMOND_PICKAXE, Items.IRON_PICKAXE);
     // the uses kept for the way home: about 70 blocks of rock up and some across, as from y -17 to a base at y 86
     private static final int PICK_RESERVE = 100;
     private BlockPos _storedPickSaid;
