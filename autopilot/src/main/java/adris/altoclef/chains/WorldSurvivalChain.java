@@ -1134,7 +1134,9 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (!FireDanger.stepOut(true, adris.altoclef.util.helpers.FireRes.has(player), player.isInLava(), body, hit, hit && fireNear(world, player))) {
             return null;
         }
-        if (adris.altoclef.util.helpers.Tuning.get("fire_avoid_cells", 0) > 0) burnt(mod, player);
+        // (only for a fire block in or beside the body: burning from a blaze's fireball, "on_fire", leaves no cell to keep out,
+        // and it marked cells in every blaze fight)
+        if (adris.altoclef.util.helpers.Tuning.get("fire_avoid_cells", 0) > 0 && (body || "in_fire".equals(type))) burnt(mod, player);
         FireStep.Spot spot = FireStep.find((x, y, z) -> DangerForceChain.fireCell(world, x, y, z), player.getBlockX(), player.getBlockY(), player.getBlockZ());
         if (spot == null) {
             _fireStepNextAt = now + 20;
