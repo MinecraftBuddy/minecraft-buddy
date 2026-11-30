@@ -343,6 +343,7 @@ public class CreeperBowHuntTask extends Task {
                     boolean ours = s != null && s.getEntity() == player;
                     how = CreeperBowHunt.dead(ours && s.is(DamageTypes.ARROW), ours && s.is(DamageTypes.PLAYER_ATTACK));
                     where = " at " + CreeperBowHunt.num(c.distanceTo(player)) + " blocks";
+                    DROPS.add(new DropCheck(e.id, c.position(), now));
                 } else {
                     e.distance = c.distanceTo(player);
                     e.fusing = lit(c) || c.getSwelling(1) > 0.001f;
@@ -362,11 +363,54 @@ public class CreeperBowHuntTask extends Task {
             log(String.format(Locale.ROOT, "creeper %d %s%s, %d arrow%s, %d s since it was engaged at %s blocks (%s)", e.id, how.text, where,
                     e.arrows, e.arrows == 1 ? "" : "s", GameClock.since(e.since, now) / 20, CreeperBowHunt.num(e.from), t.totals()));
         }
+        dropChecks(mod, now);
         String why = t.check(now);
         if (why != null) log("gives up: " + why + " (" + t.totals() + ")");
         if (t.untaken(now)) {
             log("nobody ended the order for the give-up yet: its task stops, the reason waits for whoever ends the order");
             mod.getUserTaskChain().cancel(mod);
+        }
+    }
+
+    // (a log line, no behaviour) the gunpowder a dead creeper left: 2 s after its death the gunpowder lying within DROP_R of the
+    // spot, again at 15 s. a hunt of 8 bow kills got 3 gunpowder and no line showed whether the drops lay there unpicked
+    // (box 2, 30 Nov): this says whether the pickup is what fails
+    private static final double DROP_R = 3;
+    private static final List<DropCheck> DROPS = new ArrayList<>();
+
+    private static final class DropCheck {
+        final int id;
+        final Vec3 at;
+        final long died;
+        int stage;
+
+        DropCheck(int id, Vec3 at, long died) {
+            this.id = id;
+            this.at = at;
+            this.died = died;
+        }
+    }
+
+    private static void dropChecks(AltoClef mod, long now) {
+        if (DROPS.isEmpty()) return;
+        LocalPlayer player = mod.getPlayer();
+        for (java.util.Iterator<DropCheck> it = DROPS.iterator(); it.hasNext(); ) {
+            DropCheck d = it.next();
+            long age = GameClock.since(d.died, now);
+            if (age < 0 || age > 20 * 60) {
+                it.remove();
+                continue;
+            }
+            if (!(d.stage == 0 && age >= 40) && !(d.stage == 1 && age >= 300)) continue;
+            int lying = 0;
+            for (net.minecraft.world.entity.item.ItemEntity ie : mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(d.at, d.at).inflate(DROP_R), ie -> ie.getItem().is(Items.GUNPOWDER))) {
+                lying += ie.getItem().getCount();
+            }
+            log(String.format(Locale.ROOT, "creeper %d's drop, %d s after its death: %d gunpowder within %d blocks of the spot, %s blocks from the buddy; %d in the bag",
+                    d.id, age / 20, lying, (int) DROP_R, CreeperBowHunt.num(player.position().distanceTo(d.at)), mod.getItemStorage().getItemCount(Items.GUNPOWDER)));
+            d.stage++;
+            if (d.stage >= 2) it.remove();
         }
     }
 
