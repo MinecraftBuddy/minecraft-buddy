@@ -683,6 +683,9 @@ public final class Tuning {
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),
+            // (30 Nov 2026, a fix) a camp reached and then left more than 16 blocks behind starts its walk's best again, and a
+            // chase that far runs the same give-up (CampStallRules.leftAgain): 15 minutes at rod 5 below the camp, look 244
+            java.util.Map.entry("camp_left", 1.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest

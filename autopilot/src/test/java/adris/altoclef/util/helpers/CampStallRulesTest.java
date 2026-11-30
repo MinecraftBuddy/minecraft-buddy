@@ -50,4 +50,25 @@ public class CampStallRulesTest {
         assertEquals(CampStallRules.GAP_MAX, CampStallRules.clockTicks(true, 100, 100 + 6000));
         assertEquals(0, CampStallRules.clockTicks(true, 500, 100));
     }
+
+    // (camp_left) look 244: the camp reached (best about 1), the buddy then 25 blocks off: the best starts again from there
+    @Test
+    public void aCampReachedAndLeftStartsItsBestAgain() {
+        assertTrue(CampStallRules.leftAgain(true, 1.0, 25));
+        assertTrue(CampStallRules.leftAgain(true, CampStallRules.NEAR, CampStallRules.LEFT + 0.1));
+        assertFalse("still close: a chase by the camp", CampStallRules.leftAgain(true, 1.0, CampStallRules.LEFT));
+        assertFalse("never reached: the walk's own clock goes on", CampStallRules.leftAgain(true, 30.0, 40));
+        assertFalse("no distance read yet", CampStallRules.leftAgain(true, null, 40));
+        assertFalse("the switch off", CampStallRules.leftAgain(false, 1.0, 25));
+        // after the start again the give-up can fire: 25 off is beyond NEAR
+        assertTrue(CampStallRules.giveUp(true, STALL, 25.0));
+    }
+
+    @Test
+    public void aChaseFarFromTheCampRunsTheClock() {
+        assertTrue(CampStallRules.chaseCounts(true, true, 25));
+        assertFalse("by the camp", CampStallRules.chaseCounts(true, true, CampStallRules.LEFT));
+        assertFalse("no walk under way", CampStallRules.chaseCounts(true, false, 25));
+        assertFalse("the switch off", CampStallRules.chaseCounts(false, true, 25));
+    }
 }

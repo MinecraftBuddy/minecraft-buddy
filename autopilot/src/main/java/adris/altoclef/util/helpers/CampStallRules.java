@@ -59,4 +59,27 @@ public final class CampStallRules {
     public static boolean forRun(double best, boolean droppedBefore) {
         return best <= RUN_RANGE || droppedBefore;
     }
+
+    // (Tuning camp_left, a fix of 30 Nov 2026, on) a camp reached and then left behind. Once reached, the walk's best distance
+    // stays at about one block and giveUp asks for a best beyond NEAR, so a camp the buddy was driven away from was never given
+    // up: the ghast shelter took the buddy 25 blocks down onto brick ledges, chases of blazes 7-15 blocks above with no way to
+    // any of them held the wheel (62 two-minute bans over 22 blazes) and the run stood 15 minutes at rod 5 (cascade
+    // realfort-t1 r50, look 244). Now, more than LEFT from a camp whose best was within NEAR, the best starts again from where
+    // the buddy stands: the way back must gain within STALL_S or the spawner is given up. A chase that far from the camp runs
+    // the same clock and check, as the walk's own ticks were three in four minutes there
+    public static final double LEFT = 16;
+
+    public static boolean leftOn() {
+        return Tuning.get("camp_left", 0) > 0;
+    }
+
+    // whether the walk's best starts again from the distance d: the camp was reached (best within NEAR) and is LEFT behind
+    public static boolean leftAgain(boolean on, Double best, double d) {
+        return on && best != null && best <= NEAR && d > LEFT;
+    }
+
+    // whether a chase's tick runs the walk's clock and give-up: the switch on, a walk under way, the camp LEFT behind
+    public static boolean chaseCounts(boolean on, boolean walking, double d) {
+        return on && walking && d > LEFT;
+    }
 }

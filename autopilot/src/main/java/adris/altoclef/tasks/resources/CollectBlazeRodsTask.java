@@ -909,6 +909,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
             }
             if (_snow.holdsMelee()) fight = null;
         }
+        if (fight != null && campChaseStall(mod)) return null;
         if (fight != null) {
             // (a brew under way that a fight takes over, counted for steering 49: how often the open brew is cut off)
             if (_brewSince >= 0 && !_brewCutOff) {
@@ -2830,6 +2831,76 @@ public class CollectBlazeRodsTask extends ResourceTask {
         return adris.altoclef.util.helpers.Tuning.get("fireproof_door_giveup", 0) > 0;
     }
 
+    // the walk's clocks and best distance at this tick. walk: a tick of the walk itself, whose own clock (the corner give-up,
+    // the near walk) moves too; else a chase's tick (camp_left), which moves only the give-up's clock. a camp reached and LEFT
+    // behind starts its best again from here (CampStallRules.leftAgain)
+    private void campClock(AltoClef mod, BlockPos camp, boolean walk) {
+        long now = mod.getWorld().getGameTime();
+        long step = walk ? adris.altoclef.util.helpers.RouteRules.exitTicks(_campWalkAt, now) : 0;
+        long stepAll = adris.altoclef.util.helpers.CampStallRules.clockTicks(adris.altoclef.util.helpers.CampStallRules.gapsOn(), _campWalkAt, now);
+        _campWalkAt = now;
+        int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
+        boolean rodGained = _campWalkRods >= 0 && rods > _campWalkRods;
+        _campWalkRods = rods;
+        double d = mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp));
+        if (adris.altoclef.util.helpers.CampStallRules.leftAgain(adris.altoclef.util.helpers.CampStallRules.leftOn(), _campWalkBest, d)) {
+            Debug.logInternal("blaze camp: the camp at " + camp.toShortString() + " was reached, now " + Math.round(d)
+                    + " blocks off: its walk's best starts again from here (camp_left, " + (walk ? "walk" : "chase") + ")");
+            _campWalkBest = d;
+            _campWalkStall = 0;
+            _campWalkStallAll = 0;
+        } else if (adris.altoclef.util.helpers.RouteRules.campCloser(_campWalkBest, d)) {
+            _campWalkBest = d;
+            _campWalkStall = 0;
+            _campWalkStallAll = 0;
+        } else {
+            _campWalkStall += step;
+            _campWalkStallAll = rodGained ? 0 : _campWalkStallAll + stepAll;
+        }
+    }
+
+    // (camp_stall) the give-up: no closer for STALL_S while beyond NEAR, the spawner dropped (for the run when near enough or
+    // dropped so before) and the search for another. by: the walk or a chase (camp_left), for the log
+    private boolean campStallDrop(AltoClef mod, BlockPos camp, String by) {
+        if (_foundBlazeSpawner == null || !adris.altoclef.util.helpers.CampStallRules.giveUp(adris.altoclef.util.helpers.CampStallRules.on(), _campWalkStallAll, _campWalkBest)) {
+            return false;
+        }
+        BlockPos spawner = _foundBlazeSpawner.immutable();
+        boolean forRun = adris.altoclef.util.helpers.CampStallRules.forRun(_campWalkBest, _campFarDropped.contains(spawner));
+        Debug.logInternal("blaze camp: the walk to the camp at " + camp.toShortString() + (_campFireproof ? " (fire-proof)" : "") + " came no closer than "
+                + Math.round(_campWalkBest) + " blocks in " + Math.round(adris.altoclef.util.helpers.CampStallRules.STALL_S)
+                + " s, the spawner at " + spawner.toShortString() + (forRun ? " dropped for the run" : " dropped for a while, kept for later")
+                + " (camp_stall, " + by + ")");
+        _campWalkFor = null;
+        _campLureWatch.reset();
+        _lure = null;
+        _fight.corner(null);
+        _campSpotFor = null;
+        _campSpot = null;
+        if (forRun) {
+            mod.getBans().ban(adris.altoclef.trackers.Bans.Key.block(WorldHelper.getCurrentDimension(), spawner.getX(), spawner.getY(), spawner.getZ()),
+                    "no way to its blaze camp", adris.altoclef.trackers.Bans.RUN);
+            if (spawner.equals(_rodSpawner)) _rodSpawner = null;
+        } else {
+            _campFarDropped.add(spawner);
+        }
+        dropSpawner(mod);
+        return true;
+    }
+
+    // (Tuning camp_left) a chase's tick far from the camp: the walk's give-up clock and check run, so a camp left behind for
+    // chases with no way is given up too (look 244: the walk ticked three times in four minutes). true: the spawner dropped
+    private boolean campChaseStall(AltoClef mod) {
+        if (_campWalkFor == null || _foundBlazeSpawner == null || _fight.mode() != BlazeFightRules.Mode.KILL) return false;
+        // (only the walk to this spawner's camp as it stands: a walk left from an earlier spawner or camp would give the new one up)
+        BlockPos camp = _campSpot != null ? _campSpot : _foundBlazeSpawner.above();
+        if (!camp.equals(_campWalkFor)) return false;
+        double d = mod.getPlayer().position().distanceTo(Vec3.atCenterOf(_campWalkFor));
+        if (!adris.altoclef.util.helpers.CampStallRules.chaseCounts(adris.altoclef.util.helpers.CampStallRules.leftOn(), _campWalkBest != null, d)) return false;
+        campClock(mod, _campWalkFor, false);
+        return campStallDrop(mod, _campWalkFor, "chase");
+    }
+
     private Task campWalk(AltoClef mod, BlockPos camp) {
         if (!camp.equals(_campWalkFor)) {
             _campWalkFor = camp;
@@ -2840,22 +2911,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkAt = -1;
             _campWalkNear = false;
         }
-        long now = mod.getWorld().getGameTime();
-        long step = adris.altoclef.util.helpers.RouteRules.exitTicks(_campWalkAt, now);
-        long stepAll = adris.altoclef.util.helpers.CampStallRules.clockTicks(adris.altoclef.util.helpers.CampStallRules.gapsOn(), _campWalkAt, now);
-        _campWalkAt = now;
-        int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
-        boolean rodGained = _campWalkRods >= 0 && rods > _campWalkRods;
-        _campWalkRods = rods;
-        double d = mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp));
-        if (adris.altoclef.util.helpers.RouteRules.campCloser(_campWalkBest, d)) {
-            _campWalkBest = d;
-            _campWalkStall = 0;
-            _campWalkStallAll = 0;
-        } else {
-            _campWalkStall += step;
-            _campWalkStallAll = rodGained ? 0 : _campWalkStallAll + stepAll;
-        }
+        campClock(mod, camp, true);
         // (Tuning camp_corner_giveup, a fix of 12 Nov 2026, on by default: a corner picked as the camp, with no potion on, that the
         // walk comes no closer to in CAMP_CORNER_S is dropped and shut out, and the camp picked again without it (another
         // corner, else by the spawner). the walk had no end of its own there: 209 searches in 14 minutes to a corner 3 off the
@@ -2894,28 +2950,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         // (Tuning camp_stall, a fix of 23 Nov 2026, on; CampStallRules) every camp's walk, the fire-proof one too: no closer for
         // STALL_S while still beyond NEAR, the spawner dropped for the run and the search for another (look 235: 20 minutes on a
         // ridge's tip across a lava-sea gap from the fire-proof camp, which neither give-up here covered)
-        if (_foundBlazeSpawner != null && adris.altoclef.util.helpers.CampStallRules.giveUp(adris.altoclef.util.helpers.CampStallRules.on(), _campWalkStallAll, _campWalkBest)) {
-            BlockPos spawner = _foundBlazeSpawner.immutable();
-            boolean forRun = adris.altoclef.util.helpers.CampStallRules.forRun(_campWalkBest, _campFarDropped.contains(spawner));
-            Debug.logInternal("blaze camp: the walk to the camp at " + camp.toShortString() + (_campFireproof ? " (fire-proof)" : "") + " came no closer than "
-                    + Math.round(_campWalkBest) + " blocks in " + Math.round(adris.altoclef.util.helpers.CampStallRules.STALL_S)
-                    + " s, the spawner at " + spawner.toShortString() + (forRun ? " dropped for the run" : " dropped for a while, kept for later") + " (camp_stall)");
-            _campWalkFor = null;
-            _campLureWatch.reset();
-            _lure = null;
-            _fight.corner(null);
-            _campSpotFor = null;
-            _campSpot = null;
-            if (forRun) {
-                mod.getBans().ban(adris.altoclef.trackers.Bans.Key.block(WorldHelper.getCurrentDimension(), spawner.getX(), spawner.getY(), spawner.getZ()),
-                        "no way to its blaze camp", adris.altoclef.trackers.Bans.RUN);
-                if (spawner.equals(_rodSpawner)) _rodSpawner = null;
-            } else {
-                _campFarDropped.add(spawner);
-            }
-            dropSpawner(mod);
-            return null;
-        }
+        if (campStallDrop(mod, camp, "walk")) return null;
         if (!_campWalkNear && _campSpot == null && adris.altoclef.util.helpers.RouteRules.campNear(adris.altoclef.util.helpers.RouteRules.campNearOn(), _campWalkStall)) {
             _campWalkNear = true;
             Debug.logInternal("blaze camp: the walk onto the spawner's top at " + camp.toShortString() + " came no closer than "
