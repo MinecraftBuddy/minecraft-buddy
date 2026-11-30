@@ -170,8 +170,9 @@ public class BrewFireResistanceTask extends ResourceTask {
         return BrewRules.needsCream(stage) && !adris.altoclef.util.helpers.SlimeCream.have(mod);
     }
 
-    // magma cream from a slime ball and a blaze powder, shapeless (route_slime_cream, SlimeCream); the powder comes from a rod
-    private static final adris.altoclef.util.CraftingRecipe CREAM_FROM_BALL = adris.altoclef.util.CraftingRecipe.newShapedRecipe("magma_cream",
+    // magma cream from a slime ball and a blaze powder, shapeless (route_slime_cream, SlimeCream); the powder comes from a rod.
+    // public for the cream order's craft at home (cream_order_home, CollectMagmaCreamTask)
+    public static final adris.altoclef.util.CraftingRecipe CREAM_FROM_BALL = adris.altoclef.util.CraftingRecipe.newShapedRecipe("magma_cream",
             new ItemTarget[]{new ItemTarget("blaze_powder"), new ItemTarget("slime_ball"), null, null}, 1);
 
     // a hostile within TradeGoldRules.DANGER_BLOCKS (the gold step's test, piglins aside): no craft out in the open then

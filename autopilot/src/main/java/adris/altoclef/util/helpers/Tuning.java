@@ -664,6 +664,13 @@ public final class Tuning {
             // the route then asks no slime ball. why: orders of magma cream died 4 of 4 and 5 of 8, into the basalt deltas with
             // no fire resistance, the base holding no cream (the rig keeps the ordered item out) and so nothing brewed
             java.util.Map.entry("base_cream_home", 1.0),
+            // (the maintainer's rule, a fix of 30 Nov 2026: an order at a stocked base takes what the base holds, or makes it there
+            // from its stock, before it goes out) an order of magma cream in the overworld takes the slime balls and blaze powder
+            // the known containers hold (the base's chests the stocking pass opened), as many as its creams want, and crafts the
+            // creams in the bag's own grid before any hunt; never a fetch of either, and what the bag and the containers lack
+            // leaves the nether's hunt as before (CreamHome, CollectMagmaCreamTask.atHome). why: the cream went straight to the
+            // nether, and 13 of 27 cream orders died there, though a player's base often holds the makings by the stack
+            java.util.Map.entry("cream_order_home", 1.0),
             // (his rule, 29 Nov 2026, the base plan's store step) an order from a stocked base, back by the bed with its count
             // and nobody to hand it to, puts the goods into the base's chests, the nearest to the bed with room first, before
             // it is done (BaseStore, StoreAtBaseTask); off, the goods stay in the bag as before

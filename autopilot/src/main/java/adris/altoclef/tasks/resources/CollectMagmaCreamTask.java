@@ -2,13 +2,27 @@ package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.TaskCatalogue;
+import adris.altoclef.tasks.CraftInInventoryTask;
 import adris.altoclef.tasks.ResourceTask;
+import adris.altoclef.tasks.container.BrewFireResistanceTask;
+import adris.altoclef.tasks.container.PickupFromContainerTask;
 import adris.altoclef.tasks.movement.DefaultGoToDimensionTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.trackers.storage.ContainerCache;
+import adris.altoclef.trackers.storage.ContainerType;
+import baritone.Baritone;
 import baritone.api.utils.Dimension;
 import adris.altoclef.util.ItemTarget;
+import adris.altoclef.util.RecipeTarget;
+import adris.altoclef.util.helpers.ContainerSkip;
+import adris.altoclef.util.helpers.CreamHome;
+import adris.altoclef.util.helpers.StlHelper;
+import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.WorldHelper;
+import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.monster.cubemob.MagmaCube;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 public class CollectMagmaCreamTask extends ResourceTask {
@@ -161,6 +175,133 @@ public class CollectMagmaCreamTask extends ResourceTask {
         return held(mod) != null;
     }
 
+    // ---- the cream at home (Tuning cream_order_home, a fix of 30 Nov 2026, on; the maintainer's rule: an order at a stocked
+    // base takes what the base holds, or makes it there from its stock, before it goes out into the world). in the overworld,
+    // before the walk to the nether: the slime balls and blaze powder the known containers hold (the base's chests the stocking
+    // pass opened) are taken, as many as the creams still wanted that the bag and they make together (CreamHome.plan), by the
+    // resource task's own container pickup, one item at a time from the nearest container that holds it; then the creams are
+    // crafted in the bag's own grid by the craft that never collects. never a fetch of either (no slime hunt, no blaze rods):
+    // what the bag and the containers lack leaves the nether's hunt as before. 13 of 27 cream orders died there, though a
+    // player's base often holds the makings by the stack
+    private Task _homeStep;
+    private PickupFromContainerTask _homeTake;
+    private CraftInInventoryTask _homeCraft;
+    // the take under way: its item, its container, the bag's count of the item when it last rose, the step's ticks since
+    private Item _homeItem;
+    private BlockPos _homeFrom;
+    private int _homeHad, _homeTakeTicks;
+    // the step's ticks with a hostile near, and its ticks left before the containers are looked up again
+    private int _homeDangerTicks, _homeCooldown;
+    // a take stalled (CreamHome.TAKE_STALL_TICKS): the containers count for nothing for the rest of the order
+    private boolean _homeTakesOver;
+
+    // true: the step at home goes on, _homeStep its task (null: it waits this tick); false: nothing to do at home, the hunt as before
+    private boolean atHome(AltoClef mod, int currentCream, int neededCream) {
+        _homeStep = null;
+        if (!CreamHome.on() || _errand || neededCream <= 0 || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return false;
+        // a stack the take lifted onto the cursor goes into the bag by that take: a new take or the craft would find a stack not
+        // its own there, and may throw it out for room
+        Item cursor = StorageHelper.getItemStackInCursorSlot().getItem();
+        if (_homeTake != null && (cursor == Items.SLIME_BALL || cursor == Items.BLAZE_POWDER)) {
+            _homeStep = _homeTake;
+            return true;
+        }
+        // (nothing to do is the common case, and the lookup walks every cached container: once a second then)
+        if (_homeCooldown > 0) {
+            _homeCooldown--;
+            return false;
+        }
+        var bag = mod.getItemStorage();
+        int ball = bag.getItemCount(Items.SLIME_BALL), powder = bag.getItemCount(Items.BLAZE_POWDER);
+        List<ContainerCache> balls = homeContainers(mod, Items.SLIME_BALL), powders = homeContainers(mod, Items.BLAZE_POWDER);
+        CreamHome.Plan plan = CreamHome.plan(neededCream, ball, powder, stored(balls, Items.SLIME_BALL), stored(powders, Items.BLAZE_POWDER));
+        if (plan.none()) {
+            _homeCooldown = 20;
+            _homeDangerTicks = 0;
+            _homeTake = null;
+            _homeCraft = null;
+            return false;
+        }
+        // (never with a hostile near, as the brew's craft: the defence chain fights meanwhile. at most CreamHome.DANGER_WAIT_TICKS)
+        if (TradeGold.dangerNear(mod)) {
+            if (CreamHome.dangerWaits(++_homeDangerTicks)) {
+                setDebugState("The cream at home waits: danger near");
+                return true;
+            }
+        } else {
+            _homeDangerTicks = 0;
+        }
+        if (plan.takes()) {
+            boolean isBall = plan.balls() > 0;
+            Item item = isBall ? Items.SLIME_BALL : Items.BLAZE_POWDER;
+            String what = isBall ? "slime balls" : "blaze powder";
+            int have = isBall ? ball : powder, n = isBall ? plan.balls() : plan.powder();
+            var me = mod.getPlayer().position();
+            var nearest = (isBall ? balls : powders).stream().min(StlHelper.compareValues(c -> c.getBlockPos().distToCenterSqr(me)));
+            if (nearest.isEmpty()) return false;
+            BlockPos from = nearest.get().getBlockPos();
+            if (item != _homeItem || !from.equals(_homeFrom)) {
+                adris.altoclef.Debug.logInternal("cream: " + n + " " + what + " to take at home from the container at " + from.toShortString()
+                        + " (cream_order_home)");
+            }
+            if (item != _homeItem || !from.equals(_homeFrom) || have != _homeHad) {
+                _homeItem = item;
+                _homeFrom = from;
+                _homeHad = have;
+                _homeTakeTicks = 0;
+            } else if (CreamHome.takeStalled(++_homeTakeTicks)) {
+                _homeTakesOver = true;
+                _homeTake = null;
+                adris.altoclef.Debug.logInternal("cream: the take of " + what + " from the container at " + from.toShortString()
+                        + " brought nothing in two minutes, the cream crafted from the bag alone (cream_order_home)");
+                return atHome(mod, currentCream, neededCream);
+            }
+            // (the pickup's click lifts a whole stack, so the bag may hold more than the creams take; the craft takes no more)
+            PickupFromContainerTask take = new PickupFromContainerTask(from, new ItemTarget(item, have + n));
+            if (_homeTake == null || !_homeTake.equals(take)) _homeTake = take;
+            setDebugState("Taking " + what + " from the base for the cream");
+            _homeStep = _homeTake;
+            return true;
+        }
+        _homeTake = null;
+        int target = currentCream + plan.craft();
+        if (_homeCraft == null || _homeCraft.getRecipeTarget().getTargetCount() != target) {
+            _homeCraft = creamCraft(target);
+            adris.altoclef.Debug.logInternal("cream: " + plan.craft() + " to craft at home from the bag's slime balls and blaze powder (cream_order_home)");
+        }
+        setDebugState("Crafting magma cream at home");
+        _homeStep = _homeCraft;
+        return true;
+    }
+
+    // the craft that never collects (as the nether pick's): only what the bag holds goes in, and the inputs running out end it
+    private static CraftInInventoryTask creamCraft(int target) {
+        return new CraftInInventoryTask(new RecipeTarget(Items.MAGMA_CREAM, target, BrewFireResistanceTask.CREAM_FROM_BALL), false, true);
+    }
+
+    // the known containers of this dimension that hold the item, as the resource task's container step takes them: lootable,
+    // within its reach of a chest, not one out of reach or given up on (container_given_up_skip); and never a brewing stand,
+    // whose blaze powder is its fuel. none once the takes are over
+    private List<ContainerCache> homeContainers(AltoClef mod, Item item) {
+        if (_homeTakesOver || !mod.getItemStorage().hasAnyContainers()) return List.of();
+        Dimension here = WorldHelper.getCurrentDimension();
+        var me = mod.getPlayer().position();
+        double range = Baritone.settings().altoResourceChestLocateRange.value;
+        boolean skip = ContainerSkip.on();
+        long now = mod.getWorld().getGameTime();
+        return mod.getItemStorage().getContainersWithItem(item).stream()
+                .filter(c -> c.getDimension() == here && c.getContainerType().lootable() && c.getContainerType() != ContainerType.BREWING)
+                .filter(c -> c.getBlockPos().closerToCenterThan(me, range))
+                .filter(c -> !skip || !ContainerSkip.skips(c.getBlockPos().asLong(), now, mod.getBlockTracker().unreachable(c.getBlockPos())))
+                .toList();
+    }
+
+    private static int stored(List<ContainerCache> in, Item item) {
+        int n = 0;
+        for (ContainerCache c : in) n += c.getItemCount(item);
+        return n;
+    }
+
     @Override
     protected boolean shouldAvoidPickingUp(AltoClef mod) {
         return false;
@@ -168,7 +309,8 @@ public class CollectMagmaCreamTask extends ResourceTask {
 
     @Override
     protected void onResourceStart(AltoClef mod) {
-
+        // (cream_order_home) back from an interruption: the containers looked up at once
+        _homeCooldown = 0;
     }
 
     @Override
@@ -185,6 +327,8 @@ public class CollectMagmaCreamTask extends ResourceTask {
          */
         int currentCream = mod.getItemStorage().getItemCount(Items.MAGMA_CREAM);
         int neededCream = _count - currentCream;
+        // (Tuning cream_order_home) in the overworld the cream is made at home first, from the bag and the base's chests
+        if (atHome(mod, currentCream, neededCream)) return _homeStep;
         switch (WorldHelper.getCurrentDimension()) {
             case NETHER -> {
                 // (the buddy's fork: a cube that drops cream (size 2 and up), in the hunt's range and passing the rods task's
@@ -241,7 +385,8 @@ public class CollectMagmaCreamTask extends ResourceTask {
             }
             case OVERWORLD -> {
                 // (the buddy's fork: straight to the nether, its cubes; no slime hunt first, which swam an ocean among drowned for
-                // a quarter of an hour, m4cream-1 run 3. slime balls in the bag are no use without blaze powder anyway)
+                // a quarter of an hour, m4cream-1 run 3. slime balls in the bag are no use without blaze powder anyway; with
+                // both in the bag or the base's chests, cream_order_home crafted the cream above first)
                 setDebugState("Going to the nether for magma cubes");
                 return new DefaultGoToDimensionTask(Dimension.NETHER);
             }
