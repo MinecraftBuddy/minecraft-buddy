@@ -175,8 +175,11 @@ final class ObtainKit {
 		"splash_potion{long_fire_resistance}", "splash_potion{fire_resistance}",
 		"lingering_potion{long_fire_resistance}", "lingering_potion{fire_resistance}");
 
-	/** The arrows packed for a creeper hunt. */
-	static final int CREEPER_ARROWS = 64;
+	/**
+	 * The arrows packed for a creeper hunt: two stacks. With one, the bow hunt ran dry after eight creepers (69 arrows, about
+	 * nine a kill at 9 to 16 blocks) with 3 of the 8 gunpowder, and the sword's chase after it never landed a blow.
+	 */
+	static final int CREEPER_ARROWS = 128;
 
 	/**
 	 * The order's danger for its kit and its pack: its plan's deepest step, and the nether at least when the autopilot plays
