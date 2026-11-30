@@ -698,6 +698,9 @@ public final class Tuning {
             java.util.Map.entry("night_wool_hold", 1.0),
             // (30 Nov 2026, off: test slijmhoogte) the slime dig at y 10, not at the gold mine's -17 (KillAndLootTask.slimeDigHeight)
             java.util.Map.entry("slime_dig_own", 0.0),
+            // (30 Nov 2026, off: test slijmjacht) a slime below y 40 chased up to 64 above or below, not 40
+            // (KillAndLootTask.chaseDy)
+            java.util.Map.entry("slime_chase_deep", 0.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

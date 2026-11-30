@@ -298,14 +298,16 @@ public class KillAndLootTask extends ResourceTask {
         // (the closest one not banned: a slime banned for lava by it is none here)
         Optional<Entity> closest = mod.getEntityTracker().getClosestEntity(_toKill);
         double dist = closest.map(e -> slimeChaseFlatOn() ? chaseDistance(e.getX() - mod.getPlayer().getX(), e.getY() - mod.getPlayer().getY(),
-                e.getZ() - mod.getPlayer().getZ()) : (double) e.distanceTo(mod.getPlayer())).orElse(Double.MAX_VALUE);
+                e.getZ() - mod.getPlayer().getZ(), chaseDy(slimeChaseDeepOn(), e.getY())) : (double) e.distanceTo(mod.getPlayer())).orElse(Double.MAX_VALUE);
+        double dy = closest.map(e -> e.getY() - mod.getPlayer().getY()).orElse(0.0);
         int now = WorldHelper.getTicks();
         boolean was = _chasing;
         _chasing = slimeChase(was, dist, near, now, _chaseSeenTick);
         if (dist <= (was ? near * 4 / 3 : near)) _chaseSeenTick = now;
         if (_chasing != was) {
             adris.altoclef.Debug.logInternal(_chasing
-                    ? String.format(java.util.Locale.ROOT, "slime hunt: a slime %.0f blocks off, the chase", dist)
+                    ? String.format(java.util.Locale.ROOT, "slime hunt: a slime %.0f blocks off, %.0f up, the chase%s", dist, dy,
+                            Math.abs(dy) > CHASE_DY ? " (slime_chase_deep)" : "")
                     : "slime hunt: no slime within " + (int) (near * 4 / 3) + " blocks for " + CHASE_HOLD_TICKS / 20 + " s, the mine again");
         }
         return _chasing;
@@ -322,7 +324,26 @@ public class KillAndLootTask extends ResourceTask {
     }
 
     static double chaseDistance(double dx, double dy, double dz) {
-        return Math.abs(dy) > CHASE_DY ? Double.MAX_VALUE : Math.sqrt(dx * dx + dz * dz);
+        return chaseDistance(dx, dy, dz, CHASE_DY);
+    }
+
+    static double chaseDistance(double dx, double dy, double dz, double maxDy) {
+        return Math.abs(dy) > maxDy ? Double.MAX_VALUE : Math.sqrt(dx * dx + dz * dz);
+    }
+
+    // (Tuning slime_chase_deep, off: test the critic's step of 30 Nov 2026 21:40) a slime below SLIME_CHUNK_Y is chased up to
+    // CHASE_DY_DEEP above or below, not CHASE_DY: two read stalls left a slime 48 and 50 above the tunnel alone, and a slime
+    // within 32 of a player never despawns (Mob.checkDespawn resets noActionTime), so the chase only has to get within 32;
+    // a big slime is about 9 balls, the whole order. a swamp's slime on the surface (y 51-69, at night) stays at CHASE_DY
+    static final double CHASE_DY_DEEP = 64;
+    static final double SLIME_CHUNK_Y = 40;
+
+    static boolean slimeChaseDeepOn() {
+        return adris.altoclef.util.helpers.Tuning.get("slime_chase_deep", 0) > 0;
+    }
+
+    static double chaseDy(boolean deep, double slimeY) {
+        return deep && slimeY < SLIME_CHUNK_Y ? CHASE_DY_DEEP : CHASE_DY;
     }
 
     // (slime_chase_near) the chase wanted now: a slime within near, or within a third more while chasing, or the chase began

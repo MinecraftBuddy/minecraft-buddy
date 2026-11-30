@@ -48,6 +48,18 @@ public class KillAndLootPursuitTest {
         assertEquals(5.0, KillAndLootTask.chaseDistance(3, -40, 4), 1e-9);
     }
 
+    // slime_chase_deep: a slime below y 40 chased up to 64 above or below; off, or a slime at 40 or higher, the cap stays 40
+    @Test
+    public void slimeChaseReachesDeeperForASlimeChunkSlime() {
+        assertEquals(64.0, KillAndLootTask.chaseDy(true, 31), 0);
+        assertEquals(40.0, KillAndLootTask.chaseDy(true, 40), 0);
+        assertEquals(40.0, KillAndLootTask.chaseDy(false, 31), 0);
+        // the stall's slime at y 31, 48 above a tunnel at -17 and 30 across: out with the switch off, chased with it on
+        assertEquals(Double.MAX_VALUE, KillAndLootTask.chaseDistance(18, 48, 24, KillAndLootTask.chaseDy(false, 31)), 0);
+        assertEquals(30.0, KillAndLootTask.chaseDistance(18, 48, 24, KillAndLootTask.chaseDy(true, 31)), 1e-9);
+        assertEquals(Double.MAX_VALUE, KillAndLootTask.chaseDistance(18, 65, 24, KillAndLootTask.chaseDy(true, 31)), 0);
+    }
+
     // (creeper_bow_hunt) the bow hunt only for a hunt of any creeper, the switch on, a bow and arrows in the bag
     @Test
     public void creepersAreShotOnlyWithTheSwitchAndABow() {
