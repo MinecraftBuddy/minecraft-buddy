@@ -389,12 +389,24 @@ public class WorldSurvivalChain extends SingleTaskChain {
     // null when none is due
     private Task seaStuckBack(AltoClef mod) {
         var player = mod.getPlayer();
-        if (!adris.altoclef.util.helpers.SeaStuck.on() || WorldHelper.getCurrentDimension() != Dimension.NETHER || player == null) {
+        // (way_out_trail) the way walked since the portal, on firm ground; one walk back over it a nether visit
+        boolean nether = WorldHelper.getCurrentDimension() == Dimension.NETHER;
+        if (player != null && adris.altoclef.util.helpers.WayOut.on()) {
+            adris.altoclef.util.helpers.WayOut.tick(nether, player.onGround() && !player.isInLava() && !_overSea,
+                    player.blockPosition().getX(), player.blockPosition().getY(), player.blockPosition().getZ());
+        }
+        if (!nether) {
+            _wayOutTried = false;
+            _wayOutWalk = null;
+        }
+        if (!adris.altoclef.util.helpers.SeaStuck.on() || !nether || player == null) {
             _seaBackOn = false;
             _seaStuck.startOver();
             return null;
         }
         long now = mod.getWorld().getGameTime();
+        Task wayOut = wayOutWalk(mod, now);
+        if (wayOut != null) return wayOut;
         if (_seaBackOn) {
             Task back = _seaRim.next(mod);
             if (back != null) return back;
@@ -411,6 +423,9 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
         if (!_seaStuck.tick(now, _overSea, mod.getClientBaritone().getPathingBehavior().calcFailures())) return null;
         dropChunkOnRepeat(mod, player.blockPosition(), now);
+        // (way_out_trail) stuck over the sea on the way to the portal: back the way the buddy came in, once a visit
+        Task wayBack = wayOutStart(mod, now);
+        if (wayBack != null) return wayBack;
         // (sea_stuck_deep: a drop of SeaStuck.DEEP or more counts too, and the line says so)
         String over = adris.altoclef.util.helpers.SeaStuck.deepOn() ? " s over the lava sea or a deep drop at " : " s over the lava sea at ";
         _seaRim.urge();
@@ -426,6 +441,48 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + over + player.blockPosition().toShortString()
                 + ": " + _seaRim.what() + " (sea_stuck_retreat)");
         return back;
+    }
+
+    // (Tuning way_out_trail, WayOut) the walk back over the way the buddy came in the nether, begun at the first sea stuck on the
+    // way to the overworld's portal (the critic, 30 Nov 16:55: at the first one, not after rounds of them). Its own cap: the way
+    // out took 4 to 9 game minutes at b6, TrailBackTask's 10 would cut a slow one short. A failed or capped walk leaves the
+    // retreat as it was; a second walk is not tried this visit
+    static final long WAY_OUT_CAP = 24000;
+    private adris.altoclef.tasks.movement.TrailBackTask _wayOutWalk;
+    private long _wayOutSince;
+    private boolean _wayOutTried;
+
+    private Task wayOutStart(AltoClef mod, long now) {
+        if (!adris.altoclef.util.helpers.WayOut.on() || _wayOutTried || !toOverworld(mod)) return null;
+        java.util.List<int[]> way = adris.altoclef.util.helpers.WayOut.wayBack();
+        if (way == null) return null;
+        _wayOutTried = true;
+        int[] end = way.get(way.size() - 1);
+        BlockPos feet = mod.getPlayer().blockPosition();
+        _wayOutWalk = new adris.altoclef.tasks.movement.TrailBackTask(way, "way_out_trail");
+        _wayOutSince = now;
+        Debug.logInternal("sea stuck on the way to the portal at " + feet.toShortString() + ": back the way came in, " + way.size()
+                + " points to " + end[0] + ", " + end[1] + ", " + end[2] + " (" + Math.round(Math.sqrt(feet.distSqr(new BlockPos(end[0], end[1], end[2]))))
+                + " blocks straight) (way_out_trail)");
+        return _wayOutWalk;
+    }
+
+    private Task wayOutWalk(AltoClef mod, long now) {
+        if (_wayOutWalk == null) return null;
+        boolean capped = now < _wayOutSince || now - _wayOutSince > WAY_OUT_CAP;
+        if (!_wayOutWalk.isFinished(mod) && !capped) return _wayOutWalk;
+        Debug.logInternal("way back over the way came in: " + (_wayOutWalk.failed() ? "failed, " + _wayOutWalk.left() + " points short"
+                : capped ? "past " + WAY_OUT_CAP / 1200 + " game minutes, " + _wayOutWalk.left() + " points short" : "at the portal's end")
+                + " at " + mod.getPlayer().blockPosition().toShortString() + " after " + Math.max(0, now - _wayOutSince) / 20 + " s (way_out_trail)");
+        _wayOutWalk = null;
+        return null;
+    }
+
+    // the user task is on its way out of the nether (DefaultGoToDimensionTask to the overworld)
+    private static boolean toOverworld(AltoClef mod) {
+        Task user = mod.getUserTaskChain().getCurrentTask();
+        return user != null && user.thisOrChildSatisfies(t -> t instanceof adris.altoclef.tasks.movement.DefaultGoToDimensionTask d
+                && d.target() == Dimension.OVERWORLD);
     }
 
     // (Tuning sea_stuck_drop_chunk, SeaStuckRepeat) a walk back from about the same stand as an earlier one drops the chunk the

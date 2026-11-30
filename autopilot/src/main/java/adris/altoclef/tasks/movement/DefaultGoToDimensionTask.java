@@ -49,6 +49,11 @@ public class DefaultGoToDimensionTask extends Task {
         _target = target;
     }
 
+    // the dimension this task goes to
+    public Dimension target() {
+        return _target;
+    }
+
     // the cast we hand out, so a caller can see how far its frame got
     public ConstructNetherPortalBucketTask bucketPortalTask() {
         return _cachedNetherBucketConstructionTask;
