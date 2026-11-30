@@ -705,7 +705,9 @@ public final class Tuning {
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (30 Nov 2026, a fix) the body's cells at a fire hit kept out of the paths for 30 s (WorldSurvivalChain.burnt):
             // the wander walked back through the same burning cell 16 times in 90 s, look 246
-            java.util.Map.entry("fire_avoid_cells", 1.0),
+            // off since 30 Nov 12:35: the anchor's smoke with it on had 5 dead in 7 runs (3 running off from wither skeletons),
+            // the same jar without it 1 in 13; its avoid list re-applies the task's whole behaviour mid-fight (a guess)
+            java.util.Map.entry("fire_avoid_cells", 0.0),
             // (30 Nov 2026, a fix) the creeper hunt fetches gunpowder lying within 64 (across plus 4 a block of height) when no
             // creeper threatens; the pickup's own budget of 32 left a kill's drop lying (CreeperBowHunt.dropWorthFetch)
             java.util.Map.entry("creeper_drop_fetch", 1.0),
