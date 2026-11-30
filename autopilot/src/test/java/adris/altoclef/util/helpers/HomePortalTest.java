@@ -245,7 +245,16 @@ public class HomePortalTest {
     public void theGroundAFewBlocksUpOrDownStillCounts() {
         BlockPos s = HomePortal.site(new Flat(67), BED, GUARD, List.of());
         assertEquals(new BlockPos(19, 67, 0), s);
-        assertNull(HomePortal.site(new Flat(64 + HomePortal.SITE_DY + 1), BED, GUARD, List.of()));
+        assertNull(HomePortal.site(new Flat(64 + HomePortal.SITE_DY + 1), BED, GUARD, List.of(), false));
+    }
+
+    // (base_portal_site_wide) the third pass: ground 7 to 16 up or down, found only with it; beyond 16 none
+    @Test
+    public void theWidePassFindsGroundFurtherUpOrDown() {
+        BlockPos s = HomePortal.site(new Flat(64 + HomePortal.SITE_DY + 1), BED, GUARD, List.of(), true);
+        assertNotNull(s);
+        assertEquals(64 + HomePortal.SITE_DY + 1, s.getY());
+        assertNull(HomePortal.site(new Flat(64 + HomePortal.SITE_DY_WIDE + 1), BED, GUARD, List.of(), true));
     }
 
     @Test

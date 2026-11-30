@@ -48,6 +48,16 @@ public final class HomePortal {
     public static final int SITE_DIG = 8;
     // a new site keeps this far across from every site given up before (ConstructNetherPortalObsidianTask.DROP_AWAY)
     public static final double SITE_AWAY = 8;
+    // (Tuning base_portal_site_wide, a fix of 30 Nov 2026, on) with no site by those limits, one more pass within SITE_FAR
+    // across, SITE_DY_WIDE up or down and up to SITE_DIG_WIDE natural blocks cut away: a base on a peak or a slope had no
+    // floor of three by four within 6 of the bed's height and 8 blocks to break (3 of 16 home portals on box 1, 30 Nov:
+    // a bed at y 120 on a rim, the ground 60 below within 20 blocks), and the order fell back on casting single obsidian
+    // blocks in the world
+    public static final int SITE_DY_WIDE = 16, SITE_DIG_WIDE = 24;
+
+    public static boolean siteWideOn() {
+        return Tuning.get("base_portal_site_wide", 0) > 0;
+    }
 
     // ---------- the way: obsidian, lava buckets, or none ----------
 
@@ -161,6 +171,10 @@ public final class HomePortal {
     // not firm (natural ground where the frame's bottom goes, any block to stand on beside it), lava or water in the region, a
     // built or hard block in the space, or more than SITE_DIG to break
     public static int dig(Grid g, BlockPos o) {
+        return dig(g, o, SITE_DIG);
+    }
+
+    static int dig(Grid g, BlockPos o, int most) {
         int x = o.getX(), y = o.getY(), z = o.getZ();
         for (int dx = SX0; dx <= SX1; dx++) {
             for (int dz = SZ0; dz <= SZ1; dz++) {
@@ -177,7 +191,7 @@ public final class HomePortal {
                     Cell c = g.at(x + dx, y + dy, z + dz);
                     if (c == Cell.OPEN) continue;
                     if (c != Cell.LOOSE && c != Cell.FIRM) return -1;
-                    if (++n > SITE_DIG) return -1;
+                    if (++n > most) return -1;
                 }
             }
         }
@@ -195,24 +209,31 @@ public final class HomePortal {
     // fewest blocks to break, then the nearest to the bed (across, and a block up or down counts double); within SITE_NEAR,
     // else SITE_FAR; null for none
     public static BlockPos site(Grid g, BlockPos bed, int guard, List<BlockPos> avoid) {
-        BlockPos s = site(g, bed, guard, avoid, SITE_NEAR);
-        return s != null ? s : site(g, bed, guard, avoid, SITE_FAR);
+        return site(g, bed, guard, avoid, siteWideOn());
     }
 
-    static BlockPos site(Grid g, BlockPos bed, int guard, List<BlockPos> avoid, int near) {
+    // (base_portal_site_wide) wide: the third pass when the first two find none
+    static BlockPos site(Grid g, BlockPos bed, int guard, List<BlockPos> avoid, boolean wide) {
+        BlockPos s = site(g, bed, guard, avoid, SITE_NEAR, SITE_DY, SITE_DIG);
+        if (s == null) s = site(g, bed, guard, avoid, SITE_FAR, SITE_DY, SITE_DIG);
+        if (s == null && wide) s = site(g, bed, guard, avoid, SITE_FAR, SITE_DY_WIDE, SITE_DIG_WIDE);
+        return s;
+    }
+
+    static BlockPos site(Grid g, BlockPos bed, int guard, List<BlockPos> avoid, int near, int dyMost, int digMost) {
         BlockPos best = null;
         long bestScore = Long.MAX_VALUE;
         for (int dx = -near; dx <= near; dx++) {
             for (int dz = -near; dz <= near; dz++) {
                 if (dx * dx + dz * dz > near * near) continue;
-                for (int dy = -SITE_DY; dy <= SITE_DY; dy++) {
+                for (int dy = -dyMost; dy <= dyMost; dy++) {
                     BlockPos o = bed.offset(dx, dy, dz);
                     if (!outsideGuard(o, bed, guard) || tooNear(o, avoid)) continue;
                     // a quick look first: the floor under the origin firm, the origin's own cell clear of blocks
                     if (g.at(o.getX(), o.getY() - 1, o.getZ()) != Cell.FIRM) continue;
                     Cell at = g.at(o.getX(), o.getY(), o.getZ());
                     if (at != Cell.OPEN && at != Cell.LOOSE) continue;
-                    int d = dig(g, o);
+                    int d = dig(g, o, digMost);
                     if (d < 0) continue;
                     long score = (long) d * 1_000_000L + (long) dx * dx + (long) dz * dz + 4L * dy * dy;
                     if (score < bestScore) {
