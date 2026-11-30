@@ -2153,12 +2153,47 @@ public class BranchMineTask extends Task {
         if (t != null) return t;
         t = pickAhead(mod, now);
         if (t != null) return t;
+        t = pickFromContainer(mod);
+        if (t != null) return t;
         if (_firstPick == null) {
             adris.altoclef.Debug.logInternal("branch mine: no pickaxe from the bag, a stone pickaxe the catalogue's way (slime_dig_needs_pick)");
             _firstPick = adris.altoclef.TaskCatalogue.getItemTask("stone_pickaxe", 1);
         }
         setDebugState("A stone pickaxe before the mine");
         return _firstPick;
+    }
+
+    // (Tuning pick_from_base, a fix of 30 Nov 2026, on) a pickaxe above stone in a container this run knows (the base's chests,
+    // looked into by the stocking pass), within the chest range: taken from there before a stone one is made. the slime smoke
+    // slijm2 (box 3, runs 1 and 3) wore out the packed iron and diamond pickaxes, walked to the base's chest for sticks and made
+    // two stone pickaxes beside the base's spare iron one (his rule of 28 Nov: what the base holds is taken before anything is made)
+    private static final net.minecraft.world.item.Item[] STORED_PICKS = {Items.NETHERITE_PICKAXE, Items.DIAMOND_PICKAXE, Items.IRON_PICKAXE};
+    private BlockPos _storedPickSaid;
+
+    private Task pickFromContainer(AltoClef mod) {
+        if (adris.altoclef.util.helpers.Tuning.get("pick_from_base", 0) <= 0 || !mod.getItemStorage().hasAnyContainers()) return null;
+        net.minecraft.world.phys.Vec3 me = mod.getPlayer().position();
+        double range = Baritone.settings().altoResourceChestLocateRange.value;
+        long now = mod.getWorld().getGameTime();
+        boolean skipOn = adris.altoclef.util.helpers.ContainerSkip.on();
+        for (net.minecraft.world.item.Item pick : STORED_PICKS) {
+            var best = mod.getItemStorage().getContainersWithItem(pick).stream()
+                    .filter(c -> c.getContainerType().lootable())
+                    .filter(c -> !skipOn || !adris.altoclef.util.helpers.ContainerSkip.skips(c.getBlockPos().asLong(), now,
+                            mod.getBlockTracker().unreachable(c.getBlockPos())))
+                    .min(java.util.Comparator.comparingDouble(c -> c.getBlockPos().distToCenterSqr(me)));
+            if (best.isEmpty() || !best.get().getBlockPos().closerToCenterThan(me, range)) continue;
+            BlockPos at = best.get().getBlockPos();
+            if (!at.equals(_storedPickSaid)) {
+                _storedPickSaid = at;
+                adris.altoclef.Debug.logInternal("branch mine: no pickaxe above wood in the bag, the " + BuiltInRegistries.ITEM.getKey(pick).getPath()
+                        + " from the container at " + at.toShortString() + ", " + Math.round(Math.sqrt(at.distToCenterSqr(me)))
+                        + " blocks off, before any is made (pick_from_base)");
+            }
+            setDebugState("A pickaxe from the base before the mine");
+            return new adris.altoclef.tasks.container.PickupFromContainerTask(at, new ItemTarget(pick, 1));
+        }
+        return null;
     }
 
     // the stone and copper pickaxes in the bag that are not worn past ToolWear's line

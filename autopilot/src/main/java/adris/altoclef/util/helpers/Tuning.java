@@ -720,6 +720,9 @@ public final class Tuning {
             // (30 Nov 2026, off: test schuilen) the ghast shelter counts only a ghast that can shoot: within 4 of the buddy's
             // height, charging, or a fireball near in the last 6 s (GhastCover.canShoot): look 248
             java.util.Map.entry("ghast_can_shoot", 0.0),
+            // (30 Nov 2026, a fix, his rule: the base first) the mine with no pickaxe above wood takes an iron, diamond or
+            // netherite one from a container it knows before a stone one is made (BranchMineTask.pickFromContainer)
+            java.util.Map.entry("pick_from_base", 1.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest
