@@ -43,12 +43,18 @@ public final class ShieldRaise {
 
     // the buddy's fork, Tuning rod_snowball, off by default: a snowball in the main hand is thrown by a held use key, so the
     // shield never goes up and the balls fly wherever the look is (zombified piglins hit by them killed the buddy, the strategy
-    // trial's lane t3). before a shield's held key: a sword, else a pickaxe, else an empty hotbar slot in the hand, chosen as a
-    // player picks a slot. false while the hand still holds a snowball: the caller holds no key this tick
+    // trial's lane t3). (Tuning shield_hand_clear, a fix of 30 Nov 2026, on) a bow, crossbow or trident the same: raise() lets
+    // a main hand with a use of its own go first, so the held key drew the bow and the shield stayed down; the server saw
+    // "active BOW, isBlocking false" at every creeper blast that hurt in a gunpowder order, and every blast that met the
+    // shield did nothing (box 2, 30 Nov, the creeper hunt with the bow). before a shield's held key: a sword, else a pickaxe,
+    // else an empty hotbar slot in the hand, chosen as a player picks a slot. false while the hand still holds it: the caller
+    // holds no key this tick
     public static boolean handClear(AltoClef mod) {
-        if (Tuning.get("rod_snowball", 0) <= 0) return true;
         LocalPlayer p = mod.getPlayer();
-        if (p == null || !p.getMainHandItem().is(Items.SNOWBALL)) return true;
+        if (p == null) return true;
+        boolean snowball = Tuning.get("rod_snowball", 0) > 0 && p.getMainHandItem().is(Items.SNOWBALL);
+        boolean ranged = !snowball && rangedOut(p);
+        if (!snowball && !ranged) return true;
         var inventory = p.getInventory();
         int[] kinds = new int[9];
         for (int i = 0; i < 9; i++) {
@@ -58,13 +64,21 @@ public final class ShieldRaise {
         }
         int slot = SnowballAim.shieldSlot(kinds);
         if (slot >= 0) inventory.setSelectedSlot(slot);
-        boolean clear = !p.getMainHandItem().is(Items.SNOWBALL);
+        boolean clear = snowball ? !p.getMainHandItem().is(Items.SNOWBALL) : !rangedOut(p);
         long now = System.currentTimeMillis();
         if (now - _handTold > 1000) {
             _handTold = now;
-            adris.altoclef.Debug.logInternal("strategy snowball: the snowball out of the hand for the shield, " + (clear ? "slot " + (slot + 1) : "no slot, no shield"));
+            adris.altoclef.Debug.logInternal((snowball ? "strategy snowball: the snowball" : "combat: the ranged weapon")
+                    + " out of the hand for the shield, " + (clear ? "slot " + (slot + 1) : "no slot, no shield"));
         }
         return clear;
+    }
+
+    // (shield_hand_clear) a bow, crossbow or trident in the main hand with a shield in the off hand
+    private static boolean rangedOut(LocalPlayer p) {
+        if (Tuning.get("shield_hand_clear", 0) <= 0 || !p.getOffhandItem().is(Items.SHIELD)) return false;
+        ItemStack main = p.getMainHandItem();
+        return main.is(Items.BOW) || main.is(Items.CROSSBOW) || main.is(Items.TRIDENT);
     }
 
     private static long _handTold;
