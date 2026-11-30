@@ -257,4 +257,24 @@ public class CreeperBowHuntTest {
         assertTrue(CreeperBowHunt.on());
         assertTrue(CreeperBowHunt.tallied());
     }
+
+    // (creeper_dry_engaged) the dry clock waits while a creeper is engaged, up to DRY_GRACE_TICKS more; blasts never wait
+    @Test
+    public void theDryGiveUpWaitsForAnEngagedCreeper() {
+        assertNull(CreeperBowHunt.giveUpWhy(0, CreeperBowHunt.DRY_TICKS, true));
+        assertNull(CreeperBowHunt.giveUpWhy(0, CreeperBowHunt.DRY_TICKS + CreeperBowHunt.DRY_GRACE_TICKS - 1, true));
+        assertNotNull(CreeperBowHunt.giveUpWhy(0, CreeperBowHunt.DRY_TICKS + CreeperBowHunt.DRY_GRACE_TICKS, true));
+        assertNotNull(CreeperBowHunt.giveUpWhy(0, CreeperBowHunt.DRY_TICKS, false));
+        assertNotNull("blasts never wait", CreeperBowHunt.giveUpWhy(2, 0, true));
+    }
+
+    // (creeper_approach_watch) a walk that gains no block on its best in 15 s has stalled
+    @Test
+    public void aWalkThatGainsNoBlockStalls() {
+        long t = CreeperBowHunt.APPROACH_STALL_TICKS;
+        assertTrue(CreeperBowHunt.approachStalled(46, 46, 100, 100 + t));
+        assertTrue(CreeperBowHunt.approachStalled(46, 45.5, 100, 100 + t));
+        assertFalse("not yet", CreeperBowHunt.approachStalled(46, 46, 100, 100 + t - 1));
+        assertFalse("a block gained", CreeperBowHunt.approachStalled(46, 45, 100, 100 + t));
+    }
 }

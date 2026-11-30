@@ -698,6 +698,11 @@ public final class Tuning {
             java.util.Map.entry("night_wool_hold", 1.0),
             // (30 Nov 2026, off: test slijmhoogte) the slime dig at y 10, not at the gold mine's -17 (KillAndLootTask.slimeDigHeight)
             java.util.Map.entry("slime_dig_own", 0.0),
+            // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
+            // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
+            // engaged (giveUpWhy): the kruit2 smoke's two give-ups
+            java.util.Map.entry("creeper_approach_watch", 1.0),
+            java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest

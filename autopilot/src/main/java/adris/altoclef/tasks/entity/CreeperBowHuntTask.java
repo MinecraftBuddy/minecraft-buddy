@@ -100,7 +100,8 @@ public class CreeperBowHuntTask extends Task {
                 boolean lit = lit(c);
                 boolean fusing = lit || c.getSwelling(1) > 0.001f;
                 boolean line = d <= CreeperBowHunt.SCAN && ForcedBowTask.clear(mod, eye, c.getBoundingBox().getCenter());
-                boolean approachable = Math.abs(c.getY() - player.getY()) <= CreeperBowHunt.APPROACH_DY && !aside(c.getId(), now)
+                double dyMax = CreeperBowHunt.approachWatchOn() && c.getId() == _approachFor ? CreeperBowHunt.APPROACH_DY_KEEP : CreeperBowHunt.APPROACH_DY;
+                boolean approachable = Math.abs(c.getY() - player.getY()) <= dyMax && !aside(c.getId(), now)
                         && mod.getEntityTracker().isEntityReachable(c);
                 seen.add(new Seen(c.getId(), d, lit, fusing, line, approachable));
                 byId.put(c.getId(), c);
@@ -169,6 +170,7 @@ public class CreeperBowHuntTask extends Task {
                     setDebugState("Waiting: a creeper by the way");
                     return null;
                 }
+                if (approachStalled(plan.id(), distance(seen, plan.id()), now)) return null;
                 if (_walk == null || _walkTo != plan.id()) {
                     _walk = new GetToEntityTask(c, CreeperBowHunt.APPROACH);
                     _walkTo = plan.id();
@@ -258,6 +260,32 @@ public class CreeperBowHuntTask extends Task {
             _stepFrom = id;
         }
         return _step;
+    }
+
+    // (creeper_approach_watch) the creeper walked up to, since when, and the closest the walk got: kept through the ticks the
+    // plan looked elsewhere, so a walk that flips with the search still counts its time
+    private int _approachFor = -1;
+    private long _approachSince;
+    private double _approachBest;
+
+    private boolean approachStalled(int id, double d, long now) {
+        if (!CreeperBowHunt.approachWatchOn()) return false;
+        if (_approachFor != id) {
+            _approachFor = id;
+            _approachSince = now;
+            _approachBest = d;
+            return false;
+        }
+        if (d <= _approachBest - 1) {
+            _approachBest = d;
+            _approachSince = now;
+            return false;
+        }
+        if (!CreeperBowHunt.approachStalled(_approachBest, d, _approachSince, now)) return false;
+        setAside(id, now, "the walk to it came no closer than " + CreeperBowHunt.num(_approachBest) + " blocks in "
+                + CreeperBowHunt.APPROACH_STALL_TICKS / 20 + " s");
+        _approachFor = -1;
+        return true;
     }
 
     private boolean aside(int id, long now) {

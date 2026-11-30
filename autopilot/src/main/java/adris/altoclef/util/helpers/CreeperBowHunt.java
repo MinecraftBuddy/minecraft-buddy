@@ -185,9 +185,39 @@ public final class CreeperBowHunt {
 
     // why the order gives up, or null: BLASTS blasts that hurt, or DRY_TICKS of the hunt without a gunpowder
     public static String giveUpWhy(int blasts, long dryTicks) {
+        return giveUpWhy(blasts, dryTicks, false);
+    }
+
+    // (Tuning creeper_dry_engaged, a fix of 30 Nov 2026, on) the dry clock waits while a creeper is engaged, up to DRY_GRACE_TICKS
+    // more: a give-up came one second after the hunt engaged a creeper (box 2, the kruit2 smoke, run 2)
+    public static final long DRY_GRACE_TICKS = 2400;
+
+    public static boolean dryEngagedOn() {
+        return Tuning.get("creeper_dry_engaged", 0) > 0;
+    }
+
+    public static String giveUpWhy(int blasts, long dryTicks, boolean engagedNow) {
         if (blasts >= BLASTS) return blasts + " creeper blasts hurt the buddy";
+        if (engagedNow && dryTicks < DRY_TICKS + DRY_GRACE_TICKS) return null;
         if (dryTicks >= DRY_TICKS) return DRY_TICKS / 1200 + " game minutes of the creeper hunt without a gunpowder";
         return null;
+    }
+
+    // (Tuning creeper_approach_watch, a fix of 30 Nov 2026, on) a walk up to a creeper that comes no closer than its best by
+    // a block in APPROACH_STALL_TICKS, counted from its first tick and through the ticks the plan looked elsewhere, sets the
+    // creeper aside: the plan flipped between the walk and the search every one or two seconds for 7.5 of the 10 dry minutes
+    // with the buddy standing still (box 2, the kruit2 smoke run 1; box 2 t2 the same, 152 path searches). the creeper walked
+    // to also keeps APPROACH_DY_KEEP of height while it is the one walked to
+    public static final long APPROACH_STALL_TICKS = 300;
+    public static final double APPROACH_DY_KEEP = APPROACH_DY + 2;
+
+    public static boolean approachWatchOn() {
+        return Tuning.get("creeper_approach_watch", 0) > 0;
+    }
+
+    // whether the walk to a creeper has stalled: no gain of a block on best since `since`, for APPROACH_STALL_TICKS
+    public static boolean approachStalled(double best, double now, long since, long tick) {
+        return now > best - 1 && GameClock.since(since, tick) >= APPROACH_STALL_TICKS;
     }
 
     // how an engaged creeper's part ended
@@ -424,7 +454,7 @@ public final class CreeperBowHunt {
         // the give-up, once an order: its reason the first time a count reaches its limit, null otherwise
         public String check(long now) {
             if (_gaveUp) return null;
-            String why = giveUpWhy(_blasts, _dry);
+            String why = giveUpWhy(_blasts, _dry, dryEngagedOn() && !_engaged.isEmpty());
             if (why == null) return null;
             _gaveUp = true;
             _giveUp = why;
