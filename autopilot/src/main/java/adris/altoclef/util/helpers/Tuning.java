@@ -704,6 +704,9 @@ public final class Tuning {
             // (30 Nov 2026, a fix) the home portal's site: a third pass 16 up or down and 24 blocks cut away when none is found
             // within 6 and 8 (HomePortal.site): a base on a peak had no site and fell back on single obsidian casts
             java.util.Map.entry("base_portal_site_wide", 1.0),
+            // (1 Dec 2026, a fix) a resource of a forced dimension is fetched there first, not from strays the wrong dimension
+            // shows (MineAndCollectTask): netherrack under the sea in the overworld held a nether bricks order 40 minutes
+            java.util.Map.entry("dimension_first", 1.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

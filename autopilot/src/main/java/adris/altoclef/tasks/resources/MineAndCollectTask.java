@@ -361,11 +361,22 @@ public class MineAndCollectTask extends ResourceTask {
         }
 
         // Wrong dimension check.
-        if (_subtask.wasWandering() && isInWrongDimension(mod) && !mod.getBlockTracker().anyFound(_parts != null ? _shortBlocks : _blocksToMine)) {
+        // (Tuning dimension_first, a fix of 1 Dec 2026, on) a block of the forced dimension seen in the wrong one is a few
+        // strays, not the source: an order of nether bricks went for an ocean's ruined portal, netherrack 12 blocks under the
+        // water no path reaches, and banned and retried its blocks for 40 minutes with the base's portal lit (start b2 on two
+        // boxes, 30 Nov). so the nether first, whatever the overworld shows; the other way round as before (gravel in the
+        // nether is no stray)
+        if (isInWrongDimension(mod) && (dimensionFirstOn() && forcedDimension() == Dimension.NETHER
+                || _subtask.wasWandering() && !mod.getBlockTracker().anyFound(_parts != null ? _shortBlocks : _blocksToMine))) {
             return getToCorrectDimensionTask(mod);
         }
 
         return _subtask;
+    }
+
+    // (dimension_first) the forced dimension before any block of it the wrong dimension shows
+    static boolean dimensionFirstOn() {
+        return adris.altoclef.util.helpers.Tuning.get("dimension_first", 0) > 0;
     }
 
     // a canopy log past the shaft needs a tower, and a tower needs something to place. dirt is the one block that comes out of

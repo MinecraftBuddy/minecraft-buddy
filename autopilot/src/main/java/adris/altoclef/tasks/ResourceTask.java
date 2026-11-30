@@ -388,6 +388,11 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
         return false;
     }
 
+    // the dimension a forced resource is fetched in, null when none is forced
+    protected Dimension forcedDimension() {
+        return _forceDimension ? _targetDimension : null;
+    }
+
     protected Task getToCorrectDimensionTask(AltoClef mod) {
         return new DefaultGoToDimensionTask(_targetDimension);
     }
