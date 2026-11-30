@@ -454,6 +454,16 @@ public class BranchMineTask extends Task {
             }
             _firstPick = null;
             _firstSaid = false;
+            // (pick_from_base) the pickaxes above wood worn down to PICK_RESERVE uses in all: the spare from a known container
+            // now, while the way home can still be dug. slijm3 run 3 (box 3, 30 Nov): the diamond one wore out at y -17, the
+            // order's balls came from a cave, and the walk home met 70 blocks of rock with none: 30 minutes of failed searches
+            if (usesLeftAboveWood(mod) < PICK_RESERVE) {
+                Task spare = pickFromContainer(mod);
+                if (spare != null) {
+                    stopMine(mod);
+                    return spare;
+                }
+            }
         }
         if (leaveOn()) {
             Task leave = leaveGivenUp(mod, feet, now);
@@ -2168,7 +2178,23 @@ public class BranchMineTask extends Task {
     // slijm2 (box 3, runs 1 and 3) wore out the packed iron and diamond pickaxes, walked to the base's chest for sticks and made
     // two stone pickaxes beside the base's spare iron one (his rule of 28 Nov: what the base holds is taken before anything is made)
     private static final net.minecraft.world.item.Item[] STORED_PICKS = {Items.NETHERITE_PICKAXE, Items.DIAMOND_PICKAXE, Items.IRON_PICKAXE};
+    // the uses kept for the way home: about 70 blocks of rock up and some across, as from y -17 to a base at y 86
+    private static final int PICK_RESERVE = 100;
     private BlockPos _storedPickSaid;
+
+    // the uses left in the pickaxes anyAboveWood counts (no wooden or golden one, none the item saver keeps)
+    private static int usesLeftAboveWood(AltoClef mod) {
+        var inv = mod.getPlayer().getInventory();
+        int n = 0;
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack st = inv.getItem(i);
+            if (st.isEmpty() || st.is(Items.WOODEN_PICKAXE) || st.is(Items.GOLDEN_PICKAXE) || !"pickaxe".equals(ItemHelper.toolKind(st.getItem()))) {
+                continue;
+            }
+            if (!saved(st)) n += st.getMaxDamage() - st.getDamageValue();
+        }
+        return n;
+    }
 
     private Task pickFromContainer(AltoClef mod) {
         if (adris.altoclef.util.helpers.Tuning.get("pick_from_base", 0) <= 0 || !mod.getItemStorage().hasAnyContainers()) return null;
