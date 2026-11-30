@@ -2076,10 +2076,21 @@ public class BranchMineTask extends Task {
     // before the gold mine, the gold try ended with only the kit's left) make nothing on the way that the base held (his rule of
     // 29 Nov): a slime dig at y -17 made stone pickaxes beside a diamond one in the bag and walked 5 to 7 minutes back to the
     // base's chest for planks for sticks (box 2, 30 Nov, every stalled slime order)
+    // (since 30 Nov 12:55 for every order, not only one whose base guard is set: a slime order's dig at y -17 still made stone
+    // pickaxes beside the packed diamond one, the guard's box read empty there for a reason not found; the bare start whose kit
+    // pickaxe these rules spared is no longer played)
     static boolean baseDigs(AltoClef mod) {
-        return adris.altoclef.util.helpers.Tuning.get("base_pick_digs", 0) > 0 && adris.altoclef.util.helpers.BaseGuard.box() != null
+        boolean digs = adris.altoclef.util.helpers.Tuning.get("base_pick_digs", 0) > 0
                 && mod.getItemStorage().getItemCount(Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE) > 0;
+        if (digs && !_baseDigsSaid) {
+            _baseDigsSaid = true;
+            adris.altoclef.Debug.logInternal("branch mine: the bag's pickaxe digs the rock, none made on the way (base_pick_digs)");
+        }
+        if (!digs) _baseDigsSaid = false;
+        return digs;
     }
+
+    private static boolean _baseDigsSaid;
 
     // (slime_dig_needs_pick) a mine for an ore stone cannot take, or the slime dig
     private boolean needsPickOn() {
