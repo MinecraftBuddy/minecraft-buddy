@@ -57,4 +57,12 @@ public class KillAndLootPursuitTest {
         assertFalse(KillAndLootTask.bowHuntWanted(false, -1, true, true));
         assertFalse(KillAndLootTask.bowHuntWanted(true, 42, true, true));
     }
+
+    // (slime_dig_own, test slijmhoogte) the slime dig at y 10 with the switch on, else at the gold mine's height
+    @Test
+    public void theSlimeDigsOwnHeightOnlyWithTheSwitch() {
+        assertEquals(10, KillAndLootTask.slimeDigHeight(true, -17));
+        assertEquals(-17, KillAndLootTask.slimeDigHeight(false, -17));
+        assertEquals(-16, KillAndLootTask.slimeDigHeight(false, -16.4));
+    }
 }

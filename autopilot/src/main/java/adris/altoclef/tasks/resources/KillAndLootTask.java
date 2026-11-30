@@ -156,7 +156,7 @@ public class KillAndLootTask extends ResourceTask {
             }
             Task dig = slimeDig(mod);
             if (dig != null) {
-                setDebugState("Searching for slimes below y 40: a branch mine at y " + slimeDigY(adris.altoclef.util.helpers.Tuning.get("gold_mine_y", SLIME_DIG_Y)));
+                setDebugState("Searching for slimes below y 40: a branch mine at y " + slimeDigHeight(slimeDigOwnOn(), adris.altoclef.util.helpers.Tuning.get("gold_mine_y", SLIME_DIG_Y)));
                 return dig;
             }
             setDebugState("Searching for mob...");
@@ -224,7 +224,7 @@ public class KillAndLootTask extends ResourceTask {
         // climbing to 8 for a mine of its own; the gold mine's sculk guards hold there as well)
         _slimeMine = new adris.altoclef.tasks.movement.BranchMineTask(new net.minecraft.world.level.block.Block[]{
                 net.minecraft.world.level.block.Blocks.GOLD_ORE, net.minecraft.world.level.block.Blocks.DEEPSLATE_GOLD_ORE},
-                slimeDigY(adris.altoclef.util.helpers.Tuning.get("gold_mine_y", SLIME_DIG_Y)), true);
+                slimeDigHeight(slimeDigOwnOn(), adris.altoclef.util.helpers.Tuning.get("gold_mine_y", SLIME_DIG_Y)), true);
         return _slimeMine;
     }
 
@@ -339,6 +339,22 @@ public class KillAndLootTask extends ResourceTask {
     // the slime dig's height: the gold mine's, rounded to a block
     static int slimeDigY(double goldMineY) {
         return (int) Math.round(goldMineY);
+    }
+
+    // (Tuning slime_dig_own, off: test slijmhoogte, the critic's simpler way of 30 Nov 2026) the slime dig at SLIME_OWN_Y, not
+    // at the gold mine's -17. the gold and the slime ball were fetched in one stretch in the bare start (12 Nov); from a stocked
+    // base that reason is gone. at 10 the rock is stone (half the digging time of deepslate) and the chase's 40 blocks up and
+    // down (CHASE_DY) reach from -30 to 50, where the band's dry caves are: a stalled order saw a slime at y 33, 50 above its
+    // tunnel at -17, and passed it over. a 1x2 tunnel spawns no slime at all (the spawn needs a free 2.08 x 2.08 box), so the
+    // dig is for finding caves and sightings, not for slimes in the tunnel
+    static final int SLIME_OWN_Y = 10;
+
+    static boolean slimeDigOwnOn() {
+        return adris.altoclef.util.helpers.Tuning.get("slime_dig_own", 0) > 0;
+    }
+
+    static int slimeDigHeight(boolean own, double goldMineY) {
+        return own ? SLIME_OWN_Y : slimeDigY(goldMineY);
     }
 
     // the branch mine with ores hidden from the client (legitMine), as the gold phase's; with them shown it would be x-ray
