@@ -26,6 +26,8 @@ public class CraftInInventoryTask extends ResourceTask {
     private final boolean _collect;
     private final boolean _ignoreUncataloguedSlots;
     private boolean _fullCheckFailed = false;
+    // in the materials' step since the last tick (a table's screen is closed only when that step begins)
+    private boolean _collecting = false;
 
     public CraftInInventoryTask(RecipeTarget target, boolean collect, boolean ignoreUncataloguedSlots) {
         super(new ItemTarget(target.getOutputItem(), target.getTargetCount()));
@@ -59,6 +61,7 @@ public class CraftInInventoryTask extends ResourceTask {
     @Override
     protected void onResourceStart(AltoClef mod) {
         _fullCheckFailed = false;
+        _collecting = false;
         ItemStack cursorStack = StorageHelper.getItemStackInCursorSlot();
         if (!cursorStack.isEmpty()) {
             Optional<Slot> moveTo = mod.getItemStorage().getSlotThatCanFitInPlayerInventory(cursorStack, false);
@@ -90,12 +93,18 @@ public class CraftInInventoryTask extends ResourceTask {
                 }
             }
         }
-        if (StorageHelper.isBigCraftingOpen()) {
-            StorageHelper.closeScreen();
-        }
         ItemTarget toGet = _itemTargets[0];
         Item toGetItem = toGet.getMatches()[0];
-        if (_collect && !StorageHelper.hasRecipeMaterialsOrTarget(mod, _target)) {
+        // (a fix of 30 Nov 2026) a table's screen is closed when the materials' step begins and before the craft in the
+        // inventory, not on every tick: closed on every tick above the materials' step, it shut the table a material's own
+        // craft had just opened (nether bricks: the furnace for the smelt is made at a table), and the click on the table
+        // went on 1,743 times for 17 minutes with no screen (draw order 106 on two boxes, 135 on two more, 30 Nov)
+        boolean collecting = _collect && !StorageHelper.hasRecipeMaterialsOrTarget(mod, _target);
+        if (StorageHelper.isBigCraftingOpen() && (!collecting || !_collecting)) {
+            StorageHelper.closeScreen();
+        }
+        _collecting = collecting;
+        if (collecting) {
             // Collect recipe materials
             setDebugState("Collecting materials");
             return collectRecipeSubTask(mod);
