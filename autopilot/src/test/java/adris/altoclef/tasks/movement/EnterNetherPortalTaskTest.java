@@ -192,4 +192,24 @@ public class EnterNetherPortalTaskTest {
         assertEquals(Optional.of(new BlockPos(0, 64, 0)), EnterNetherPortalTask.pickUsable(tracked, portal, before, p -> false, new Vec3(2, 64, 0)));
         assertEquals(Optional.of(new BlockPos(40, 64, 0)), EnterNetherPortalTask.pickUsable(tracked, portal, now, p -> false, new Vec3(2, 64, 0)));
     }
+
+    // (look 247) 24 blocks straight above the portal on a bridge is not the frame
+    @Test
+    public void farAboveThePortalIsNotTheFrame() {
+        BlockPos bottom = new BlockPos(0, 64, 0);
+        assertTrue(EnterNetherPortalTask.onTopOfFrame(new Vec3(0.5, 68, 0.5), bottom));
+        assertFalse(EnterNetherPortalTask.onTopOfFrame(new Vec3(0.5, 88, 0.5), bottom));
+    }
+
+    // (portal_passed_skip) a passed portal and the cells round it count as passed, others do not
+    @Test
+    public void aPassedPortalCoversItsOwnCells() {
+        EnterNetherPortalTask.forgetPassed();
+        assertFalse(EnterNetherPortalTask.passedOver(new BlockPos(10, 41, 10)));
+        EnterNetherPortalTask.passedOverForTest(new BlockPos(10, 41, 10));
+        assertTrue(EnterNetherPortalTask.passedOver(new BlockPos(11, 42, 10)));
+        assertFalse(EnterNetherPortalTask.passedOver(new BlockPos(10, 41, 30)));
+        EnterNetherPortalTask.forgetPassed();
+        assertFalse(EnterNetherPortalTask.passedOver(new BlockPos(10, 41, 10)));
+    }
 }

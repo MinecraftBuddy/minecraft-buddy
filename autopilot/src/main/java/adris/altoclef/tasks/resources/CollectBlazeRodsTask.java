@@ -2662,6 +2662,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
                             + adris.altoclef.util.helpers.RouteRules.EXIT_NEAR + " of it");
                 } else {
                     _exitPassed.add(kept);
+                    adris.altoclef.tasks.movement.EnterNetherPortalTask.passOver(kept);
                     _exitWalkTo = null;
                     mod.getClientBaritone().getPathingBehavior().cancelEverything();
                     Debug.logInternal("exit: no way to the portal at " + kept.toShortString() + " (" + best + " blocks off at best), passed over");

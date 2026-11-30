@@ -141,8 +141,48 @@ public class EnterNetherPortalTask extends Task {
         if (!mod.getBlockTracker().isTracking(Blocks.NETHER_PORTAL)) {
             return Optional.empty();
         }
+        Predicate<BlockPos> skip = passedOn() ? banned.or(EnterNetherPortalTask::passedOver) : banned;
         return pickUsable(mod.getBlockTracker().getKnownLocations(Blocks.NETHER_PORTAL), portalAt(mod),
-                standablePortal(mod, goodPortal), banned, from);
+                standablePortal(mod, goodPortal), skip, from);
+    }
+
+    // (Tuning portal_passed_skip, a fix of 30 Nov 2026, on) a portal the blaze rods' way out passed over (no way to it, the
+    // exit's give-up) counts for no pick this run: the way home after the order took the same portal again, 24 blocks below a
+    // fortress bridge with only air between, and the walk at it went round for minutes until a ghast knocked the buddy into the
+    // lava sea (cascade, look 247). with it skipped, the pick finds another portal or the bag's obsidian builds one. a cell within
+    // PASSED_R of a passed one is the same portal; cleared at a fresh run (RunMemory)
+    static final int PASSED_R = 4;
+    private static final java.util.Set<String> PASSED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final java.util.List<BlockPos> PASSED_CELLS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    static boolean passedOn() {
+        return adris.altoclef.util.helpers.Tuning.get("portal_passed_skip", 0) > 0;
+    }
+
+    public static void passOver(BlockPos portal) {
+        if (PASSED.add(WorldHelper.getCurrentDimension() + " " + portal.toShortString())) PASSED_CELLS.add(portal.immutable());
+    }
+
+    // passOver without the game's dimension, for a test
+    static void passedOverForTest(BlockPos portal) {
+        if (PASSED.add("test " + portal.toShortString())) PASSED_CELLS.add(portal.immutable());
+    }
+
+    public static boolean passedOver(BlockPos cell) {
+        for (BlockPos p : PASSED_CELLS) {
+            if (Math.abs(p.getX() - cell.getX()) <= PASSED_R && Math.abs(p.getY() - cell.getY()) <= PASSED_R
+                    && Math.abs(p.getZ() - cell.getZ()) <= PASSED_R) return true;
+        }
+        return false;
+    }
+
+    public static int passedCount() {
+        return PASSED_CELLS.size();
+    }
+
+    public static void forgetPassed() {
+        PASSED.clear();
+        PASSED_CELLS.clear();
     }
 
     // usablePortal without the game. a bottom cell GetToBlockTask gave up on is banned, and skipping it here is what
@@ -178,10 +218,14 @@ public class EnterNetherPortalTask extends Task {
     // feet up on the frame: standing on the obsidian above a 3 tall interior, and close enough to the portal that this is the frame and not
     // a hill. the frame top is 4 above the ground next to it and baritone refuses a drop that big, so a bot that got up
     // there can be unable to path back down (the pick is fine, the goal is simply unreachable from up here)
+    // (a fix of 30 Nov 2026) at most FRAME_TOP_MAX above: 24 blocks up on a fortress bridge straight above the portal read as "on
+    // the frame" and raised the drop limit for nothing (cascade, look 247)
+    static final double FRAME_TOP_MAX = 6;
+
     public static boolean onTopOfFrame(Vec3 feet, BlockPos feetCell) {
         double dx = feet.x - (feetCell.getX() + 0.5);
         double dz = feet.z - (feetCell.getZ() + 0.5);
-        return feet.y >= feetCell.getY() + 4 && dx * dx + dz * dz <= 3.5 * 3.5;
+        return feet.y >= feetCell.getY() + 4 && feet.y <= feetCell.getY() + FRAME_TOP_MAX && dx * dx + dz * dz <= 3.5 * 3.5;
     }
 
     static boolean portalWaitTouchOn() {

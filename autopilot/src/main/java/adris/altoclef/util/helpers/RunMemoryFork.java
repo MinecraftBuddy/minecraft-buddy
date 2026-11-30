@@ -60,6 +60,10 @@ final class RunMemoryFork {
         // (sea_stuck_drop_chunk) the chunks a repeated sea-stuck walk back dropped from the chunk searches
         RunMemory.register("chunk_unreachable", () -> ChunkUnreachable.size(), () -> ChunkUnreachable.forget(),
                 P + "util.helpers.ChunkUnreachable#_chunks");
+        // (portal_passed_skip) the portals the way out passed over
+        RunMemory.register("portals_passed", () -> adris.altoclef.tasks.movement.EnterNetherPortalTask.passedCount(),
+                () -> adris.altoclef.tasks.movement.EnterNetherPortalTask.forgetPassed(),
+                P + "tasks.movement.EnterNetherPortalTask#PASSED", P + "tasks.movement.EnterNetherPortalTask#PASSED_CELLS");
         RunMemory.register("portal_frame", () -> ConstructNetherPortalObsidianTask.remembered(), () -> ConstructNetherPortalObsidianTask.forgetRun(),
                 P + "tasks.construction.compound.ConstructNetherPortalObsidianTask#_lastOrigin",
                 P + "tasks.construction.compound.ConstructNetherPortalObsidianTask#_lastDimension",
