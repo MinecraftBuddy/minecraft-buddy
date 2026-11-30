@@ -8,8 +8,9 @@ import java.util.Deque;
 // no way on from there, the walk back went to firm ground, and the search took the same chunk again: 52 walks back from the
 // same tip in 21 minutes, alive and going nowhere (realfort-t1-1775-proef run 10 on fortress b6; the fortress lay 264 blocks
 // the other way). so a walk back that starts within one block of where an earlier one started, within WINDOW_TICKS, is a
-// repeat, and the chunk the search heads for is dropped (ChunkUnreachable): the search picks another, or runs out and wanders on,
-// as camp_stall drops a spawner. pure: the caller hands in the clock and the cell
+// repeat, and the chunk the search heads for is dropped (ChunkUnreachable), and with it the search it belongs to and that
+// search's chunks (ChunkSearchTask.dropIfOutOfReach): the explore task counts the search exhausted and wanders on, as
+// camp_stall drops a spawner. pure: the caller hands in the clock and the cell
 public final class SeaStuckRepeat {
     // ten game minutes: the loop of the read came back every 24 seconds or so
     public static final long WINDOW_TICKS = 12000;

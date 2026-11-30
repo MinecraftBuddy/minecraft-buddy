@@ -172,6 +172,9 @@ public abstract class SearchChunksExploreTask extends Task {
     private void onChunkLoad(ChunkPos pos) {
         if (_searcher != null) return;
         if (!this.isActive()) return;
+        // (sea_stuck_drop_chunk) a chunk of a search dropped as out of reach starts none again
+        if (adris.altoclef.util.helpers.ChunkUnreachable.size() > 0 && adris.altoclef.util.helpers.ChunkUnreachable.has(
+                WorldHelper.getCurrentDimension().name(), pos.x(), pos.z())) return;
         if (isChunkWithinSearchSpace(_mod, pos)) {
             synchronized (_searcherMutex) {
                 if (!_alreadyExplored.contains(pos)) {

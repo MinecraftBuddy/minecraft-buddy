@@ -107,6 +107,11 @@ abstract class ChunkSearchTask extends Task {
             _justLoaded.clear();
         }
 
+        // (Tuning sea_stuck_drop_chunk, SeaStuckRepeat) a chunk this search heads for was dropped as out of reach: the search
+        // ends, and its chunks with it, so none of them seeds a new one. at start b6 the searcher took real bricks of a fortress
+        // 140 blocks off across an open lava sea; dropping one chunk left the next ones of the same fortress over the same sea
+        if (dropIfOutOfReach(mod)) return null;
+
         // Now that we have an updated map, go to the nearest (sea_stuck_drop_chunk: a chunk dropped as out of reach left out)
         ChunkPos closest = getBestChunk(mod, reachable(_searchLater));
         // (chunk_search_requeue: a best chunk already loaded, whose load event never reached us, is searched here rather than
@@ -139,6 +144,36 @@ abstract class ChunkSearchTask extends Task {
             if (!adris.altoclef.util.helpers.ChunkUnreachable.has(dimension, chunk.x(), chunk.z())) open.add(chunk);
         }
         return open;
+    }
+
+    // true when a queued chunk of this search was dropped as out of reach: then the queued chunks and the searched ones in the
+    // search space are dropped too, and the search is finished (SearchChunksExploreTask counts it exhausted and wanders on)
+    private boolean dropIfOutOfReach(AltoClef mod) {
+        if (_finished || adris.altoclef.util.helpers.ChunkUnreachable.size() == 0) return false;
+        String dimension = adris.altoclef.util.helpers.WorldHelper.getCurrentDimension().name();
+        List<ChunkPos> all;
+        synchronized (_searchMutex) {
+            boolean any = false;
+            for (ChunkPos c : _searchLater) {
+                if (adris.altoclef.util.helpers.ChunkUnreachable.has(dimension, c.x(), c.z())) {
+                    any = true;
+                    break;
+                }
+            }
+            if (!any) return false;
+            all = new ArrayList<>(_searchLater);
+            for (ChunkPos c : _searchedAlready) {
+                if (mod.getChunkTracker().isChunkLoaded(c) && isChunkPartOfSearchSpace(mod, c)) all.add(c);
+            }
+        }
+        int fresh = 0;
+        for (ChunkPos c : all) {
+            if (adris.altoclef.util.helpers.ChunkUnreachable.mark(dimension, c.x(), c.z())) fresh++;
+        }
+        _finished = true;
+        Debug.logInternal("chunk search: a chunk of this search lay out of reach, the search from " + _startPoint.toShortString()
+                + " dropped with " + fresh + " more chunks (sea_stuck_drop_chunk)");
+        return true;
     }
 
     // Virtual
