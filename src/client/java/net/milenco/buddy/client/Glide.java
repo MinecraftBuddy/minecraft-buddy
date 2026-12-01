@@ -1,5 +1,8 @@
 package net.milenco.buddy.client;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.google.gson.JsonObject;
 
 import it.unimi.dsi.fastutil.longs.Long2BooleanOpenHashMap;
@@ -14,6 +17,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -21,6 +27,7 @@ import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import net.milenco.buddy.version.Game;
@@ -59,11 +66,18 @@ final class Glide {
 	private static boolean retried;
 	/** A flight to a point by command: after a landing short of it, the last blocks on foot. */
 	private static boolean walkIn;
+	/** This landing comes down the quick way (LandingSafety.quick), and took a new spot already (LandingSafety.mayRepick). */
+	private static boolean quickLanding, repicked;
+	/** A flight to a point (by command, or an escape): after its landing the guard watches for a reason to get away. */
+	private static boolean guardAfter;
 
 	static boolean active() { return mode != Mode.OFF; }
 
-	/** In the air or on the way up: no one else touches the keys, and nothing stops it but a landing. */
-	static boolean airborne() { return mode != Mode.OFF; }
+	/**
+	 * In the air or on the way up: no one else touches the keys, and nothing stops it but a landing. After a landing also
+	 * while the guard runs from a threat or holds the look up for a take-off at night.
+	 */
+	static boolean airborne() { return mode != Mode.OFF || guardSteers; }
 
 	// ---------- switching ----------
 
@@ -75,6 +89,7 @@ final class Glide {
 			var a = o.getAsJsonArray("to");
 			point = new Vec3(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble());
 			walkIn = true;
+			guardAfter = true;
 			start(p, "to a point");
 			return;
 		}
@@ -86,11 +101,11 @@ final class Glide {
 	 * whatever stands ahead); on the ground at once.
 	 */
 	static void stop(String why) {
-		if (mode == Mode.OFF) return;
+		if (mode == Mode.OFF) { disarm(); return; }
 		LocalPlayer p = Minecraft.getInstance().player;
 		walkIn = false;
 		if (mode == Mode.FLY && p != null && p.isAlive() && p.isFallFlying()) {
-			if (landAt == null) { landAt = spotNear(p.level(), p.position(), 12); Exchange.emit("flight", "action", "landing", "reason", why, "spot", where(landAt)); }
+			if (landAt == null) beginLanding(p, p.position(), 12, why);
 			point = landAt == null ? null : landAt;
 			mode = Mode.LAND;
 			return;
@@ -105,12 +120,13 @@ final class Glide {
 		mode = Mode.OFF;
 		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0;
 		targetLast = null; targetVel = Vec3.ZERO; targetGroundTicks = 0; targetUnseen = 0; predictedX = Double.NaN; maxErr = 0;
-		cruiseFloor = Double.NaN; walked = false; retried = false; walkIn = false;
+		cruiseFloor = Double.NaN; walked = false; retried = false; walkIn = false; quickLanding = false; repicked = false; guardAfter = false;
 		Minecraft mc = Minecraft.getInstance();
 		HeldKeys.set(mc.options.keyJump, false);
 	}
 
 	private static boolean start(LocalPlayer p, String why) {
+		disarm();
 		if (wadeFirst(p, why)) return true;
 		String no = cannotFly(p);
 		if (no != null) { Exchange.emit("flight", "action", "cannot", "reason", no); return false; }
@@ -144,7 +160,7 @@ final class Glide {
 		if (!p.isInWater() || p.isPassenger() || p.isFallFlying() || !Bari.present()) return false;
 		if (!LivingEntity.canGlideUsing(p.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST) || elytraLeft(p) < LOW_ELYTRA
 			|| rockets(p) == 0) return false;
-		Vec3 dry = spots(p.level(), p.position(), WADE_REACH, false)[0];
+		Vec3 dry = spots(p.level(), p.position(), WADE_REACH, false, null)[0];
 		if (dry == null) return false;
 		shore = dry;
 		flightWhy = why;
@@ -180,7 +196,7 @@ final class Glide {
 	 */
 	private static boolean walkOut(LocalPlayer p) {
 		if (walked || !Bari.present() || p.isInWater()) return false;
-		Vec3 open = spots(p.level(), p.position(), OPEN_REACH, true)[0];
+		Vec3 open = spots(p.level(), p.position(), OPEN_REACH, true, null)[0];
 		if (open == null) return false;
 		walked = true;
 		shore = open;
@@ -241,7 +257,11 @@ final class Glide {
 	/** The tick, after the game moved the buddy: the next look, a rocket, the keys. True while it steers. */
 	static boolean tick(Minecraft mc, LocalPlayer p, AfkConfig c) {
 		if (p == null) return false;
-		if (mode == Mode.OFF) { maybeFollowUp(p); return false; }
+		if (mode == Mode.OFF) {
+			if (guard(p)) return true;
+			maybeFollowUp(p);
+			return false;
+		}
 		ticks++;
 		if (!p.isAlive()) { end("dead"); return false; }
 		if (rocketLeft > 0) rocketLeft--;
@@ -350,11 +370,9 @@ final class Glide {
 			String why = landingReason(p);
 			if (why != null) {
 				Vec3 near = point != null && why.equals("arrived") ? point : why.equals("landed") && targetLast != null ? targetLast : p.position();
-				landAt = spotNear(level, near, why.equals("out of rockets") || why.equals("elytra nearly broken") ? 16 : 8);
-				mode = Mode.LAND;
-				Exchange.emit("flight", "action", "landing", "reason", why, "spot", where(landAt));
+				beginLanding(p, near, why.equals("out of rockets") || why.equals("elytra nearly broken") ? 16 : 8, why);
 			}
-		}
+		} else if (landAt != null && ticks % 10 == 0 && LandingSafety.mayRepick(repicked, p.getY() - landAt.y)) repick(p);
 		Flight.Goal goal = goal(p);
 		if (goal == null) { goal = new Flight.Goal(p.getX(), p.getY(), p.getZ(), 0, 0, 0, true); }
 		// how well the plan's tick matched the game's: the largest difference of the last second shows in the status
@@ -416,7 +434,16 @@ final class Glide {
 	private static void landed(LocalPlayer p, String why) {
 		Vec3 to = walkIn && point != null && Bari.present() ? groundAt(p.level(), point) : null;
 		double left = to == null ? 0 : Math.hypot(to.x - p.getX(), to.z - p.getZ());
-		if (to == null || left <= THERE || left > WALK_REACH) { end(why); return; }
+		if (to == null || left <= THERE || left > WALK_REACH) { down(p, why); return; }
+		// no walk at night or with a monster near the buddy or the point (LandingSafety.walkIn): on 1 Dec 2026 a walk from a
+		// landing on a crown took the buddy down into five creepers
+		boolean dark = Obtain.dark(p);
+		List<LandingSafety.Mob> mobs = mobs(p.level(), p.position(), WALK_REACH + (int) LandingSafety.NEAR);
+		if (!LandingSafety.walkIn(dark, LandingSafety.nearest(mobs, p.getX(), p.getY(), p.getZ()), LandingSafety.nearest(mobs, to.x, to.y, to.z))) {
+			Exchange.emit("flight", "action", "no walk in", "reason", dark ? "dark" : "monsters near", "left", round2(left));
+			down(p, why);
+			return;
+		}
 		walkTo = to;
 		walkFrom = ticks;
 		landedWhy = why;
@@ -430,11 +457,12 @@ final class Glide {
 	private static void arrive(LocalPlayer p) {
 		double left = Math.hypot(walkTo.x - p.getX(), walkTo.z - p.getZ());
 		int took = ticks - walkFrom;
-		// hit on the way: the flight is over, and what keeps the buddy alive takes the keys back
-		if (left <= THERE || took > WALK_TICKS || took > 40 && !Bari.busy() || p.hurtTime > 0) {
+		// hit on the way, or a monster close: the flight is over, and the guard after the landing takes the keys
+		boolean close = took % 10 == 0 && !LandingSafety.clear(mobs(p.level(), p.position(), (int) LandingSafety.CREEPER_CLEAR), p.getX(), p.getY(), p.getZ());
+		if (left <= THERE || took > WALK_TICKS || took > 40 && !Bari.busy() || p.hurtTime > 0 || close) {
 			Bari.stop();
 			Exchange.emit("flight", "action", "walked in", "left", round2(left), "sec", took / 20);
-			end(landedWhy);
+			down(p, landedWhy);
 			return;
 		}
 		Bari.goTo(walkTo, 2);
@@ -492,7 +520,7 @@ final class Glide {
 	private static Flight.Goal goal(LocalPlayer p) {
 		if (mode == Mode.LAND) {
 			Vec3 l = landAt != null ? landAt : p.position();
-			return new Flight.Goal(l.x, l.y, l.z, 0, 0, 0, true);
+			return Flight.Goal.landing(l.x, l.y, l.z, quickLanding);
 		}
 		if (point != null) {
 			// above the ground ahead, worked out again every half second, and down the glide path into the point
@@ -524,12 +552,17 @@ final class Glide {
 	 * off from water (cannotFly), and a flight drill that landed in a lake twice in four could not fly back (29 Nov 2026).
 	 * Null when there is none: then the plan lands where it can.
 	 */
-	private static Vec3 spotNear(Level level, Vec3 around, int radius) {
-		Vec3[] near = spots(level, around, radius, false);
-		if (near[0] != null || radius >= DRY_REACH) return near[0] != null ? near[0] : near[1];
-		// a lake under the goal: dry ground a little further off before the water
-		Vec3 dry = spots(level, around, DRY_REACH, false)[0];
-		return dry != null ? dry : near[1];
+	private static Vec3 spotNear(Level level, Vec3 around, int radius, List<LandingSafety.Mob> mobs) {
+		Vec3[] near = spots(level, around, radius, false, mobs);
+		if (near[0] != null) return near[0];
+		if (radius < DRY_REACH) {
+			// a lake under the goal: dry ground a little further off before the water
+			Vec3 dry = spots(level, around, DRY_REACH, false, mobs)[0];
+			if (dry != null) return dry;
+		}
+		if (near[1] != null || mobs.isEmpty()) return near[1];
+		// a monster by every spot near (LandingSafety.clear): the one farthest from them
+		return farthest(level, around, mobs);
 	}
 
 	/** How far round a goal over water the landing looks for dry ground before it comes down in the water. */
@@ -538,29 +571,208 @@ final class Glide {
 	/**
 	 * The nearest dry spot and the nearest one on water in the ring, either null. Each is the top of its column, so the sky
 	 * is open above it; a spot to walk to for a take-off has the sky open over its three by three too. Walking there, a
-	 * block up or down counts as two across; flying, height counts little.
+	 * block up or down counts as two across; flying, height counts little. With {@code mobs}, a spot with a monster or a
+	 * creeper near it (LandingSafety.clear) is left out.
 	 */
-	private static Vec3[] spots(Level level, Vec3 around, int radius, boolean walking) {
+	private static Vec3[] spots(Level level, Vec3 around, int radius, boolean walking, List<LandingSafety.Mob> mobs) {
 		int cx = Mth.floor(around.x), cz = Mth.floor(around.z);
 		Vec3 best = null, wet = null;
 		double bestD = Double.MAX_VALUE, wetD = Double.MAX_VALUE;
 		for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
 			int x = cx + dx, z = cz + dz;
-			if (!level.hasChunkAt(x, z)) continue;
-			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);   // the first air above the highest blocking block
-			BlockPos under = new BlockPos(x, y - 1, z);
-			BlockState st = level.getBlockState(under);
-			if (st.getFluidState().is(FluidTags.LAVA) || st.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || st.is(net.minecraft.world.level.block.Blocks.CACTUS)
-					|| st.is(net.minecraft.world.level.block.Blocks.CAMPFIRE) || st.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)) continue;
-			if (st.is(net.minecraft.tags.BlockTags.LEAVES)) continue;
-			if (!open(level, x, y, z)) continue;
+			int y = standY(level, x, z);
+			if (y == Integer.MIN_VALUE) continue;
 			if (walking && !skyOver(level, x, y, z)) continue;
+			if (mobs != null && !LandingSafety.clear(mobs, x + 0.5, y, z + 0.5)) continue;
 			double d = dx * dx + dz * dz + (walking ? sq(y - around.y) * 4 : Math.abs(y - around.y) * 0.5);
-			if (st.getFluidState().is(FluidTags.WATER)) {
+			if (level.getBlockState(new BlockPos(x, y - 1, z)).getFluidState().is(FluidTags.WATER)) {
 				if (d < wetD) { wetD = d; wet = new Vec3(x + 0.5, y, z + 0.5); }
 			} else if (d < bestD) { bestD = d; best = new Vec3(x + 0.5, y, z + 0.5); }
 		}
 		return new Vec3[] { best, wet };
+	}
+
+	/**
+	 * The height a landing stands at on column (x, z): the top of the column, on a block that is no leaves, no lava or the
+	 * like, with the three by three around it free for two blocks up. Integer.MIN_VALUE where that is not so or not loaded.
+	 */
+	private static int standY(Level level, int x, int z) {
+		if (!level.hasChunkAt(x, z)) return Integer.MIN_VALUE;
+		int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);   // the first air above the highest blocking block
+		BlockState st = level.getBlockState(new BlockPos(x, y - 1, z));
+		if (st.getFluidState().is(FluidTags.LAVA) || st.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || st.is(net.minecraft.world.level.block.Blocks.CACTUS)
+				|| st.is(net.minecraft.world.level.block.Blocks.CAMPFIRE) || st.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)) return Integer.MIN_VALUE;
+		if (st.is(net.minecraft.tags.BlockTags.LEAVES)) return Integer.MIN_VALUE;
+		return open(level, x, y, z) ? y : Integer.MIN_VALUE;
+	}
+
+	/**
+	 * With a monster by every spot near: the spot within LandingSafety.FAR_REACH of {@code around} farthest from the
+	 * monsters (LandingSafety.fallback), or null with none at all.
+	 */
+	private static Vec3 farthest(Level level, Vec3 around, List<LandingSafety.Mob> mobs) {
+		int cx = Mth.floor(around.x), cz = Mth.floor(around.z), r = LandingSafety.FAR_REACH;
+		Vec3 best = null;
+		double bestS = Double.NEGATIVE_INFINITY;
+		for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+			if (dx * dx + dz * dz > r * r) continue;
+			int x = cx + dx, z = cz + dz, y = standY(level, x, z);
+			if (y == Integer.MIN_VALUE) continue;
+			double s = LandingSafety.fallback(LandingSafety.nearest(mobs, x + 0.5, y, z + 0.5), Math.sqrt(dx * dx + dz * dz));
+			if (s > bestS) { bestS = s; best = new Vec3(x + 0.5, y, z + 0.5); }
+		}
+		return best;
+	}
+
+	// ---------- the monsters around a landing ----------
+
+	/** The monsters the client sees within {@code r} across of {@code around} (and well below it): no neutral ones. */
+	private static List<Monster> monsters(Level level, Vec3 around, int r) {
+		AABB box = new AABB(around.x - r, around.y - 64, around.z - r, around.x + r, around.y + 32, around.z + r);
+		return level.getEntitiesOfClass(Monster.class, box, m -> m.isAlive() && !(m instanceof NeutralMob));
+	}
+
+	private static List<LandingSafety.Mob> mobs(Level level, Vec3 around, int r) {
+		List<LandingSafety.Mob> out = new ArrayList<>();
+		for (Monster m : monsters(level, around, r)) out.add(new LandingSafety.Mob(m.getX(), m.getY(), m.getZ(), m instanceof Creeper));
+		return out;
+	}
+
+	/**
+	 * The landing begins: a spot near {@code near} with no monster by it (spotNear), and the quick way down at night or with
+	 * a monster near that spot (LandingSafety.quick).
+	 */
+	private static void beginLanding(LocalPlayer p, Vec3 near, int radius, String why) {
+		Level level = p.level();
+		List<LandingSafety.Mob> mobs = mobs(level, near, radius + LandingSafety.FAR_REACH);
+		landAt = spotNear(level, near, radius, mobs);
+		Vec3 at = landAt != null ? landAt : near;
+		double nearest = LandingSafety.nearest(mobs, at.x, at.y, at.z);
+		quickLanding = LandingSafety.quick(Obtain.dark(p), nearest);
+		repicked = false;
+		mode = Mode.LAND;
+		Exchange.emit("flight", "action", "landing", "reason", why, "spot", where(landAt), "quick", quickLanding, "monsters", mobs.size(),
+			"nearest", Double.isInfinite(nearest) ? -1 : Math.round(nearest));
+	}
+
+	/**
+	 * The spot no longer clear of monsters (they came as the landing came down): once a landing, while still high enough
+	 * (LandingSafety.mayRepick), another spot.
+	 */
+	private static void repick(LocalPlayer p) {
+		Level level = p.level();
+		List<LandingSafety.Mob> mobs = mobs(level, landAt, 8 + LandingSafety.FAR_REACH);
+		if (LandingSafety.clear(mobs, landAt.x, landAt.y, landAt.z)) return;
+		repicked = true;
+		Vec3 was = landAt, now = spotNear(level, was, 8, mobs);
+		if (now == null || now.equals(was)) return;
+		landAt = now;
+		if (point == was) point = now;   // a landing on the spot of a stop
+		plan = null;
+		quickLanding |= LandingSafety.quick(Obtain.dark(p), LandingSafety.nearest(mobs, now.x, now.y, now.z));
+		Exchange.emit("flight", "action", "landing moved", "from", where(was), "spot", where(now), "quick", quickLanding);
+	}
+
+	// ---------- the guard after a landing ----------
+
+	/**
+	 * How long the guard watches after a landing (the next leg or order step comes within seconds), how long a run on foot
+	 * lasts and how far it goes, and how far away an escape by air lands when no flight is asked meanwhile.
+	 */
+	private static final int GUARD_TICKS = 400, RUN_TICKS = 80, RUN_REACH = 16, ESCAPE_REACH = 48;
+	private static int guardLeft, runLeft;
+	private static boolean guardSteers;
+	private static Vec3 runTo;
+	private static float holdYaw;
+	private static double holdPitch = Double.NaN;
+
+	/** Down after a flight: the end, and the guard after a flight to a point that ended standing dry. */
+	private static void down(LocalPlayer p, String why) {
+		boolean guard = guardAfter && p.isAlive() && !p.isInLiquid();
+		end(why);
+		if (guard) { guardLeft = GUARD_TICKS; runLeft = 0; holdPitch = Double.NaN; guardSteers = false; }
+	}
+
+	/** The guard off, and its run with it. */
+	private static void disarm() {
+		if (runLeft > 0) Bari.stop();
+		guardLeft = 0; runLeft = 0; guardSteers = false; holdPitch = Double.NaN;
+	}
+
+	/**
+	 * The idle time after a landing, until the next flight, an order or another job: on a hit, a creeper close with a line
+	 * of sight or one swelling near (LandingSafety.trigger), away at once, by air when the take-off has a clear climb, else
+	 * on foot; once a landing. At night the look stays up at the take-off's climb meanwhile, so an escape needs no long turn
+	 * (the look turns some 12 degrees a tick). True while it has its hands on the keys. On 1 Dec 2026 one buddy stood idle
+	 * through zombie hits after a night landing while a creeper closed in, with 59 rockets in the bag.
+	 */
+	private static boolean guard(LocalPlayer p) {
+		guardSteers = false;
+		if (guardLeft <= 0) return false;
+		if (!p.isAlive() || Obtain.on() || Jobs.anySteering(Jobs.Job.GLIDE)) { disarm(); return false; }
+		guardLeft--;
+		if (runLeft > 0) {
+			if (--runLeft == 0 || Math.hypot(runTo.x - p.getX(), runTo.z - p.getZ()) < 2) {
+				Exchange.emit("flight", "action", "ran", "hp", Math.round(p.getHealth()));
+				disarm();
+				return false;
+			}
+			Bari.goTo(runTo, 1);
+			guardSteers = true;
+			return true;
+		}
+		if (p.isInLiquid() || p.isPassenger()) return false;
+		List<LandingSafety.Mob> mobs = new ArrayList<>();
+		List<LandingSafety.Seen> seen = new ArrayList<>();
+		for (Monster m : monsters(p.level(), p.position(), 24)) {
+			boolean creeper = m instanceof Creeper;
+			mobs.add(new LandingSafety.Mob(m.getX(), m.getY(), m.getZ(), creeper));
+			double d = m.distanceTo(p);
+			if (d > LandingSafety.HIT_NEAR) continue;
+			boolean swelling = m instanceof Creeper c && (c.getSwellDir() > 0 || c.getSwelling(1f) > 0.05f);
+			seen.add(new LandingSafety.Seen(d, m.getY() - p.getY(), creeper, swelling, creeper && d <= LandingSafety.SWELL_NEAR + 1 && p.hasLineOfSight(m)));
+		}
+		LandingSafety.Trigger why = LandingSafety.trigger(p.hurtTime > 0, seen);
+		if (why != LandingSafety.Trigger.NONE) return escape(p, why, mobs);
+		if (!Obtain.dark(p) || !p.onGround()) return false;
+		if (Double.isNaN(holdPitch) || guardLeft % 10 == 0) {
+			double[] a = LandingSafety.away(mobs, p.getX(), p.getZ(), p.getYRot(), ESCAPE_REACH);
+			holdYaw = mobs.isEmpty() ? p.getYRot() : (float) Flight.yawTo(p.getX(), p.getZ(), a[0], a[1]);
+			holdPitch = climb(p, holdYaw);
+		}
+		if (Double.isNaN(holdPitch)) return false;
+		turn(p, holdYaw, (float) holdPitch);
+		guardSteers = true;
+		return true;
+	}
+
+	/**
+	 * Away from the monsters: up through the normal take-off toward a point ESCAPE_REACH away from them when the climb is
+	 * clear (a flight asked meanwhile takes over its goal), else a run of RUN_REACH on foot for RUN_TICKS at most.
+	 */
+	private static boolean escape(LocalPlayer p, LandingSafety.Trigger why, List<LandingSafety.Mob> mobs) {
+		guardLeft = 0;   // once a landing
+		double[] a = LandingSafety.away(mobs, p.getX(), p.getZ(), p.getYRot(), ESCAPE_REACH);
+		Vec3 to = new Vec3(a[0], p.getY(), a[1]);
+		boolean canFly = cannotFly(p) == null && rockets(p) > 0;
+		double climb = canFly ? climb(p, (float) Flight.yawTo(p.getX(), p.getZ(), to.x, to.z)) : Double.NaN;
+		String reason = why.name().toLowerCase(java.util.Locale.ROOT);
+		if (LandingSafety.flies(climb, canFly)) {
+			Exchange.emit("flight", "action", "escape", "reason", reason, "how", "fly", "to", where(to), "hp", Math.round(p.getHealth()));
+			point = to;
+			walkIn = false;
+			if (start(p, "escape")) { guardAfter = true; return true; }
+			point = null;
+		}
+		if (!Bari.present()) { Exchange.emit("flight", "action", "escape", "reason", reason, "how", "none"); return false; }
+		double[] r = LandingSafety.away(mobs, p.getX(), p.getZ(), p.getYRot(), RUN_REACH);
+		runTo = new Vec3(r[0], p.getY(), r[1]);
+		Exchange.emit("flight", "action", "escape", "reason", reason, "how", "run", "to", where(runTo), "hp", Math.round(p.getHealth()));
+		runLeft = RUN_TICKS;
+		guardLeft = RUN_TICKS + 1;
+		Bari.goTo(runTo, 1);
+		guardSteers = true;
+		return true;
 	}
 
 	/** Nothing above the three by three around (x, z) from y up: a take-off there climbs straight up clear, off the middle too. */

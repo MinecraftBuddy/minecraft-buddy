@@ -230,13 +230,25 @@ final class Flight {
 	static final class Goal {
 		final double x, y, z, vx, vy, vz, floor;
 		final boolean landing;
+		/** A landing the quick way: down along the glide near the spot, no hover over it (Flight.score). */
+		final boolean quick;
 
 		Goal(double x, double y, double z, double vx, double vy, double vz, boolean landing) {
 			this(x, y, z, vx, vy, vz, landing, Double.NEGATIVE_INFINITY);
 		}
 
 		Goal(double x, double y, double z, double vx, double vy, double vz, boolean landing, double floor) {
+			this(x, y, z, vx, vy, vz, landing, floor, false);
+		}
+
+		private Goal(double x, double y, double z, double vx, double vy, double vz, boolean landing, double floor, boolean quick) {
 			this.x = x; this.y = y; this.z = z; this.vx = vx; this.vy = vy; this.vz = vz; this.landing = landing; this.floor = floor;
+			this.quick = quick;
+		}
+
+		/** A landing on (x, y, z), the quick way or over the spot. */
+		static Goal landing(double x, double y, double z, boolean quick) {
+			return new Goal(x, y, z, 0, 0, 0, true, Double.NEGATIVE_INFINITY, quick);
 		}
 
 		double[] at(int t) { return new double[] { x + vx * t, y + vy * t, z + vz * t }; }
@@ -311,6 +323,17 @@ final class Flight {
 		State e = r.end;
 		int t = r.tick < 0 ? HORIZON : r.tick;
 		double[] g = goal.at(t);
+		if (goal.landing && goal.quick) {
+			// the quick way (obtain.119's): the nearest end to the spot, height half counted, and down soon and slowly. It lands
+			// along the glide near the spot instead of hovering over it, about half the time (4.7 s against 8 s on 1 Dec 2026),
+			// and at night that time is what gathers the monsters under the spot
+			double dist = Math.sqrt(sq(e.x - g[0]) + sq(e.y - g[1]) * 0.5 + sq(e.z - g[2]));
+			double score = -dist + r.room * 4 - (rocket ? 3 : 0);
+			if (r.event == Event.WATER) score += 40;
+			else if (r.event == Event.LANDED) score += 40 - r.landHorizontal * 20 + r.landVy * 20;
+			else score -= Math.max(0, e.y - g[1]) * 0.3;
+			return score;
+		}
 		if (goal.landing) {
 			// over the spot first, then down: the height left is lost in a stall over it at no cost but time, the
 			// distance across is what makes the landing miss

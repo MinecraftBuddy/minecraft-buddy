@@ -107,6 +107,40 @@ class FlightTest {
 		assertTrue(Math.hypot(end.x - 70.5, end.z - 0.5) <= 3, "landed at " + at(end));
 	}
 
+	/** A landing flown as Glide flies it, to the touchdown: [ticks, x, y, z]; fails at a hit, a hard landing or none. */
+	private static double[] touchdown(Flight.World w, Flight.State s, Flight.Goal goal, int ticks) {
+		for (int t = 0; t < ticks; t++) {
+			Flight.Plan p = Flight.best(w, s, goal, false, 15);
+			Flight.Event e = Flight.step(w, s, p.yaw, p.pitch);
+			if (e == Flight.Event.HIT) fail("hit at tick " + t + " at " + at(s));
+			if (e == Flight.Event.LANDED) {
+				if (s.vy <= -0.5) fail("hard landing at tick " + t + ": " + s.vy);
+				if (s.horizontal() >= Flight.SAFE_SIDEWAYS) fail("fast landing at tick " + t + ": " + s.horizontal() + " sideways");
+			}
+			if (e != Flight.Event.NONE) return new double[] { t, s.x, s.y, s.z };
+		}
+		fail("not down in " + ticks + " ticks: " + at(s));
+		return null;
+	}
+
+	@Test
+	void theQuickLandingComesDownSoonerAndSafely() {
+		// arrived on the glide path (Flight.cruiseHeight): ARRIVE across and ARRIVE_HEIGHT above the spot, at cruising speed;
+		// and arrived higher, 20 above. At night (or with monsters near the spot) the landing comes down the quick way, as
+		// obtain.119 did, not over the spot: the hover over it gathered the monsters under it (1 Dec 2026)
+		for (double above : new double[] { Flight.ARRIVE_HEIGHT, 20 }) {
+			Flight.State a = new Flight.State(70.5 - Flight.ARRIVE, 64 + above, 0.5, 1.3, -0.2, 0, EAST, 0, 0);
+			double[] day = touchdown(FLAT, a.copy(), Flight.Goal.landing(70.5, 64, 0.5, false), 1500);
+			double[] quick = touchdown(FLAT, a.copy(), Flight.Goal.landing(70.5, 64, 0.5, true), 1500);
+			double dayOff = Math.hypot(day[1] - 70.5, day[3] - 0.5), quickOff = Math.hypot(quick[1] - 70.5, quick[3] - 0.5);
+			System.out.println("landing from " + above + " above: over the spot " + (int) day[0] + " ticks, " + Math.round(dayOff * 10) / 10.0
+				+ " off; quick " + (int) quick[0] + " ticks, " + Math.round(quickOff * 10) / 10.0 + " off");
+			assertTrue(quick[0] < day[0], "the quick landing took " + quick[0] + " ticks, over the spot " + day[0]);
+			assertEquals(64, quick[2], 1e-6, "quick, not down on the ground: " + quick[2]);
+			assertTrue(quickOff <= 16, "quick, landed " + quickOff + " off");
+		}
+	}
+
 	@Test
 	void landsOnTheSpotNotOnTheCrownBesideIt() {
 		// a crown of 3 by 5 from 66 to 72 high eight blocks before the spot, under where the flare bleeds the speed: not on it
