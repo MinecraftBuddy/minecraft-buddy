@@ -725,6 +725,14 @@ public final class Tuning {
             // site, or with no wheat gained in 30 game minutes after the planting. 13 of 63 wheat orders (30 Nov) stalled 40
             // minutes with seeds in the bag and no grown wheat, no village near: the wheat task takes only hay or ripe wheat
             java.util.Map.entry("wheat_field", 0.0),
+            // (1 Dec 2026, rule 213: all making at home as far as the base's stock allows) a nether bricks order from a base
+            // (BricksHome, HomeSmeltTask): nether brick blocks mined only within 56 blocks of the buddy in the nether (a fortress
+            // at the edge of view pulled the buddy across a lava sea); else the netherrack dug in the nether by the base's portal,
+            // kept up to the need the whole way home, smelted only in the overworld within 24 blocks of the bed, in the base's own
+            // furnaces (64 + 64 in two: 10.7 minutes, not 21.3) with coal from the base's chests, crafted into blocks there. On
+            // 30 Nov 8 of 15 nether bricks orders came home and 7 stalled: furnaces made on the way, fuel trips, logs chopped by
+            // hand; dimension_first moved the smelt into the nether and was turned off. Off: the order as before
+            java.util.Map.entry("bricks_home", 1.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

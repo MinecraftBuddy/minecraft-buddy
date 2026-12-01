@@ -265,6 +265,83 @@ public final class SmeltSplit {
         return s != null && s.getAsBoolean();
     }
 
+    // ---- (Tuning bricks_home) the home smelt: a batch in the base's own furnaces near its bed (HomeSmeltTask), any material.
+    // the furnaces are loaded one after the other and left to cook, the buddy comes back to each when its material is through.
+    // a slot holds a stack, so 128 netherrack in one furnace is two loads one after the other (21.3 minutes); in two furnaces
+    // 64 + 64 cook at once (10.7 minutes)
+
+    // a batch of this many or more is spread over the base's furnaces when it has two; a smaller one goes in one
+    public static final int HOME_MIN_SPLIT = 32;
+    public static final int HOME_MAX_LOADS = 2;
+    // game ticks a furnace takes for one item
+    public static final int COOK_TICKS = 200;
+
+    // how many of the base's furnaces (nearest the bed first) take the batch
+    public static int homeLoads(int owed, int furnaces) {
+        if (owed < HOME_MIN_SPLIT || furnaces < 2) {
+            return 1;
+        }
+        return Math.min(HOME_MAX_LOADS, furnaces);
+    }
+
+    // a furnace's first load: what no furnace holds yet, split evenly over the furnaces still to get theirs, the odd one first
+    // (sizes: 129 over two is 65 then 64)
+    public static int homeShare(int uncommitted, int furnacesLeft) {
+        if (uncommitted <= 0) {
+            return 0;
+        }
+        return sizes(uncommitted, Math.max(1, furnacesLeft))[0];
+    }
+
+    // the game tick a furnace is through its material: when the last visit left it, plus what it held then. Long.MIN_VALUE when
+    // no visit of this smelt left it (it is visited at once)
+    public static long homeDue(long leftAt, int material) {
+        return leftAt == Long.MIN_VALUE ? Long.MIN_VALUE : leftAt + (long) Math.max(0, material) * COOK_TICKS;
+    }
+
+    // which of the base's furnaces (nearest the bed first) the home smelt visits next, -1 to wait. the first `loads` take new
+    // material. given[i]: had its first load from this smelt; committed[i]: our material and output in it at the last look;
+    // material[i]: the material then; leftAt[i]: when the last visit left it (Long.MIN_VALUE: unknown); uncommitted: the output
+    // no furnace holds yet; bagMaterial: the material in the bag. the first loads go in first, in order; then whichever holding
+    // ours is due first, once it is due (the visit takes the output and tops it up); then material still in the bag goes into a
+    // load furnace that holds none of ours
+    public static int homeNext(int loads, boolean[] given, int[] committed, int[] material, long[] leftAt, long now,
+                               int uncommitted, int bagMaterial) {
+        int n = committed.length;
+        int first = Math.min(Math.max(1, loads), n);
+        boolean more = uncommitted > 0 && bagMaterial > 0;
+        if (more) {
+            for (int i = 0; i < first; i++) {
+                if (!given[i]) {
+                    return i;
+                }
+            }
+        }
+        int best = -1;
+        long bestDue = Long.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            if (committed[i] <= 0) {
+                continue;
+            }
+            long due = homeDue(leftAt[i], material[i]);
+            if (best < 0 || due < bestDue) {
+                best = i;
+                bestDue = due;
+            }
+        }
+        if (best >= 0 && bestDue <= now) {
+            return best;
+        }
+        if (more) {
+            for (int i = 0; i < first; i++) {
+                if (committed[i] <= 0) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
     // the log line's "13/12/12"
     public static String words(int[] sizes) {
         StringBuilder sb = new StringBuilder();

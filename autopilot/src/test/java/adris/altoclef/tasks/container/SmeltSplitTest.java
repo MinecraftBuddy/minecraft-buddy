@@ -267,4 +267,104 @@ public class SmeltSplitTest {
         SmeltSplit.clear();
         assertFalse(SmeltSplit.fuelGaveUpFor(37));
     }
+
+    // ---- (bricks_home) the home smelt in the base's furnaces
+
+    @Test
+    public void thirtyTwoOrMoreGoInTwoOfTheBasesFurnaces() {
+        // 32 nether bricks (the block) are 128 netherrack: 64 + 64
+        assertEquals(2, SmeltSplit.homeLoads(128, 2));
+        assertArrayEquals(new int[]{64, 64}, SmeltSplit.sizes(128, SmeltSplit.homeLoads(128, 2)));
+        assertEquals(2, SmeltSplit.homeLoads(32, 2));
+        // never a third, whatever the base has
+        assertEquals(2, SmeltSplit.homeLoads(256, 5));
+        assertArrayEquals(new int[]{128, 128}, SmeltSplit.sizes(256, SmeltSplit.homeLoads(256, 5)));
+    }
+
+    @Test
+    public void aSmallBatchOrOneFurnaceIsOneLoad() {
+        assertEquals(1, SmeltSplit.homeLoads(31, 2));
+        assertEquals(1, SmeltSplit.homeLoads(4, 3));
+        assertEquals(1, SmeltSplit.homeLoads(128, 1));
+        assertEquals(1, SmeltSplit.homeLoads(0, 2));
+    }
+
+    @Test
+    public void theFirstLoadsShareWhatNoFurnaceHoldsTheOddOneFirst() {
+        assertEquals(64, SmeltSplit.homeShare(128, 2));
+        // the second furnace, the first holding its 64: the rest
+        assertEquals(64, SmeltSplit.homeShare(64, 1));
+        // 129 (a count that came in odd): 65 then 64
+        assertEquals(65, SmeltSplit.homeShare(129, 2));
+        assertEquals(64, SmeltSplit.homeShare(64, 1));
+        // 30 blocks: 60 and 60
+        assertEquals(60, SmeltSplit.homeShare(120, 2));
+        // nothing left: nothing
+        assertEquals(0, SmeltSplit.homeShare(0, 2));
+        assertEquals(0, SmeltSplit.homeShare(-5, 1));
+    }
+
+    @Test
+    public void twoFurnacesHalveTheTime() {
+        // a slot holds 64: one furnace cooks 128 in two loads one after the other, two cook 64 each at once
+        long one = 128L * SmeltSplit.COOK_TICKS;
+        long two = SmeltSplit.homeDue(0, 64);
+        assertEquals(12800, two);
+        assertEquals(one / 2, two);
+        // 10.7 minutes against 21.3
+        assertEquals(10.7, two / 20.0 / 60.0, 0.05);
+        assertEquals(21.3, one / 20.0 / 60.0, 0.05);
+        // the fuel for both loads is a whole coal each: 16 coal
+        assertEquals(128, SmeltSplit.batchFuel(SmeltSplit.sizes(128, 2), 0));
+        // 60 and 60 (30 blocks): a coal does not split between two furnaces, 8 coal each
+        assertEquals(128, SmeltSplit.batchFuel(new int[]{60, 60}, 0));
+        assertEquals(Long.MIN_VALUE, SmeltSplit.homeDue(Long.MIN_VALUE, 64));
+    }
+
+    @Test
+    public void theHomeSmeltLoadsBothThenWaitsThenEmptiesEach() {
+        long u = Long.MIN_VALUE;
+        // fresh: the first furnace, then the second
+        assertEquals(0, SmeltSplit.homeNext(2, new boolean[]{false, false}, new int[]{0, 0}, new int[]{0, 0}, new long[]{u, u}, 100, 128, 128));
+        assertEquals(1, SmeltSplit.homeNext(2, new boolean[]{true, false}, new int[]{64, 0}, new int[]{64, 0}, new long[]{100, u}, 200, 64, 64));
+        // both cooking: wait until the first is through
+        boolean[] both = {true, true};
+        int[] cooking = {64, 64};
+        long[] left = {100, 300};
+        assertEquals(-1, SmeltSplit.homeNext(2, both, cooking, cooking, left, 400, 0, 0));
+        assertEquals(-1, SmeltSplit.homeNext(2, both, cooking, cooking, left, 100 + 12799, 0, 0));
+        assertEquals(0, SmeltSplit.homeNext(2, both, cooking, cooking, left, 100 + 12800, 0, 0));
+        // the first emptied (its last look: nothing), the second due later
+        assertEquals(-1, SmeltSplit.homeNext(2, both, new int[]{0, 64}, new int[]{0, 64}, new long[]{12950, 300}, 13000, 0, 0));
+        assertEquals(1, SmeltSplit.homeNext(2, both, new int[]{0, 64}, new int[]{0, 64}, new long[]{12950, 300}, 300 + 12800, 0, 0));
+        // all out: nothing to do
+        assertEquals(-1, SmeltSplit.homeNext(2, both, new int[]{0, 0}, new int[]{0, 0}, new long[]{12950, 13200}, 20000, 0, 0));
+    }
+
+    @Test
+    public void aSmeltBegunAnewVisitsWhatHoldsOursAtOnce() {
+        long u = Long.MIN_VALUE;
+        // the order cut off and made anew: both furnaces hold ours by the last look, no visit of this smelt left them
+        assertEquals(0, SmeltSplit.homeNext(2, new boolean[]{false, false}, new int[]{64, 64}, new int[]{30, 64}, new long[]{u, u}, 5, 0, 0));
+        // with netherrack still in the bag the first loads come first all the same
+        assertEquals(0, SmeltSplit.homeNext(2, new boolean[]{false, false}, new int[]{64, 0}, new int[]{20, 0}, new long[]{u, u}, 5, 64, 64));
+        // a third furnace of the base with our bricks in it (not a load furnace): emptied when due
+        assertEquals(2, SmeltSplit.homeNext(2, new boolean[]{true, true, false}, new int[]{0, 0, 12}, new int[]{0, 0, 0},
+                new long[]{50, 60, u}, 100, 0, 0));
+    }
+
+    @Test
+    public void netherrackLeftWithBothGivenTopsUpWhenDueOrGoesInAnEmptyOne() {
+        // 256: both hold 64, 128 in the bag: wait for the first to be through, then it is topped up
+        boolean[] both = {true, true};
+        assertEquals(-1, SmeltSplit.homeNext(2, both, new int[]{64, 64}, new int[]{64, 64}, new long[]{0, 10}, 100, 128, 128));
+        assertEquals(0, SmeltSplit.homeNext(2, both, new int[]{64, 64}, new int[]{64, 64}, new long[]{0, 10}, 12800, 128, 128));
+        // a load furnace that holds none of ours takes the bag's netherrack at once
+        assertEquals(1, SmeltSplit.homeNext(2, both, new int[]{64, 0}, new int[]{64, 0}, new long[]{0, 10}, 100, 40, 40));
+        // one furnace: everything goes there
+        assertEquals(0, SmeltSplit.homeNext(1, new boolean[]{false, false}, new int[]{0, 0}, new int[]{0, 0},
+                new long[]{Long.MIN_VALUE, Long.MIN_VALUE}, 0, 20, 20));
+        assertEquals(-1, SmeltSplit.homeNext(1, new boolean[]{true, false}, new int[]{20, 0}, new int[]{20, 0},
+                new long[]{0, Long.MIN_VALUE}, 100, 0, 0));
+    }
 }

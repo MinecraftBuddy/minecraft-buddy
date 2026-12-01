@@ -43,6 +43,12 @@ cream there when the stand needs it (the switch `base_cream_home`, on by default
 is looked for on the way. For an order of magma cream the buddy first crafts it at the base:
 one cream from each slime ball and blaze powder, those in the bag and more taken from the base's chests, up to the order's
 count. Only what the base lacks is hunted in the nether (the switch `cream_order_home`, on by default).
+For an order of nether bricks (the block), everything but the digging happens at home: nether bricks and netherrack in the
+base's chests are taken first; the rest of the netherrack (four for a block) is dug in the nether by the portal and kept
+the whole way home. It is smelted only by the bed, in the base's furnaces within 24 blocks of it, two at once when the base
+has two (128 netherrack cook in about 11 minutes, not 21), with coal from the base's chests, and the bricks are crafted
+into blocks there. Nether brick blocks within 56 blocks of the buddy in the nether are mined first; farther ones are left
+(the switch `bricks_home`, on by default).
 The glass bottles are filled at water near the bed, or at the water bucket's water, poured where it washes nothing away and
 scooped up again. A stand with someone else's bottles in it is left alone. When the brew cannot be done (no stand, the
 makings short, two minutes without progress), the potions are traded or brewed on the way as before. The autopilot's plan

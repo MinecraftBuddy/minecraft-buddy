@@ -67,6 +67,22 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
         return task;
     }
 
+    // (Tuning bricks_home) one visit of the home smelt (HomeSmeltTask) to one of the base's furnaces, `furnace`: the output in it
+    // comes out, the material goes in up to what this furnace still has to make (the target less what the other furnaces hold,
+    // `elsewhere`, by their last look, and at most `cap`, its share), with the fuel for it, and the visit is over once that is in
+    // and lit, or when nothing of ours is left to cook in it. it never walks to another furnace, never makes or places one, and
+    // never fetches material: what the bag holds goes in (the order fetches the rest). `visit` tells two visits to the same
+    // furnace apart, or the task system kept the finished one
+    public static SmeltInFurnaceTask homeVisit(SmeltTarget target, BlockPos furnace, int cap,
+                                               java.util.function.ToIntFunction<BlockPos> elsewhere, int visit) {
+        SmeltInFurnaceTask task = new SmeltInFurnaceTask(target);
+        task._doTask._home = furnace;
+        task._doTask._elsewhere = elsewhere;
+        task._doTask._loadCap = Math.max(0, cap);
+        task._doTask._visit = visit;
+        return task;
+    }
+
     // the furnace this load has started putting things in, null before it has
     public BlockPos loadingAt() {
         return _doTask.hasStartedSmelting() ? _doTask.getTargetContainerPosition() : null;
@@ -198,6 +214,10 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
         private SmeltSplit.Batch _split;
         private int _loadCap = Integer.MAX_VALUE;
         private int _loadIndex = -1;
+        // (bricks_home) a visit of the home smelt (homeVisit): its furnace, what the other furnaces hold of the target, which visit
+        private BlockPos _home;
+        private java.util.function.ToIntFunction<BlockPos> _elsewhere;
+        private int _visit;
 
         public DoSmeltInFurnaceTask(SmeltTarget target) {
             super(Blocks.FURNACE, new ItemTarget(Items.FURNACE));
@@ -213,7 +233,8 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
         protected boolean isSubTaskEqual(DoStuffInContainerTask other) {
             if (other instanceof DoSmeltInFurnaceTask task) {
                 return task._target.equals(_target) && task._ignoreMaterials == _ignoreMaterials
-                        && sameLoad(task._split, task._loadIndex, task._loadCap, _split, _loadIndex, _loadCap);
+                        && sameLoad(task._split, task._loadIndex, task._loadCap, _split, _loadIndex, _loadCap)
+                        && java.util.Objects.equals(task._home, _home) && task._visit == _visit;
             }
             return false;
         }
@@ -266,12 +287,17 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
             // (the buddy's fork) one load's fuel, not the whole job's: the input slot takes a stack, and the next load's fuel is
             // asked when that load goes in (SmeltLoad). 128 owed asked 128 smelts of a bag with 112 and went for fuel first
             int load = SmeltLoad.load(owed, slotCap());
+            if (_home != null) {
+                // (bricks_home) a home visit loads what there is, so it fetches fuel for no more than that
+                load = Math.min(load, mod.getItemStorage().getItemCountInventoryOnly(materialTarget.getMatches()) + materialsKnownInFurnace(mod));
+            }
             double fuelNeeded = FuelShortage.needed(_ignoreMaterials,
                     (materialTarget.matches(_furnaceCache.materialSlot.getItem()) ? _furnaceCache.materialSlot.getCount() : 0) + meatToLoad,
                     _ignoreMaterials ? materialTarget.getTargetCount() : load + outInBag + outInSlot, outInBag, outInSlot, totalFuelInFurnace);
 
             // We don't have enough materials...
-            if (mod.getItemStorage().getItemCountInventoryOnly(materialTarget.getMatches()) < materialsNeeded) {
+            // (bricks_home) a home visit never fetches them: the order does, never from here (it would smelt where it digs)
+            if (_home == null && mod.getItemStorage().getItemCountInventoryOnly(materialTarget.getMatches()) < materialsNeeded) {
                 setDebugState("Getting Materials");
                 // fetch the shortfall, not the whole target: with 37 already cooking and 40 owed that is 3 ore, and asking for 40
                 // went back down the mine for another 37 the furnace was already doing
@@ -337,7 +363,9 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
         // has jobs worth counting here (the meat's are the food task's business). `here` is the station we read off its own slots,
         // its job would count twice. plain alto has no jobs and gets the old sum
         private int owedHere(AltoClef mod, BlockPos here, int outInBag, int outInSlot) {
-            int elsewhere = AsyncSmelting.countsElsewhere(_target.getItem()) ? AsyncSmelting.pendingOutput("iron_ingot", here) : 0;
+            // (bricks_home) a home visit: the other furnaces of the home smelt, by their last look
+            int elsewhere = _elsewhere != null ? Math.max(0, _elsewhere.applyAsInt(_home))
+                    : AsyncSmelting.countsElsewhere(_target.getItem()) ? AsyncSmelting.pendingOutput("iron_ingot", here) : 0;
             return owed(_allMaterials.getTargetCount(), elsewhere, outInBag, outInSlot, _loadCap);
         }
 
@@ -457,12 +485,31 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
             int neededMaterialsInSlot = SmeltLoad.load(owedHere(mod, getTargetContainerPosition(),
                     mod.getItemStorage().getItemCountInventoryOnly(_target.getItem().getMatches()),
                     _target.getItem().matches(output.getItem()) ? output.getCount() : 0), slotCap());
+            boolean ours = _allMaterials.matches(material.getItem());
+            if (_home != null) {
+                // (bricks_home) a home visit puts in what the bag holds, no more
+                neededMaterialsInSlot = Math.min(neededMaterialsInSlot, (ours ? material.getCount() : 0)
+                        + mod.getItemStorage().getItemCountInventoryOnly(materialTarget.getMatches()));
+            }
             // We don't have the right material or we need more
-            if (!_allMaterials.matches(material.getItem()) || neededMaterialsInSlot > material.getCount()) {
+            // (bricks_home) a home visit with nothing to put in moves nothing, whatever the slot holds
+            if (_home != null ? neededMaterialsInSlot > 0 && (!ours || neededMaterialsInSlot > material.getCount())
+                    : !ours || neededMaterialsInSlot > material.getCount()) {
                 setDebugState("Moving Materials");
                 // the count the slot is to hold, not the count to add (MoveItemToSlotTask): with 54 in it and 64 owed, "10" read as
                 // done at once and the move came back every tick
                 return new MoveItemToSlotFromInventoryTask(new ItemTarget(materialTarget, neededMaterialsInSlot), FurnaceSlot.INPUT_SLOT_MATERIALS);
+            }
+
+            // (bricks_home) a home visit to a furnace with nothing of ours left to cook: the output is out (above), the visit is over
+            if (_home != null && (material.isEmpty() || !ours)) {
+                if (AsyncSmelting.clearCursor(mod)) {
+                    return null;
+                }
+                setDebugState("Nothing of ours left to cook here");
+                _loaded = true;
+                StorageHelper.closeScreen();
+                return null;
             }
 
             /*
@@ -481,7 +528,8 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
             double slotFuel = fuel.isEmpty() ? 0 : ItemHelper.getFuelAmount(fuel);
             var bag = mod.getItemStorage().getItemStacksPlayerInventory(true);
             // a split load takes its own share and leaves the rest of the batch's fuel in the bag for the next furnace
-            var pick = _split != null
+            // (bricks_home) so does a home visit: the bag holds the other furnace's fuel too
+            var pick = _split != null || _home != null
                     ? FuelShortage.fillShare(bag, fuel, material.getCount(), lit, progress, AltoSettings::isSupportedFuel, ItemHelper::getFuelAmount)
                     : FuelShortage.fill(bag, fuel, material.getCount(), lit, progress, AltoSettings::isSupportedFuel, ItemHelper::getFuelAmount);
             if (pick != null) {
@@ -520,10 +568,15 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
 
             // loaded: the cook does not need us. the screen closes and whoever asked comes back later (the job is due when the fuel is,
             // AsyncSmelting.cookable)
-            if (at != null && !material.isEmpty() && AsyncSmelting.wants(_target.getItem()) && (covered || stuck)) {
+            if (at != null && !material.isEmpty() && (_home != null || AsyncSmelting.wants(_target.getItem())) && (covered || stuck)) {
                 setDebugState(covered ? "Loaded, leaving it to cook" : "Slot is as full as it gets, leaving it to cook");
-                AsyncSmelting.loaded(mod, at, Blocks.FURNACE, material, _target.getItem(),
-                        AsyncSmelting.cookable(slotFuel, lit, progress, material.getCount()));
+                if (_home != null) {
+                    // (bricks_home) the home smelt comes back to it itself (HomeSmeltTask): no job for the gamer
+                    StorageHelper.closeScreen();
+                } else {
+                    AsyncSmelting.loaded(mod, at, Blocks.FURNACE, material, _target.getItem(),
+                            AsyncSmelting.cookable(slotFuel, lit, progress, material.getCount()));
+                }
                 _loaded = true;
                 // the batch moves on from here: after the last load the planner drops the iron need the same tick and the parent never
                 // ticks again to see it, which left a batch with a load "to go" and the planner budgeting cobble for its furnace
@@ -543,6 +596,10 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
         // nearest loaded one is the previous load's, cooking, and pinning to it put load 2 on top of load 1
         @Override
         protected BlockPos pinnedStation(AltoClef mod) {
+            // (bricks_home) a home visit uses its furnace and no other
+            if (_home != null) {
+                return _home;
+            }
             BlockPos kept = getTargetContainerPosition();
             boolean keep = kept != null && (hasStartedSmelting() || _furnaceCache.burnPercentage > 0 || StationMemory.holdsOurStuff(mod, kept));
             BlockPos half = _split == null ? null : _split.loadingAt();
@@ -567,6 +624,12 @@ public class SmeltInFurnaceTask extends ResourceTask implements AsyncSmelting.Ha
         @Override
         protected boolean skipsBusy() {
             return _split != null;
+        }
+
+        // (bricks_home) a home visit never makes or places a furnace: it is one of the base's or none
+        @Override
+        protected boolean canMakeNew(AltoClef mod) {
+            return _home == null;
         }
 
         // the caches start as EMPTY stacks and only change while the screen is open, so anything in them means we
