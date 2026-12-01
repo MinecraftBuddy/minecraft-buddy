@@ -624,6 +624,13 @@ public final class CombatCommit {
         return Tuning.get("wither_pair_fight", 0) > 0;
     }
 
+    // Tuning wither_pair_start (1 Dec 2026, the critic on the pair fight from a base): the hp above which the pair fight
+    // begins, never below its bail line plus the fight's projected hit (WITHER_PAIR_LINE + LINGER_HIT, 12, the default). A
+    // fight begun at 12.1-15 is one blow or a wither tick from the LOW_HP run in contact, the run that killed; 16 asks for room
+    static float witherPairStart() {
+        return Math.max(WITHER_PAIR_LINE + LINGER_HIT, (float) Tuning.get("wither_pair_start", 0));
+    }
+
     // exactly two wither skeletons on our floor within WITHER_PACK_RANGE, no more than the two on us, none dangerous, no creeper
     // close and no shooter with a line that hit us lately
     static boolean witherPair(List<Foe> foes, boolean freshOnly, float guard) {
@@ -2683,7 +2690,7 @@ public final class CombatCommit {
             // (with the meter deciding, a pack is no fight we pick and no run: the meter runs when it is too much)
             if (otherWither(t, wither)) {
                 // (Tuning wither_pair_fight: two of them and nothing else on us is the nearest one fought where we stand)
-                if (meter == null && witherPairFight() && t.health() > WITHER_PAIR_LINE + LINGER_HIT
+                if (meter == null && witherPairFight() && t.health() > witherPairStart()
                         && witherPair(t.foes(), false, t.guardHealth())) {
                     // (its own line, so a drill can count the fights this switch started: the start itself reads "in our way" as a
                     // lone one does)
