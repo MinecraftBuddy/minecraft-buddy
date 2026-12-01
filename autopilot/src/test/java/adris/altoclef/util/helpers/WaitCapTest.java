@@ -71,6 +71,23 @@ public class WaitCapTest {
     }
 
     @Test
+    public void aKeptChildRightOnTopWithNoShotCountsAsStuck() {
+        // the drowned on the shore: in reach, too close, no shot, the walk child kept
+        assertTrue(WaitCap.stuck(false, true, true, false, true, false, true, false));
+        // switched off: as before, a kept child never counts
+        assertFalse(WaitCap.stuck(false, true, false, false, true, false, true, false));
+        // a kept child with a shot, out of reach, or at a sane distance is a real step
+        assertFalse(WaitCap.stuck(false, true, true, false, true, true, true, false));
+        assertFalse(WaitCap.stuck(false, true, true, false, false, false, true, false));
+        assertFalse(WaitCap.stuck(false, true, true, false, true, false, false, false));
+        // the wait plan is counted as before, the switch or not
+        assertTrue(WaitCap.stuck(true, false, false, false, true, false, true, false));
+        assertFalse(WaitCap.stuck(true, false, true, true, true, true, false, false));
+        // any other plan never counts
+        assertFalse(WaitCap.stuck(false, false, true, false, true, false, true, false));
+    }
+
+    @Test
     public void theOldWaitsStillCount() {
         assertTrue(WaitCap.counts(true, false, true, false, false));
         assertFalse(WaitCap.counts(true, true, true, false, false));

@@ -256,7 +256,8 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                     _waitCapEntity = entity;
                     _waitCap.reset();
                 }
-                boolean stuckWaiting = plan == ApproachRules.Plan.WAIT && WaitCap.counts(comesToUs, inReach, shot, tooClose, policy == ApproachRules.Policy.KILL_GATED);
+                boolean stuckWaiting = WaitCap.stuck(plan == ApproachRules.Plan.WAIT, plan == ApproachRules.Plan.KEEP_CHILD, WaitCap.keepChildOn(),
+                        comesToUs, inReach, shot, tooClose, policy == ApproachRules.Policy.KILL_GATED);
                 if (stuckWaiting && _waitCap.approaching()) plan = ApproachRules.Plan.APPROACH;
                 WaitCap.Verdict verdict = _waitCap.tick(stuckWaiting);
                 if (verdict == WaitCap.Verdict.APPROACH) {

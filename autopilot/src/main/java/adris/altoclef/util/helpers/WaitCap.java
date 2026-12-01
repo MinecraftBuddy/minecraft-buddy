@@ -20,6 +20,21 @@ public final class WaitCap {
         return (comesToUs && !inReach) || (gated && inReach) || (inReach && !shot && tooClose);
     }
 
+    // (Tuning keep_child_stall, a fix of 1 Dec 2026, on) the stuck stand under the plan KEEP_CHILD too: in reach, right on top
+    // of the mob with no shot and a walk child still live, the plan keeps the child ("Finishing the step before the swing") and
+    // never waits, so the cap above never saw it. a drowned 0.8 blocks off on a shore took a run from 19.7 to 5.4 hp in 20 s
+    // with no swing and no step (realfort-akker2-mc2 A run 7, 1 Dec 2026). a step lasts a handful of ticks, so a keep that
+    // runs the cap's full WAIT_TICKS is a stand: then the cap's own approach, and the second time the ban. pure
+    public static boolean stuck(boolean waitPlan, boolean keepChildPlan, boolean keepChildOn, boolean comesToUs, boolean inReach,
+                                boolean shot, boolean tooClose, boolean gated) {
+        if (waitPlan) return counts(comesToUs, inReach, shot, tooClose, gated);
+        return keepChildPlan && keepChildOn && inReach && !shot && tooClose;
+    }
+
+    public static boolean keepChildOn() {
+        return Tuning.get("keep_child_stall", 0) > 0;
+    }
+
     private int waited;
     private int approachLeft;
     private int idle;

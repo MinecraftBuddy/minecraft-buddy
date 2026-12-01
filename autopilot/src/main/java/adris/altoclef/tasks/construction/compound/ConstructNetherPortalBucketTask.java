@@ -185,6 +185,14 @@ public class ConstructNetherPortalBucketTask extends Task {
     private int _salvageWant;
     private long _salvageSince = Long.MIN_VALUE;
     static final long SALVAGE_PICKUP_TICKS = 30 * 20;
+    // (Tuning salvage_cell_cap, a fix of 1 Dec 2026, on) the cell being mined and since when (game ticks): one that is still
+    // obsidian after SALVAGE_CELL_TICKS is left. its DestroyBlockTask had given the cell up ("tool swap given up", the cell
+    // banned) and the step handed it out again every tick with the progress checker reset, so the buddy stood 13 minutes
+    // with the sword in hand by one block (realfort-portallava-mc2 run 15, 1 Dec 2026). obsidian takes 9.4 s with a diamond
+    // pickaxe, the walk to it a few more
+    private BlockPos _salvageCell;
+    private long _salvageCellSince = Long.MIN_VALUE;
+    static final long SALVAGE_CELL_TICKS = 30 * 20;
 
     // the cast's own stand for a frame cell: on the ledge over its west neighbour (PlaceObsidianBucketTask's pour and water)
     static BlockPos castStand(BlockPos cell) {
@@ -767,6 +775,7 @@ public class ConstructNetherPortalBucketTask extends Task {
         _salvage.clear();
         _salvageWant = 0;
         _salvageSince = Long.MIN_VALUE;
+        _salvageCell = null;
         int n = 0;
         if (was != null) {
             List<BlockPos> cast = castObsidian(was, c -> mod.getWorld().getBlockState(c).is(Blocks.OBSIDIAN));
@@ -828,6 +837,18 @@ public class ConstructNetherPortalBucketTask extends Task {
                 _salvageWant = 0;
                 return null;
             }
+            long t = mod.getWorld().getGameTime();
+            if (!c.equals(_salvageCell) || t < _salvageCellSince) {
+                _salvageCell = c;
+                _salvageCellSince = t;
+            } else if (salvageCellStuck(adris.altoclef.util.helpers.Tuning.get("salvage_cell_cap", 0) > 0, t - _salvageCellSince)) {
+                Debug.logInternal("base portal: the obsidian at " + c.toShortString() + " still not mined after " + SALVAGE_CELL_TICKS / 20
+                        + " s, left; " + (_salvage.size() - 1) + " cells of it left at the site given up (base_portal_cast)");
+                _salvage.remove(0);
+                _salvageCell = null;
+                // the next cell, or the pick up (the list shrinks each time, so this ends)
+                return salvageTick(mod);
+            }
             _progressChecker.reset();
             setDebugState("Mining the given up site's obsidian to take along");
             return new DestroyBlockTask(c);
@@ -844,6 +865,11 @@ public class ConstructNetherPortalBucketTask extends Task {
         Debug.logInternal("base portal: " + have + " obsidian in the bag for the next site, taken along from the one given up (base_portal_cast)");
         _salvageWant = 0;
         return null;
+    }
+
+    // (salvage_cell_cap) one cell of the site given up has been mined at for `took` ticks: leave it once the cap is reached. pure
+    static boolean salvageCellStuck(boolean on, long took) {
+        return on && took >= SALVAGE_CELL_TICKS;
     }
 
     private List<BlockPos> frameCells() {

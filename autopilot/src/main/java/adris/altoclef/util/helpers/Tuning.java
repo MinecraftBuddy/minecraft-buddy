@@ -771,6 +771,18 @@ public final class Tuning {
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),
+            // (1 Dec 2026, a fix) a kill task right on top of its mob with no shot and a walk child live counts as the stuck wait
+            // (WaitCap.stuck): the cap's approach, then the ban; a drowned's 20 s of free hits, akker2 A run 7
+            java.util.Map.entry("keep_child_stall", 1.0),
+            // (1 Dec 2026, a fix) a remembered fortress handed to the old search stays its own within 128 blocks, the third
+            // take-back gives it up (ObtainSweep.HandOver): the 64-block line crossed once a second at a3, vuur2 runs 3 and 9
+            java.util.Map.entry("sweep_hand_keep", 1.0),
+            // (1 Dec 2026, a fix) a cell of a portal site given up at home that is still obsidian after 30 s of mining is left
+            // (ConstructNetherPortalBucketTask.salvageCellStuck): 13 minutes by one block, portallava run 15
+            java.util.Map.entry("salvage_cell_cap", 1.0),
+            // (1 Dec 2026, a fix) the stocking pass takes the brew's makings before the lava buckets of a cast at home
+            // (PackFromBaseTask.moreFirst): ten buckets filled the bag, the brew was skipped, the gold trade ran out the time
+            java.util.Map.entry("pack_more_first", 1.0),
             // (30 Nov 2026, a fix) the body's cells at a fire hit kept out of the paths for 30 s (WorldSurvivalChain.burnt):
             // the wander walked back through the same burning cell 16 times in 90 s, look 246
             // off since 30 Nov 12:35: the anchor's smoke with it on had 5 dead in 7 runs (3 running off from wither skeletons),

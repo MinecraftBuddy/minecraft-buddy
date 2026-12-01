@@ -262,10 +262,37 @@ public class PackFromBaseTask extends Task {
     private boolean askMore(AltoClef mod) {
         _moreAsked = true;
         List<BasePack.Line> more = _more.get();
-        if (more == null || more.isEmpty()) return false;
-        _moreLines = List.copyOf(more);
-        activate(mod, more);
+        boolean any = more != null && !more.isEmpty();
+        if (any) _moreLines = List.copyOf(more);
+        // (pack_more_first) the lines of what the base holds were held back for these: they come in now, after them
+        boolean held = moreFirst() && !_lookedLines.isEmpty();
+        if (!any && !held) return false;
+        activate(mod, any ? more : List.of());
         return true;
+    }
+
+    // (Tuning pack_more_first, a fix of 1 Dec 2026, on) the later lines (the brew's makings) are taken before the lines of what
+    // the base holds (the lava buckets of a cast at home), which wait till the later lines are asked. ten lava buckets take
+    // ten slots: with the armour and the shield still in the bag the wart and the blaze powder found no room, the brew at home
+    // was skipped ("no nether wart"), and the route traded gold for fire resistance for 30 to 47 minutes, out of time in 11
+    // of 24 runs of the portal variant lava (box 2, 1 Dec 2026). the buckets now take what room is left
+    static boolean moreFirst() {
+        return adris.altoclef.util.helpers.Tuning.get("pack_more_first", 0) > 0;
+    }
+
+    // the lines taken, in their order: the loadout's, the later ones, those of what the base holds (with pack_more_first
+    // only once the later lines were asked; off: the loadout's, those of what the base holds, the later ones). pure
+    static List<BasePack.Line> order(List<BasePack.Line> lines, List<BasePack.Line> looked, List<BasePack.Line> more,
+                                     boolean moreFirst, boolean moreAsked) {
+        List<BasePack.Line> all = new ArrayList<>(lines);
+        if (!moreFirst) {
+            all.addAll(looked);
+            all.addAll(more);
+        } else {
+            all.addAll(more);
+            if (moreAsked) all.addAll(looked);
+        }
+        return List.copyOf(all);
     }
 
     // (base_portal_cast) the lines of what the base holds, once every container has been looked into
@@ -280,10 +307,7 @@ public class PackFromBaseTask extends Task {
 
     // the lines taken from now on: the loadout's, those of what the base holds, the later ones
     private void activate(AltoClef mod, List<BasePack.Line> added) {
-        List<BasePack.Line> all = new ArrayList<>(_lines);
-        all.addAll(_lookedLines);
-        all.addAll(_moreLines);
-        _active = List.copyOf(all);
+        _active = order(_lines, _lookedLines, _moreLines, moreFirst(), _moreAsked);
         protect(mod, added);
     }
 

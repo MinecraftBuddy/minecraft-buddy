@@ -66,4 +66,46 @@ public class ObtainSweepWalkTest {
         w.reset();
         assertFalse(w.stalled("another", 500, ObtainSweep.WALK_STALL_TICKS * 3));
     }
+
+    // (sweep_hand_keep) the a3 loop: the old search's walk along the shore crossed the 64 line at every step
+    @Test
+    public void aHandedFortressStaysTheOldSearchsAcrossTheLine() {
+        ObtainSweep.HandOver h = new ObtainSweep.HandOver();
+        assertEquals(ObtainSweep.HandOver.Verdict.WALK, h.decide(FORT, 200, true));
+        assertEquals(ObtainSweep.HandOver.Verdict.HAND, h.decide(FORT, 63.8, true));
+        // the shore walk: 64.7, 70, back to 63 and out to 120: the old search's all the time
+        for (double d : new double[]{64.7, 70, 63, 120, ObtainSweep.HandOver.KEEP}) {
+            assertEquals(ObtainSweep.HandOver.Verdict.HAND, h.decide(FORT, d, true));
+        }
+        // past KEEP: taken back once
+        assertEquals(ObtainSweep.HandOver.Verdict.TAKE_BACK, h.decide(FORT, ObtainSweep.HandOver.KEEP + 1, true));
+        assertEquals(ObtainSweep.HandOver.Verdict.WALK, h.decide(FORT, 100, true));
+    }
+
+    @Test
+    public void theThirdTakeBackOfOneFortressGivesItUp() {
+        ObtainSweep.HandOver h = new ObtainSweep.HandOver();
+        for (int i = 1; i < ObtainSweep.HandOver.MAX_TAKE_BACKS; i++) {
+            assertEquals(ObtainSweep.HandOver.Verdict.HAND, h.decide(FORT, 60, true));
+            assertEquals(ObtainSweep.HandOver.Verdict.TAKE_BACK, h.decide(FORT, 140, true));
+            assertEquals(i, h.takeBacks());
+        }
+        assertEquals(ObtainSweep.HandOver.Verdict.HAND, h.decide(FORT, 60, true));
+        assertEquals(ObtainSweep.HandOver.Verdict.GIVE_UP, h.decide(FORT, 140, true));
+        // another fortress starts its own count
+        assertEquals(ObtainSweep.HandOver.Verdict.HAND, h.decide("another", 50, true));
+        assertEquals(ObtainSweep.HandOver.Verdict.TAKE_BACK, h.decide("another", 140, true));
+        assertEquals(1, h.takeBacks());
+    }
+
+    @Test
+    public void switchedOffTheOneLineHoldsBothWays() {
+        ObtainSweep.HandOver h = new ObtainSweep.HandOver();
+        assertEquals(ObtainSweep.HandOver.Verdict.HAND, h.decide(FORT, 63.8, false));
+        assertEquals(ObtainSweep.HandOver.Verdict.WALK, h.decide(FORT, 64.7, false));
+        for (int i = 0; i < 10; i++) {
+            assertEquals(ObtainSweep.HandOver.Verdict.HAND, h.decide(FORT, 60, false));
+            assertEquals(ObtainSweep.HandOver.Verdict.WALK, h.decide(FORT, 140, false));
+        }
+    }
 }

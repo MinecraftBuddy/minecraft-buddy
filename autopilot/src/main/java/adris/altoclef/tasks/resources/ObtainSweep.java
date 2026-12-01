@@ -90,6 +90,8 @@ public final class ObtainSweep {
     // the remembered fortress the last step left to the old search (it was within WALK_TO_REMEMBERED), null while the sweep
     // walks itself or gave up: a drop of the old search's (oldSearchDropped) is about this one
     private RunState.Pos handed;
+    // (Tuning sweep_hand_keep) when a remembered fortress goes to the old search and when it comes back
+    private final HandOver hand = new HandOver();
 
     private ObtainSweep(String key, Path file) {
         this.key = key;
@@ -218,10 +220,20 @@ public final class ObtainSweep {
             if (known.isEmpty()) break;
             RunState.Pos f = known.get();
             double d = Math.sqrt(me.distSqr(new BlockPos(f.x, me.getY(), f.z)));
-            if (d <= WALK_TO_REMEMBERED) {
-                walk.reset();
+            HandOver.Verdict v = hand.decide(f, d, HandOver.on());
+            if (v == HandOver.Verdict.GIVE_UP) {
+                giveUp(mod, f, "taken back from the old search " + HandOver.MAX_TAKE_BACKS + " times, its walk never got there ("
+                        + Math.round(d) + " blocks off)");
+                continue;
+            }
+            if (v == HandOver.Verdict.HAND) {
+                if (!f.equals(handed)) walk.reset();
                 handed = f;
                 return null;
+            }
+            if (handed != null && v == HandOver.Verdict.TAKE_BACK) {
+                Debug.logInternal("fortress sweep: the fortress at " + f.x + " " + f.y + " " + f.z + " taken back from the old search, "
+                        + Math.round(d) + " blocks off (" + hand.takeBacks() + " of " + HandOver.MAX_TAKE_BACKS + ")");
             }
             handed = null;
             if (!walk.stalled(f, d, now)) return new GetToXZTask(f.x, f.z);
@@ -331,6 +343,70 @@ public final class ObtainSweep {
 
         void reset() {
             target = null;
+        }
+    }
+
+    // (Tuning sweep_hand_keep, a fix of 1 Dec 2026, on) the hand-over of a remembered fortress to the old search, with a margin.
+    // at one line (WALK_TO_REMEMBERED) both ways, the old search's walk along a lava sea's shore crossed it at every step: at
+    // 63.8 blocks the old search, at 64.7 the sweep's walk back to the rim, about once a second for 13 minutes, till the
+    // stall (fortress a3, two of four runs of realfort-vuur2-proef-mc1, 1 Dec 2026); the walk's 60 s clock was reset at each
+    // hand-over, so it never ran out. now a fortress handed over stays the old search's while it is within KEEP; past KEEP the
+    // sweep takes it back, and the MAX_TAKE_BACKS-th take-back of the same fortress gives it up (the old search cannot get
+    // there from here, nor the sweep's walk). switched off: the one line as before. pure, for the test
+    static final class HandOver {
+        // a fortress handed over stays the old search's within this many blocks (twice the hand-over line)
+        static final int KEEP = 2 * WALK_TO_REMEMBERED;
+        static final int MAX_TAKE_BACKS = 3;
+
+        enum Verdict {
+            // the old search's (the step returns null)
+            HAND,
+            // the sweep walks to it, never handed or not handed now
+            WALK,
+            // the sweep walks to it, taken back from the old search this step
+            TAKE_BACK,
+            // given up: taken back MAX_TAKE_BACKS times
+            GIVE_UP
+        }
+
+        private Object handed;
+        private Object counted;
+        private int takeBacks;
+
+        static boolean on() {
+            return adris.altoclef.util.helpers.Tuning.get("sweep_hand_keep", 0) > 0;
+        }
+
+        // the nearest remembered fortress f, d blocks off this step
+        Verdict decide(Object f, double d, boolean on) {
+            if (!on) {
+                handed = d <= WALK_TO_REMEMBERED ? f : null;
+                return handed != null ? Verdict.HAND : Verdict.WALK;
+            }
+            if (f.equals(handed)) {
+                if (d <= KEEP) return Verdict.HAND;
+                handed = null;
+                if (!f.equals(counted)) {
+                    counted = f;
+                    takeBacks = 0;
+                }
+                if (++takeBacks >= MAX_TAKE_BACKS) {
+                    counted = null;
+                    takeBacks = 0;
+                    return Verdict.GIVE_UP;
+                }
+                return Verdict.TAKE_BACK;
+            }
+            if (d <= WALK_TO_REMEMBERED) {
+                handed = f;
+                return Verdict.HAND;
+            }
+            handed = null;
+            return Verdict.WALK;
+        }
+
+        int takeBacks() {
+            return takeBacks;
         }
     }
 
