@@ -656,6 +656,9 @@ final class Follow {
 		if (Ovens.inMenu(p)) return Arbiter.at("furnace", Ovens.menuTick(mc, p));
 		if (Chores.inMenu(p)) return Arbiter.at("chore", Chores.menuTick(mc, p));
 		if (Obtain.inMenu(p)) return Arbiter.at("obtain", Obtain.menuTick(mc, p));
+		// (fly_home) the order's flight home under way: the elytra on with E open, the flight, the chestplate back (FlyHome).
+		// Before the wait behind a menu, for its own swap is done with the inventory open
+		if (FlyHome.busy()) return Arbiter.at("obtain", FlyHome.tick(mc, p));
 		if (jumpTicks > 0 && --jumpTicks == 0) HeldKeys.set(mc.options.keyJump, false);
 		var screen = Game.openScreen(mc);
 		boolean menu = screen != null && !(screen instanceof net.minecraft.client.gui.screens.ChatScreen)

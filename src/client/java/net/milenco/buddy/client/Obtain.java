@@ -1936,6 +1936,9 @@ final class Obtain {
 				"dist", Math.round(homeDist(p)));
 			return true;
 		}
+		// (fly_home, off) the walk home in the overworld goes by elytra where the bed is far and the buddy stands in the open
+		// (FlyHome); the walk takes up again after the landing, or where the flight did not come
+		if (homeRunHere && FlyHome.begins(p, homeBed)) return true;
 		ObtainSteps.Result hr = exec.tick(mc, p, now);
 		if (hr == ObtainSteps.Result.RUN || hr == ObtainSteps.Result.WAIT) return hr == ObtainSteps.Result.RUN;
 		String why = exec.why();

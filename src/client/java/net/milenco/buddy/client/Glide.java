@@ -35,7 +35,8 @@ import net.milenco.buddy.version.Game;
 /**
  * Flying with an elytra in the game: taking off, steering by {@link Flight}'s plan, rockets, landing. It follows the
  * player the buddy follows when that player takes off, without dying of kinetic or fall damage, and flies to a point
- * on {@code {"cmd":"fly","to":[x,y,z]}}. The buddy wears the elytra all the time, so Stash keeps it on.
+ * on {@code {"cmd":"fly","to":[x,y,z]}}. The buddy wears the elytra all the time, so Stash keeps it on (on an order with
+ * the autopilot's fly_home only for the flight home: FlyHome).
  * While it flies, following and everything else that steers keeps off the keys (Jobs: GLIDE). Once in the air it never lets
  * go of the keys until the buddy stands on the ground: a stop or a lost target only makes it land.
  */
@@ -113,7 +114,36 @@ final class Glide {
 		end(why);
 	}
 
+	/** Why the last flight ended (end's reason), null since a flight home began: FlyHome reads how its flight came down. */
+	private static String lastEnd;
+
+	static String lastEnd() { return lastEnd; }
+
+	/**
+	 * (fly_home) A flight home to the base's bed for an order (FlyHome): a flight to a point, without the swim ashore or the
+	 * walk out to open ground (the order took off only from a dry, open spot, and walks on where there is none), without the
+	 * walk of the last blocks (the order's walk home to the bed does them after the landing) and without the guard after the
+	 * landing (the order's own defences take over). False, with "cannot" said, when the buddy cannot take off.
+	 */
+	static boolean flyHome(LocalPlayer p, Vec3 to) {
+		if (mode != Mode.OFF || p.isInWater()) return false;
+		lastEnd = null;
+		point = to;
+		walkIn = false;
+		guardAfter = false;
+		if (!start(p, "home")) { point = null; return false; }
+		// the walk out counts as made: a take-off with no room to climb ends "no room above"
+		walked = true;
+		return true;
+	}
+
+	/** (fly_home) The take-off here toward {@code to} has room to climb (climb, with roomAbove): the spot is open enough to fly from. */
+	static boolean canClimbToward(LocalPlayer p, Vec3 to) {
+		return !Double.isNaN(climb(p, (float) Flight.yawTo(p.getX(), p.getZ(), to.x, to.z)));
+	}
+
 	private static void end(String why) {
+		lastEnd = why;
 		LocalPlayer p = Minecraft.getInstance().player;
 		Exchange.emit("flight", "action", "done", "reason", why, "sec", ticks / 20, "hp", p == null ? 0 : Math.round(p.getHealth()),
 			"hp_lost", p == null ? 0 : Math.round(hpAtStart - p.getHealth()));
@@ -875,7 +905,7 @@ final class Glide {
 	// ---------- what the buddy carries ----------
 
 	/** Below this the elytra has a minute or less of gliding left: down before it breaks. */
-	private static final int LOW_ELYTRA = 40;
+	static final int LOW_ELYTRA = 40;
 
 	static int elytraLeft(LocalPlayer p) {
 		ItemStack st = p.getItemBySlot(EquipmentSlot.CHEST);
@@ -883,7 +913,7 @@ final class Glide {
 	}
 
 	/** A rocket that only pushes: one with stars explodes on the one who flies it. */
-	private static boolean plainRocket(ItemStack st) {
+	static boolean plainRocket(ItemStack st) {
 		if (!st.is(Items.FIREWORK_ROCKET)) return false;
 		Fireworks f = st.get(DataComponents.FIREWORKS);
 		return f == null || f.explosions().isEmpty();

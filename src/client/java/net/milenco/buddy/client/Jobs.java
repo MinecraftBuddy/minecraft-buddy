@@ -146,7 +146,8 @@ final class Jobs {
 	/** The tick: every job moves in its turn, also when another one already moved the player. */
 	static boolean tick(Minecraft mc, LocalPlayer p, AfkConfig c) {
 		boolean steers = Steer.tick(mc, p);
-		autopilot(!steers && !Control.panel() && AfkHelperClient.active());
+		// (fly_home) and held while the order's flight home runs: its chains would fight the flight (FlyHome.holds)
+		autopilot(!steers && !Control.panel() && AfkHelperClient.active() && !FlyHome.holds());
 		// the web panel's hands on the keys: no job moves the buddy meanwhile, and they carry on when it lets go
 		if (steers) { Arbiter.at("panel steers", true); Arbiter.endTick(); return true; }
 		// the panel holds the buddy's inventory (an item moved on the page): the jobs wait, with their keys let go once
@@ -163,7 +164,8 @@ final class Jobs {
 		// last, over whatever the jobs pressed: on an order, crouched where the ground ahead drops away (ObtainSafe.brink)
 		// a walk of Baritone's not asked for this tick is stopped; while it walks, its own rules keep it off a brink
 		if (Bari.present()) Bari.tick();
-		if (Obtain.on() && !Bari.busy() && !Alto.delegating()) ObtainSafe.brink(mc, p);
+		// (fly_home) not while the order's flight home stands still for its swap or takes off
+		if (Obtain.on() && !Bari.busy() && !Alto.delegating() && !FlyHome.holds()) ObtainSafe.brink(mc, p);
 		for (Job j : ALL) if (j != Job.FOLLOW && j.steering()) Arbiter.job(j.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '));
 		Arbiter.endTick();
 		return moved;

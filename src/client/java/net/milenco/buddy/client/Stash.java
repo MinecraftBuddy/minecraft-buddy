@@ -1121,8 +1121,9 @@ final class Stash {
 	/** How much this piece protects in that slot: its armour points, toughness at half. */
 	static double armour(ItemStack st, EquipmentSlot slot) {
 		if (st.isEmpty()) return 0;
-		// the elytra stays on: the buddy flies after the followed player
-		if (slot == EquipmentSlot.CHEST && LivingEntity.canGlideUsing(st, slot)) return 100;
+		// the elytra stays on: the buddy flies after the followed player. (fly_home) on an order only while a flight wants it:
+		// the chestplate is worn and the packed elytra stays in the bag until the flight home (FlyHome)
+		if (slot == EquipmentSlot.CHEST && LivingEntity.canGlideUsing(st, slot)) return FlyHome.elytraCounts() ? 100 : 0;
 		double a = 0;
 		for (ItemAttributeModifiers.Entry e : st.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers()) {
 			if (!e.slot().test(slot)) continue;

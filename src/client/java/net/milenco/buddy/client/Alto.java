@@ -38,6 +38,10 @@ final class Alto {
 	private static java.util.List<net.minecraft.world.item.Item> withKeep(java.util.List<net.minecraft.world.item.Item> base) {
 		var out = new java.util.ArrayList<>(base);
 		for (var i : KEEP) if (!out.contains(i)) out.add(i);
+		// (fly_home, off) and the flight home's elytra and rockets, packed at the base for the way back
+		if (flyHomeOn())
+			for (var i : new net.minecraft.world.item.Item[] { net.minecraft.world.item.Items.ELYTRA, net.minecraft.world.item.Items.FIREWORK_ROCKET })
+				if (!out.contains(i)) out.add(i);
 		return java.util.List.copyOf(out);
 	}
 
@@ -641,6 +645,16 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.BasePack.on();
 	}
 
+	/** The autopilot's fly_home switch (steering 215, off): the way home of an order from a base by elytra (FlyHome); off without the autopilot. */
+	static boolean flyHomeOn() {
+		return present() && adris.altoclef.util.helpers.Tuning.get("fly_home", 0) > 0;
+	}
+
+	/** (fly_home) The least distance across from the base's bed for a flight home, in blocks (fly_home_min, 300). */
+	static double flyHomeMin() {
+		return present() ? adris.altoclef.util.helpers.Tuning.get("fly_home_min", FlyHome.MIN_DIST) : FlyHome.MIN_DIST;
+	}
+
 	/**
 	 * (the autopilot's base_no_break, on) The order from the base at bed keeps its base whole: no block within r of the bed
 	 * broken or placed by the autopilot, only the ore of the item itself mined there (BaseGuard); a null bed clears it.
@@ -664,6 +678,12 @@ final class Alto {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
 		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted(), creepers))
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line(n.name(), n.any(), n.count()));
+		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
+		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour)
+		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item())) {
+			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
+			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"), FlyHome.ROCKETS));
+		}
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;
 			if (p == null) return id -> 0;
