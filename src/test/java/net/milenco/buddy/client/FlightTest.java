@@ -163,4 +163,99 @@ class FlightTest {
 		}
 		assertTrue(Math.abs(tx - s.x) < 60, "fell behind: " + Math.round(tx - s.x));
 	}
+
+	// ---------- the take-off ----------
+
+	@Test
+	void takesOffTowardTheGoalInTheOpen() {
+		assertEquals(Flight.CLIMBS[0], Flight.takeoffPitch(FLAT, 0.5, 64, 0.5, EAST, 15), 1e-9);
+	}
+
+	@Test
+	void takesOffSteeperPastATreeAhead() {
+		// a crown three blocks ahead, from two to eight blocks up: the climb toward it at -50 runs into it
+		Flight.World tree = (x, y, z) -> y <= 63 || (x >= 3 && x <= 5 && Math.abs(z) <= 2 && y >= 66 && y <= 72);
+		double pitch = Flight.takeoffPitch(tree, 0.5, 64, 0.5, EAST, 15);
+		assertTrue(pitch < Flight.CLIMBS[0], "pitch " + pitch);
+	}
+
+	@Test
+	void noTakeOffUnderARoof() {
+		// leaves eight blocks up over the whole stand: no climb clears them, so the buddy walks out first
+		Flight.World roof = (x, y, z) -> y <= 63 || (y == 72 && Math.abs(x) <= 12 && Math.abs(z) <= 12);
+		assertTrue(Double.isNaN(Flight.takeoffPitch(roof, 0.5, 64, 0.5, EAST, 15)));
+	}
+
+	// ---------- the cruise height ----------
+
+	@Test
+	void cruisesAboveTheGroundAhead() {
+		assertEquals(64 + Flight.CLEAR_AHEAD, Flight.cruiseFloor((x, z) -> 64, 0, 0, 500, 0));
+		// a cliff up to 100 a hundred blocks ahead: seen, and cleared
+		Flight.Heights cliff = (x, z) -> x >= 100 ? 101 : 63;
+		assertEquals(101 + Flight.CLEAR_AHEAD, Flight.cruiseFloor(cliff, 0, 0, 500, 0));
+		// beside the way, within BESIDE, counts too
+		Flight.Heights hillBeside = (x, z) -> x >= 50 && x < 60 && z == Flight.BESIDE ? 90 : 63;
+		assertEquals(90 + Flight.CLEAR_AHEAD, Flight.cruiseFloor(hillBeside, 0, 0.5, 500, 0.5));
+		// beyond AHEAD, or beyond the point, it is not looked at
+		Flight.Heights far = (x, z) -> x >= Flight.AHEAD + 20 ? 150 : 63;
+		assertEquals(63 + Flight.CLEAR_AHEAD, Flight.cruiseFloor(far, 0, 0, 500, 0));
+		assertEquals(63 + Flight.CLEAR_AHEAD, Flight.cruiseFloor(cliff, 0, 0, 60, 0));
+		// nothing loaded ahead
+		assertEquals(Integer.MIN_VALUE, Flight.cruiseFloor((x, z) -> Integer.MIN_VALUE, 0, 0, 500, 0));
+	}
+
+	/**
+	 * A flight to a point as Glide flies it: the cruise floor from the heights ahead, a plan every tick, one tick flown;
+	 * fails at a hit or in a place it must never be. Returns the farthest x reached.
+	 */
+	private static double toPoint(Flight.World w, Flight.Heights h, Flight.State s, double px, double py, int ticks, int rockets,
+			java.util.function.Predicate<Flight.State> never) {
+		int left = rockets;
+		double far = s.x;
+		for (int t = 0; t < ticks; t++) {
+			int f = Flight.cruiseFloor(h, s.x, s.z, px, 0);
+			double floor = f == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : f;
+			Flight.Goal goal = new Flight.Goal(px, Math.max(Math.max(py, s.y - 10) + 6, floor), 0, 0, 0, 0, false, floor);
+			Flight.Plan p = Flight.best(w, s, goal, left > 0, 15);
+			if (p.rocket && s.rocket == 0) { s.rocket = 15; left--; }
+			Flight.Event e = Flight.step(w, s, p.yaw, p.pitch);
+			String at = " at tick " + t + " at " + Math.round(s.x) + "," + Math.round(s.y) + "," + Math.round(s.z);
+			if (e == Flight.Event.HIT) fail("hit" + at);
+			if (never.test(s)) fail("where it must not be" + at);
+			far = Math.max(far, s.x);
+			if (e != Flight.Event.NONE) break;
+		}
+		return far;
+	}
+
+	@Test
+	void overACliffNotIntoItsCave() {
+		// low over the sea (water to 62) toward a cliff of 100 from x 150, with a cave mouth from 63 to 87 high and 40
+		// deep in it: a point beyond it at the sea's height is flown to over the cliff, never into the mouth
+		Flight.World w = new Flight.World() {
+			@Override public boolean solid(int x, int y, int z) {
+				if (y <= 40) return true;
+				if (x < 150) return false;
+				if (x < 190 && Math.abs(z) <= 20 && y >= 63 && y <= 87) return false;
+				return y <= 100;
+			}
+
+			@Override public boolean floor(int x, int y, int z) { return solid(x, y, z) || x < 150 && y <= 62; }
+		};
+		Flight.Heights h = (x, z) -> x < 150 ? 63 : 101;
+		Flight.State s = new Flight.State(0, 68, 0, 1.2, 0, 0, EAST, 0, 0);
+		double far = toPoint(w, h, s, 600, 71, 500, 30, st -> st.x >= 150 && st.x < 190 && st.y < 88);
+		assertTrue(far > 250, "not past the cliff: " + Math.round(far));
+	}
+
+	@Test
+	void cruisesAboveAForest() {
+		// ground at 70 and from x 80 a forest of crowns three wide every six blocks up to 85: above them, not through them
+		Flight.World w = (x, y, z) -> y <= 69 || x >= 80 && Math.floorMod(x, 6) < 3 && Math.floorMod(z, 6) < 3 && y <= 85;
+		Flight.Heights h = (x, z) -> x >= 80 && Math.floorMod(x, 6) < 3 && Math.floorMod(z, 6) < 3 ? 86 : 70;
+		Flight.State s = new Flight.State(0, 80, 0, 1.2, 0, 0, EAST, 0, 0);
+		double far = toPoint(w, h, s, 700, 70, 400, 30, st -> st.x >= 80 && st.y < 86);
+		assertTrue(far > 300, "not over the forest: " + Math.round(far));
+	}
 }

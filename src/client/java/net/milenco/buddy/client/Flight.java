@@ -223,13 +223,20 @@ final class Flight {
 		return r;
 	}
 
-	/** Where to fly: a point, which may move (the followed player); and whether the aim is to come down there. */
+	/**
+	 * Where to fly: a point, which may move (the followed player); whether the aim is to come down there; and the least
+	 * height to cruise at on the way ({@link #cruiseFloor}, minus infinity for none).
+	 */
 	static final class Goal {
-		final double x, y, z, vx, vy, vz;
+		final double x, y, z, vx, vy, vz, floor;
 		final boolean landing;
 
 		Goal(double x, double y, double z, double vx, double vy, double vz, boolean landing) {
-			this.x = x; this.y = y; this.z = z; this.vx = vx; this.vy = vy; this.vz = vz; this.landing = landing;
+			this(x, y, z, vx, vy, vz, landing, Double.NEGATIVE_INFINITY);
+		}
+
+		Goal(double x, double y, double z, double vx, double vy, double vz, boolean landing, double floor) {
+			this.x = x; this.y = y; this.z = z; this.vx = vx; this.vy = vy; this.vz = vz; this.landing = landing; this.floor = floor;
 		}
 
 		double[] at(int t) { return new double[] { x + vx * t, y + vy * t, z + vz * t }; }
@@ -294,11 +301,67 @@ final class Flight {
 			else score -= Math.max(0, e.y - goal.y) * 0.3;
 		} else {
 			if (r.event == Event.LANDED || r.event == Event.WATER) score -= 60;   // not the aim: safe, but down and alone
+			// under the height that clears the ground ahead: worth a rocket's climb of a few blocks
+			if (e.y < goal.floor) score -= (goal.floor - e.y) * BELOW_FLOOR;
 			int h = heightAbove(w, e.x, e.y, e.z);
 			if (h < CRUISE_HEIGHT) score -= (CRUISE_HEIGHT - h) * 3;
 			if (e.horizontal() < 0.35) score -= (0.35 - e.horizontal()) * 30;   // too slow: a stall
 		}
 		return score;
+	}
+
+	// ---------- the take-off and the cruise height ----------
+
+	/** The looks up a take-off tries, flattest first: toward the goal while that way is clear, else steeper, up to straight up. */
+	static final double[] CLIMBS = { -50, -65, -80, -90 };
+
+	/**
+	 * The look for a take-off from a stand at (x, y, z) toward {@code yaw}: the flattest of {@link #CLIMBS} whose rocket
+	 * climb from the top of the jump clears every block while the rocket pulls; NaN when none does (a canopy, an overhang,
+	 * a cave's roof: the buddy walks out to open ground first). On 29 Nov 2026 a take-off at -50 toward the goal flew into a
+	 * spruce four blocks ahead (6.6 hp lost).
+	 */
+	static double takeoffPitch(World w, double x, double y, double z, double yaw, int rocketTicks) {
+		for (double pitch : CLIMBS) {
+			State s = new State(x, y + 1.2, z, 0, 0, 0, yaw, pitch, rocketTicks);
+			boolean clear = !blocked(w, s.x, s.y, s.z);
+			for (int t = 0; clear && t < rocketTicks + 5; t++) if (step(w, s, yaw, pitch) == Event.HIT) clear = false;
+			if (clear) return pitch;
+		}
+		return Double.NaN;
+	}
+
+	/** The first air above the ground at a column, leaves and water counted as ground (the game's MOTION_BLOCKING heightmap); Integer.MIN_VALUE where unknown. */
+	@FunctionalInterface
+	interface Heights {
+		int top(int x, int z);
+	}
+
+	/** How far ahead a flight to a point looks at the ground for its cruise height, and how far to either side of the way. */
+	static final int AHEAD = 128, BESIDE = 4;
+	/** While cruising to a point, at least this far above the highest ground ahead. */
+	static final int CLEAR_AHEAD = 12;
+	/**
+	 * A plan's cost of each block it ends below that height: two blocks are worth a rocket (3). At 0.6 a block the planner
+	 * still threaded a gap between crowns below their tops, which only its exact model of the flight makes safe.
+	 */
+	static final double BELOW_FLOOR = 1.5;
+
+	/**
+	 * The least height to cruise at from (x, z) toward (tx, tz): CLEAR_AHEAD above the highest ground on the way within
+	 * AHEAD blocks (and BESIDE to either side), so that a cliff, a hill or a forest ahead is climbed over in time instead of
+	 * being met at the destination's height. On 29 Nov 2026 a flight low over the sea flew into a cave mouth in a cliff and
+	 * came down inside, and another grazed the crowns of a spruce forest three times and died of it.
+	 * Integer.MIN_VALUE when no ground ahead is known.
+	 */
+	static int cruiseFloor(Heights h, double x, double z, double tx, double tz) {
+		double dx = tx - x, dz = tz - z, len = Math.hypot(dx, dz);
+		if (len < 1) return Integer.MIN_VALUE;
+		double ux = dx / len, uz = dz / len, reach = Math.min(AHEAD, len);
+		int top = Integer.MIN_VALUE;
+		for (double d = 0; d <= reach; d += 2) for (int side = -BESIDE; side <= BESIDE; side += BESIDE)
+			top = Math.max(top, h.top((int) Math.floor(x + ux * d - uz * side), (int) Math.floor(z + uz * d + ux * side)));
+		return top == Integer.MIN_VALUE ? top : top + CLEAR_AHEAD;
 	}
 
 	private static double sq(double v) { return v * v; }

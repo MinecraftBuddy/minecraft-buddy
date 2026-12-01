@@ -35,7 +35,7 @@ import net.milenco.buddy.version.Game;
 final class Glide {
 	private Glide() {}
 
-	private enum Mode { OFF, WADE, TAKEOFF, FLY, LAND }
+	private enum Mode { OFF, WADE, WALK, TAKEOFF, FLY, LAND }
 
 	private static Mode mode = Mode.OFF;
 	/** Fly to this point and land there, or (null) follow Follow's player. */
@@ -48,6 +48,10 @@ final class Glide {
 	private static int targetGroundTicks, targetUnseen;
 	private static float hpAtStart;
 	private static double predictedX = Double.NaN, predictedZ, predictedY, maxErr;
+	/** The take-off's look up (Flight.takeoffPitch), and the least height to cruise at toward the point (NaN: not yet worked out). */
+	private static double climbPitch = Flight.CLIMBS[0], cruiseFloor = Double.NaN;
+	/** This flight walked out to open ground once already. */
+	private static boolean walked;
 
 	static boolean active() { return mode != Mode.OFF; }
 
@@ -92,6 +96,7 @@ final class Glide {
 		mode = Mode.OFF;
 		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0;
 		targetLast = null; targetVel = Vec3.ZERO; targetGroundTicks = 0; targetUnseen = 0; predictedX = Double.NaN; maxErr = 0;
+		cruiseFloor = Double.NaN; walked = false;
 		Minecraft mc = Minecraft.getInstance();
 		HeldKeys.set(mc.options.keyJump, false);
 	}
@@ -102,6 +107,7 @@ final class Glide {
 		if (no != null) { Exchange.emit("flight", "action", "cannot", "reason", no); return false; }
 		mode = p.isFallFlying() ? Mode.FLY : Mode.TAKEOFF;
 		ticks = 0; jumpPhase = 0; jumpTries = 0; landAt = null; hpAtStart = p.getHealth();
+		climbPitch = Flight.CLIMBS[0]; flightWhy = why;
 		Exchange.emit("flight", "action", "start", "reason", why, "rockets", rockets(p), "elytra", elytraLeft(p), "goal", point == null ? Follow.target() : where(point));
 		return true;
 	}
@@ -110,8 +116,10 @@ final class Glide {
 
 	/** How far a flight asked in water looks for dry ground to take off from, and how long the swim there may take. */
 	private static final int WADE_REACH = 32, WADE_TICKS = 1200;
+	/** Where the swim ashore or the walk out goes. */
 	private static Vec3 shore;
-	private static String wadeWhy;
+	/** Why the flight was asked, for its take-off after the swim or the walk. */
+	private static String flightWhy;
 
 	/**
 	 * A flight asked while the buddy is in water (the last landing came down in a lake): as a player does, out onto the
@@ -123,10 +131,10 @@ final class Glide {
 		if (!p.isInWater() || p.isPassenger() || p.isFallFlying() || !Bari.present()) return false;
 		if (!LivingEntity.canGlideUsing(p.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST) || elytraLeft(p) < LOW_ELYTRA
 			|| rockets(p) == 0) return false;
-		Vec3 dry = spots(p.level(), p.position(), WADE_REACH)[0];
+		Vec3 dry = spots(p.level(), p.position(), WADE_REACH, false)[0];
 		if (dry == null) return false;
 		shore = dry;
-		wadeWhy = why;
+		flightWhy = why;
 		mode = Mode.WADE;
 		ticks = 0;
 		hpAtStart = p.getHealth();
@@ -139,11 +147,48 @@ final class Glide {
 		if (!p.isInWater() && p.onGround()) {
 			Bari.stop();
 			mode = Mode.OFF;
-			if (!start(p, wadeWhy)) end("cannot fly ashore");
+			if (!start(p, flightWhy)) end("cannot fly ashore");
 			return;
 		}
 		if (ticks > WADE_TICKS) { Bari.stop(); end("no way out of the water"); return; }
 		Bari.goTo(shore, 1);
+	}
+
+	// ---------- out from under a roof first ----------
+
+	/** How far a take-off with no room to climb looks for open ground; the walk there may take as long as a swim ashore. */
+	private static final int OPEN_REACH = 24;
+
+	/**
+	 * No room to climb here (leaves overhead, an overhang, a cave's roof): as a player does, a short walk out to the nearest
+	 * open ground with the sky above it, and the take-off from there, the way the swim ashore does it for water. Once a
+	 * flight; false when that walk was made already or no such ground is in reach. On 29 Nov 2026 a flight back from a
+	 * landing in a jungle failed twice for leaves four blocks up, with a clearing two blocks away.
+	 */
+	private static boolean walkOut(LocalPlayer p) {
+		if (walked || !Bari.present() || p.isInWater()) return false;
+		Vec3 open = spots(p.level(), p.position(), OPEN_REACH, true)[0];
+		if (open == null) return false;
+		walked = true;
+		shore = open;
+		mode = Mode.WALK;
+		ticks = 0;
+		HeldKeys.set(Minecraft.getInstance().options.keyJump, false);
+		Exchange.emit("flight", "action", "walk out", "reason", "no room above", "spot", where(open));
+		return true;
+	}
+
+	/** The walk out; standing with room to climb (on the way or on the spot), the take-off as asked. */
+	private static void walk(LocalPlayer p) {
+		boolean there = Math.hypot(shore.x - p.getX(), shore.z - p.getZ()) < 0.8 && Math.abs(shore.y - p.getY()) < 1.5;
+		if (p.onGround() && !p.isInWater() && (there || !Double.isNaN(climb(p, takeoffYaw(p))))) {
+			Bari.stop();
+			mode = Mode.OFF;
+			if (!start(p, flightWhy)) end("cannot fly from open ground");
+			return;
+		}
+		if (ticks > WADE_TICKS) { Bari.stop(); end("no room above"); return; }
+		Bari.goTo(shore, 0);
 	}
 
 	/** Why the buddy cannot take off now, or null. */
@@ -192,6 +237,7 @@ final class Glide {
 		trackTarget(p);
 		switch (mode) {
 			case WADE -> wade(p);
+			case WALK -> walk(p);
 			case TAKEOFF -> takeoff(mc, p);
 			case FLY, LAND -> fly(mc, p);
 			default -> { }
@@ -222,20 +268,41 @@ final class Glide {
 			return;
 		}
 		if (ticks > 80 || jumpTries > 4) { Exchange.emit("flight", "action", "take-off fails", "attempts", jumpTries); end("take-off fails"); return; }
-		if (!roomAbove(p)) { end("no room above"); return; }
+		float yaw = takeoffYaw(p);
+		if (jumpPhase == 0 && p.onGround()) {
+			// standing: the look that climbs clear of what stands around, toward the goal if it can; none, out to open ground
+			climbPitch = climb(p, yaw);
+			if (Double.isNaN(climbPitch)) { if (!walkOut(p)) end("no room above"); return; }
+		}
 		// look up toward where the flight goes, then: jump, let go, and jump again in the air (LocalPlayer starts the glide on a
 		// jump pressed while not on the ground)
-		float yaw = p.getYRot();
-		Vec3 g = goalPoint(p);
-		if (g != null) yaw = (float) Flight.yawTo(p.getX(), p.getZ(), g.x, g.z);
-		turn(p, yaw, -50);
+		turn(p, yaw, (float) climbPitch);
 		switch (jumpPhase) {
-			case 0 -> { if (p.onGround()) { HeldKeys.set(mc.options.keyJump, true); jumpPhase = 1; jumpTries++; } else jumpPhase = 2; }
+			case 0 -> {
+				if (p.onGround()) {
+					// the look up first: the rocket at the glide's start pulls along it, and a take-off with the look still down
+					// drove the buddy into the ground at once (29 Nov 2026: "came down" after 0 s, then off the edge into the sea)
+					if (p.getXRot() > climbPitch + 10) return;
+					HeldKeys.set(mc.options.keyJump, true); jumpPhase = 1; jumpTries++;
+				} else jumpPhase = 2;
+			}
 			case 1 -> { HeldKeys.set(mc.options.keyJump, false); jumpPhase = 2; }
 			case 2 -> { if (!p.onGround() && p.getDeltaMovement().y < 0.3) { HeldKeys.set(mc.options.keyJump, true); jumpPhase = 3; } else if (p.onGround()) jumpPhase = 0; }
 			case 3 -> { HeldKeys.set(mc.options.keyJump, false); jumpPhase = p.onGround() ? 0 : 2; }
 			default -> jumpPhase = 0;
 		}
+	}
+
+	/** Toward where the flight goes, or on as the buddy looks. */
+	private static float takeoffYaw(LocalPlayer p) {
+		Vec3 g = goalPoint(p);
+		return g == null ? p.getYRot() : (float) Flight.yawTo(p.getX(), p.getZ(), g.x, g.z);
+	}
+
+	/** The take-off's look up from here toward yaw (Flight.takeoffPitch), NaN when the jump or every climb meets a block. */
+	private static double climb(LocalPlayer p, float yaw) {
+		if (!roomAbove(p)) return Double.NaN;
+		return Flight.takeoffPitch(world(p.level()), p.getX(), p.getY(), p.getZ(), yaw, rocketTicks(p));
 	}
 
 	private static void fly(Minecraft mc, LocalPlayer p) {
@@ -335,13 +402,25 @@ final class Glide {
 			Vec3 l = landAt != null ? landAt : p.position();
 			return new Flight.Goal(l.x, l.y, l.z, 0, 0, 0, true);
 		}
-		if (point != null) return new Flight.Goal(point.x, Math.max(point.y, p.getY() - 10) + 6, point.z, 0, 0, 0, false);
+		if (point != null) {
+			// above the ground ahead, worked out again every half second
+			if (Double.isNaN(cruiseFloor) || ticks % 10 == 0) cruiseFloor = cruiseFloor(p);
+			return new Flight.Goal(point.x, Math.max(Math.max(point.y, p.getY() - 10) + 6, cruiseFloor), point.z, 0, 0, 0, false, cruiseFloor);
+		}
 		if (targetLast == null) return null;
 		Vec3 v = targetUnseen > 0 ? targetVel.scale(Math.max(0, 1 - targetUnseen / 100.0)) : targetVel;
 		double hv = v.horizontalDistance();
 		double bx = hv > 0.1 ? -v.x / hv * 7 : 0, bz = hv > 0.1 ? -v.z / hv * 7 : 0;
 		Vec3 t = targetLast.add(v.scale(targetUnseen));
 		return new Flight.Goal(t.x + bx, t.y + 3, t.z + bz, v.x, v.y * 0.5, v.z, false);
+	}
+
+	/** Flight.cruiseFloor from the heightmaps of the chunks the buddy has; minus infinity when none ahead is loaded. */
+	private static double cruiseFloor(LocalPlayer p) {
+		Level level = p.level();
+		int f = Flight.cruiseFloor((x, z) -> level.hasChunkAt(x, z) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) : Integer.MIN_VALUE,
+			p.getX(), p.getZ(), point.x, point.z);
+		return f == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : f;
 	}
 
 	/**
@@ -353,18 +432,22 @@ final class Glide {
 	 * Null when there is none: then the plan lands where it can.
 	 */
 	private static Vec3 spotNear(Level level, Vec3 around, int radius) {
-		Vec3[] near = spots(level, around, radius);
+		Vec3[] near = spots(level, around, radius, false);
 		if (near[0] != null || radius >= DRY_REACH) return near[0] != null ? near[0] : near[1];
 		// a lake under the goal: dry ground a little further off before the water
-		Vec3 dry = spots(level, around, DRY_REACH)[0];
+		Vec3 dry = spots(level, around, DRY_REACH, false)[0];
 		return dry != null ? dry : near[1];
 	}
 
 	/** How far round a goal over water the landing looks for dry ground before it comes down in the water. */
 	private static final int DRY_REACH = 24;
 
-	/** The nearest dry spot and the nearest one on water in the ring, either null. */
-	private static Vec3[] spots(Level level, Vec3 around, int radius) {
+	/**
+	 * The nearest dry spot and the nearest one on water in the ring, either null. Each is the top of its column, so the sky
+	 * is open above it; a spot to walk to for a take-off has the sky open over its three by three too. Walking there, a
+	 * block up or down counts as two across; flying, height counts little.
+	 */
+	private static Vec3[] spots(Level level, Vec3 around, int radius, boolean walking) {
 		int cx = Mth.floor(around.x), cz = Mth.floor(around.z);
 		Vec3 best = null, wet = null;
 		double bestD = Double.MAX_VALUE, wetD = Double.MAX_VALUE;
@@ -378,12 +461,20 @@ final class Glide {
 					|| st.is(net.minecraft.world.level.block.Blocks.CAMPFIRE) || st.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)) continue;
 			if (st.is(net.minecraft.tags.BlockTags.LEAVES)) continue;
 			if (!open(level, x, y, z)) continue;
-			double d = dx * dx + dz * dz + Math.abs(y - around.y) * 0.5;
+			if (walking && !skyOver(level, x, y, z)) continue;
+			double d = dx * dx + dz * dz + (walking ? sq(y - around.y) * 4 : Math.abs(y - around.y) * 0.5);
 			if (st.getFluidState().is(FluidTags.WATER)) {
 				if (d < wetD) { wetD = d; wet = new Vec3(x + 0.5, y, z + 0.5); }
 			} else if (d < bestD) { bestD = d; best = new Vec3(x + 0.5, y, z + 0.5); }
 		}
 		return new Vec3[] { best, wet };
+	}
+
+	/** Nothing above the three by three around (x, z) from y up: a take-off there climbs straight up clear, off the middle too. */
+	private static boolean skyOver(Level level, int x, int y, int z) {
+		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+			if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, x + dx, z + dz) > y) return false;
+		return true;
 	}
 
 	/** The three by three around (x, z) free of anything solid from y up two blocks. */
