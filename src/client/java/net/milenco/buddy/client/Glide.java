@@ -144,7 +144,9 @@ final class Glide {
 	// ---------- out of the water first ----------
 
 	/** How far a flight asked in water looks for dry ground to take off from, and how long the swim there may take. */
-	private static final int WADE_REACH = 32, WADE_TICKS = 1200;
+	// (1 Dec 2026: 64, from 32: a landing over the sea picks a dry shore up to DRY_FAR off, and a miss of it into the water must
+	// still reach that shore; the swim may take 90 s)
+	private static final int WADE_REACH = 64, WADE_TICKS = 1800;
 	/** Where the swim ashore or the walk out goes. */
 	private static Vec3 shore;
 	/** Why the flight was asked, for its take-off after the swim or the walk. */
@@ -157,7 +159,10 @@ final class Glide {
 	 * why it cannot). Two of four test flights landed in a lake and could not fly back (29 Nov 2026).
 	 */
 	private static boolean wadeFirst(LocalPlayer p, String why) {
-		if (!p.isInWater() || p.isPassenger() || p.isFallFlying() || !Bari.present()) return false;
+		// (1 Dec 2026) the glide may still be on: in deep water the server keeps it until the buddy stands on the bottom, and
+		// swimming works through it (LivingEntity.travel takes the fluid first). With the glide as a bar, four flight drills
+		// that came down in deep water by a shore sank and gave up "cannot fly" (vlieg5, look 251)
+		if (!p.isInWater() || p.isPassenger() || !Bari.present()) return false;
 		if (!LivingEntity.canGlideUsing(p.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST) || elytraLeft(p) < LOW_ELYTRA
 			|| rockets(p) == 0) return false;
 		Vec3 dry = spots(p.level(), p.position(), WADE_REACH, false, null)[0];
