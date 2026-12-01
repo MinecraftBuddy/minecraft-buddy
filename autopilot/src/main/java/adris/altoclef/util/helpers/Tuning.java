@@ -718,6 +718,13 @@ public final class Tuning {
             // walk): a cobblestone order climbed out of its shaft on its own 64, came home short three times and ended at the
             // mine (box 1, 3 of 13 cobblestone orders in a night)
             java.util.Map.entry("home_keeps_goods", 1.0),
+            // (1 Dec 2026, off: test akker) a wheat order with no ripe wheat block and no hay known for 7 game minutes plants a
+            // field and harvests it (WheatField, WheatFieldTask): seeds from grass, a hoe, the bag's water bucket in a dug cell
+            // (or a water source), a flat open 9x9 of dirt or grass outside the base's box, four rows round the water with an
+            // empty row between, the ripe wheat harvested and sown again until the count; given up alive with no grass, hoe or
+            // site, or with no wheat gained in 30 game minutes after the planting. 13 of 63 wheat orders (30 Nov) stalled 40
+            // minutes with seeds in the bag and no grown wheat, no village near: the wheat task takes only hay or ripe wheat
+            java.util.Map.entry("wheat_field", 0.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

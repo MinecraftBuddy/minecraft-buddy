@@ -652,6 +652,13 @@ final class Obtain {
 			giveUp("the creeper hunt: " + hunt);
 			return false;
 		}
+		// (the autopilot's wheat_field) the order's wheat field gave up alive: the order ends here, given up with its reason
+		String field = Alto.wheatFieldGaveUp();
+		if (field != null) {
+			Exchange.emit("obtain", "action", "gives up", "item", item, "why", field);
+			giveUp("the wheat field: " + field);
+			return false;
+		}
 		// Soprano first: an item its catalogue knows is got by it whole, and the buddy's own layer (the kit, the night's
 		// hole, out of the water, digging out, throwing junk away) keeps out of its way; the order, its status, a stop and
 		// the delivery stay the buddy's

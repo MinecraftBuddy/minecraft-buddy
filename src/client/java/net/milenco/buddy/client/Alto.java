@@ -528,6 +528,22 @@ final class Alto {
 		}
 	}
 
+	/**
+	 * (the autopilot's wheat_field) Why this order's wheat field gave up: no grass for the seeds, no hoe, no site or no water,
+	 * or no wheat gained in thirty game minutes after the planting. Null while it goes on, and without the autopilot (or an
+	 * older one). The give-up holds for the rest of the order, as the creeper hunt's does.
+	 */
+	static String wheatFieldGaveUp() {
+		if (!present()) return null;
+		try {
+			var field = adris.altoclef.util.helpers.WheatField.ORDER;
+			String why = field.take();
+			return why != null ? why : field.gaveUp() ? "given up, the reason already taken" : null;
+		} catch (LinkageError e) {
+			return null;
+		}
+	}
+
 	/** The things a step for food gathers: AltoClef's food task does that better than a hunt for one kind. */
 	private static final java.util.Set<String> FOODISH = new java.util.HashSet<>(ObtainKit.ANY_FOOD);
 	static {
