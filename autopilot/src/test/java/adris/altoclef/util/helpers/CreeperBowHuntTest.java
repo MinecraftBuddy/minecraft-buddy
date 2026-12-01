@@ -152,6 +152,27 @@ public class CreeperBowHuntTest {
         assertEquals(0, t.gunpowder(0));
     }
 
+    // (Tuning creeper_dry_kill, on by default) a kill with no drop starts the clock again; a creeper lost does not
+    @Test
+    public void aKillStartsTheClockAgain() {
+        Tally t = new Tally();
+        for (long now = 0; now <= 100; now++) {
+            t.hunted(now);
+            t.watched(now);
+        }
+        assertEquals(100, t.dry());
+        assertTrue(t.target(7, 100, 14));
+        assertNotNull(t.end(7, End.SHOT));
+        assertEquals(0, t.dry());
+        for (long now = 101; now <= 150; now++) {
+            t.hunted(now);
+            t.watched(now);
+        }
+        assertTrue(t.target(8, 150, 14));
+        assertNotNull(t.end(8, End.LOST));
+        assertEquals(50, t.dry());
+    }
+
     @Test
     public void tenMinutesWithoutGunpowderGiveUpOnce() {
         Tally t = new Tally();

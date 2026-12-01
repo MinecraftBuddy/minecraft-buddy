@@ -41,6 +41,22 @@ public class FireResRulesTest {
         assertEquals(true, FireResRules.stopHolds(true, false, false));
     }
 
+    // steering 217: a blaze in range that sees us while we stand at an edge over lava or a drop is reason to drink, at 48 not 16
+    @Test
+    public void anEdgeInABlazesSightWantsTheDrink() {
+        assertEquals(true, FireResRules.exposed(true, 40, true, true));
+        assertEquals(true, FireResRules.exposed(true, FireResRules.EXPOSED_RANGE, true, true));
+        // out of range, no line, or firm ground all round: the old rule alone
+        assertEquals(false, FireResRules.exposed(true, 49, true, true));
+        assertEquals(false, FireResRules.exposed(true, 40, false, true));
+        assertEquals(false, FireResRules.exposed(true, 40, true, false));
+        // the switch off
+        assertEquals(false, FireResRules.exposed(false, 40, true, true));
+        // and through wantsToDrink: exposed counts as the fire, a running effect with long to go still says no
+        assertEquals(true, FireResRules.wantsToDrink(true, 0, FireResRules.exposed(true, 40, true, true), 40));
+        assertEquals(false, FireResRules.wantsToDrink(true, 1200, FireResRules.exposed(true, 40, true, true), 40));
+    }
+
     @Test
     public void noStopAskedHoldsNothing() {
         assertEquals(false, FireResRules.stopHolds(false, true, true));

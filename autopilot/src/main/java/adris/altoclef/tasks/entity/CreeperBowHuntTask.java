@@ -167,7 +167,8 @@ public class CreeperBowHuntTask extends Task {
                 } else if (_bow.target() != c) {
                     _bow.retarget(c);
                 }
-                setDebugState("The bow at a creeper " + CreeperBowHunt.num(distance(seen, plan.id())) + " off");
+                // (no distance in the state: it changes every tick, and the repeat watch counts each text apart)
+                setDebugState("The bow at a creeper");
                 return _bow;
             }
             case APPROACH: {

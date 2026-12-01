@@ -743,6 +743,13 @@ public final class Tuning {
             // magma cube, the drink began four or five times in 5 s, none ended, and the buddy burned to death with four
             // potions in the bag (row E1111-1055.5, two of the three anchor runs read on 1 Dec)
             java.util.Map.entry("fire_drink_hold", 1.0),
+            // (1 Dec 2026, steering 217, his word: fire resistance whenever it is needed, no longer kept for the spawner) with no
+            // effect on, a blaze within 48 that has a line to the buddy while the buddy stands at an edge over lava or a lethal
+            // drop is reason to drink (FireResRules.exposed). With the effect on a fireball does nothing at all, the push
+            // included (LivingEntity.hurtServer returns for IS_FIRE before the knockback); the anchor's 19 'blaze' deaths of
+            // 30 Nov to 1 Dec were falls into the lava sea off a bridge or a rim, none with the effect on. Off: a blaze within 16
+            // or a burn, as before
+            java.util.Map.entry("fire_drink_exposed", 1.0),
             // (1 Dec 2026, a fix) a climb that times out is let off as sway on the rungs twice per cell within 30 s; the next
             // counts as a third failed move and the path goes round it (FailedMoves.forgiveClimb). Standing in a vine
             // on a ledge 7 blocks from the arrival portal, an ascend that had to place its block pressed nothing, and its 78
@@ -754,13 +761,16 @@ public final class Tuning {
             // firm ground at that level dug down to through the rock, its own cap 90 s with no step nearer (CampLevelFirst). A
             // one-wide bridge out from a rim ended 19 above the spawner over the lava sea; Baritone builds no way down, the walk
             // back came ten times from its tip, camp_stall dropped both spawners, and 7 runs of a day fell into the sea off it.
-            // Off: the camp walk as before
-            java.util.Map.entry("camp_level_first", 1.0),
+            // Off: the camp walk as before. Off since 1 Dec 2026 15:15: its smoke at the three worst places (b4, a2, a3) came home 6
+            // of 12, no better than without it; at b4 it fired but found no level ground near the rim
+            java.util.Map.entry("camp_level_first", 0.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups
             java.util.Map.entry("creeper_approach_watch", 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
+            // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
+            java.util.Map.entry("creeper_dry_kill", 1.0),
             // (30 Nov 2026, a fix) the body's cells at a fire hit kept out of the paths for 30 s (WorldSurvivalChain.burnt):
             // the wander walked back through the same burning cell 16 times in 90 s, look 246
             // off since 30 Nov 12:35: the anchor's smoke with it on had 5 dead in 7 runs (3 running off from wither skeletons),

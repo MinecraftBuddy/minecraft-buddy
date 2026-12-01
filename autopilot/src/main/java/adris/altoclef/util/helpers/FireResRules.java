@@ -11,8 +11,19 @@ public final class FireResRules {
     public static final double BLAZE_RANGE = 16;
     // a running effect with this little left is drunk again while the fire is still about
     public static final int REDRINK_TICKS = 200;
+    // (Tuning fire_drink_exposed) a blaze sees and shoots this far (Blaze's attack goal follows a target to 48)
+    public static final double EXPOSED_RANGE = 48;
+    public static final String EXPOSED_SWITCH = "fire_drink_exposed";
 
     private FireResRules() {
+    }
+
+    // (Tuning fire_drink_exposed, steering 217) a fireball's push is what throws us off a bridge or a rim into lava or a deep
+    // drop, and with the effect on there is no push. so a blaze in range with a line to us while we stand at such an edge is
+    // as good a reason to drink as a burn. blazeSees: the blaze within range has a clear line to our eyes. onEdge: lava or a
+    // lethal drop within a knock of our feet (LavaShore.edgeNear)
+    public static boolean exposed(boolean on, double blazeDistance, boolean blazeSees, boolean onEdge) {
+        return on && blazeDistance <= EXPOSED_RANGE && blazeSees && onEdge;
     }
 
     // effectTicks: what is left of a fire resistance effect on us, 0 for none. blazeDistance: the nearest blaze, infinite for none

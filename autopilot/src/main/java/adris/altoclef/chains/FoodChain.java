@@ -90,6 +90,8 @@ public class FoodChain extends SingleTaskChain {
     private long _fireDrinkAt = Long.MIN_VALUE;
     private final FireDrink.Cuts _fireCuts = new FireDrink.Cuts();
     private boolean _handKeptSaid = false;
+    // (Tuning fire_drink_exposed) the last log line of an edge drink, one in ten seconds
+    private long _exposedSaidAt = Long.MIN_VALUE / 2;
 
     private final AltoClef _mod;
 
@@ -304,9 +306,21 @@ public class FoodChain extends SingleTaskChain {
         // (the buddy's fork: a drink a task asked for counts as the fire, FireRes.ask: the brew box's potion goes down inside)
         long now = mod.getWorld().getGameTime();
         boolean asked = adris.altoclef.util.helpers.FireRes.asked(now);
-        if (!FireResRules.wantsToDrink(true, effect == null ? 0 : effect.getDuration(), player.isOnFire() || asked, blaze)) return false;
+        // (Tuning fire_drink_exposed, steering 217) a blaze in range with a line to us while we stand at an edge over lava or a
+        // drop: the effect takes the fireball's push too. the cell scan only once a blaze sees us and nothing else says drink
+        int left = effect == null ? 0 : effect.getDuration();
+        boolean exposed = !player.isOnFire() && !asked && left <= FireResRules.REDRINK_TICKS && exposedToBlaze(mod, player);
+        if (!FireResRules.wantsToDrink(true, left, player.isOnFire() || asked || exposed, blaze)) return false;
         // (Tuning fire_drink_hold: a drink for a burn under way goes on to its end, the holds below are not asked again)
         if (FireDrink.skipsHolds(FireDrink.on(), fireDrinkHolds())) return true;
+        // (steering 217: the holds below keep a potion for the spawner; at an edge in a blaze's sight it is needed now)
+        if (exposed) {
+            if (now - _exposedSaidAt > 200) {
+                _exposedSaidAt = now;
+                Debug.logInternal(String.format(java.util.Locale.ROOT, "food: fire resistance at an edge, a blaze %.0f off has a line to us", blaze));
+            }
+            return true;
+        }
         // (the buddy's fork, Tuning fr_trade_hold, off by default: the traded potion, merely on fire on the way, waits for the
         // blazes; in lava or low on health it goes down)
         // (Tuning box_home, off by default: any potion waits for the first blaze in the box, FireRes.holdsForBox)
@@ -316,6 +330,22 @@ public class FoodChain extends SingleTaskChain {
                 && !adris.altoclef.util.helpers.FireRes.holdsAny(player, blaze, asked, now)
                 // (Tuning route_hold: any potion waits while the route's phase 3 runs, FireRes.holdsRoute)
                 && !adris.altoclef.util.helpers.FireRes.holdsRoute(player, blaze, asked, now);
+    }
+
+    // (Tuning fire_drink_exposed, steering 217) a live blaze within FireResRules.EXPOSED_RANGE with a clear line to our eyes, and
+    // lava or a lethal drop within a knock of our feet (LavaShore.edgeNear, the edge the fights step back from)
+    private static boolean exposedToBlaze(AltoClef mod, LocalPlayer player) {
+        if (Tuning.get(FireResRules.EXPOSED_SWITCH, 0) <= 0 || mod.getClientBaritone().bsi == null) return false;
+        double near = Double.POSITIVE_INFINITY;
+        for (Blaze b : mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
+            if (!b.isAlive()) continue;
+            double d = b.distanceTo(player);
+            if (d < near && d <= FireResRules.EXPOSED_RANGE && player.hasLineOfSight(b)) near = d;
+        }
+        if (near == Double.POSITIVE_INFINITY) return false;
+        boolean edge = LavaShore.edgeNear(baritone.pathing.movement.CliffAvoidance.of(mod.getClientBaritone().bsi),
+                player.getX(), player.getY(), player.getZ());
+        return FireResRules.exposed(true, near, true, edge);
     }
 
     // the drink: no stop asked for and no hit rules, the same press and watch as a bite. a screen still keeps the use key from

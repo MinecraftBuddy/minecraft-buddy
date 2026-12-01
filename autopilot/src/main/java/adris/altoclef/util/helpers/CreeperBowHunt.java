@@ -192,6 +192,13 @@ public final class CreeperBowHunt {
     // more: a give-up came one second after the hunt engaged a creeper (box 2, the kruit2 smoke, run 2)
     public static final long DRY_GRACE_TICKS = 2400;
 
+    // (Tuning creeper_dry_kill, a fix of 1 Dec 2026, on) the dry clock counts from the last gunpowder or the last kill: a tnt order
+    // gave up with 8 of its 10 gunpowder 655 blocks from the base while creepers still fell, five of eleven kills with no drop
+    // (box 1, draw run 91)
+    public static boolean dryKillOn() {
+        return Tuning.get("creeper_dry_kill", 0) > 0;
+    }
+
     public static boolean dryEngagedOn() {
         return Tuning.get("creeper_dry_engaged", 0) > 0;
     }
@@ -443,6 +450,9 @@ public final class CreeperBowHunt {
             if (e == null) return null;
             _ends.merge(how, 1, Integer::sum);
             if (_target == id) _target = -1;
+            // (Tuning creeper_dry_kill) a kill starts the dry clock again: a creeper drops 0 to 2, so a kill with none is luck,
+            // not a hunt that has stopped working
+            if (dryKillOn() && (how == End.SHOT || how == End.STRUCK)) _dry = 0;
             return e;
         }
 
