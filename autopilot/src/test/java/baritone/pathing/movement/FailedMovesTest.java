@@ -18,6 +18,7 @@
 package baritone.pathing.movement;
 
 import adris.altoclef.util.helpers.ItemFixture;
+import adris.altoclef.util.helpers.Tuning;
 import baritone.api.utils.BetterBlockPos;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.BeforeClass;
@@ -146,6 +147,91 @@ public class FailedMovesTest {
         assertFalse(FailedMoves.forgives(false, true));
         assertFalse(FailedMoves.forgives(true, false));
         assertFalse(FailedMoves.forgives(false, false));
+    }
+
+    // (climb_timeout_cap) two timed out climbs out of a cell are sway, the third is the cell: an ascend from a twisting vine
+    // that never saw a face to place on timed out 78 times in 20 minutes, every one let off
+    @Test
+    public void aCellIsLetOffTwiceThenNoMore() {
+        FailedMoves fails = new FailedMoves();
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, 0));
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, 7_000));
+        assertFalse(fails.forgiveClimb(SRC, OVERWORLD, 14_000));
+        assertFalse(fails.forgiveClimb(SRC, OVERWORLD, 21_000));
+        assertEquals(2, FailedMoves.CLIMB_FORGIVEN);
+        // a fix, so on in the code
+        assertEquals(1.0, Tuning.DEFAULTS.get("climb_timeout_cap"), 0);
+    }
+
+    // the log's loop took turns between two ascends out of the one cell: the count is the cell's, not the edge's
+    @Test
+    public void theCountIsTheCellsWhicheverWayOut() {
+        FailedMoves fails = new FailedMoves();
+        // the dest plays no part: the caller says which cell it climbed out of
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, 0));
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, 7_000));
+        assertFalse(fails.forgiveClimb(SRC, OVERWORLD, 16_000));
+        // another rung is sway of its own
+        assertTrue(fails.forgiveClimb(SRC.above(), OVERWORLD, 16_000));
+        assertTrue(fails.forgiveClimb(OTHER, OVERWORLD, 16_000));
+    }
+
+    // a ladder wobbled on now and then is let off again: 30 s after the cell's last timed out climb it starts over
+    @Test
+    public void thirtySecondsAfterTheCellsLastClimbItsLetOffAgain() {
+        FailedMoves fails = new FailedMoves();
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, 0));
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, 20_000));
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, 50_000));
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, 60_000));
+        assertFalse(fails.forgiveClimb(SRC, OVERWORLD, 70_000));
+    }
+
+    // a cell that keeps timing out stays refused: each refusal keeps it warm, as the loop did every 16 s
+    @Test
+    public void aRefusedCellStaysRefusedWhileItKeepsFailing() {
+        FailedMoves fails = new FailedMoves();
+        fails.forgiveClimb(SRC, OVERWORLD, 0);
+        fails.forgiveClimb(SRC, OVERWORLD, 16_000);
+        long t = 32_000;
+        for (int i = 0; i < 10; i++, t += 16_000) {
+            assertFalse(fails.forgiveClimb(SRC, OVERWORLD, t));
+        }
+        assertTrue(fails.forgiveClimb(SRC, OVERWORLD, t + FailedMoves.MEMORY_MS));
+    }
+
+    @Test
+    public void changingDimensionForgetsTheClimbsToo() {
+        FailedMoves fails = new FailedMoves();
+        fails.forgiveClimb(SRC, OVERWORLD, 0);
+        fails.forgiveClimb(SRC, OVERWORLD, 0);
+        assertTrue(fails.forgiveClimb(SRC, NETHER, 0));
+        assertTrue(fails.forgiveClimb(SRC, NETHER, 0));
+        assertFalse(fails.forgiveClimb(SRC, NETHER, 0));
+    }
+
+    // past its let off a climb counts as a third failure at once: the next path goes round it
+    @Test
+    public void aStalledClimbCountsAsAThirdFailure() {
+        FailedMoves fails = new FailedMoves();
+        fails.record(SRC, DEST, OVERWORLD, 0, FailedMoves.CLIMB_STALL_COUNT);
+        assertEquals(FailedMoves.THIRD, penalty(fails.snapshot(OVERWORLD, 0), SRC, DEST), 0);
+        // an edge already failing goes there too, never lower
+        fails.record(SRC, OTHER, OVERWORLD, 0);
+        fails.record(SRC, OTHER, OVERWORLD, 0, FailedMoves.CLIMB_STALL_COUNT);
+        assertEquals(FailedMoves.THIRD, penalty(fails.snapshot(OVERWORLD, 0), SRC, OTHER), 0);
+        fails.record(SRC, DEST, OVERWORLD, 100);
+        assertEquals(FailedMoves.THIRD, penalty(fails.snapshot(OVERWORLD, 100), SRC, DEST), 0);
+        // and it is still a penalty with the memory's 30 s, not a wall
+        assertSame(FailedMoves.Snapshot.NONE, fails.snapshot(OVERWORLD, 100 + FailedMoves.MEMORY_MS));
+    }
+
+    // the plain record is the old one: a first failure costs FIRST
+    @Test
+    public void aPlainRecordStillStartsAtTheFirst() {
+        FailedMoves fails = new FailedMoves();
+        fails.record(SRC, DEST, OVERWORLD, 0, 1);
+        assertEquals(FailedMoves.FIRST, penalty(fails.snapshot(OVERWORLD, 0), SRC, DEST), 0);
     }
 
     @Test

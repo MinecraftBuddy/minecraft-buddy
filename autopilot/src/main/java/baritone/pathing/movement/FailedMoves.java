@@ -36,10 +36,24 @@ public final class FailedMoves {
     public static final double SECOND = 400;
     public static final double THIRD = 2000;
 
+    // (Tuning climb_timeout_cap, a fix of 1 Dec 2026, on) the timed out climbs a cell is let off within MEMORY_MS of the
+    // last one, whatever the exit: past it the next one is the cell, not the sway, and counts at once as a third failure
+    // (CLIMB_STALL_COUNT). Standing in a vine on a ledge, an ascend that had to place its block saw no face and
+    // pressed nothing; each of 78 time outs in 20 minutes was let off as sway, so the replan from the same cell took the
+    // same two ascends every time
+    public static final int CLIMB_FORGIVEN = 2;
+    public static final int CLIMB_STALL_COUNT = 3;
+
     private final List<long[]> fails = new ArrayList<>(); // {src, dest, count, expiry}
+    private final List<long[]> forgiven = new ArrayList<>(); // {src, count, expiry}
     private Object world;
 
     public synchronized void record(BetterBlockPos src, BetterBlockPos dest, Object world, long now) {
+        record(src, dest, world, now, 1);
+    }
+
+    // atLeast: the count this failure brings the edge to at the least (a climb past its forgiveness, CLIMB_STALL_COUNT)
+    public synchronized void record(BetterBlockPos src, BetterBlockPos dest, Object world, long now, int atLeast) {
         sameWorld(world);
         long from = BetterBlockPos.longHash(src);
         long to = BetterBlockPos.longHash(dest);
@@ -50,7 +64,7 @@ public final class FailedMoves {
             }
             if (f[1] == to) {
                 // an expired entry still sitting here (nobody snapshotted since) starts over, it had its 30s
-                f[2] = f[3] <= now ? 1 : f[2] + 1;
+                f[2] = Math.max(f[3] <= now ? 1 : f[2] + 1, atLeast);
                 mine = f;
             } else if (f[3] > now) {
                 // the planner rotates through the exits of a cell that keeps failing, and each one's timer ran out
@@ -59,7 +73,7 @@ public final class FailedMoves {
             }
         }
         if (mine == null) {
-            fails.add(new long[]{from, to, 1, now + MEMORY_MS});
+            fails.add(new long[]{from, to, Math.max(1, atLeast), now + MEMORY_MS});
         } else {
             mine[3] = now + MEMORY_MS;
         }
@@ -108,6 +122,27 @@ public final class FailedMoves {
         return timedOut && climbEdge;
     }
 
+    // (climb_timeout_cap) a timed out climb out of src that forgives() lets off: true while the cell has had fewer than
+    // CLIMB_FORGIVEN of them within MEMORY_MS of its last, false past that (record it, at CLIMB_STALL_COUNT). a refusal keeps
+    // the cell warm, so a cell that keeps timing out stays refused
+    public synchronized boolean forgiveClimb(BetterBlockPos src, Object world, long now) {
+        sameWorld(world);
+        forgiven.removeIf(f -> f[2] <= now);
+        long from = BetterBlockPos.longHash(src);
+        for (long[] f : forgiven) {
+            if (f[0] == from) {
+                f[2] = now + MEMORY_MS;
+                if (f[1] >= CLIMB_FORGIVEN) {
+                    return false;
+                }
+                f[1]++;
+                return true;
+            }
+        }
+        forgiven.add(new long[]{from, 1, now + MEMORY_MS});
+        return true;
+    }
+
     static double penaltyFor(long count) {
         return count >= 3 ? THIRD : count == 2 ? SECOND : FIRST;
     }
@@ -115,6 +150,7 @@ public final class FailedMoves {
     private void sameWorld(Object world) {
         if (world != this.world) {
             fails.clear();
+            forgiven.clear();
             this.world = world;
         }
     }

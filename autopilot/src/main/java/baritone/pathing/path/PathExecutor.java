@@ -1706,10 +1706,20 @@ public class PathExecutor implements IPathExecutor, Helper {
     // before the cancel, so the replan it triggers already sees it and a fast fail loop climbs the ladder. only the movement
     // itself failing counts, a process pulling the path out from under us says nothing about the edge
     private void rememberFailure(Movement movement, boolean timedOut) {
+        FailedMoves fails = behavior.failedMoves();
+        long now = System.currentTimeMillis();
         if (FailedMoves.forgives(timedOut, timedOut && climbEdge(movement))) {
+            // (Tuning climb_timeout_cap, a fix of 1 Dec 2026, on) let off twice per cell within 30 s, then it counts as a third
+            // failure (FailedMoves.forgiveClimb): 78 forgiven time outs from one cell held a run 20 minutes. Off: always let off
+            if (adris.altoclef.util.helpers.Tuning.get("climb_timeout_cap", 0) <= 0 || fails.forgiveClimb(movement.getSrc(), ctx.world(), now)) {
+                return;
+            }
+            logDebug("A climb out of " + movement.getSrc() + " timed out again (" + movement.getClass().getSimpleName() + " to "
+                    + movement.getDest() + "): counted as a failed move, not sway (climb_timeout_cap)");
+            fails.record(movement.getSrc(), movement.getDest(), ctx.world(), now, FailedMoves.CLIMB_STALL_COUNT);
             return;
         }
-        behavior.failedMoves().record(movement.getSrc(), movement.getDest(), ctx.world(), System.currentTimeMillis());
+        fails.record(movement.getSrc(), movement.getDest(), ctx.world(), now);
     }
 
     // a climb that runs out of time is the bot swaying on the rungs, not a bad edge. remembering those made A* walk the

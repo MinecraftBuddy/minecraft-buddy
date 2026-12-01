@@ -379,6 +379,9 @@ hunted; their meat is picked up.
   only a bite can save the buddy.
 - **Edges**: no bridge over more than three blocks of nothing, and at a brink a crouched walk, so there is no walking
   off; getting loose never jumps beside a drop.
+- **No climb tried for ever**: a step up (a jump onto a block, a ladder, vines) that runs out of time three times from the
+  same spot within 30 seconds counts as failed, and the path goes another way where there is one (the switch
+  `climb_timeout_cap`, on by default).
 - **Water and lava**: in water underground, a walk to a dry cell; at night out of the water at once; a boat for more
   than 32 blocks of water ahead, but not while a nether portal is being built. A roof with water or lava over or beside it stays shut, and a block with lava beside it
   is never broken.

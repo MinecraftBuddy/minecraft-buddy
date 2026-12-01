@@ -743,6 +743,12 @@ public final class Tuning {
             // magma cube, the drink began four or five times in 5 s, none ended, and the buddy burned to death with four
             // potions in the bag (row E1111-1055.5, two of the three anchor runs read on 1 Dec)
             java.util.Map.entry("fire_drink_hold", 1.0),
+            // (1 Dec 2026, a fix) a climb that times out is let off as sway on the rungs twice per cell within 30 s; the next
+            // counts as a third failed move and the path goes round it (FailedMoves.forgiveClimb). Standing in a vine
+            // on a ledge 7 blocks from the arrival portal, an ascend that had to place its block pressed nothing, and its 78
+            // time outs in 20 minutes were all let off, so every replan from the cell took the same two ascends. Off: let off
+            // always, as before
+            java.util.Map.entry("climb_timeout_cap", 1.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups
