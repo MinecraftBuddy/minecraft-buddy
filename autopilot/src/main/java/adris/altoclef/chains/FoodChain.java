@@ -85,6 +85,11 @@ public class FoodChain extends SingleTaskChain {
     private boolean _notNow = false;
     // the "use did not start" line is for the first press of a stuck bite, not every lap of the back off
     private boolean _stuckLogged = false;
+    // (Tuning fire_drink_hold, FireDrink) the last game tick a drink for a burn was pressed; the cut watch of such a drink, for
+    // its line; and whether this drink has said already that a swap of the hand was refused
+    private long _fireDrinkAt = Long.MIN_VALUE;
+    private final FireDrink.Cuts _fireCuts = new FireDrink.Cuts();
+    private boolean _handKeptSaid = false;
 
     private final AltoClef _mod;
 
@@ -253,10 +258,40 @@ public class FoodChain extends SingleTaskChain {
         return Optional.empty();
     }
 
-    // in lava with a fire resistance drink that is to go down: the shields are lowered for it (the drink waits while
-    // blocking, and the shield keys are not ours to let go: a buddy in lava with the potion in the bag never drank)
-    public boolean drinkInLava(AltoClef mod) {
-        return mod.getPlayer() != null && mod.getPlayer().isInLava() && wantsFireRes(mod);
+    // a fire resistance drink that is to go down: the mob defense stands down for it (FireDrink.standDown), its shields,
+    // swings and weapon swaps cut the drink. in lava (the drink waits while blocking, and the shield keys are not ours to let
+    // go: a buddy in lava with the potion in the bag never drank), and with Tuning fire_drink_hold on fire out of it too
+    public boolean drinkFirst(AltoClef mod) {
+        LocalPlayer player = mod.getPlayer();
+        if (player == null) return false;
+        boolean on = FireDrink.on();
+        boolean inLava = player.isInLava();
+        boolean onFire = player.isOnFire();
+        // (the bag and the blazes are read only where the answer can be yes)
+        if (!inLava && !(on && onFire)) return false;
+        boolean boxedIn = mod.getMobDefenseChain() != null && mod.getMobDefenseChain().creeperBoxedIn();
+        return FireDrink.standDown(on, inLava, onFire, wantsFireRes(mod), _useWatch.backingOff(), boxedIn);
+    }
+
+    // (Tuning fire_drink_hold) a drink for a burn is under way (FireDrink.holds): needsToEat() says busy, so the aura, the kill
+    // tasks and the slot handler keep their hands off it, and the holds for the blazes are not asked again
+    public boolean fireDrinkHolds() {
+        LocalPlayer player = _mod == null ? null : _mod.getPlayer();
+        if (player == null || _mod.getWorld() == null || !FireDrink.on()) return false;
+        long now = _mod.getWorld().getGameTime();
+        return FireDrink.holds(true, FireDrink.pressedLately(true, now, _fireDrinkAt), usingFireRes(player),
+                FireDrink.burning(player.isInLava(), player.isOnFire()), _useWatch.backingOff());
+    }
+
+    private static boolean usingFireRes(LocalPlayer player) {
+        return player.isUsingItem() && isFireRes(player.getUseItem());
+    }
+
+    // (Tuning fire_drink_hold) the slot handler refused a swap of the hand for the drink: said once a drink
+    public void noteHandKept(Item refused) {
+        if (_handKeptSaid) return;
+        _handKeptSaid = true;
+        Debug.logInternal("food: the hand kept for the fire drink, a swap to " + BuiltInRegistries.ITEM.getKey(refused).getPath() + " refused");
     }
 
     private boolean wantsFireRes(AltoClef mod) {
@@ -270,6 +305,8 @@ public class FoodChain extends SingleTaskChain {
         long now = mod.getWorld().getGameTime();
         boolean asked = adris.altoclef.util.helpers.FireRes.asked(now);
         if (!FireResRules.wantsToDrink(true, effect == null ? 0 : effect.getDuration(), player.isOnFire() || asked, blaze)) return false;
+        // (Tuning fire_drink_hold: a drink for a burn under way goes on to its end, the holds below are not asked again)
+        if (FireDrink.skipsHolds(FireDrink.on(), fireDrinkHolds())) return true;
         // (the buddy's fork, Tuning fr_trade_hold, off by default: the traded potion, merely on fire on the way, waits for the
         // blazes; in lava or low on health it goes down)
         // (Tuning box_home, off by default: any potion waits for the first blaze in the box, FireRes.holdsForBox)
@@ -294,7 +331,28 @@ public class FoodChain extends SingleTaskChain {
             return;
         }
         _standing = false;
+        // (Tuning fire_drink_hold) a press for a burn: the hand and the use key are the drink's till it ends (FireDrink)
+        LocalPlayer player = mod.getPlayer();
+        if (FireDrink.on() && FireDrink.burning(player.isInLava(), player.isOnFire())) {
+            long now = mod.getWorld().getGameTime();
+            if (!FireDrink.pressedLately(true, now, _fireDrinkAt)) _handKeptSaid = false;
+            _fireDrinkAt = now;
+            watchFireCut(mod, player, now);
+        } else {
+            _fireCuts.clear();
+        }
         startEat(mod, Items.POTION);
+    }
+
+    // a drink for a burn cut short says what had the hand then (the cut was silent: four or five starts in 5 s and no line on
+    // why). read before the potion is selected again this tick
+    private void watchFireCut(AltoClef mod, LocalPlayer player, long now) {
+        if (!_fireCuts.step(usingFireRes(player), player.getUseItemRemainingTicks(), now)) return;
+        var wheel = mod.getTaskRunner().getCurrentTaskChain();
+        Debug.logInternal(String.format(java.util.Locale.ROOT, "food: the fire drink was cut with %d ticks to go (hand %s, use key %s, blocking %s, in lava %s, wheel %s)",
+                _fireCuts.left(), BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath(),
+                mod.getInputControls().isHeldDown(Input.CLICK_RIGHT) ? "down" : "up", player.isBlocking(), player.isInLava(),
+                wheel == null ? "none" : wheel.getName()));
     }
 
     private void startEat(AltoClef mod, Item food) {
@@ -337,7 +395,12 @@ public class FoodChain extends SingleTaskChain {
         BiteRules.Press press = _useWatch.step(using, player.getUseItemRemainingTicks());
         // (Tuning meal_hand_hold, a fix of 13 Nov 2026, on) a bite started and cut off five times in 10 s: something else takes
         // the hand each time, so the meal backs off 3 s and lets it, rather than start a bite every 4 ticks that never ends
-        if (adris.altoclef.util.helpers.Tuning.get("meal_hand_hold", 0) > 0) {
+        // (Tuning fire_drink_hold: never a drink for a burn, which starts again at once; its cuts count for no later meal)
+        boolean mealHandHold = adris.altoclef.util.helpers.Tuning.get("meal_hand_hold", 0) > 0;
+        boolean fireDrink = _bite == Items.POTION && fireDrinkHolds();
+        if (mealHandHold && !FireDrink.cutWatchApplies(true, FireDrink.on(), fireDrink)) {
+            _cutWatch.clear();
+        } else if (mealHandHold) {
             int cuts = _cutWatch.step(using, player.getUseItemRemainingTicks(), player.tickCount);
             if (cuts > 0) {
                 Debug.logInternal(String.format("food: the bite is cut off again and again (%d times in %d s), backing off %d s",
@@ -609,7 +672,12 @@ public class FoodChain extends SingleTaskChain {
         // (the buddy's fork: but a fire resistance drink goes down in lava too. sinking in a lava column under the potion, the
         // third potion stayed in the bag and the buddy died in the lava as the second ran out, realfort-ab-fpreach-1 run 8)
         boolean inLava = mod.getPlayer().isInLava();
-        boolean lavaDrink = inLava && wantsFireRes(mod);
+        boolean onFire = mod.getPlayer().isOnFire();
+        boolean fireDrinkOn = FireDrink.on();
+        // (Tuning fire_drink_hold: on fire out of the lava too, the bob at the surface, the hop out and the shore. each tick of
+        // those let the escape's stop below drop the use key, and the drink began four or five times in 5 s and never ended)
+        boolean drink = (inLava || fireDrinkOn && onFire) && wantsFireRes(mod);
+        boolean lavaDrink = inLava && drink;
         if (inLava && !lavaDrink) return true;
         // We're in danger, don't eat now!!
         // (the buddy's fork: the lava escape's stop let the drink above in and then held it here, so a buddy knocked into the
@@ -618,7 +686,7 @@ public class FoodChain extends SingleTaskChain {
         // sets the click muzzle (holdBite, watchUse), this chain asks after the ones that clear it and before the escape ticks,
         // and selectThrowawayForLocation picks nothing under the muzzle; the escape keeps swimming and goes on after the drink)
         return !mod.getMLGBucketChain().doneMLG() || mod.getMLGBucketChain().isFallingOhNo(mod)
-                || FireResRules.stopHolds(shouldStop, inLava, lavaDrink);
+                || FireDrink.stopHolds(fireDrinkOn, shouldStop, inLava, onFire, drink);
     }
 
     // this is also "are we busy chewing", half the codebase asks it to know whether it may swing or click. so it says no
@@ -628,6 +696,8 @@ public class FoodChain extends SingleTaskChain {
     // (a stop that does not come for a few seconds, or a use that will not start, is not a meal: the checkers that forgive
     // eating, the defense and the swings get to carry on while we keep trying)
     public boolean needsToEat() {
+        // (Tuning fire_drink_hold) a drink for a burn is the busiest of all: a swing, a shield or a swap of the hand cuts it
+        if (fireDrinkHolds()) return true;
         if (_notNow) return false;
         boolean stuck = BiteRules.waitedTooLong(_waiting.ticks()) || _useWatch.backingOff();
         return (!stuck && wantsToEat()) || (_standing && !shouldStop && !_eatBlocked && stance(_mod).mayEat());

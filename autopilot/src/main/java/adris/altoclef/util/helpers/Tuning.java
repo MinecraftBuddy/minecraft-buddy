@@ -733,6 +733,12 @@ public final class Tuning {
             // 30 Nov 8 of 15 nether bricks orders came home and 7 stalled: furnaces made on the way, fuel trips, logs chopped by
             // hand; dimension_first moved the smelt into the nether and was turned off. Off: the order as before
             java.util.Map.entry("bricks_home", 1.0),
+            // (1 Dec 2026, a fix) in lava or on fire, with no fire resistance and a potion of it at hand, the drink goes first and
+            // is held to its end (FireDrink): the lava escape's stop, the mob defense (its weapon swap, shield and swings), the
+            // way's hold for the blazes and the cut watch's back off no longer cut it. Knocked into a shallow lava pool by a
+            // magma cube, the drink began four or five times in 5 s, none ended, and the buddy burned to death with four
+            // potions in the bag (row E1111-1055.5, two of the three anchor runs read on 1 Dec)
+            java.util.Map.entry("fire_drink_hold", 1.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

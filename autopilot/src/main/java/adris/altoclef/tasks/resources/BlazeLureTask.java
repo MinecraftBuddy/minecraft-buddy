@@ -388,6 +388,8 @@ final class BlazeLureTask extends Task {
         var inventory = mod.getPlayer().getInventory();
         net.minecraft.world.item.ItemStack main = mod.getPlayer().getMainHandItem();
         if (main.isEmpty() || java.util.Arrays.asList(SWORDS).contains(main.getItem())) return true;
+        // (Tuning fire_drink_hold) a drink of fire resistance for a burn keeps the hand, and the shield waits for it (FireDrink)
+        if (mod.getFoodChain().fireDrinkHolds()) return false;
         if (mod.getSlotHandler().forceEquipItem(SWORDS)) return true;
         for (int i = 0; i < 9; i++) {
             if (inventory.getItem(i).isEmpty()) {

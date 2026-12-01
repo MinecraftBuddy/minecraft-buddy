@@ -206,7 +206,10 @@ public final class FireRes {
         double hp = Tuning.get("fr_trade_hold_hp", FireResTradeRules.HOLD_HP);
         if (way) {
             long lava = lavaTicks(inLava, now);
-            String why = RouteRules.wayLetGo(asked, inLava, e.isEyeInFluid(FluidTags.LAVA), lava, Math.round(RouteRules.WAY_LAVA_S * 20), e.isOnFire(), e.getHealth(),
+            // (Tuning fire_drink_hold, 1 Dec 2026: burning in lava the potion goes down at once, not after 2 s or at 12 hp;
+            // FireDrink.lavaLetGo. the let-go then stays while the buddy burns, wayKeepBurning, through the hop out)
+            String why = FireDrink.lavaLetGo(FireDrink.on(), inLava, e.isOnFire(), e.getHealth());
+            if (why == null) why = RouteRules.wayLetGo(asked, inLava, e.isEyeInFluid(FluidTags.LAVA), lava, Math.round(RouteRules.WAY_LAVA_S * 20), e.isOnFire(), e.getHealth(),
                     Tuning.get("route_hold_lava_hp", RouteRules.WAY_LAVA_HP), Tuning.get("route_hold_burn_hp", RouteRules.WAY_BURN_HP));
             // (Tuning route_way_blaze, on by default: past phase 3 a burn among the blazes is their fight, RouteRules.wayBlazeLetGo)
             if (why == null && RouteRules.wayBlazeOn()) why = RouteRules.wayBlazeLetGo(routePast, e.isOnFire(), blaze);

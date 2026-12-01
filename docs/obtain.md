@@ -220,7 +220,9 @@ gate lacks is fetched by safer steps first, all of it planned together.
 - **The nether**: full armour with a golden helmet worn (the piglins leave the wearer be) and a spare one in the bag, a
   diamond sword when the diamonds are in the bag, 48 blocks, flint and steel, and food to 160 points. Torches and the
   water bucket are the overworld's. A potion of fire resistance in the bag is drunk when fire is about, and it stops all
-  fire damage: burning, the blazes' fireballs and lava.
+  fire damage: burning, the blazes' fireballs and lava. In lava or on fire, that drink goes first: the fights pause and
+  the hand keeps the bottle until it is drunk, while the way out of the lava goes on (the switch `fire_drink_hold`, on
+  by default).
 - **The brew**: with the autopilot the nether kit also takes three water bottles and a redstone
   dust, each a piece of its own and filled in the overworld, the redstone tried once an order. In the fortress the autopilot's
   blaze hunt then picks up a nether wart and a magma cream when they are close by and, with two rods for the stand and

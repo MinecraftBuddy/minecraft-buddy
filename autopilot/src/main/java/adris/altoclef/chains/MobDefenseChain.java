@@ -336,11 +336,12 @@ public class MobDefenseChain extends SingleTaskChain {
         // (a creeper step does not stand down for a meal either: the line says we stepped, so we step. nor does the heal-up
         // hold: the meal is half of what it is holding for)
         boolean committed = _brain.mode() != CombatCommit.Mode.NONE || _creeperStep.active() || _brain.recovering() || _brain.covering();
-        // (in lava with a fire resistance drink to go down, as for a meal: the shields come down, FoodChain.drinkInLava)
+        // (in lava with a fire resistance drink to go down, as for a meal: the shields come down, FoodChain.drinkFirst; with
+        // Tuning fire_drink_hold on fire out of the lava too, FireDrink)
         // (Tuning ghast_ball_plan: not for a meal while a ghast's ball comes at us, look 123: eating on open ground, no punch
         // and no shield went out for the balls that took the last hp; the bite gives way to the shield by BiteRules)
         boolean mealWaits = ballPlanOn() && ghastBallComing(mod);
-        if ((!committed && mod.getFoodChain().needsToEat() && !mealWaits) || mod.getFoodChain().drinkInLava(mod) || mod.getMLGBucketChain().isFallingOhNo(mod) ||
+        if ((!committed && mod.getFoodChain().needsToEat() && !mealWaits) || mod.getFoodChain().drinkFirst(mod) || mod.getMLGBucketChain().isFallingOhNo(mod) ||
                 !mod.getMLGBucketChain().doneMLG() || mod.getMLGBucketChain().isChorusFruiting()) {
             _killAura.stopShielding(mod);
             stopShielding(mod);

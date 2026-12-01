@@ -75,6 +75,11 @@ public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
         if (mod.getControllerExtras().chargeResetActive()) {
             return true;
         }
+        // (the buddy's fork, Tuning fire_drink_hold) a drink of fire resistance for a burn has the hand: no swap and no swing until
+        // it is drunk ("weapon: potion -> diamond_sword" cut it, FireDrink)
+        if (mod.getFoodChain() != null && mod.getFoodChain().fireDrinkHolds()) {
+            return true;
+        }
         Item axe = target != null && mod.getControllerExtras().calmNeutralNear(target) ? WeaponPick.bestAxe(candidates(mod)) : null;
         // (Tuning neutral_pick, on by default: no axe in the kit, the pickaxe, which never sweeps either, WeaponPick.bestPickaxe)
         if (axe == null && target != null && adris.altoclef.util.helpers.Tuning.get("neutral_pick", 0) > 0

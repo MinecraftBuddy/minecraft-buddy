@@ -189,6 +189,14 @@ public class SlotHandler {
         // Already equipped
         if (StorageHelper.getItemStackInSlot(PlayerSlot.getEquipSlot()).getItem() == toEquip) return true;
 
+        // (the buddy's fork, Tuning fire_drink_hold) a drink of fire resistance for a burn keeps the hand to its end: a slot change
+        // cuts the drink, and in a lava pool it began four or five times in 5 s and never ended (FireDrink)
+        var food = _mod.getFoodChain();
+        if (food != null && adris.altoclef.util.helpers.FireDrink.refusesSwap(food.fireDrinkHolds(), toEquip == Items.POTION)) {
+            food.noteHandKept(toEquip);
+            return false;
+        }
+
         // (the buddy's fork: an item in the hotbar is held by selecting its slot, as a player does with the wheel or keys 1 to 9.
         // this always selected slot 1 and swapped the item there, so a sword in slot 4 went to slot 1 at every equip and what was
         // in slot 1 went to slot 4 or the bag, and the inventory churned all day; anti-cheats look at clicks while moving too
