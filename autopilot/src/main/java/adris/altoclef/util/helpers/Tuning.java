@@ -758,9 +758,10 @@ public final class Tuning {
             // (30 Nov 2026, a fix, his rule: the base first) the mine with no pickaxe above wood takes an iron, diamond or
             // netherite one from a container it knows before a stone one is made (BranchMineTask.pickFromContainer)
             java.util.Map.entry("pick_from_base", 1.0),
-            // (30 Nov 2026, off: test omweg) the way back to the portal stuck over the lava sea walks back the way the buddy came
-            // in the nether (WayOut, the critic's change of 16:55)
-            java.util.Map.entry("way_out_trail", 0.0),
+            // (30 Nov 2026; on since 1 Dec 2026, confirmed by test omweg: home with 8 nether wart at fort 6 A 7, B 16 of 20 pairs, z
+            // 2.71) the way back to the portal stuck over the lava sea walks back the way the buddy came in the nether (WayOut, the
+            // critic's change of 16:55)
+            java.util.Map.entry("way_out_trail", 1.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest
