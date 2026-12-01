@@ -710,6 +710,10 @@ public final class Tuning {
             // the overworld 20 times and the netherrack sent home again (steen2: 0 of 2 against 5 of 6 without it); the
             // fix wants the smelt at home first (his rule: all making at home)
             java.util.Map.entry("dimension_first", 0.0),
+            // (1 Dec 2026, a fix) the buddy's full-bag throw (ObtainSafe.junkSlot) leaves what the task under way protects:
+            // a nether bricks order threw its own netherrack (28 and 34 times) and nether bricks (9 and 8) as the barter's
+            // junk and the blocks over 96, while the smelt and the mine had them protected (steen2, look of 1 Dec 02:00)
+            java.util.Map.entry("junk_spares_protected", 1.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

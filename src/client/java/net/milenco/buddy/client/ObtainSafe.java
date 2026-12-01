@@ -881,7 +881,9 @@ final class ObtainSafe {
 			var st = in.getItem(i);
 			if (st.isEmpty()) continue;
 			String id = AfkHelperClient.itemId(st);
-			if (held.test(id)) {
+			// (junk_spares_protected) what the autopilot's task protects stays as one held: still counted among the blocks,
+			// so the stone and the like above 96 go instead
+			if (held.test(id) || !STAND_STONE.contains(id) && Alto.protects(st)) {
 				if (throwaway(st) && !id.equals(Obtain.item())) blocks += st.getCount();
 				continue;
 			}
@@ -907,7 +909,10 @@ final class ObtainSafe {
 				var st = in.getItem(i);
 				ids[i] = st.isEmpty() ? "" : AfkHelperClient.itemId(st);
 				counts[i] = st.getCount();
-				eligible[i] = throwaway(st) && !ids[i].equals(Obtain.item()) && !held.test(ids[i]) && !(kept != null && kept[i]);
+				// (junk_spares_protected) a protected stack stays, but for the kit's stone: overflowSlot keeps a stack of that
+				// already, and the gold mine protects all of it (a bag full of cobblestone)
+				boolean spared = !STAND_STONE.contains(ids[i]) && Alto.protects(st);
+				eligible[i] = throwaway(st) && !ids[i].equals(Obtain.item()) && !held.test(ids[i]) && !spared && !(kept != null && kept[i]);
 			}
 			return overflowSlot(ids, counts, eligible, standStoneKeepOn());
 		}

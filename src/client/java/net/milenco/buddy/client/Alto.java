@@ -550,6 +550,21 @@ final class Alto {
 	}
 
 	/**
+	 * (Tuning junk_spares_protected, a fix of 1 Dec 2026, on) the autopilot's task under way protects this kind: its own
+	 * targets and their makings, such as the netherrack a nether bricks order smelts. The buddy's full-bag throw leaves it.
+	 */
+	static boolean protects(net.minecraft.world.item.ItemStack st) {
+		if (st.isEmpty() || !present()) return false;
+		try {
+			if (adris.altoclef.util.helpers.Tuning.get("junk_spares_protected", 0) <= 0) return false;
+			var mod = instance();
+			return mod != null && mod.getBehaviour() != null && mod.getBehaviour().isProtected(st.getItem());
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
+	/**
 	 * As knows, with the gate left out: the autopilot plays this order whole, also while its gate is shut for a moment (the
 	 * panel's hands, another server). An order from a base waits for it then, rather than ending away from the bed.
 	 */
@@ -1587,7 +1602,10 @@ final class Alto {
 		// (twelve sticks, handles for six more: the branch mines for copper and iron went through five stone pickaxes in
 		// twenty game minutes, with eight stacks of cobble in the bag, and with the sticks and the table spent it had to
 		// climb from y 37 to the trees for planks)
-		if (woodLand(p) && !skip.test("kit stone pickaxes")) {
+		// (base_pick_digs, since 1 Dec 2026 here too) with an iron, diamond or netherite pickaxe in the bag that one digs, as a
+		// player's would: a nether bricks order from a base made three stone pickaxes from the base's cobblestone beside the
+		// packed diamond and iron ones and mined the netherrack with stone (steen2, look of 1 Dec 02:00)
+		if (woodLand(p) && !skip.test("kit stone pickaxes") && !goodPickDigs(p)) {
 			int cheap = cheapPicks(p);
 			if (cheap < 3 || ObtainSteps.count(p, "crafting_table") < 1 || ObtainSteps.count(p, "stick") < 4) {
 				int stone = ObtainSteps.count(p, "stone_pickaxe") + Math.max(0, 3 - cheap);
@@ -1997,6 +2015,12 @@ final class Alto {
 	}
 
 	// the stone and copper pickaxes in the bag that are not worn past Soprano's line
+	/** (Tuning base_pick_digs) an iron, diamond or netherite pickaxe in the bag digs the rock: no stone ones made for it. */
+	static boolean goodPickDigs(net.minecraft.client.player.LocalPlayer p) {
+		if (adris.altoclef.util.helpers.Tuning.get("base_pick_digs", 0) <= 0) return false;
+		return ObtainSteps.count(p, "iron_pickaxe") + ObtainSteps.count(p, "diamond_pickaxe") + ObtainSteps.count(p, "netherite_pickaxe") > 0;
+	}
+
 	private static int cheapPicks(net.minecraft.client.player.LocalPlayer p) {
 		int n = 0;
 		for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
