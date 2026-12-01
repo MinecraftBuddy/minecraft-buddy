@@ -959,12 +959,28 @@ final class Alto {
 	 * Home to the base's bed (steering 212): from another dimension the autopilot's way to the overworld (the portal it came
 	 * by, as homeForFood), in the overworld a walk to within three blocks of the bed (a bed is no cell to stand in).
 	 */
-	static Run baseHome(net.minecraft.core.BlockPos bed, boolean overworld) {
-		// (two returns, not one ?: of two task types: the verifier would load their common supertype to link this class)
+	static Run baseHome(net.minecraft.core.BlockPos bed, boolean overworld) { return baseHome(bed, overworld, null, 0); }
+
+	/**
+	 * The walk home, with (Tuning home_keeps_goods, a fix of 1 Dec 2026, on) the order's goods kept up to its count while it
+	 * runs: the movements build with what is held above it, never with the goods (a cobblestone order climbed out of its
+	 * shaft on its own 64, three times).
+	 */
+	static Run baseHome(net.minecraft.core.BlockPos bed, boolean overworld, String goods, int count) {
 		return new Run(BASE_HOME, 30 * 60_000L, () -> {
-			if (overworld) return new adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask(bed, 3);
-			return new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD);
+			adris.altoclef.tasksystem.Task walk = walkHome(bed, overworld);
+			if (goods == null || count <= 0 || adris.altoclef.util.helpers.Tuning.get("home_keeps_goods", 0) <= 0) return walk;
+			net.minecraft.world.item.Item[] items = adris.altoclef.TaskCatalogue.taskExists(goods)
+				? adris.altoclef.TaskCatalogue.getItemMatches(goods) : null;
+			if (items == null || items.length == 0) return walk;
+			return new adris.altoclef.tasks.movement.KeepGoodsTask(walk, items, count);
 		});
+	}
+
+	// (two returns, not one ?: of two task types: the verifier would load their common supertype to link this class)
+	private static adris.altoclef.tasksystem.Task walkHome(net.minecraft.core.BlockPos bed, boolean overworld) {
+		if (overworld) return new adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask(bed, 3);
+		return new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD);
 	}
 
 	/** In the nether, eatable food under this sends it home for more: two or three minutes of a blaze fight's healing. */

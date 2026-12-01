@@ -1918,7 +1918,7 @@ final class Obtain {
 			homeRunHere = p.level().dimension().equals(Level.OVERWORLD);
 			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:base", 1, null, 0, List.of(), "home to the base");
 			stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
-			exec = Alto.baseHome(homeBed, homeRunHere);
+			exec = Alto.baseHome(homeBed, homeRunHere, item, count);
 			Exchange.emit("obtain", "action", "step", "step", "home to the base with the goods", "way", "soprano:base", "dim", Work.dimOf(p.level()),
 				"dist", Math.round(homeDist(p)));
 			return true;
