@@ -3,6 +3,7 @@ package adris.altoclef.tasks.container;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.resources.CollectFuelTask;
+import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.trackers.storage.ContainerType;
@@ -205,15 +206,24 @@ public class HomeSmeltTask extends Task {
                             + need / SmeltSplit.SMELTS_PER_COAL + " coal), " + Math.round(have * 10) / 10.0 + " in the bag (bricks_home)");
                 }
                 _fuelTicks++;
-                Item[] coal = {Items.COAL, Items.CHARCOAL};
-                Optional<BlockPos> chest = chestNear(mod, _bed, coal);
+                Item[] kinds = {Items.COAL, Items.CHARCOAL};
+                double perItem = SmeltSplit.SMELTS_PER_COAL;
+                Optional<BlockPos> chest = chestNear(mod, _bed, kinds);
+                // (1 Dec 2026) then the base's wood, a smelt and a half a log or a plank: the base held 8 coal (64 smelts) for a
+                // batch of 128, and CollectFuelTask went mining coal 30 blocks from the bed, which took the smelt's step away
+                // (the steen5 smoke, 6 to 16 minutes a run)
+                if (chest.isEmpty()) {
+                    kinds = java.util.stream.Stream.concat(java.util.Arrays.stream(ItemHelper.LOG), java.util.Arrays.stream(ItemHelper.PLANKS))
+                            .toArray(Item[]::new);
+                    perItem = 1.5;
+                    chest = chestNear(mod, _bed, kinds);
+                }
                 if (chest.isPresent()) {
-                    int want = mod.getItemStorage().getItemCountInventoryOnly(coal)
-                            + (int) Math.ceil((need - have) / SmeltSplit.SMELTS_PER_COAL);
+                    int want = mod.getItemStorage().getItemCountInventoryOnly(kinds) + (int) Math.ceil((need - have) / perItem);
                     if (_coalTake == null || !_coalTake.isActive() || _coalTake.isFinished(mod)) {
-                        _coalTake = new PickupFromContainerTask(chest.get(), new ItemTarget(coal, want));
+                        _coalTake = new PickupFromContainerTask(chest.get(), new ItemTarget(kinds, want));
                     }
-                    setDebugState("Taking coal from the base's chest");
+                    setDebugState("Taking fuel from the base's chest");
                     return _coalTake;
                 }
                 if (_fuelTask == null) {

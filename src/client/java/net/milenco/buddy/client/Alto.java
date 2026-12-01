@@ -1778,7 +1778,10 @@ final class Alto {
 
 			public boolean slimeNear() { return ObtainSafe.slimeNear(p, ObtainSafe.SLIME_SIGHT); }
 
-			public boolean noBallWanted() { return routeNeedsNoBall(); }
+			// (Tuning base_no_slime_dig, a fix of 1 Dec 2026, on) an order from a base asks no slime ball of the route: the blind
+			// slime dig at y -17 is the bare playthrough's (dropped by steering 212); with no fire resistance at home the buddy goes
+			// through the base's portal without it. A lean base (no cream, no slime) dug 20 minutes at y -17 in both of its smoke's runs
+			public boolean noBallWanted() { return routeNeedsNoBall() || baseNoSlimeDig() && Obtain.fromBase(); }
 
 			public boolean restMissing() { return !routeRest(p, new java.util.ArrayList<>()).isEmpty(); }
 
@@ -2047,6 +2050,9 @@ final class Alto {
 	}
 
 	// the stone and copper pickaxes in the bag that are not worn past Soprano's line
+	/** The autopilot's base_no_slime_dig switch (a fix of 1 Dec 2026, on); off without the autopilot. */
+	static boolean baseNoSlimeDig() { return present() && adris.altoclef.util.helpers.Tuning.get("base_no_slime_dig", 0) > 0; }
+
 	/** (Tuning base_pick_digs) an iron, diamond or netherite pickaxe in the bag digs the rock: no stone ones made for it. */
 	static boolean goodPickDigs(net.minecraft.client.player.LocalPlayer p) {
 		if (adris.altoclef.util.helpers.Tuning.get("base_pick_digs", 0) <= 0) return false;

@@ -95,8 +95,11 @@ public class CollectNetherBricksTask extends ResourceTask {
     // mined; the netherrack dug in the nether by the base's portal and kept the whole way home; the smelt only by the base's bed,
     // in its furnaces (HomeSmeltTask); the bricks crafted into blocks in the inventory's grid
     private Task homeTick(AltoClef mod) {
-        int blocks = mod.getItemStorage().getItemCountInventoryOnly(Items.NETHER_BRICKS);
-        int bricks = mod.getItemStorage().getItemCountInventoryOnly(Items.NETHER_BRICK);
+        // (1 Dec 2026) the bag with the 2x2 grid and the cursor: the craft drags the bricks into the grid, and counted without it
+        // the bag held 72 of 128, the step went to the nether, the grid was emptied, the step was the craft again: 8 minutes of
+        // that loop till the stall clock in both of the steen5 smoke's runs
+        int blocks = mod.getItemStorage().getItemCount(Items.NETHER_BRICKS);
+        int bricks = mod.getItemStorage().getItemCount(Items.NETHER_BRICK);
         int rack = mod.getItemStorage().getItemCountInventoryOnly(Items.NETHERRACK);
         int inFurnaces = HomeSmeltTask.heldNear(mod, _bed, Items.NETHERRACK, Items.NETHER_BRICK);
         Dimension dim = WorldHelper.getCurrentDimension();

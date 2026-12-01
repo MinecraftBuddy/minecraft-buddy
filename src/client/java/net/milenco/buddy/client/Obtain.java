@@ -335,6 +335,10 @@ final class Obtain {
 	 * buddy is back by the bed with the count in the bag.
 	 */
 	private static BlockPos homeBed;
+
+	/** The order under way is fetched from a base (its bed known): steering 212's orders, not the bare playthrough. */
+	static boolean fromBase() { return homeBed != null && item != null; }
+
 	private static boolean packPending, gotSaid;
 	/** The brew at home is still to come (or under way): after the pass, before the order sets out (brewTick). */
 	private static boolean brewPending;

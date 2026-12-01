@@ -718,6 +718,10 @@ public final class Tuning {
             // walk): a cobblestone order climbed out of its shaft on its own 64, came home short three times and ended at the
             // mine (box 1, 3 of 13 cobblestone orders in a night)
             java.util.Map.entry("home_keeps_goods", 1.0),
+            // (1 Dec 2026, a fix, read by the buddy: Alto.noBallWanted) an order from a base asks the route for no slime ball: the
+            // blind slime dig at y -17 is the bare playthrough's (steering 212); a lean base's blaze rod order dug 20 minutes at
+            // y -17 in both runs of its smoke instead of going through the base's portal
+            java.util.Map.entry("base_no_slime_dig", 1.0),
             // (1 Dec 2026, off: test akker) a wheat order with no ripe wheat block and no hay known for 7 game minutes plants a
             // field and harvests it (WheatField, WheatFieldTask): seeds from grass, a hoe, the bag's water bucket in a dug cell
             // (or a water source), a flat open 9x9 of dirt or grass outside the base's box, four rows round the water with an
