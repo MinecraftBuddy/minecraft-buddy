@@ -795,6 +795,10 @@ public final class Tuning {
             // 2.71) the way back to the portal stuck over the lava sea walks back the way the buddy came in the nether (WayOut, the
             // critic's change of 16:55)
             java.util.Map.entry("way_out_trail", 1.0),
+            // (steering 68; on since 1 Dec 2026, confirmed by test fortzoek: home with 9 blaze rods from a base A 40, B 52 of 60
+            // pairs, z 2.83, deaths A 9, B 6) the fortress search sweeps the nether in regions round the portal, the nearest
+            // first, with a memory per server (CollectBlazeRodsTask), in place of the old wander
+            java.util.Map.entry("fortress_sweep", 1.0),
             // (29 Nov 2026, a fix) the pass and the store open a base's container from a cell a player stands in, within reach and
             // with a clear ray to a face, never from on top of it unless no other cell will do (BaseStand, ContainerStand): the walk
             // to the cell on top dug through a floor, and the middle chest of a stack had no way at all, two minutes a chest
