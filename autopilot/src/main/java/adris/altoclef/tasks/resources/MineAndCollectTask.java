@@ -361,7 +361,7 @@ public class MineAndCollectTask extends ResourceTask {
         }
 
         // Wrong dimension check.
-        // (Tuning dimension_first, a fix of 1 Dec 2026, on) a block of the forced dimension seen in the wrong one is a few
+        // (Tuning dimension_first, a fix of 1 Dec 2026, off: see Tuning) a block of the forced dimension seen in the wrong one is a few
         // strays, not the source: an order of nether bricks went for an ocean's ruined portal, netherrack 12 blocks under the
         // water no path reaches, and banned and retried its blocks for 40 minutes with the base's portal lit (start b2 on two
         // boxes, 30 Nov). so the nether first, whatever the overworld shows; the other way round as before (gravel in the
