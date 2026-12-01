@@ -44,6 +44,24 @@ public class TaskCatalogueSchematicTest {
         }
     }
 
+    // the wide draw's dye stalls (1 Dec 2026): orange, pink, light blue and magenta mixed from the common dyes, as a player
+    // does, not looked for as a flower of one biome
+    @Test
+    public void theRareFlowerDyesAreMixedFromCommonOnes() {
+        String[][] mixes = {{"orange_dye", "red_dye", "yellow_dye"}, {"pink_dye", "red_dye", "white_dye"},
+                {"light_blue_dye", "blue_dye", "white_dye"}, {"magenta_dye", "purple_dye", "pink_dye"}};
+        for (String[] m : mixes) {
+            var recipe = TaskCatalogue.recipeOf(m[0]);
+            assertTrue(m[0] + " has a recipe", recipe != null);
+            java.util.Set<String> parts = new java.util.TreeSet<>();
+            for (var slot : recipe.getRecipe().getSlots()) {
+                if (slot != null && !slot.isEmpty()) parts.add(slot.getCatalogueName());
+            }
+            assertTrue(m[0] + " from " + parts, parts.equals(new java.util.TreeSet<>(java.util.List.of(m[1], m[2]))));
+            assertTrue(m[0] + " makes two", recipe.getRecipe().outputCount() == 2);
+        }
+    }
+
     @Test
     public void strippedNetherWoodIsLeftOut() {
         assertFalse(TaskCatalogue.taskExists("stripped_crimson_hyphae"));

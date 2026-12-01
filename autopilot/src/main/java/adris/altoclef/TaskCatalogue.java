@@ -1047,13 +1047,16 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
         dye(DyeColor.YELLOW, 1, "dandelion", o);
         dye(DyeColor.RED, 1, "poppy", o);
         dye(DyeColor.BLUE, 1, "lapis_lazuli", o);
-        dye(DyeColor.MAGENTA, 1, "allium", o);
         dye(DyeColor.LIGHT_GRAY, 1, "azure_bluet", o);
-        dye(DyeColor.ORANGE, 1, "orange_tulip", o);
-        dye(DyeColor.PINK, 1, "pink_tulip", o);
-        dye(DyeColor.LIGHT_BLUE, 1, "blue_orchid", o);
-        // the mixes, once both parents above exist (green_dye is the cactus smelt)
+        // the mixes, once both parents above exist (green_dye is the cactus smelt). (the buddy's fork, 1 Dec 2026) orange, pink,
+        // light blue and magenta are mixed as a player mixes them, from the four common sources (a poppy, a dandelion, lapis,
+        // bone meal), not from a flower of one biome: the wide draw's light blue wool and glass and its pink carpet stalled 40
+        // minutes looking for a blue orchid or a pink tulip (realfort-wide-proef-mc1, 1 Dec 2026)
         dye(DyeColor.PURPLE, 2, "blue_dye", "red_dye");
+        dye(DyeColor.ORANGE, 2, "red_dye", "yellow_dye");
+        dye(DyeColor.PINK, 2, "red_dye", "white_dye");
+        dye(DyeColor.LIGHT_BLUE, 2, "blue_dye", "white_dye");
+        dye(DyeColor.MAGENTA, 2, "purple_dye", "pink_dye");
         dye(DyeColor.CYAN, 2, "blue_dye", "green_dye");
         dye(DyeColor.LIME, 2, "green_dye", "white_dye");
 
