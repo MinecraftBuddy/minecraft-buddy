@@ -749,6 +749,13 @@ public final class Tuning {
             // time outs in 20 minutes were all let off, so every replan from the cell took the same two ascends. Off: let off
             // always, as before
             java.util.Map.entry("climb_timeout_cap", 1.0),
+            // (1 Dec 2026, a fix, rule 55) the first sea-stuck repeat of a blaze camp walk whose camp lies 10 or more below the
+            // feet sends the walk down to the spawner's level first: the fortress floor when known on the buddy's side, else
+            // firm ground at that level dug down to through the rock, its own cap 90 s with no step nearer (CampLevelFirst). A
+            // one-wide bridge out from a rim ended 19 above the spawner over the lava sea; Baritone builds no way down, the walk
+            // back came ten times from its tip, camp_stall dropped both spawners, and 7 runs of a day fell into the sea off it.
+            // Off: the camp walk as before
+            java.util.Map.entry("camp_level_first", 1.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

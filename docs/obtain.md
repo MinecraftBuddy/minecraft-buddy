@@ -265,7 +265,10 @@ gate lacks is fetched by safer steps first, all of it planned together.
   bridges nor stands by a drop of about ten blocks or more, or over lava: it goes back to solid ground with room on all
   sides, four blocks from any drop, and waits there until the ghast is dead, 64 blocks off or out of sight for ten
   seconds, two minutes at most. The same ghast sending the buddy back into cover within half a minute doubles that wait,
-  to 20 and then 40 seconds, in the same cover.
+  to 20 and then 40 seconds, in the same cover. When the walk to the spawner gets stuck twice at the same spot out over
+  the lava sea, with the spawner ten or more blocks below, the buddy first goes down to the spawner's level: onto the
+  fortress floor when it reaches the buddy's side, otherwise to firm ground at that level, digging down through the rock.
+  The walk goes on from there; with no step closer in a minute and a half, it goes on as before.
 - **The End**: a bow with arrows on top.
 
 A piece of the kit may take ten game minutes and three more for each ingot; a piece that did not come is not asked again

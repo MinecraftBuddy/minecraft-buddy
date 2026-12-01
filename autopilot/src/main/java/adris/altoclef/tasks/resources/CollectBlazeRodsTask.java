@@ -2823,6 +2823,15 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private int _campWalkRods = -1;
     private long _campWalkAt = -1;
     private boolean _campWalkNear;
+    // (Tuning camp_level_first, CampLevelFirst) the camp walk's last tick (whether it is under way when the survival chain
+    // asks); the spawner whose camp walk goes down to its level first, the sub-goal once picked (null till the walk's next
+    // tick), its cap's clock and its start; the spawners that had theirs
+    private long _campWalkTick = -1;
+    private BlockPos _levelFor;
+    private adris.altoclef.util.helpers.CampLevelFirst.Goal _levelGoal;
+    private final adris.altoclef.util.helpers.CampLevelFirst.Clock _levelClock = new adris.altoclef.util.helpers.CampLevelFirst.Clock();
+    private long _levelSince;
+    private final java.util.Set<BlockPos> _levelHad = new java.util.HashSet<>();
 
     // (a fix of 11 Nov 2026) a pillbox made anew at the cell of the one still running as this task's child is the same box to the
     // task runner, which keeps the old child (BlazePillboxTask.isEqual compares the cell): the old one, built, said so 20
@@ -2929,6 +2938,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
     // chases with no way is given up too (look 244: the walk ticked three times in four minutes). true: the spawner dropped
     private boolean campChaseStall(AltoClef mod) {
         if (_campWalkFor == null || _foundBlazeSpawner == null || _fight.mode() != BlazeFightRules.Mode.KILL) return false;
+        // (camp_level_first: the walk down to the spawner's level, asked or under way, has a cap of its own; the camp's clock
+        // waits for its end)
+        if (_levelFor != null) return false;
         // (only the walk to this spawner's camp as it stands: a walk left from an earlier spawner or camp would give the new one up)
         BlockPos camp = _campSpot != null ? _campSpot : _foundBlazeSpawner.above();
         if (!camp.equals(_campWalkFor)) return false;
@@ -2936,6 +2948,95 @@ public class CollectBlazeRodsTask extends ResourceTask {
         if (!adris.altoclef.util.helpers.CampStallRules.chaseCounts(adris.altoclef.util.helpers.CampStallRules.leftOn(), _campWalkBest != null, d)) return false;
         campClock(mod, _campWalkFor, false);
         return campStallDrop(mod, _campWalkFor, "chase");
+    }
+
+    // (Tuning camp_level_first, CampLevelFirst) the survival chain's sea-stuck walk back started again from about the same
+    // stand (SeaStuckRepeat): when the camp walk is under way and its camp lies CampLevelFirst.DROP or more below the feet,
+    // the walk goes down to the spawner's level first, its sub-goal picked at the walk's next tick, from the firm ground the
+    // walk back took the buddy to. once a spawner. true when it will
+    public boolean levelFirstAsk(AltoClef mod, BlockPos feet) {
+        BlockPos spawner = _foundBlazeSpawner;
+        BlockPos camp = _campWalkFor;
+        if (spawner == null || camp == null) return false;
+        long now = mod.getWorld().getGameTime();
+        boolean walking = _campWalkTick >= 0 && now >= _campWalkTick && now - _campWalkTick <= adris.altoclef.util.helpers.CampLevelFirst.WALK_RECENT;
+        boolean had = _levelFor != null || _levelHad.contains(spawner);
+        if (!adris.altoclef.util.helpers.CampLevelFirst.trigger(adris.altoclef.util.helpers.CampLevelFirst.on(), walking, had, feet.getY(), camp.getY())) {
+            return false;
+        }
+        _levelFor = spawner.immutable();
+        _levelGoal = null;
+        return true;
+    }
+
+    // (camp_level_first) the walk to the sub-goal at the spawner's level, null when there is none (none asked, none found,
+    // reached or given up: the camp walk goes on). reached, the camp walk starts its best and clocks again from there; given up
+    // after CampStallRules.STALL_S with no step nearer, the camp walk's clocks go on where they stood and camp_stall acts
+    private Task levelFirstWalk(AltoClef mod) {
+        if (_levelFor == null) return null;
+        BlockPos feet = mod.getPlayer().blockPosition();
+        long now = mod.getWorld().getGameTime();
+        if (!adris.altoclef.util.helpers.CampLevelFirst.on() || !_levelFor.equals(_foundBlazeSpawner)) {
+            if (_levelGoal != null) {
+                Debug.logInternal("camp: level first: ended at " + feet.toShortString() + ", the spawner at " + _levelFor.toShortString()
+                        + " no longer the one walked to (camp_level_first)");
+            }
+            levelFirstEnd();
+            return null;
+        }
+        BlockPos spawner = _levelFor;
+        if (_levelGoal == null) {
+            baritone.utils.BlockStateInterface bsi = new baritone.utils.BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true);
+            Cells cells = CliffAvoidance.of(bsi);
+            _levelGoal = adris.altoclef.util.helpers.CampLevelFirst.pick(cells,
+                    (x, y, z) -> bsi.isLoaded(x, z) && CliffAvoidance.onFortressBricks(bsi.get0(x, y, z)),
+                    spawner.getX(), spawner.getY(), spawner.getZ(), feet.getX(), feet.getY(), feet.getZ());
+            if (_levelGoal == null) {
+                Debug.logInternal("camp: level first: none, no fortress floor and no firm ground known at the level of the spawner at "
+                        + spawner.toShortString() + " (" + (feet.getY() - spawner.getY()) + " below) near " + feet.toShortString()
+                        + ", the camp walk goes on (camp_level_first)");
+                levelFirstEnd();
+                return null;
+            }
+            _levelClock.start();
+            _levelSince = now;
+            BlockPos goal = new BlockPos(_levelGoal.x(), _levelGoal.y(), _levelGoal.z());
+            Debug.logInternal("camp: level first: from " + feet.toShortString() + " down to " + (_levelGoal.deck() ? "the fortress floor" : "firm ground")
+                    + " at " + goal.toShortString() + " (" + Math.round(Math.sqrt(feet.distSqr(goal))) + " blocks), the spawner at "
+                    + spawner.toShortString() + " " + (feet.getY() - spawner.getY()) + " below (camp_level_first)");
+        }
+        BlockPos goal = new BlockPos(_levelGoal.x(), _levelGoal.y(), _levelGoal.z());
+        long took = Math.max(0, now - _levelSince) / 20;
+        if (adris.altoclef.util.helpers.CampLevelFirst.reached(feet.getX(), feet.getY(), feet.getZ(), _levelGoal)) {
+            Debug.logInternal("camp: level first: reached " + (_levelGoal.deck() ? "the fortress floor" : "firm ground") + " at "
+                    + feet.toShortString() + " after " + took + " s, the camp walk goes on from here (camp_level_first)");
+            levelFirstEnd();
+            // (the camp walk's best was the tip above: it starts again from the spawner's level)
+            _campWalkBest = null;
+            _campWalkStall = 0;
+            _campWalkStallAll = 0;
+            _campWalkAt = -1;
+            _campWalkNear = false;
+            return null;
+        }
+        double d = mod.getPlayer().position().distanceTo(Vec3.atBottomCenterOf(goal));
+        if (_levelClock.tick(adris.altoclef.util.helpers.CampStallRules.gapsOn(), now, d)) {
+            Debug.logInternal("camp: level first: given up at " + feet.toShortString() + " after " + took + " s, no step nearer "
+                    + (_levelGoal.deck() ? "the fortress floor" : "firm ground") + " at " + goal.toShortString() + " than "
+                    + Math.round(_levelClock.best()) + " blocks in " + Math.round(adris.altoclef.util.helpers.CampStallRules.STALL_S)
+                    + " s; the camp walk to the spawner at " + spawner.toShortString() + " as before (camp_level_first)");
+            levelFirstEnd();
+            return null;
+        }
+        setDebugState("Going to blaze spawner: down to its level first");
+        return new GetToBlockTask(goal, false);
+    }
+
+    // (camp_level_first) the sub-goal over: its spawner had its turn
+    private void levelFirstEnd() {
+        if (_levelFor != null) _levelHad.add(_levelFor);
+        _levelFor = null;
+        _levelGoal = null;
     }
 
     private Task campWalk(AltoClef mod, BlockPos camp) {
@@ -2948,6 +3049,10 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkAt = -1;
             _campWalkNear = false;
         }
+        _campWalkTick = mod.getWorld().getGameTime();
+        // (Tuning camp_level_first) down to the spawner's level first; the camp walk's clocks and give-ups wait meanwhile
+        Task level = levelFirstWalk(mod);
+        if (level != null) return level;
         campClock(mod, camp, true);
         // (Tuning camp_corner_giveup, a fix of 12 Nov 2026, on by default: a corner picked as the camp, with no potion on, that the
         // walk comes no closer to in CAMP_CORNER_S is dropped and shut out, and the camp picked again without it (another

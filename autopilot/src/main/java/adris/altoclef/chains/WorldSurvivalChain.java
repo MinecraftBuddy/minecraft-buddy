@@ -524,13 +524,21 @@ public class WorldSurvivalChain extends SingleTaskChain {
     }
 
     // (Tuning sea_stuck_drop_chunk, SeaStuckRepeat) a walk back from about the same stand as an earlier one drops the chunk the
-    // chunk search heads for: its part path ends on that stand each time, and the search would take the same chunk again
+    // chunk search heads for: its part path ends on that stand each time, and the search would take the same chunk again.
+    // (Tuning camp_level_first, CampLevelFirst) with no chunk search under way, a blaze camp walk whose camp lies far below
+    // goes down to the spawner's level first: its part path ends on that stand each time too, and goes no lower from there
     private final adris.altoclef.util.helpers.SeaStuckRepeat _seaRepeat = new adris.altoclef.util.helpers.SeaStuckRepeat();
 
     private void dropChunkOnRepeat(AltoClef mod, BlockPos feet, long now) {
-        if (!adris.altoclef.util.helpers.SeaStuckRepeat.on()) return;
+        boolean dropChunk = adris.altoclef.util.helpers.SeaStuckRepeat.on();
+        boolean levelFirst = adris.altoclef.util.helpers.CampLevelFirst.on();
+        if (!dropChunk && !levelFirst) return;
         if (!_seaRepeat.start(now, feet.getX(), feet.getY(), feet.getZ())) return;
         Task user = mod.getUserTaskChain().getCurrentTask();
+        if (!dropChunk) {
+            levelFirstOnRepeat(mod, user, feet);
+            return;
+        }
         adris.altoclef.tasks.movement.GetToChunkTask[] walk = new adris.altoclef.tasks.movement.GetToChunkTask[1];
         if (user != null) {
             user.thisOrChildSatisfies(task -> {
@@ -542,6 +550,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             });
         }
         if (walk[0] == null) {
+            if (levelFirst && levelFirstOnRepeat(mod, user, feet)) return;
             Debug.logInternal("sea stuck: again from " + feet.toShortString() + ", no chunk search under way to drop a chunk from (sea_stuck_drop_chunk)");
             return;
         }
@@ -550,6 +559,25 @@ public class WorldSurvivalChain extends SingleTaskChain {
         Debug.logInternal("sea stuck: again from " + feet.toShortString() + ": chunk [" + chunk.x() + ", " + chunk.z() + "] "
                 + (fresh ? "dropped from the chunk searches" : "already dropped") + ", " + adris.altoclef.util.helpers.ChunkUnreachable.size()
                 + " dropped this run (sea_stuck_drop_chunk)");
+    }
+
+    // (camp_level_first) the blaze task under the user task, asked whether its camp walk goes down to the spawner's level first
+    // (CollectBlazeRodsTask.levelFirstAsk). true when it does
+    private static boolean levelFirstOnRepeat(AltoClef mod, Task user, BlockPos feet) {
+        if (user == null) return false;
+        adris.altoclef.tasks.resources.CollectBlazeRodsTask[] blaze = new adris.altoclef.tasks.resources.CollectBlazeRodsTask[1];
+        user.thisOrChildSatisfies(task -> {
+            if (task instanceof adris.altoclef.tasks.resources.CollectBlazeRodsTask b) {
+                blaze[0] = b;
+                return true;
+            }
+            return false;
+        });
+        if (blaze[0] == null || !blaze[0].levelFirstAsk(mod, feet)) return false;
+        BlockPos spawner = blaze[0].currentSpawner();
+        Debug.logInternal("sea stuck: again from " + feet.toShortString() + " on the walk to the blaze camp, the spawner at "
+                + (spawner == null ? "?" : spawner.toShortString()) + " far below: the walk goes down to its level first (camp_level_first)");
+        return true;
     }
 
     // pure so it can be tested: on magma and nobody walking us anywhere. onGround has no say: sneaking on a ladder cancels the
