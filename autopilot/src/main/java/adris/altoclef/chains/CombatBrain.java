@@ -428,6 +428,34 @@ final class CombatBrain {
     }
     private KillEntityTask _fight;
     private final HealUpTask _healUp = new HealUpTask();
+    // (heal_ashore) the dry land the heal stand goes to first while afloat, and when it was looked for (game ticks)
+    private BlockPos _healLand;
+    private long _healLandAt = Long.MIN_VALUE;
+    static final int HEAL_LAND_REACH = 64;
+    static final long HEAL_LAND_LOOK = 20;
+
+    // (Tuning heal_ashore, a fix of 1 Dec 2026, on) the heal stand (HealUpTask stands still) never begins afloat: in the water
+    // with no floor under the feet it holds nothing, and drowned go on hitting. first to the nearest dry land (LandFinder),
+    // then the stand there. a heal began afloat among four drowned and the buddy was impaled where it floated
+    // (realfort-akker2-mc2 A run 5, 1 Dec 2026). with no land within HEAL_LAND_REACH, the stand as before
+    private adris.altoclef.tasksystem.Task healStand(AltoClef mod) {
+        LocalPlayer p = mod.getPlayer();
+        if (!healAshore(adris.altoclef.util.helpers.Tuning.get("heal_ashore", 0) > 0, p.isInWater(), p.onGround())) {
+            _healLand = null;
+            return _healUp;
+        }
+        long now = mod.getWorld().getGameTime();
+        if (_healLand == null || now < _healLandAt || now - _healLandAt >= HEAL_LAND_LOOK) {
+            _healLandAt = now;
+            _healLand = adris.altoclef.util.helpers.LandFinder.nearestLand(mod, p.blockPosition(), HEAL_LAND_REACH, false);
+        }
+        return _healLand == null ? _healUp : new adris.altoclef.tasks.movement.GetToBlockTask(_healLand);
+    }
+
+    // afloat (in the water, no floor under the feet) with the switch on: to land before the heal stand. pure
+    static boolean healAshore(boolean on, boolean inWater, boolean onGround) {
+        return on && inWater && !onGround;
+    }
     // the run into a blaze fight's corner (BlazeShelter): round by a standing pillbox's door, and the committed run once it
     // had BoxWay.RUN_TICKS
     private final adris.altoclef.util.helpers.BoxWay _shelterWay = new adris.altoclef.util.helpers.BoxWay();
@@ -783,7 +811,7 @@ final class CombatBrain {
                 if (stand != null) {
                     // (the model's cell: the walk there, standing in it the heal wait)
                     adris.altoclef.tasksystem.Task walk = _stand.walk(mod);
-                    return walk != null ? walk : _healUp;
+                    return walk != null ? walk : healStand(mod);
                 }
                 // (the meter's run with the corner not reached in time: the flee search)
                 if (fleeSearch) return flee();
@@ -797,7 +825,7 @@ final class CombatBrain {
                 // (skel_cover) a skeleton with a line on the buddy under the hp line: the cover first, the heal stand included
                 if (covering()) return _coverTask;
                 // nothing committed, but hurt from the last one: stand here and heal instead of walking back in
-                return _commit.recovering() ? _healUp : null;
+                return _commit.recovering() ? healStand(mod) : null;
         }
     }
 
