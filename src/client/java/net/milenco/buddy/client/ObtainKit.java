@@ -6,7 +6,7 @@ import java.util.List;
 /**
  * What the buddy carries before a step of a kind, the gear gates of AltoClef's speedrun stages (iron before the
  * diamonds, food before the nether), stricter because a hardcore world forgives nothing: underground a table, wood and a
- * sword; deep down armour, a shield, food, torches and a water bucket; in the nether full armour, gold on a foot, blocks
+ * sword; deep down armour, a shield, food, torches and a water bucket; in the nether full armour, one golden piece, blocks
  * and a way to light the portal again; in the End a bow with arrows on top. A gate holds for its own kind and every
  * kind below it, and a need is fetched only by steps of a lower kind, so a gate never waits on itself.
  */
@@ -76,14 +76,15 @@ final class ObtainKit {
 			k.add(new Need("good sword", tiers("sword", IRON_UP), 1));
 			// a golden one is a helmet too, as much armour as iron: in the nether the kit's danger is the deep's
 			// (Alto.kitDanger), and there it took the golden one off for the iron one in its bag, which turns every piglin on it
-			// (it stood still in a blaze fight trying to make an iron helmet, burning to death)
+			// (it stood still in a blaze fight trying to make an iron helmet, burning to death). Since steering 217 the golden
+			// helmet is the piglins' piece wherever the boots are iron or better (goldPiece)
 			List<String> helmets = tiers("helmet", IRON_UP);
 			helmets.add("golden_helmet");
 			k.add(new Need("helmet", helmets, 1));
 			k.add(new Need("chestplate", tiers("chestplate", IRON_UP), 1));
 			k.add(new Need("leggings", tiers("leggings", IRON_UP), 1));
-			// (steering 202: golden boots are the piglins' piece, worn in place of iron ones: they count as the boots, or the kit
-			// would put the iron boots back on and turn every piglin on the buddy, as it once did with the golden helmet)
+			// (golden boots, the piglins' piece without boots of iron or better (goldPiece), count as the boots, or the kit would
+			// put the iron boots back on and turn every piglin on the buddy, as it once did with the golden helmet)
 			List<String> boots = tiers("boots", IRON_UP);
 			boots.add("golden_boots");
 			k.add(new Need("boots", boots, 1));
@@ -94,9 +95,10 @@ final class ObtainKit {
 		}
 		if (d.ordinal() >= Danger.NETHER.ordinal()) {
 			k.add(new Need("more food", FOOD, 16));
-			// (steering 202 of 19 Nov 2026, his word) one pair of golden boots for the piglins, with the iron helmet: armour 14,
-			// no spare. before: a golden helmet (armour 15) and a spare in the bag
-			k.add(new Need("gold boots", List.of("golden_boots"), 1));
+			// one golden piece for the piglins, no spare (steering 217 of 1 Dec 2026: where it costs least, goldPiece; steering
+			// 202 had the golden boots always). Either one meets the need; the helmet first, so the pass from a base takes a
+			// golden helmet when its chests hold one (the boots line before it takes the good boots)
+			k.add(new Need("gold piece", List.of("golden_helmet", "golden_boots"), 1));
 			k.add(new Need("more blocks", List.of("cobblestone", "cobbled_deepslate"), 48));
 			k.add(new Need("flint and steel", List.of("flint_and_steel"), 1));
 			// a wither skeleton hits for eight through iron: a diamond sword ends it in fewer blows
@@ -193,11 +195,44 @@ final class ObtainKit {
 		return autopilotNether && plan.ordinal() < Danger.NETHER.ordinal() ? Danger.NETHER : plan;
 	}
 
-	/** The golden armour, the boots first (the kit's piece, steering 202): any one of them worn keeps the piglins off. */
-	static final List<String> GOLDEN = List.of("golden_boots", "golden_helmet", "golden_leggings", "golden_chestplate");
+	/** The golden armour, the helmet first (goldPiece): any one of them worn keeps the piglins off. */
+	static final List<String> GOLDEN = List.of("golden_helmet", "golden_boots", "golden_leggings", "golden_chestplate");
 
-	/** The golden piece in the bag to put on, the boots first; null for none. */
-	static String goldPiece(java.util.function.ToIntFunction<String> bag) {
+	/** The golden armour without boots of iron or better: the golden boots first (goldPiece). */
+	private static final List<String> GOLDEN_BOOTS_FIRST = List.of("golden_boots", "golden_helmet", "golden_leggings", "golden_chestplate");
+
+	/**
+	 * (steering 217 of 1 Dec 2026, his word) The piglins' piece: the best armour the means allow, with the one golden piece
+	 * where it costs least. The helmet is the cheapest slot for gold (a golden helmet is 2 against iron's 2 and diamond's 3,
+	 * golden boots 1 against 2 and 3), so the golden helmet when one is to be had and boots of iron or better too: a diamond
+	 * set with a golden helmet is 2+8+6+3 = 19, with golden boots 3+8+6+1 = 18. Without such boots the golden boots, as
+	 * steering 202 had them always (made or taken if none is had): golden boots with a diamond helmet are 1+3 = 4, a golden
+	 * helmet over no boots 2+0. have: by item id, what is carried and worn (on a take from a base, its chests too). Null with
+	 * no golden helmet or boots to be had.
+	 */
+	static String goldPiece(java.util.function.ToIntFunction<String> have) {
+		boolean helmet = have.applyAsInt("golden_helmet") > 0;
+		if (helmet && goodBoots(have)) return "golden_helmet";
+		return helmet || have.applyAsInt("golden_boots") > 0 ? "golden_boots" : null;
+	}
+
+	/** Boots of iron or better carried or worn. */
+	private static boolean goodBoots(java.util.function.ToIntFunction<String> have) {
+		for (String b : tiers("boots", IRON_UP)) if (have.applyAsInt(b) > 0) return true;
+		return false;
+	}
+
+	/** The golden armour in the order a take from a base's chests wants it: the helmet first where the boots are good (goldPiece). */
+	static List<String> golden(java.util.function.ToIntFunction<String> have) {
+		return goodBoots(have) ? GOLDEN : GOLDEN_BOOTS_FIRST;
+	}
+
+	/**
+	 * The golden piece in the bag to put on while nothing golden is worn: the piglins' piece (goldPiece) when the bag holds
+	 * it, else any golden piece the bag holds (in the nether one on beats none); null for none.
+	 */
+	static String goldInBag(java.util.function.ToIntFunction<String> bag, String piece) {
+		if (piece != null && bag.applyAsInt(piece) > 0) return piece;
 		for (String g : GOLDEN) if (bag.applyAsInt(g) > 0) return g;
 		return null;
 	}

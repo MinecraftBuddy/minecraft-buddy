@@ -1109,9 +1109,17 @@ final class Alto {
 		return !goldOn(p) && goldInBag(p) == null;
 	}
 
-	/** The golden armour piece in the bag to put on, the boots first (ObtainKit.goldPiece); null for none. */
+	/** The golden armour piece in the bag to put on, the piglins' piece first (ObtainKit.goldInBag); null for none. */
 	static String goldInBag(net.minecraft.client.player.LocalPlayer p) {
-		return ObtainKit.goldPiece(id -> ObtainSteps.count(p, id));
+		return ObtainKit.goldInBag(id -> ObtainSteps.count(p, id), goldPiece(p));
+	}
+
+	/**
+	 * (steering 217) The piglins' piece for what is carried and worn (ObtainRoute.goldPieceOf, ObtainKit.goldPiece): the golden
+	 * helmet where one is had with boots of iron or better, else the golden boots.
+	 */
+	static String goldPiece(net.minecraft.client.player.LocalPlayer p) {
+		return ObtainRoute.goldPieceOf(routeBag(p));
 	}
 
 	/**
@@ -1149,12 +1157,15 @@ final class Alto {
 		return n;
 	}
 
-	/** The piglins' piece (steering 202 of 19 Nov 2026, his word): one pair of golden boots, no golden helmet, no spare. */
+	/**
+	 * The piglins' piece made when none is had (steering 202 of 19 Nov 2026): one pair of golden boots, no spare. Since
+	 * steering 217 a golden helmet had goes on in its place over boots of iron or better (goldPiece).
+	 */
 	static final String GOLD_PIECE = "golden_boots";
 
 	/**
-	 * In the nether with nothing golden worn and a golden piece in the bag (the boots first, or any other one a base's chests
-	 * gave): that one on, at once (wantsHome otherwise).
+	 * In the nether with nothing golden worn and a golden piece in the bag (the piglins' piece first, or any other one a base's
+	 * chests gave): that one on, at once (wantsHome otherwise).
 	 */
 	static boolean wantsSpareGold(net.minecraft.client.player.LocalPlayer p) {
 		return on() && p.level().dimension().equals(net.minecraft.world.level.Level.NETHER) && !goldOn(p) && goldInBag(p) != null;
@@ -1166,13 +1177,16 @@ final class Alto {
 	}
 
 	/**
-	 * (29 Nov 2026) A turn home for gold on an order from a base: one golden piece from the base's chests, the boots first, the
-	 * way the stocking pass takes its lines (PackFromBaseTask). Before, the turn went out of the nether and back with nothing
-	 * golden, round after round. Put on in the nether by wantsSpareGold.
+	 * (29 Nov 2026) A turn home for gold on an order from a base: one golden piece from the base's chests, the way the stocking
+	 * pass takes its lines (PackFromBaseTask): the helmet first over boots of iron or better, else the boots (ObtainKit.golden,
+	 * steering 217). Before, the turn went out of the nether and back with nothing golden, round after round. Put on in the
+	 * nether by wantsSpareGold.
 	 */
 	static Run packGold(java.util.List<net.minecraft.core.BlockPos> chests) {
+		var me = net.minecraft.client.Minecraft.getInstance().player;
+		java.util.List<String> golden = me == null ? ObtainKit.GOLDEN : ObtainKit.golden(packBag(me));
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = java.util.List.of(
-			new adris.altoclef.util.helpers.BasePack.Line("golden armour", ObtainKit.GOLDEN, 1));
+			new adris.altoclef.util.helpers.BasePack.Line("golden armour", golden, 1));
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;
 			if (p == null) return id -> 0;
@@ -1532,11 +1546,11 @@ final class Alto {
 		shieldsSeen = n;
 	}
 
-	// (Tuning gold_equip_cap, a fix of 28 Nov 2026, on) the golden boots' equip above is never given up while nothing golden is
-	// worn, and on a trip home something took them off again within seconds of every equip: equip, the rods task for five
-	// seconds, equip again, 761 task starts in 37 minutes under the portal until the stall ended the run (heel-258-mc3 run 13;
-	// the same loop briefly in 15 other logs). In the overworld GOLD_EQUIP_ASKS asks within GOLD_EQUIP_WINDOW_MS are the
-	// last: the order goes on, and in the nether wantsSpareGold puts them on again
+	// (Tuning gold_equip_cap, a fix of 28 Nov 2026, on) the golden piece's equip below is never given up while nothing golden is
+	// worn, and on a trip home something took the golden boots off again within seconds of every equip: equip, the rods task
+	// for five seconds, equip again, 761 task starts in 37 minutes under the portal until the stall ended the run (heel-258-mc3
+	// run 13; the same loop briefly in 15 other logs). In the overworld GOLD_EQUIP_ASKS asks within GOLD_EQUIP_WINDOW_MS are
+	// the last: the order goes on, and in the nether wantsSpareGold puts the piece on again
 	static final int GOLD_EQUIP_ASKS = 3;
 	static final long GOLD_EQUIP_WINDOW_MS = 120_000L;
 	private static final java.util.ArrayDeque<Long> goldEquipAsks = new java.util.ArrayDeque<>();
@@ -1549,7 +1563,7 @@ final class Alto {
 			&& !p.level().dimension().equals(net.minecraft.world.level.Level.NETHER) && goldEquipAsks.size() >= GOLD_EQUIP_ASKS;
 		if (capped && now - goldEquipToldAt > GOLD_EQUIP_WINDOW_MS) {
 			goldEquipToldAt = now;
-			if (present()) adris.altoclef.Debug.logInternal("kit: the golden boots asked " + goldEquipAsks.size() + " times in two minutes and taken off again each time; on without them for now (gold_equip_cap)");
+			if (present()) adris.altoclef.Debug.logInternal("kit: the golden piece asked " + goldEquipAsks.size() + " times in two minutes and taken off again each time; on without it for now (gold_equip_cap)");
 		}
 		return capped;
 	}
@@ -1581,11 +1595,12 @@ final class Alto {
 				// the nether's, for an order that goes there and only in the overworld (kitDanger): the piglins leave the buddy be
 				// in a golden helmet, a wither skeleton is fewer blows with a diamond sword, a blaze over a fortress' floor wants a
 				// bow (ObtainKit's own reasons). its food is wantsFood's
-				case "gold boots" -> armour.add(GOLD_PIECE);
+				// (missing only with no golden helmet or boots had: the boots are made, GOLD_PIECE; a golden piece had goes on below)
+				case "gold piece" -> armour.add(GOLD_PIECE);
 				// (Soprano counts the bag and not what is worn, so one in the bag is the spare)
 				// (Soprano counts the bag, not what is worn: the bag's count and the one missing. a bill for one, with one in the
 				// bag, was met at once and came back seven times in one order, attempt 167)
-				// (no spare since steering 202: one pair of golden boots)
+				// (no spare since steering 202: one golden piece)
 				case "more blocks" -> blocks = Math.max(blocks, 48);
 				case "flint and steel" -> { rest.add(new adris.altoclef.util.ItemTarget("flint_and_steel", 1)); names.add("flint and steel"); }
 				// (the diamond sword only with its two diamonds in the bag, and no bow or arrows: Soprano's blaze task fights them
@@ -1693,10 +1708,15 @@ final class Alto {
 		// (and one in the bag while nothing golden is worn goes on too: the kit counts it as the helmet, so the piece is not
 		// missing, and the order went on in an iron helmet; a bill for the spare had taken the worn one off, attempt 167)
 		// (steering 202: the golden boots in place of the iron ones, four ingots)
-		boolean goldInBag = kitDanger(p).ordinal() >= ObtainKit.Danger.NETHER.ordinal() && !goldOn(p) && ObtainSteps.count(p, GOLD_PIECE) > 0;
-		if ((armour.contains(GOLD_PIECE) || goldInBag) && (!skip.test("equip " + GOLD_PIECE) || !goldOn(p)) && !goldEquipCapped(p, now)) {
+		// (steering 217 of 1 Dec 2026: the piece is goldPiece's, the golden helmet where one is had over boots of iron or
+		// better, else the golden boots; put on when it is in the bag and not worn, also with golden boots worn: once the head
+		// is golden, Stash.wearBest weighs those boots by their armour alone and puts the good ones back on)
+		String piece = armour.contains(GOLD_PIECE) ? GOLD_PIECE : goldPiece(p);
+		boolean goldInBag = kitDanger(p).ordinal() >= ObtainKit.Danger.NETHER.ordinal() && ObtainSteps.count(p, piece) > 0
+			&& !piece.equals(AfkHelperClient.itemId(worn(p, piece.substring("golden_".length()))));
+		if ((armour.contains(GOLD_PIECE) || goldInBag) && (!skip.test("equip " + piece) || !goldOn(p)) && !goldEquipCapped(p, now)) {
 			if (now != Long.MIN_VALUE) goldEquipAsks.addLast(now);
-			return new Run("equip " + GOLD_PIECE, (10 + 3 * 4) * 60_000L, () -> night(new adris.altoclef.tasks.misc.EquipArmorTask(new adris.altoclef.util.ItemTarget(GOLD_PIECE, 1))));
+			return new Run("equip " + piece, (10 + 3 * 4) * 60_000L, () -> night(new adris.altoclef.tasks.misc.EquipArmorTask(new adris.altoclef.util.ItemTarget(piece, 1))));
 		}
 		String what = "kit " + String.join(", ", names.stream().filter(n -> !armour.contains(n) && !armour.contains("iron_" + n)).toList());
 		if (!rest.isEmpty() && !skip.test(what))
@@ -1983,11 +2003,14 @@ final class Alto {
 				int to = Math.min(ObtainRoute.goldNeed(bag), ObtainSteps.count(p, "gold_ingot") + ObtainSteps.count(p, "raw_gold"));
 				return new Run("kit smelt raw gold", 10 * 60_000, () -> night(adris.altoclef.TaskCatalogue.getItemTask("gold_ingot", to)));
 			}
-			// (steering 202 of 19 Nov 2026: golden boots in place of the iron ones, no golden helmet, no spare)
+			// (steering 202 of 19 Nov 2026: golden boots in place of the iron ones, no spare; since steering 217 the golden helmet
+			// in place of the iron or diamond one where one is had over boots of iron or better, ObtainRoute.goldPieceOf)
 			case "golden boots":
-			case "golden boots again":
-				return new Run("equip " + GOLD_PIECE, (10 + 3 * 4) * 60_000L, () -> night(new adris.altoclef.tasks.misc.EquipArmorTask(
-					new adris.altoclef.util.ItemTarget(GOLD_PIECE, 1))));
+			case "golden boots again": {
+				String piece = ObtainRoute.goldPieceOf(bag);
+				return new Run("equip " + piece, (10 + 3 * 4) * 60_000L, () -> night(new adris.altoclef.tasks.misc.EquipArmorTask(
+					new adris.altoclef.util.ItemTarget(piece, 1))));
+			}
 			case "slime ball":
 				// (the fetch as an order of one slime ball does it; bal on 9-10 Nov: 14 of 20, a median 9 game minutes)
 				return new Run("kit a slime ball", 40 * 60_000, () -> night(adris.altoclef.TaskCatalogue.getItemTask("slime_ball", 1)));
@@ -2020,7 +2043,7 @@ final class Alto {
 
 	/**
 	 * The rest of the nether's kit as the old kit bills it (a good sword, torches, blocks, the diamond sword with its two
-	 * diamonds in the bag), less what the route asks as pieces of their own: flint and steel and the golden boots.
+	 * diamonds in the bag), less what the route asks as pieces of their own: flint and steel and the golden piece.
 	 */
 	private static java.util.List<adris.altoclef.util.ItemTarget> routeRest(net.minecraft.client.player.LocalPlayer p, java.util.List<String> names) {
 		java.util.List<adris.altoclef.util.ItemTarget> rest = new java.util.ArrayList<>();

@@ -30,7 +30,7 @@ final class ObtainWish {
 
 	/** The kit's needs that keep the buddy alive at the gate ahead: the now tier. The rest of the kit is later. */
 	static final Set<String> GEAR = Set.of("stone sword", "sword", "good sword", "helmet", "chestplate", "leggings", "boots", "shield",
-		"gold boots", "nether sword");
+		"gold piece", "nether sword");
 
 	/** The table and planks the kit fetches before any iron (Alto.kit), as bag counts. */
 	static final Map<String, Integer> TABLE_AND_PLANKS = Map.of("crafting_table", 1, "planks", 20);
@@ -86,8 +86,9 @@ final class ObtainWish {
 			// a need of the nether's gate: two diamonds seen are worth a detour on the way there, the kit makes the sword
 			// as soon as they are in the bag
 			case "nether sword" -> Map.entry("diamond_sword", 1);
-			// (steering 202 of 19 Nov 2026: golden boots, no golden helmet and no spare)
-			case "gold boots" -> Map.entry("golden_boots", 1);
+			// (steering 202 of 19 Nov 2026: golden boots, no spare. The need is missing only with no golden helmet or boots had,
+			// and then the boots are the piece to make, steering 217's helmet being for one that is had)
+			case "gold piece" -> Map.entry("golden_boots", 1);
 			case "crafting table" -> Map.entry("crafting_table", 1);
 			case "spare pickaxe" -> Map.entry("stone_pickaxe", h.inv("stone_pickaxe") + n.count());
 			case "torches" -> Map.entry("torch", h.inv("torch") + n.count());

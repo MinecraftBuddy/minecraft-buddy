@@ -201,8 +201,9 @@ final class ObtainRoute {
 			piece(M2_1, "iron_leggings", b -> !ironUp(b.wornIn("leggings"))),
 			piece(M2_1, "iron_boots", b -> !ironUp(b.wornIn("boots")) && !goldBoots(b)),
 			// (steering 202 of 19 Nov 2026, his word: golden boots for the piglins and an iron helmet, so M2's armour has the
-			// helmet too; the golden boots that replace the iron ones in M3.3 count as boots here)
-			piece(M2_1, "iron_helmet", b -> !ironUp(b.wornIn("helmet")))),
+			// helmet too; the golden boots that replace the iron ones in M3.3 count as boots here, and since steering 217 a
+			// golden helmet worn as the piglins' piece (goldWorn) counts as the helmet)
+			piece(M2_1, "iron_helmet", b -> !ironUp(b.wornIn("helmet")) && !(goldWorn(b) && "golden_helmet".equals(b.wornIn("helmet"))))),
 		// a water bucket (a fire put out, a fall caught), two iron pickaxes, an iron sword
 		List.of(piece(M2_2, "water bucket", b -> b.inv("water_bucket") < 1),
 			piece(M2_2, "iron pickaxes", b -> picksUp(b) < 2),
@@ -231,16 +232,18 @@ final class ObtainRoute {
 		// (12 Nov 2026: the gold and the slime ball are fetched in one stretch under the ground; a slime met in the gold mine
 		// is taken at once, its ball the next phase's, rather than looked for again in a dig of its own afterwards)
 		List.of(piece(M3_3, "slime ball", b -> b.inv("slime_ball") < 1 && b.slimeNear() && !b.noBallWanted()),
-			// (steering 202 of 19 Nov 2026, his word: one pair of golden boots, 4 gold, for the piglins; no golden helmet, no spare)
-			piece(M3_3, "golden boots", b -> !goldBoots(b)),
-			piece(M3_3, "golden boots again", b -> !goldBoots(b) && (b.inv("golden_boots") > 0 || b.inv("gold_ingot") >= BOOTS_GOLD)),
+			// (steering 202 of 19 Nov 2026, his word: one pair of golden boots, 4 gold, for the piglins; no spare. Since steering
+			// 217 the piece is goldPieceOf's: the golden helmet where one is had with boots of iron or better, else the boots;
+			// the pieces keep their names)
+			piece(M3_3, "golden boots", b -> !goldWorn(b)),
+			piece(M3_3, "golden boots again", b -> !goldWorn(b) && (b.inv(goldPieceOf(b)) > 0 || b.inv("gold_ingot") >= BOOTS_GOLD)),
 			piece(M3_3, "gold", b -> b.inv("gold_ingot") < goldNeed(b))),
 		// a slime ball for the brew's cream: slimes deep under the ground in some chunks, the dig at the gold mine's height.
 		// one try of forty minutes, then on to the portal without the ball (steering 204 of 21 Nov 2026, his word: up to three
 		// tries stalled 33 of 136 runs in 24 h on blind digging for slimes)
 		// (m33b_boots_again, a fix of 22 Nov 2026) the golden boots on again first when they are in the bag: a stick craft's cursor
 		// steps put the iron boots back on, and the phase ended short with the ball in the bag (mc-test1 t7, heel-170s)
-		List.of(piece(M3_3B, "golden boots again", b -> !goldBoots(b) && b.inv("golden_boots") > 0),
+		List.of(piece(M3_3B, "golden boots again", b -> !goldWorn(b) && b.inv(goldPieceOf(b)) > 0),
 			new Piece(M3_3B, "slime ball", SLIME_TRIES, b -> b.inv("slime_ball") < 1 && !b.noBallWanted())),
 		// up again: flint and steel, the rest of the nether's kit, the bottles filled; then the whole order builds the portal
 		// (m34_kit_again, a fix of 14 Nov 2026: M4 begins with the whole kit, his word. A run lost its table, its wood, the
@@ -276,8 +279,8 @@ final class ObtainRoute {
 				&& b.inv("gold_ingot") < goldNeed(b) && goldOver(b) != null),
 			// (the golden boots worn from the bag's gold first, as M3.3's "golden boots again"; then the gold; no spare since
 			// steering 202) (gold_clock_fix: once the gold is over, goldOver, no more gold is mined)
-			piece(M3_4, "golden boots", b -> b.kitAgain() && !goldBoots(b)
-				&& (b.inv("golden_boots") > 0 || b.inv("gold_ingot") >= BOOTS_GOLD)),
+			piece(M3_4, "golden boots", b -> b.kitAgain() && !goldWorn(b)
+				&& (b.inv(goldPieceOf(b)) > 0 || b.inv("gold_ingot") >= BOOTS_GOLD)),
 			piece(M3_4, "gold", b -> b.kitAgain() && b.inv("gold_ingot") < goldNeed(b) && goldOver(b) == null),
 			piece(M3_4, "water bottles", b -> b.inv("potion") < 3),
 			// (nether_gold, 19 Nov 2026) the trade's gold is folded from nuggets at a table in the nether: a table (or wood for
@@ -508,7 +511,7 @@ final class ObtainRoute {
 	 * Whether the bag meets the phase, as the practice rig reads it: a pickaxe; a stone one or better and a furnace held at
 	 * some time; eight food and a bed; three iron (or better) pieces worn and a shield; two iron pickaxes, an iron sword and
 	 * a water bucket; a diamond pickaxe and sword and redstone; ten obsidian, or the base's portal standing (base_portal_cast);
-	 * 96 gold with a golden helmet worn and a spare;
+	 * the trade's gold with the piglins' piece worn (goldWorn: the golden boots, or the golden helmet over good boots);
 	 * that gold and a slime ball, or fire resistance that wants no ball (Bag.noBallWanted) (a ball alone is no progress: a
 	 * bare start may carry one).
 	 * The portal's phase is the nether itself, never the bag.
@@ -518,11 +521,11 @@ final class ObtainRoute {
 			case M1_1 -> anyOf(b, "wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "golden_pickaxe", "diamond_pickaxe", "netherite_pickaxe");
 			case M1_2 -> anyOf(b, "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe") && furnaceHeld;
 			case M1_3 -> food(b) >= 8 && b.invEnding("_bed") > 0;
-			case M2_1 -> ironUpWorn(b) + (goldBoots(b) ? 1 : 0) >= 4 && anyOf(b, "shield");
+			case M2_1 -> ironUpWorn(b) + (goldBoots(b) || goldWorn(b) ? 1 : 0) >= 4 && anyOf(b, "shield");
 			case M2_2 -> picksUp(b) >= 2 && anyOf(b, "iron_sword", "diamond_sword", "netherite_sword") && anyOf(b, "water_bucket");
 			case M3_1 -> anyOf(b, "diamond_pickaxe", "netherite_pickaxe") && anyOf(b, "diamond_sword", "netherite_sword") && anyOf(b, "redstone");
 			case M3_2 -> all(b, "obsidian") >= 10 || b.portalStands();
-			case M3_3 -> all(b, "gold_ingot") >= tradeGold(b) && goldBoots(b);
+			case M3_3 -> all(b, "gold_ingot") >= tradeGold(b) && goldWorn(b);
 			case M3_3B -> met(M3_3, b, furnaceHeld) && (all(b, "slime_ball") >= 1 || b.noBallWanted());
 			default -> false;
 		};
@@ -661,14 +664,32 @@ final class ObtainRoute {
 		TRIED.put(key, Math.max(tries(key), tries - 1));
 	}
 
-	/** The gold M3.3 wants in the bag: the trade's ({@link #tradeGold}), and four for the golden boots while none are made. */
+	/**
+	 * The gold M3.3 wants in the bag: the trade's ({@link #tradeGold}), and four for the golden boots while the piglins' piece
+	 * is not had (a golden helmet worn or carried as the piece, steering 217, wants none).
+	 */
 	static int goldNeed(Bag b) {
-		return tradeGold(b) + (goldBoots(b) || b.inv("golden_boots") > 0 ? 0 : BOOTS_GOLD);
+		return tradeGold(b) + (all(b, goldPieceOf(b)) > 0 ? 0 : BOOTS_GOLD);
 	}
 
 
 	/** Golden boots worn: the piglins leave the buddy be. */
 	static boolean goldBoots(Bag b) { return "golden_boots".equals(b.wornIn("boots")); }
+
+	/**
+	 * (steering 217) The piglins' piece of this bag: ObtainKit.goldPiece over what is carried and worn, the golden helmet where
+	 * one is had with boots of iron or better; the golden boots otherwise, and with no golden piece had (made, as before).
+	 */
+	static String goldPieceOf(Bag b) {
+		String piece = ObtainKit.goldPiece(id -> all(b, id));
+		return piece == null ? "golden_boots" : piece;
+	}
+
+	/** The piglins' piece (goldPieceOf) worn. */
+	static boolean goldWorn(Bag b) {
+		String piece = goldPieceOf(b);
+		return piece.equals(b.wornIn("golden_helmet".equals(piece) ? "helmet" : "boots"));
+	}
 
 	// carried and worn together, as the rig's bag counts the armour slots too
 	private static int all(Bag b, String item) { return b.inv(item) + worn(b, item); }

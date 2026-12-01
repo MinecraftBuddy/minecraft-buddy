@@ -195,6 +195,29 @@ class ObtainRouteTest {
 		assertFalse(met(m4start().give("gold_ingot", 64), true).contains("m3.4"));
 	}
 
+	/**
+	 * Steering 217: over boots of iron or better a golden helmet had is the piglins' piece. Worn, M3.3 is met with no gold
+	 * for boots; in the bag, M3.3's piece asks it on (an order from a base walks M3.3 with its packed bag).
+	 */
+	@Test
+	void theGoldenHelmetIsThePieceOverGoodBoots() {
+		Kit worn = new Kit().wear("helmet", "golden_helmet").wear("chestplate", "diamond_chestplate").wear("leggings", "diamond_leggings")
+			.wear("boots", "diamond_boots").give("diamond_helmet").give("shield");
+		worn.netherGold = true;
+		assertEquals("golden_helmet", ObtainRoute.goldPieceOf(worn));
+		assertTrue(ObtainRoute.goldWorn(worn));
+		assertEquals(Set.of("m2.1", "m3.3"), met(worn, false));
+		assertEquals(0, ObtainRoute.goldNeed(worn));
+		assertFalse(ObtainRoute.piece(ObtainRoute.PHASES.get(ObtainRoute.M3_3) + "/golden boots").wanted().test(worn));
+		assertFalse(ObtainRoute.piece(ObtainRoute.PHASES.get(ObtainRoute.M2_1) + "/iron_helmet").wanted().test(worn));
+		Kit bag = new Kit().wear("helmet", "diamond_helmet").wear("boots", "diamond_boots").give("golden_helmet");
+		bag.netherGold = true;
+		assertFalse(ObtainRoute.goldWorn(bag));
+		assertEquals("golden_helmet", ObtainRoute.goldPieceOf(bag));
+		assertTrue(ObtainRoute.piece(ObtainRoute.PHASES.get(ObtainRoute.M3_3) + "/golden boots").wanted().test(bag));
+		assertEquals(0, ObtainRoute.goldNeed(bag));
+	}
+
 	/** Steering 200 and 202: with nether_gold the trade's gold is dug in the nether, so M3.3 asks only the golden boots' four. */
 	@Test
 	void netherGoldLeavesTheOverworldTheBootsAlone() {

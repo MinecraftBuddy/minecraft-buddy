@@ -58,7 +58,8 @@ final class ObtainSafe {
 	 * The armour as the rules on 15 (iron all over) count it: golden boots, the kit's piece for the piglins worn in place of the
 	 * iron ones (steering 202: an iron helmet, chestplate and leggings and golden boots, 14), count as the iron boots they
 	 * stand in for. Read as 14, the full kit dug in for every night in the overworld: after a trip home for food from the
-	 * nether the buddy spent the night in a hole till morning and the order stood still (heel, 19-20 Nov 2026).
+	 * nether the buddy spent the night in a hole till morning and the order stood still (heel, 19-20 Nov 2026). A golden
+	 * helmet, the piece over good boots since steering 217, is as much armour as an iron one and needs nothing added.
 	 */
 	static int kitArmour(LocalPlayer p) {
 		return kitArmour(p.getArmorValue(), p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(net.minecraft.world.item.Items.GOLDEN_BOOTS));
