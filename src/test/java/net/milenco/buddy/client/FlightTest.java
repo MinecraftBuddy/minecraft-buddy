@@ -86,7 +86,65 @@ class FlightTest {
 		Flight.State end = loop(FLAT, s, new Flight.Goal(70, 64, 0, 0, 0, 0, true), 800, 0);
 		assertNotEquals(95, end.y);
 		assertEquals(64, end.y, 1e-6, "did not come down");
-		assertTrue(Math.abs(end.x - 70) < 25, "landed at " + Math.round(end.x));
+		assertTrue(Math.hypot(end.x - 70, end.z) <= 3, "landed at " + at(end));
+	}
+
+	/** A landing as Glide flies it from the arrival: the spot as the goal, no rockets; the state where it came down. */
+	private static Flight.State land(Flight.World w, Flight.State s, double sx, double sy, double sz, int ticks) {
+		Flight.State end = loop(w, s, new Flight.Goal(sx, sy, sz, 0, 0, 0, true), ticks, 0);
+		assertEquals(0, Flight.heightAbove(w, end.x, end.y, end.z), "still in the air at " + at(end));
+		return end;
+	}
+
+	private static String at(Flight.State s) { return Math.round(s.x * 10) / 10.0 + "," + Math.round(s.y * 10) / 10.0 + "," + Math.round(s.z * 10) / 10.0; }
+
+	@Test
+	void landsOnTheSpotFromHighAbove() {
+		// arrived 24 blocks short of the spot and 40 above it, at cruising speed: over the spot first, then down onto it, not
+		// straight down where the flare has bled the speed (1 Dec 2026: 9 to 35 blocks short)
+		Flight.State end = land(FLAT, new Flight.State(46, 104, 0, 1.3, 0, 0, EAST, 0, 0), 70.5, 64, 0.5, 1500);
+		assertEquals(64, end.y, 1e-6, "not down on the ground: " + at(end));
+		assertTrue(Math.hypot(end.x - 70.5, end.z - 0.5) <= 3, "landed at " + at(end));
+	}
+
+	@Test
+	void landsOnTheSpotNotOnTheCrownBesideIt() {
+		// a crown of 3 by 5 from 66 to 72 high eight blocks before the spot, under where the flare bleeds the speed: not on it
+		Flight.World w = (x, y, z) -> y <= 63 || (x >= 60 && x <= 62 && Math.abs(z) <= 2 && y >= 66 && y <= 72);
+		Flight.State end = land(w, new Flight.State(46, 100, 0, 1.3, 0, 0, EAST, 0, 0), 70.5, 64, 0.5, 1500);
+		assertEquals(64, end.y, 1e-6, "on the crown: " + at(end));
+		assertTrue(Math.hypot(end.x - 70.5, end.z - 0.5) <= 3, "landed at " + at(end));
+	}
+
+	@Test
+	void landsOnTheSpotBelowACliffNotOnItsEdge() {
+		// the spot five blocks past the edge of a cliff 12 high: on 1 Dec 2026 landings came down on such ledges and slopes
+		// beside their spot, as any landing within sight beat a stall down over the spot (here 4.6 blocks off, on the edge)
+		Flight.World cliff = (x, y, z) -> y <= (x < 66 ? 75 : 63);
+		Flight.State end = land(cliff, new Flight.State(46, 100, 0, 1.3, 0, 0, EAST, 0, 0), 70.5, 64, 0.5, 1500);
+		assertEquals(64, end.y, 1e-6, "on the cliff: " + at(end));
+		assertTrue(Math.hypot(end.x - 70.5, end.z - 0.5) <= 3, "landed at " + at(end));
+		// arrived slow, as a flight that braked before its point arrives
+		end = land(cliff, new Flight.State(52, 100, 0, 0.45, -0.1, 0, EAST, -20, 0), 70.5, 64, 0.5, 1500);
+		assertTrue(Math.hypot(end.x - 70.5, end.z - 0.5) <= 3, "slow, landed at " + at(end));
+	}
+
+	@Test
+	void landsOnTheSpotPastTheCrowns() {
+		// crowns from 66 to 71 high all along the last 25 blocks before a clearing with the spot, arrived slow above them
+		Flight.World trees = (x, y, z) -> y <= 63 || (x >= 44 && x <= 67 && Math.floorMod(x, 5) < 3 && Math.floorMod(z + 1, 5) < 3 && y >= 66 && y <= 71);
+		Flight.State end = land(trees, new Flight.State(50, 92, 0, 0.45, -0.1, 0, EAST, -20, 0), 70.5, 64, 0.5, 1500);
+		assertEquals(64, end.y, 1e-6, "on a crown: " + at(end));
+		assertTrue(Math.hypot(end.x - 70.5, end.z - 0.5) <= 3, "landed at " + at(end));
+	}
+
+	@Test
+	void landsOnTheSpotBelowAHillside() {
+		// the spot at the foot of a slope that rises a block every two blocks before it, up to 30 above it: the landing
+		// came down on such a slope 17 blocks short and 22 above the spot (1 Dec 2026), here it must reach the foot
+		Flight.World w = (x, y, z) -> y <= 63 + Math.max(0, Math.min(30, (66 - x) / 2));
+		Flight.State end = land(w, new Flight.State(46, 110, 0, 1.2, 0, 0, EAST, 0, 0), 70.5, 64, 0.5, 1500);
+		assertTrue(Math.hypot(end.x - 70.5, end.z - 0.5) <= 3, "landed at " + at(end));
 	}
 
 	@Test
@@ -167,6 +225,19 @@ class FlightTest {
 	// ---------- the take-off ----------
 
 	@Test
+	void takesOffFromTheGroundNotFromAHop() {
+		// in the air a block or two up (a hop, as a jump key held from before made it): down first, whatever the look
+		assertEquals(Flight.Takeoff.LAND_FIRST, Flight.takeoffStep(false, 0, -50, -50));
+		assertEquals(Flight.Takeoff.LAND_FIRST, Flight.takeoffStep(false, Flight.HOP - 1, -50, -50));
+		// standing: the look up first, then the jump
+		assertEquals(Flight.Takeoff.LOOK_FIRST, Flight.takeoffStep(true, 0, 0, -50));
+		assertEquals(Flight.Takeoff.JUMP, Flight.takeoffStep(true, 0, -42, -50));
+		// off a ledge, high in the air: the glide from there, once the look is up too
+		assertEquals(Flight.Takeoff.LOOK_FIRST, Flight.takeoffStep(false, 12, 10, -50));
+		assertEquals(Flight.Takeoff.GLIDE, Flight.takeoffStep(false, 12, -45, -50));
+	}
+
+	@Test
 	void takesOffTowardTheGoalInTheOpen() {
 		assertEquals(Flight.CLIMBS[0], Flight.takeoffPitch(FLAT, 0.5, 64, 0.5, EAST, 15), 1e-9);
 	}
@@ -205,6 +276,32 @@ class FlightTest {
 		assertEquals(Integer.MIN_VALUE, Flight.cruiseFloor((x, z) -> Integer.MIN_VALUE, 0, 0, 500, 0));
 	}
 
+	@Test
+	void theFloorComesDownNearThePoint() {
+		Flight.Heights flat = (x, z) -> 64;
+		// FADE and more before the point, the whole clearance; 24 before it, a part; at the point, CLEAR_NEAR
+		assertEquals(64 + Flight.CLEAR_AHEAD, Flight.cruiseFloor(flat, 0, 0, Flight.FADE + 40, 0));
+		int at24 = Flight.cruiseFloor(flat, 0, 0, 24, 0);
+		assertTrue(at24 < 64 + Flight.CLEAR_AHEAD && at24 > 64 + Flight.CLEAR_NEAR, "floor " + at24);
+		assertEquals(64 + Flight.CLEAR_NEAR + 1, Flight.cruiseFloor(flat, 0, 0, 2, 0));
+		// a crown just before the point still counts, with the clearance of where it stands
+		Flight.Heights crown = (x, z) -> x >= 18 && x < 22 ? 72 : 64;
+		assertTrue(Flight.cruiseFloor(crown, 0, 0, 24, 0) >= 72 + Flight.CLEAR_NEAR, "over the crown");
+	}
+
+	@Test
+	void theCruiseHeightComesDownTheGlidePath() {
+		// far off: as before, four under the height at most, the point's height and the floor
+		assertEquals(146, Flight.cruiseHeight(150, 1000, 70, 76), 1e-9);
+		assertEquals(80, Flight.cruiseHeight(70, 1000, 70, 80), 1e-9);
+		assertEquals(76, Flight.cruiseHeight(60, 1000, 70, Double.NEGATIVE_INFINITY), 1e-9);
+		// near: on the glide path into the point, ARRIVE_HEIGHT above it at ARRIVE across
+		assertEquals(70 + Flight.ARRIVE_HEIGHT + (100 - Flight.ARRIVE) / Flight.GLIDE_RATIO, Flight.cruiseHeight(150, 100, 70, 76), 1e-9);
+		assertEquals(70 + Flight.ARRIVE_HEIGHT, Flight.cruiseHeight(150, Flight.ARRIVE, 70, Double.NEGATIVE_INFINITY), 1e-9);
+		// never under the floor
+		assertEquals(100, Flight.cruiseHeight(150, 30, 70, 100), 1e-9);
+	}
+
 	/**
 	 * A flight to a point as Glide flies it: the cruise floor from the heights ahead, a plan every tick, one tick flown;
 	 * fails at a hit or in a place it must never be. Returns the farthest x reached.
@@ -227,6 +324,46 @@ class FlightTest {
 			if (e != Flight.Event.NONE) break;
 		}
 		return far;
+	}
+
+	/**
+	 * A flight to a point the whole way as Glide flies it: the cruise to the point on Flight.cruiseHeight, and from ARRIVE
+	 * across the landing on it; fails at a hit or a hard landing. Returns where it came down.
+	 */
+	private static Flight.State flyAndLand(Flight.World w, Flight.Heights h, Flight.State s, double px, double py, int ticks, int rockets) {
+		int left = rockets;
+		for (int t = 0; t < ticks; t++) {
+			double across = Math.hypot(px - s.x, s.z);
+			if (across < Flight.ARRIVE) return land(w, s, px, py, 0.5, ticks - t);
+			int f = Flight.cruiseFloor(h, s.x, s.z, px, 0.5);
+			double floor = f == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : f;
+			Flight.Goal goal = new Flight.Goal(px, Flight.cruiseHeight(s.y, across, py, floor), 0.5, 0, 0, 0, false, floor);
+			Flight.Plan p = Flight.best(w, s, goal, left > 0, 15);
+			if (p.rocket && s.rocket == 0) { s.rocket = 15; left--; }
+			Flight.Event e = Flight.step(w, s, p.yaw, p.pitch);
+			if (e == Flight.Event.HIT) fail("hit at tick " + t + " at " + at(s));
+			if (e != Flight.Event.NONE) return s;
+		}
+		return s;
+	}
+
+	@Test
+	void fliesToAPointAndLandsOnIt() {
+		// level ground, 300 blocks: down onto the point, not beside it
+		Flight.State end = flyAndLand(FLAT, (x, z) -> 64, new Flight.State(0, 66, 0.5, 0.3, 0.3, 0, EAST, -50, 0), 300.5, 64, 3000, 20);
+		assertEquals(64, end.y, 1e-6, "not down: " + at(end));
+		assertTrue(Math.hypot(end.x - 300.5, end.z - 0.5) <= 3, "landed at " + at(end));
+	}
+
+	@Test
+	void overARidgeAndDownOntoThePointBeyond() {
+		// a ridge up to 100 from x 200 to 250, the point 50 blocks past it at the ground's 64: over the ridge, then down
+		// onto the point from high above
+		Flight.World w = (x, y, z) -> y <= 63 || x >= 200 && x <= 250 && y <= 100;
+		Flight.Heights h = (x, z) -> x >= 200 && x <= 250 ? 101 : 64;
+		Flight.State end = flyAndLand(w, h, new Flight.State(0, 66, 0.5, 0.3, 0.3, 0, EAST, -50, 0), 300.5, 64, 3000, 30);
+		assertEquals(64, end.y, 1e-6, "not down at the point's height: " + at(end));
+		assertTrue(Math.hypot(end.x - 300.5, end.z - 0.5) <= 3, "landed at " + at(end));
 	}
 
 	@Test

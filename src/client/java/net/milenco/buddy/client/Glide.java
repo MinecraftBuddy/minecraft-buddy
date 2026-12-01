@@ -35,7 +35,7 @@ import net.milenco.buddy.version.Game;
 final class Glide {
 	private Glide() {}
 
-	private enum Mode { OFF, WADE, WALK, TAKEOFF, FLY, LAND }
+	private enum Mode { OFF, WADE, WALK, TAKEOFF, FLY, LAND, ARRIVE }
 
 	private static Mode mode = Mode.OFF;
 	/** Fly to this point and land there, or (null) follow Follow's player. */
@@ -52,6 +52,13 @@ final class Glide {
 	private static double climbPitch = Flight.CLIMBS[0], cruiseFloor = Double.NaN;
 	/** This flight walked out to open ground once already. */
 	private static boolean walked;
+	/** The tick the take-off began and the one the glide began; where the buddy stood to jump. */
+	private static int takeoffAt, airborneAt;
+	private static double standX, standZ;
+	/** The take-off was tried again once already (a glide that ended at once by its stand). */
+	private static boolean retried;
+	/** A flight to a point by command: after a landing short of it, the last blocks on foot. */
+	private static boolean walkIn;
 
 	static boolean active() { return mode != Mode.OFF; }
 
@@ -67,6 +74,7 @@ final class Glide {
 		if (o.has("to") && p != null) {
 			var a = o.getAsJsonArray("to");
 			point = new Vec3(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble());
+			walkIn = true;
 			start(p, "to a point");
 			return;
 		}
@@ -80,6 +88,7 @@ final class Glide {
 	static void stop(String why) {
 		if (mode == Mode.OFF) return;
 		LocalPlayer p = Minecraft.getInstance().player;
+		walkIn = false;
 		if (mode == Mode.FLY && p != null && p.isAlive() && p.isFallFlying()) {
 			if (landAt == null) { landAt = spotNear(p.level(), p.position(), 12); Exchange.emit("flight", "action", "landing", "reason", why, "spot", where(landAt)); }
 			point = landAt == null ? null : landAt;
@@ -96,7 +105,7 @@ final class Glide {
 		mode = Mode.OFF;
 		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0;
 		targetLast = null; targetVel = Vec3.ZERO; targetGroundTicks = 0; targetUnseen = 0; predictedX = Double.NaN; maxErr = 0;
-		cruiseFloor = Double.NaN; walked = false;
+		cruiseFloor = Double.NaN; walked = false; retried = false; walkIn = false;
 		Minecraft mc = Minecraft.getInstance();
 		HeldKeys.set(mc.options.keyJump, false);
 	}
@@ -108,6 +117,10 @@ final class Glide {
 		mode = p.isFallFlying() ? Mode.FLY : Mode.TAKEOFF;
 		ticks = 0; jumpPhase = 0; jumpTries = 0; landAt = null; hpAtStart = p.getHealth();
 		climbPitch = Flight.CLIMBS[0]; flightWhy = why;
+		takeoffAt = 0; airborneAt = 0; standX = p.getX(); standZ = p.getZ();
+		// the jump is the take-off's own: a key held from before (the swim up for air) made the buddy hop, and the glide began
+		// on the way down of a hop with the look still flat (1 Dec 2026)
+		HeldKeys.set(Minecraft.getInstance().options.keyJump, false);
 		Exchange.emit("flight", "action", "start", "reason", why, "rockets", rockets(p), "elytra", elytraLeft(p), "goal", point == null ? Follow.target() : where(point));
 		return true;
 	}
@@ -240,6 +253,7 @@ final class Glide {
 			case WALK -> walk(p);
 			case TAKEOFF -> takeoff(mc, p);
 			case FLY, LAND -> fly(mc, p);
+			case ARRIVE -> arrive(p);
 			default -> { }
 		}
 		return true;
@@ -263,11 +277,15 @@ final class Glide {
 		if (p.isFallFlying()) {
 			HeldKeys.set(mc.options.keyJump, false);
 			mode = Mode.FLY;
-			fireRocket = rockets(p) > 0;   // up: the plan's first look is steep while it is low
-			Exchange.emit("flight", "action", "airborne", "y", Math.round(p.getY()));
+			airborneAt = ticks;
+			// up: the plan's first look is steep while it is low; a rocket only along a look that climbs, as one along a flat
+			// look drives the buddy into its stand (the plan fires one once the look allows)
+			fireRocket = rockets(p) > 0 && p.getXRot() <= climbPitch + Flight.LOOK_SLACK;
+			Exchange.emit("flight", "action", "airborne", "y", Math.round(p.getY()), "look", Math.round(p.getXRot()));
 			return;
 		}
-		if (ticks > 80 || jumpTries > 4) { Exchange.emit("flight", "action", "take-off fails", "attempts", jumpTries); end("take-off fails"); return; }
+		if (ticks - takeoffAt > 80 || jumpTries > 4) { Exchange.emit("flight", "action", "take-off fails", "attempts", jumpTries); end("take-off fails"); return; }
+		if (p.isInLiquid()) { end("in water"); return; }   // a take-off again that slid into the water: no take-off from there
 		float yaw = takeoffYaw(p);
 		if (jumpPhase == 0 && p.onGround()) {
 			// standing: the look that climbs clear of what stands around, toward the goal if it can; none, out to open ground
@@ -279,12 +297,17 @@ final class Glide {
 		turn(p, yaw, (float) climbPitch);
 		switch (jumpPhase) {
 			case 0 -> {
-				if (p.onGround()) {
-					// the look up first: the rocket at the glide's start pulls along it, and a take-off with the look still down
-					// drove the buddy into the ground at once (29 Nov 2026: "came down" after 0 s, then off the edge into the sea)
-					if (p.getXRot() > climbPitch + 10) return;
-					HeldKeys.set(mc.options.keyJump, true); jumpPhase = 1; jumpTries++;
-				} else jumpPhase = 2;
+				// the look up first: the rocket at the glide's start pulls along it, and a take-off with the look still down
+				// drove the buddy into the ground at once (29 Nov 2026: "came down" after 0 s, then off the edge into the sea);
+				// and from the ground, not from a hop (Flight.takeoffStep)
+				switch (Flight.takeoffStep(p.onGround(), Flight.heightAbove(world(p.level()), p.getX(), p.getY(), p.getZ()), p.getXRot(), climbPitch)) {
+					case JUMP -> {
+						HeldKeys.set(mc.options.keyJump, true); jumpPhase = 1; jumpTries++;
+						standX = p.getX(); standZ = p.getZ();
+					}
+					case GLIDE -> jumpPhase = 2;
+					default -> HeldKeys.set(mc.options.keyJump, false);
+				}
 			}
 			case 1 -> { HeldKeys.set(mc.options.keyJump, false); jumpPhase = 2; }
 			case 2 -> { if (!p.onGround() && p.getDeltaMovement().y < 0.3) { HeldKeys.set(mc.options.keyJump, true); jumpPhase = 3; } else if (p.onGround()) jumpPhase = 0; }
@@ -307,14 +330,15 @@ final class Glide {
 
 	private static void fly(Minecraft mc, LocalPlayer p) {
 		// in water the server keeps the glide on until the buddy stands on the bottom: water counts as down, and it cost nothing
-		if (p.isInLiquid()) { end(mode == Mode.LAND ? "landed in water" : "in water"); return; }
+		if (p.isInLiquid()) { landed(p, mode == Mode.LAND ? "landed in water" : "in water"); return; }
 		if (!p.isFallFlying()) {
 			// The glide ends on the way down: on a slope or a block's edge a tick before standing. Low over the ground
 			// that is the landing; pressing jump there started a new glide at no speed, over and over (18 Oct 2026: 45 s on
 			// a mountain). Only high in the air is it the server stopping the glide, and worth starting again.
 			if (p.onGround() || Flight.heightAbove(world(p.level()), p.getX(), p.getY(), p.getZ()) < 4) {
 				HeldKeys.set(mc.options.keyJump, false);
-				end(mode == Mode.LAND ? "landed" : "came down");
+				if (takeOffAgain(p)) return;
+				landed(p, mode == Mode.LAND ? "landed" : "came down");
 				return;
 			}
 			HeldKeys.set(mc.options.keyJump, (ticks & 1) == 0);
@@ -357,10 +381,78 @@ final class Glide {
 		}
 	}
 
+	/** A glide that ended within this many ticks of its start, this near its stand, is a take-off to try again. */
+	private static final int RETRY_TICKS = 30, RETRY_REACH = 8;
+
+	/**
+	 * The glide ended at once, by the stand it began from: as a player does, once more from the ground. True while that is
+	 * under way (still coming down for a tick or two, or the take-off begun again). On 1 Dec 2026 two of 24 flights out ended
+	 * "came down" a quarter of a second after the take-off, one of them carried off its platform into the sea.
+	 */
+	private static boolean takeOffAgain(LocalPlayer p) {
+		if (mode != Mode.FLY || retried || ticks - airborneAt > RETRY_TICKS || p.isInLiquid()
+				|| Math.hypot(p.getX() - standX, p.getZ() - standZ) > RETRY_REACH || rockets(p) == 0) return false;
+		if (!p.onGround()) return true;   // down first (or the glide is back next tick)
+		retried = true;
+		mode = Mode.TAKEOFF;
+		takeoffAt = ticks; jumpPhase = 0; plan = null;
+		Exchange.emit("flight", "action", "take-off again", "after_ticks", ticks - airborneAt, "y", Math.round(p.getY()));
+		return true;
+	}
+
+	// ---------- the last blocks on foot ----------
+
+	/** A landing this near the point is there; one farther, within WALK_REACH, walks the rest, for at most WALK_TICKS. */
+	private static final int THERE = 3, WALK_REACH = 64, WALK_TICKS = 900;
+	private static Vec3 walkTo;
+	private static int walkFrom;
+	private static String landedWhy;
+
+	/**
+	 * Down after a flight to a point: within THERE blocks across of it that is the end; farther, as a player does, the rest on
+	 * foot (or swimming) to the ground at the point, when that is dry ground the buddy has loaded, and then the end. On 1 Dec
+	 * 2026 landings from a higher cruise ended 9 to 35 blocks from their point, a third of the flights back off the bed.
+	 */
+	private static void landed(LocalPlayer p, String why) {
+		Vec3 to = walkIn && point != null && Bari.present() ? groundAt(p.level(), point) : null;
+		double left = to == null ? 0 : Math.hypot(to.x - p.getX(), to.z - p.getZ());
+		if (to == null || left <= THERE || left > WALK_REACH) { end(why); return; }
+		walkTo = to;
+		walkFrom = ticks;
+		landedWhy = why;
+		mode = Mode.ARRIVE;
+		plan = null;
+		HeldKeys.set(Minecraft.getInstance().options.keyJump, false);
+		Exchange.emit("flight", "action", "walk in", "reason", why, "left", round2(left), "spot", where(to));
+	}
+
+	/** The walk to the point after the landing, until near it, out of time, or with no way there. */
+	private static void arrive(LocalPlayer p) {
+		double left = Math.hypot(walkTo.x - p.getX(), walkTo.z - p.getZ());
+		int took = ticks - walkFrom;
+		// hit on the way: the flight is over, and what keeps the buddy alive takes the keys back
+		if (left <= THERE || took > WALK_TICKS || took > 40 && !Bari.busy() || p.hurtTime > 0) {
+			Bari.stop();
+			Exchange.emit("flight", "action", "walked in", "left", round2(left), "sec", took / 20);
+			end(landedWhy);
+			return;
+		}
+		Bari.goTo(walkTo, 2);
+	}
+
+	/** Where to stand at the point: on top of its column (leaves left out), or null where that is water or not loaded. */
+	private static Vec3 groundAt(Level level, Vec3 at) {
+		int x = Mth.floor(at.x), z = Mth.floor(at.z);
+		if (!level.hasChunkAt(x, z)) return null;
+		int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+		if (!level.getBlockState(new BlockPos(x, y - 1, z)).getFluidState().isEmpty()) return null;
+		return new Vec3(x + 0.5, y, z + 0.5);
+	}
+
 	/** Why to come down now, or null to fly on. */
 	private static String landingReason(LocalPlayer p) {
 		if (elytraLeft(p) < LOW_ELYTRA) return "elytra nearly broken";
-		if (point != null) return Math.hypot(point.x - p.getX(), point.z - p.getZ()) < 24 ? "arrived" : null;
+		if (point != null) return Math.hypot(point.x - p.getX(), point.z - p.getZ()) < Flight.ARRIVE ? "arrived" : null;
 		if (!Follow.isOn() || Follow.target() == null) return "following off";
 		if (targetGroundTicks > 10) return "landed";
 		if (targetUnseen > 200) return "lost";
@@ -403,9 +495,10 @@ final class Glide {
 			return new Flight.Goal(l.x, l.y, l.z, 0, 0, 0, true);
 		}
 		if (point != null) {
-			// above the ground ahead, worked out again every half second
+			// above the ground ahead, worked out again every half second, and down the glide path into the point
 			if (Double.isNaN(cruiseFloor) || ticks % 10 == 0) cruiseFloor = cruiseFloor(p);
-			return new Flight.Goal(point.x, Math.max(Math.max(point.y, p.getY() - 10) + 6, cruiseFloor), point.z, 0, 0, 0, false, cruiseFloor);
+			double across = Math.hypot(point.x - p.getX(), point.z - p.getZ());
+			return new Flight.Goal(point.x, Flight.cruiseHeight(p.getY(), across, point.y, cruiseFloor), point.z, 0, 0, 0, false, cruiseFloor);
 		}
 		if (targetLast == null) return null;
 		Vec3 v = targetUnseen > 0 ? targetVel.scale(Math.max(0, 1 - targetUnseen / 100.0)) : targetVel;

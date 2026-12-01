@@ -288,25 +288,50 @@ final class Flight {
 		return best != null ? best : latest;
 	}
 
+	/**
+	 * Landing: what each block across between the end of a way and the spot costs. Four blocks off are worth more than the
+	 * whole difference between a soft touchdown and a hard one, so a landing on a crown or a ledge beside the spot loses to
+	 * flying on over the spot. On 1 Dec 2026, with the height left counted as much as the distance across, landings from
+	 * high up came straight down where the flare had bled the speed: 9 to 35 blocks short, on crowns and slopes 6 to 28
+	 * blocks above the spot.
+	 */
+	static final double LAND_AIM = 4;
+	/** Landing, a way that ends in the air: its place counts where the speed it has left would carry it in this many ticks. */
+	static final int LAND_LEAD = 6;
+	/** Landing, a way that ends in the air: the cost of each block it is still above the spot (it only takes time). */
+	static final double LAND_HEIGHT = 0.1;
+	/**
+	 * Landing, a way that ends in the air: half a landing's worth, for it comes down after the horizon where it ends up.
+	 * Without it any landing within the horizon beat a stall down over the spot from higher up, such as one on a ledge
+	 * five blocks short of a spot at the foot of a cliff.
+	 */
+	static final double LAND_LATER = 20;
+
 	private static double score(World w, State start, Result r, Goal goal, boolean rocket) {
 		State e = r.end;
 		int t = r.tick < 0 ? HORIZON : r.tick;
 		double[] g = goal.at(t);
+		if (goal.landing) {
+			// over the spot first, then down: the height left is lost in a stall over it at no cost but time, the
+			// distance across is what makes the landing miss
+			boolean down = r.event == Event.LANDED || r.event == Event.WATER;
+			double lead = down ? 0 : LAND_LEAD;
+			double across = Math.hypot(e.x + e.vx * lead - g[0], e.z + e.vz * lead - g[2]);
+			double score = -across * LAND_AIM + r.room * 4 - (rocket ? 3 : 0);
+			if (r.event == Event.WATER) score += 40;   // down in water: slow or fast, it costs nothing
+			else if (r.event == Event.LANDED) score += 40 - r.landHorizontal * 20 + r.landVy * 20;
+			else score += LAND_LATER - Math.max(0, e.y - g[1]) * LAND_HEIGHT;
+			return score;
+		}
 		double dist = Math.sqrt(sq(e.x - g[0]) + sq(e.y - g[1]) * 0.5 + sq(e.z - g[2]));
 		double score = -dist + r.room * 4;
 		if (rocket) score -= 3;   // rockets run out: one only where it makes a difference
-		if (goal.landing) {
-			if (r.event == Event.WATER) score += 40;   // down in water: slow or fast, it costs nothing
-			else if (r.event == Event.LANDED) score += 40 - r.landHorizontal * 20 + r.landVy * 20;
-			else score -= Math.max(0, e.y - goal.y) * 0.3;
-		} else {
-			if (r.event == Event.LANDED || r.event == Event.WATER) score -= 60;   // not the aim: safe, but down and alone
-			// under the height that clears the ground ahead: worth a rocket's climb of a few blocks
-			if (e.y < goal.floor) score -= (goal.floor - e.y) * BELOW_FLOOR;
-			int h = heightAbove(w, e.x, e.y, e.z);
-			if (h < CRUISE_HEIGHT) score -= (CRUISE_HEIGHT - h) * 3;
-			if (e.horizontal() < 0.35) score -= (0.35 - e.horizontal()) * 30;   // too slow: a stall
-		}
+		if (r.event == Event.LANDED || r.event == Event.WATER) score -= 60;   // not the aim: safe, but down and alone
+		// under the height that clears the ground ahead: worth a rocket's climb of a few blocks
+		if (e.y < goal.floor) score -= (goal.floor - e.y) * BELOW_FLOOR;
+		int h = heightAbove(w, e.x, e.y, e.z);
+		if (h < CRUISE_HEIGHT) score -= (CRUISE_HEIGHT - h) * 3;
+		if (e.horizontal() < 0.35) score -= (0.35 - e.horizontal()) * 30;   // too slow: a stall
 		return score;
 	}
 
@@ -342,6 +367,18 @@ final class Flight {
 	/** While cruising to a point, at least this far above the highest ground ahead. */
 	static final int CLEAR_AHEAD = 12;
 	/**
+	 * Near the point the clearance shrinks, to CLEAR_NEAR above the ground at the point itself: from FADE blocks before it
+	 * the ground there is all within the plan's own sight, which never lets a way touch a block, and twelve above the
+	 * point's own ground kept every landing high.
+	 */
+	static final int CLEAR_NEAR = 4, FADE = 64;
+	/**
+	 * A flight to a point comes down to land within ARRIVE blocks across of it (Glide), and aims to be ARRIVE_HEIGHT above
+	 * the point there, on a glide path of GLIDE_RATIO across to one down before it: the glide's own ratio is about ten.
+	 */
+	static final int ARRIVE = 24, ARRIVE_HEIGHT = 6;
+	static final double GLIDE_RATIO = 8;
+	/**
 	 * A plan's cost of each block it ends below that height: two blocks are worth a rocket (3). At 0.6 a block the planner
 	 * still threaded a gap between crowns below their tops, which only its exact model of the flight makes safe.
 	 */
@@ -352,16 +389,58 @@ final class Flight {
 	 * AHEAD blocks (and BESIDE to either side), so that a cliff, a hill or a forest ahead is climbed over in time instead of
 	 * being met at the destination's height. On 29 Nov 2026 a flight low over the sea flew into a cave mouth in a cliff and
 	 * came down inside, and another grazed the crowns of a spruce forest three times and died of it.
+	 * Ground beyond the point does not count, and within FADE blocks of the point the clearance shrinks to CLEAR_NEAR above
+	 * the point's own ground, so the cruise comes down toward the landing instead of arriving twelve or more above it.
 	 * Integer.MIN_VALUE when no ground ahead is known.
 	 */
 	static int cruiseFloor(Heights h, double x, double z, double tx, double tz) {
 		double dx = tx - x, dz = tz - z, len = Math.hypot(dx, dz);
 		if (len < 1) return Integer.MIN_VALUE;
 		double ux = dx / len, uz = dz / len, reach = Math.min(AHEAD, len);
-		int top = Integer.MIN_VALUE;
-		for (double d = 0; d <= reach; d += 2) for (int side = -BESIDE; side <= BESIDE; side += BESIDE)
-			top = Math.max(top, h.top((int) Math.floor(x + ux * d - uz * side), (int) Math.floor(z + uz * d + ux * side)));
-		return top == Integer.MIN_VALUE ? top : top + CLEAR_AHEAD;
+		double floor = Double.NEGATIVE_INFINITY;
+		for (double d = 0; d <= reach; d += 2) {
+			double clear = CLEAR_NEAR + (CLEAR_AHEAD - CLEAR_NEAR) * Math.min(1, (len - d) / FADE);
+			for (int side = -BESIDE; side <= BESIDE; side += BESIDE) {
+				int top = h.top((int) Math.floor(x + ux * d - uz * side), (int) Math.floor(z + uz * d + ux * side));
+				if (top != Integer.MIN_VALUE) floor = Math.max(floor, top + clear);
+			}
+		}
+		return floor == Double.NEGATIVE_INFINITY ? Integer.MIN_VALUE : (int) Math.ceil(floor);
+	}
+
+	/**
+	 * The height to cruise at on a flight to a point, at height y and {@code across} blocks across from it: as low as the
+	 * floor ahead allows and at least ARRIVE_HEIGHT above the point, coming down from higher up at most four blocks under
+	 * the present height (a goal far below the flyer makes the plan dive), but never above the glide path into the point,
+	 * so the way down starts at a distance that fits the height. On 1 Dec 2026 flights arrived 20 to 70 blocks above their
+	 * point, as the goal followed the height down four blocks at a time, and came down from there short of it.
+	 */
+	static double cruiseHeight(double y, double across, double pointY, double floor) {
+		double path = pointY + ARRIVE_HEIGHT + Math.max(0, across - ARRIVE) / GLIDE_RATIO;
+		return Math.max(floor, Math.min(Math.max(pointY + ARRIVE_HEIGHT, y - 4), path));
+	}
+
+	// ---------- the take-off's jump ----------
+
+	/** What the take-off does this tick: wait to stand, wait for the look, jump from the ground, or glide from the air. */
+	enum Takeoff { LAND_FIRST, LOOK_FIRST, JUMP, GLIDE }
+
+	/** Below this many blocks above the ground the buddy is hopping or stepping down, not falling: down first. */
+	static final int HOP = 3;
+	/** The look may be this many degrees short of the climb when the jump comes. */
+	static final double LOOK_SLACK = 10;
+
+	/**
+	 * The take-off's first step, from the buddy's state: standing, the jump once the look is within LOOK_SLACK of the climb;
+	 * in the air low (a hop, a step), down first; in the air high (off a ledge), the glide from there with the look up.
+	 * On 1 Dec 2026 two take-offs began on a hop (a jump key held since the swim up for air after the last landing) and
+	 * pressed for the glide at once, on the way down of the hop with the look not yet up: the glide began a hand above the
+	 * platform and ended within a quarter of a second, once with the buddy carried over the edge into the sea.
+	 */
+	static Takeoff takeoffStep(boolean onGround, int heightAbove, double pitch, double climb) {
+		if (!onGround && heightAbove < HOP) return Takeoff.LAND_FIRST;
+		if (pitch > climb + LOOK_SLACK) return Takeoff.LOOK_FIRST;
+		return onGround ? Takeoff.JUMP : Takeoff.GLIDE;
 	}
 
 	private static double sq(double v) { return v * v; }

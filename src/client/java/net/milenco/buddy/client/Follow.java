@@ -618,6 +618,10 @@ final class Follow {
 		if (AfkHelperClient.active() && !c.afk) sign(p);
 		boolean keep = Base.wants(p, target != null, staying);
 		if (!isOn() && !Work.testing() && !keep && !Obtain.on() && !Obtain.watching()) {
+			// the jump the swim up held lets go after its ticks here too: the count further down is not reached while idle, and
+			// the key stayed down after the breath, so the buddy hopped in place until something else let go of it (1 Dec 2026:
+			// two take-offs began on such a hop and came down at once)
+			if (jumpTicks > 0 && --jumpTicks == 0) HeldKeys.set(mc.options.keyJump, false);
 			// nothing to do, and still never drowned: up for air also when idle (a buddy idle under water drowned 24 seconds
 			// after a login)
 			if ((p.isUnderWater() && p.getAirSupply() < AIR_LOW) || breath) {
