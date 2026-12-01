@@ -560,6 +560,13 @@ final class Glide {
 			Vec3 dry = spots(level, around, DRY_REACH, false, mobs)[0];
 			if (dry != null) return dry;
 		}
+		if (radius < DRY_FAR) {
+			// (1 Dec 2026) a sea under the goal: the nearest dry shore further off still beats the water, which nothing takes
+			// off from. The five misses of the vlieg4 smoke were points at sea with no dry ground within 32; one scan of the
+			// wider square, only when the nearer ones found no dry ground
+			Vec3 dry = spots(level, around, DRY_FAR, false, mobs)[0];
+			if (dry != null) return dry;
+		}
 		if (near[1] != null || mobs.isEmpty()) return near[1];
 		// a monster by every spot near (LandingSafety.clear): the one farthest from them
 		return farthest(level, around, mobs);
@@ -567,6 +574,8 @@ final class Glide {
 
 	/** How far round a goal over water the landing looks for dry ground before it comes down in the water. */
 	private static final int DRY_REACH = 24;
+	/** How far a goal over the sea looks for a dry shore at last, within the drill's 64 for a flight out with a margin. */
+	private static final int DRY_FAR = 56;
 
 	/**
 	 * The nearest dry spot and the nearest one on water in the ring, either null. Each is the top of its column, so the sky
