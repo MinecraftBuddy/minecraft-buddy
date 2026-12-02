@@ -61,9 +61,10 @@ public class CampLevelFirstTest {
         return CampLevelFirst.pick(w, w::brick, SX, SY, SZ, AX, AY, AZ);
     }
 
+    // off since 1 Dec 2026 (fork 24ebc0ec): the smoke niveau brought 6 of 12 home with 4 dead
     @Test
-    public void onByDefault() {
-        assertEquals(1.0, Tuning.DEFAULTS.get("camp_level_first"), 0);
+    public void offByDefault() {
+        assertEquals(0.0, Tuning.DEFAULTS.get("camp_level_first"), 0);
     }
 
     @Test
