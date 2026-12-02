@@ -786,6 +786,9 @@ public final class Tuning {
             // (1 Dec 2026, a fix) the heal stand never begins afloat: to the nearest dry land first (CombatBrain.healStand); a heal
             // began afloat among four drowned, akker2 A run 5
             java.util.Map.entry("heal_ashore", 1.0),
+            // (2 Dec 2026, a fix) one colour of wool with a gettable dye and no sheep of it in sight is crafted from white wool
+            // and the dye (CollectWoolTask.dyeCraft): light blue wool and pink carpet stalled 40 minutes, verf smokes
+            java.util.Map.entry("wool_dye_craft", 1.0),
             // (30 Nov 2026, a fix) the body's cells at a fire hit kept out of the paths for 30 s (WorldSurvivalChain.burnt):
             // the wander walked back through the same burning cell 16 times in 90 s, look 246
             // off since 30 Nov 12:35: the anchor's smoke with it on had 5 dead in 7 runs (3 running off from wither skeletons),

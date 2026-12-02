@@ -110,6 +110,24 @@ public class CollectWoolTask extends ResourceTask {
             return new MineAndCollectTask(new ItemTarget(_wools), woolBlocks, MiningRequirement.HAND);
         }
 
+        // (Tuning wool_dye_craft, a fix of 2 Dec 2026, on) one colour of wool, not white, whose dye the catalogue can get, and no
+        // sheep of that colour in sight: white wool and the dye crafted, as a player does (the TODO above). light blue wool and
+        // pink carpet stalled 40 minutes killing white sheep for wool they never dropped (realfort-verf-proef-mc1, 2 Dec 2026)
+        if (_colors.size() == 1) {
+            DyeColor colour = _colors.iterator().next();
+            String dye = ItemHelper.getColorfulItems(colour).colorName + "_dye";
+            boolean seen = mod.getEntityTracker().entityFound(e -> e instanceof Sheep sheep && sheep.getColor() == colour
+                    && !sheep.isSheared() && !sheep.isBaby(), Sheep.class);
+            if (dyeCraft(adris.altoclef.util.helpers.Tuning.get("wool_dye_craft", 0) > 0, colour == DyeColor.WHITE,
+                    adris.altoclef.TaskCatalogue.taskExists(dye), seen)) {
+                setDebugState("Dyeing white wool " + colour.getName());
+                ItemTarget white = new ItemTarget("white_wool", 1);
+                ItemTarget d = new ItemTarget(dye, 1);
+                return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(_wools[0], _count,
+                        adris.altoclef.util.CraftingRecipe.newShapedRecipe(colour.getName() + "_wool_dyed", new ItemTarget[]{white, d, null, null}, 1)));
+            }
+        }
+
         // If we have shears, right click nearest sheep
         // Otherwise, kill + loot wool.
 
@@ -134,6 +152,12 @@ public class CollectWoolTask extends ResourceTask {
             }
             return false;
         }, new ItemTarget(_wools, _count));
+    }
+
+    // (wool_dye_craft) whether one colour of wool is crafted from white wool and its dye: not white, its dye gettable, no
+    // sheep of the colour in sight. pure
+    static boolean dyeCraft(boolean on, boolean white, boolean dyeGettable, boolean sheepOfColourSeen) {
+        return on && !white && dyeGettable && !sheepOfColourSeen;
     }
 
     @Override
