@@ -2796,6 +2796,10 @@ public class CollectBlazeRodsTask extends ResourceTask {
                         + adris.altoclef.util.helpers.RouteRules.EXIT_NEAR + " of it");
             } else {
                 _exitPassed.add(portal);
+                // (portal_passed_skip) the way home's pick skips it too, as for the kept portal above: without it the order's
+                // way home after the exit's give-up took the same portal again and went round under it for 20 min (b6's way
+                // back, three stalls on 1-2 Dec), the bag's obsidian unused
+                adris.altoclef.tasks.movement.EnterNetherPortalTask.passOver(portal);
                 _exitTrackedTo = null;
                 _exitWalkTo = null;
                 _exitTrackedNear = null;
