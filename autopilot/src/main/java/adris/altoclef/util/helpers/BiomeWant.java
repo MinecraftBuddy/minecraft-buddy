@@ -132,15 +132,25 @@ public final class BiomeWant {
 
     /**
      * The nearest column top showing one of w's signs, in a loaded chunk, where the biome at that top is one of w's, at
-     * least minDist blocks across from (fromX, fromZ); null with none. A chunk whose centre column is of none of w's biomes
-     * is passed over (a patch's edge chunk may be missed; the next look takes it once nearer).
+     * least minDist blocks across from (fromX, fromZ); with none, the top of the nearest chunk centre in one of w's biomes
+     * (a cactus or a bamboo stalk is one column in sixteen at best and the look takes every fourth: in its biome the
+     * autopilot's own search finds it); null with neither. A chunk whose centre column is of none of w's biomes is passed
+     * over (a patch's edge chunk may be missed; the next look takes it once nearer).
      */
     public static BlockPos signNear(Level level, Iterable<ChunkPos> loaded, Where w, double fromX, double fromZ, double minDist) {
-        BlockPos best = null;
-        double bestD = Double.POSITIVE_INFINITY;
+        BlockPos best = null, inBiome = null;
+        double bestD = Double.POSITIVE_INFINITY, biomeD = Double.POSITIVE_INFINITY;
         for (ChunkPos c : loaded) {
             int cx = c.getMinBlockX() + 8, cz = c.getMinBlockZ() + 8;
             if (!biomeIs(level, cx, cz, w)) continue;
+            double dc = Math.hypot(cx + 0.5 - fromX, cz + 0.5 - fromZ);
+            if (dc >= minDist && dc < biomeD) {
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, cx, cz) - 1;
+                if (top > level.getMinY()) {
+                    inBiome = new BlockPos(cx, top, cz);
+                    biomeD = dc;
+                }
+            }
             for (int dx = 1; dx < 16; dx += STEP) {
                 for (int dz = 1; dz < 16; dz += STEP) {
                     int x = c.getMinBlockX() + dx, z = c.getMinBlockZ() + dz;
@@ -156,7 +166,7 @@ public final class BiomeWant {
                 }
             }
         }
-        return best;
+        return best != null ? best : inBiome;
     }
 
     /** The biome at the top of the column (x, z) is one of w's. */
