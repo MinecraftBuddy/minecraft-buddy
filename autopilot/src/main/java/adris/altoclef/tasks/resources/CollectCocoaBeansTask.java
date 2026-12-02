@@ -65,6 +65,8 @@ public class CollectCocoaBeansTask extends ResourceTask {
 
         // Search for jungles
         setDebugState("Exploring around jungles");
+        // (Tuning fly_scout, off) the buddy's scouting flight may take this search (BiomeWant)
+        adris.altoclef.util.helpers.BiomeWant.wander(new net.minecraft.world.level.block.Block[]{Blocks.COCOA}, mod.getWorld().getGameTime());
         return new SearchWithinBiomeTask(Biomes.JUNGLE);
     }
 
