@@ -1,0 +1,112 @@
+package adris.altoclef.util.helpers;
+
+import baritone.api.pathing.movement.ActionCosts;
+import java.util.Locale;
+
+// (Tuning run_keep_ahead, a fix of 2 Dec 2026, on) a committed run in the nether with a melee chaser close keeps the ground
+// it won. Four deaths to wither skeletons: a straight sprint opened the gap from about 3.5 to 8-11 blocks, then at the run's
+// 24 blocks the path stopped being a run with the pack still on it: it dug down 3 in place, pillared 3 up, planned a drop of
+// 18 or 20, or doubled back past the pack, and the gap was 2 again within 2.5 s. The goal (GoalCommittedRun) measured the
+// crowd's distance in three dimensions, so a pit, a pillar or a drop counted as getting away once the 24 were done. While
+// the rule holds:
+//   - the goal measures the crowd's distance flat: only ground along the floor counts as away, so the goal stays ahead of
+//     the chasers for as long as one is within the crowd's line (the run never ends with a chaser within 12, CombatCommit)
+//   - the goal's search prices a move that breaks a block or pillars, a fall of more than DROP, and a cell within NEAR of a
+//     chaser at COST each: not a ban, so a dead end still has a way out
+// The rule holds with a melee foe within CHASE_RANGE that is closer than SIGHT_GAP or has a line to the buddy: a gap of 8 or
+// more with the chasers out of sight is left as it was. Pure but for on(): the numbers come in, the goal and the search
+// (AStarPathFinder) ask
+public final class RunKeepAhead {
+
+    // a melee foe this close holds the rule (the run's own clear line, CombatCommit.RUN_CLEAR)
+    public static final double CHASE_RANGE = CombatCommit.RUN_CLEAR;
+    // from this gap on, a chaser without a line to the buddy does not hold the rule
+    public static final double SIGHT_GAP = 8;
+    // a cell this close to a chaser (feet to feet) is priced: a wither skeleton's reach and a step
+    public static final double NEAR = 3;
+    // a fall of more than this many blocks is priced
+    public static final int DROP = 2;
+    // the price of one dig, pillar, drop or near cell: twenty blocks of walking, about five seconds, more than a chaser at 4
+    // blocks a second needs to close a gap of 8
+    public static final double COST = ActionCosts.WALK_ONE_BLOCK_COST * 20;
+
+    // the chasers' feet as the main thread saw them (the search thread never touches an entity), and the nearest's distance
+    public record Chase(double[] x, double[] y, double[] z, double nearest) {
+        public int size() {
+            return x.length;
+        }
+    }
+
+    private RunKeepAhead() {
+    }
+
+    public static boolean on() {
+        return Tuning.get("run_keep_ahead", 0) > 0;
+    }
+
+    // a melee foe at this distance, with or without a line to the buddy, holds the rule
+    public static boolean chaser(boolean melee, double distance, boolean sight) {
+        return melee && distance <= CHASE_RANGE && (distance < SIGHT_GAP || sight);
+    }
+
+    // the chasers' feet as one snapshot, null for none
+    public static Chase chase(double[] x, double[] y, double[] z, double nearest) {
+        return x == null || x.length == 0 ? null : new Chase(x, y, z, nearest);
+    }
+
+    // what the search adds to a move from (fx, fy, fz) to (tx, ty, tz) under the rule: COST for a pillar or a move that breaks
+    // a block (breaks: the search read the blocks), COST for a fall of more than DROP, COST for a cell within NEAR of a chaser
+    public static double price(Chase chase, int fx, int fy, int fz, int tx, int ty, int tz, boolean breaks) {
+        if (chase == null) return 0;
+        double cost = 0;
+        if (breaks || pillar(fx, fy, fz, tx, ty, tz)) cost += COST;
+        if (drop(fy, ty)) cost += COST;
+        if (near(chase, tx, ty, tz)) cost += COST;
+        return cost;
+    }
+
+    // whether the body passes through a cell (MovementHelper.canWalkThrough on the search's context)
+    @FunctionalInterface
+    public interface Open {
+        boolean at(int x, int y, int z);
+    }
+
+    // a move from (fx, fy, fz) to (tx, ty, tz) breaks a block on the way: the feet's or the head's cell where it ends is not
+    // open (a dig down's floor included); going up, the cell over the head it starts from; going down, the end's column up
+    // to the head's height it starts from (a descend's or a fall's way in)
+    public static boolean breaks(Open open, int fx, int fy, int fz, int tx, int ty, int tz) {
+        if (!open.at(tx, ty, tz) || !open.at(tx, ty + 1, tz)) return true;
+        if (ty > fy) return !open.at(fx, fy + 2, fz);
+        for (int y = ty + 2; y <= fy + 1; y++) {
+            if (!open.at(tx, y, tz)) return true;
+        }
+        return false;
+    }
+
+    // straight up in place: a pillar (a block placed under the feet), or a climb that stands as still
+    public static boolean pillar(int fx, int fy, int fz, int tx, int ty, int tz) {
+        return fx == tx && fz == tz && ty > fy;
+    }
+
+    public static boolean drop(int fy, int ty) {
+        return fy - ty > DROP;
+    }
+
+    // the feet in this cell within NEAR of a chaser's feet
+    public static boolean near(Chase chase, int x, int y, int z) {
+        double cx = x + 0.5, cz = z + 0.5;
+        for (int i = 0; i < chase.size(); i++) {
+            double dx = chase.x()[i] - cx, dy = chase.y()[i] - y, dz = chase.z()[i] - cz;
+            if (dx * dx + dy * dy + dz * dz < NEAR * NEAR) return true;
+        }
+        return false;
+    }
+
+    // "combat: run keep ahead: 3 chasers, nearest 7.4; the goal stays ahead of them on the ground, digs, pillars, drops of 3 or
+    // more and cells within 3 of a chaser cost twenty blocks of walking": the rule taking hold of a run's goal
+    public static String line(Chase chase) {
+        return String.format(Locale.ROOT, "combat: run keep ahead: %d %s, nearest %.1f; the goal stays ahead of them on the ground,"
+                        + " digs, pillars, drops of %d or more and cells within %.0f of a chaser cost twenty blocks of walking",
+                chase.size(), chase.size() == 1 ? "chaser" : "chasers", chase.nearest(), DROP + 1, NEAR);
+    }
+}

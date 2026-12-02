@@ -3,6 +3,7 @@ package adris.altoclef.util.baritone;
 import adris.altoclef.util.helpers.CrowdRepulsion;
 import adris.altoclef.util.helpers.LavaShore;
 import adris.altoclef.util.helpers.RiskField;
+import adris.altoclef.util.helpers.RunKeepAhead;
 import adris.altoclef.util.helpers.Tuning;
 import baritone.pathing.movement.CliffAvoidance;
 import baritone.pathing.movement.CliffAvoidance.Cells;
@@ -16,6 +17,8 @@ import net.minecraft.world.entity.Entity;
 // crowd goal is done the moment everyone is a dozen blocks back, which is how a run turns into a jog. this one asks for
 // the 24 as well, and CombatCommit still decides when the run is really over (it also wants two quiet seconds)
 // (Tuning run_break_line, off) under skeleton fire the search also prices a cell in a shooter's line, see Line
+// (Tuning run_keep_ahead, on) in the nether with a melee chaser close the crowd's distance is flat and the search prices a
+// dig, a pillar, a drop and a cell beside a chaser, see RunKeepAhead
 public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnapshot {
 
     // (run_break_line) in the cave situation drill 9 of 18 deaths came in this run, 7 with arrows in the back. the price is a
@@ -51,6 +54,13 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
     private final boolean _cliffs;
     private int _refreshes;
 
+    // (run_keep_ahead) the chasers' maker, null for none (the tests, mostly); _chase: as the last refresh saw them, null with
+    // the rule not holding. _chaseSaid: the refresh of the last line, so a chaser stepping in and out of range says it once
+    private static final int CHASE_SAY_EVERY = 20;
+    private final Supplier<RunKeepAhead.Chase> _chaseMaker;
+    private volatile RunKeepAhead.Chase _chase;
+    private int _chaseSaid = -CHASE_SAY_EVERY;
+
     // (run_break_line) the skeleton kinds under fire, nearest first, asked on the main thread from refresh; null = none asked.
     // _fire: their eyes as the last refresh saw them, null with the key off or none about. a search takes _fire as it is at its
     // start (searchStarts), so every node of it is priced against one set of shooters and one chunk copy
@@ -76,7 +86,14 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
 
     public GoalCommittedRun(double originX, double originZ, double farDistance, double crowdDistance, Supplier<List<Entity>> crowd,
             Supplier<Cells> cellsMaker, boolean cliffs, Supplier<? extends List<? extends Entity>> shooters) {
+        this(originX, originZ, farDistance, crowdDistance, crowd, cellsMaker, cliffs, shooters, null);
+    }
+
+    public GoalCommittedRun(double originX, double originZ, double farDistance, double crowdDistance, Supplier<List<Entity>> crowd,
+            Supplier<Cells> cellsMaker, boolean cliffs, Supplier<? extends List<? extends Entity>> shooters,
+            Supplier<RunKeepAhead.Chase> chase) {
         super(crowdDistance);
+        _chaseMaker = chase;
         _cliffs = cliffs;
         _originX = originX;
         _originZ = originZ;
@@ -90,9 +107,35 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
     @Override
     public void refresh() {
         super.refresh();
-        if (_cellsMaker != null && ++_refreshes % CELLS_EVERY == 0) _cells = _cellsMaker.get();
+        ++_refreshes;
+        if (_cellsMaker != null && _refreshes % CELLS_EVERY == 0) _cells = _cellsMaker.get();
         // (run_break_line) the shooters are not even asked with the key off
         _fire = _shooters != null && lineOn() ? eyes(_shooters.get()) : null;
+        // (run_keep_ahead) the chasers as the combat brain saw them this tick: null with the key off, outside the nether or
+        // with none close. one line each time the rule takes hold of this run, at most one a second
+        RunKeepAhead.Chase was = _chase;
+        _chase = _chaseMaker != null ? _chaseMaker.get() : null;
+        if (_chase != null && was == null && _refreshes - _chaseSaid >= CHASE_SAY_EVERY) {
+            _chaseSaid = _refreshes;
+            adris.altoclef.Debug.logInternal(RunKeepAhead.line(_chase));
+        }
+    }
+
+    // (run_keep_ahead) a melee chaser close: the crowd's distance without the height, so the goal stays ahead of them on the
+    // ground and a pit, a pillar or a drop is no way to it
+    @Override
+    protected boolean flat() {
+        return _chase != null;
+    }
+
+    // (run_keep_ahead) the chasers a search starting now prices its moves by (AStarPathFinder), null for none
+    public RunKeepAhead.Chase chase() {
+        return _chase;
+    }
+
+    // the tests' chasers, as refresh would have seen them
+    void chaseAt(RunKeepAhead.Chase chase) {
+        _chase = chase;
     }
 
     // a run that ends with lava at our feet or in the eight cells around them just hands the next knock a swim, so those

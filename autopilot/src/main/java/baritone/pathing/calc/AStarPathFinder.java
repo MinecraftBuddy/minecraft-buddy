@@ -26,6 +26,7 @@ import baritone.api.utils.BetterBlockPos;
 import baritone.api.utils.SettingsUtil;
 import baritone.pathing.calc.openset.BinaryHeapOpenSet;
 import baritone.pathing.movement.CalculationContext;
+import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.Moves;
 import baritone.pathing.movement.RiskCost;
 import baritone.utils.pathing.BetterWorldBorder;
@@ -110,6 +111,10 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
         int pathingMaxChunkBorderFetch = Baritone.settings().pathingMaxChunkBorderFetch.value; // grab all settings beforehand so that changing settings during pathing doesn't cause a crash or unpredictable behavior
         double minimumImprovement = Baritone.settings().minimumImprovementRepropagation.value ? MIN_IMPROVEMENT : 0;
         Moves[] allMoves = movesOverride != null ? movesOverride : Moves.live(calcContext);
+        // (the buddy's fork, Tuning run_keep_ahead) a committed run with a melee chaser close: its digs, pillars, drops and
+        // cells beside a chaser cost RunKeepAhead.COST each. the chasers as they were when this search started; null for none
+        adris.altoclef.util.helpers.RunKeepAhead.Chase chase = goal instanceof adris.altoclef.util.baritone.GoalCommittedRun run ? run.chase() : null;
+        adris.altoclef.util.helpers.RunKeepAhead.Open open = (x, y, z) -> MovementHelper.canWalkThrough(calcContext, x, y, z);
         while (!openSet.isEmpty() && numEmptyChunk < pathingMaxChunkBorderFetch && !cancelRequested) {
             if ((numNodes & (timeCheckInterval - 1)) == 0) { // only call this once every 64 nodes (about half a millisecond)
                 long now = System.currentTimeMillis(); // since nanoTime is slow on windows (takes many microseconds)
@@ -219,6 +224,11 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                 // and what the mobs can take from us there, at the tick we get there: the moves' own time, not their cost
                 double arrival = currentNode.ticks + res.cost;
                 actionCost += RiskCost.mobs(risk, res.x, res.y, res.z, res.cost, arrival);
+                if (chase != null) {
+                    actionCost += adris.altoclef.util.helpers.RunKeepAhead.price(chase, currentNode.x, currentNode.y, currentNode.z,
+                            res.x, res.y, res.z, adris.altoclef.util.helpers.RunKeepAhead.breaks(open, currentNode.x, currentNode.y,
+                                    currentNode.z, res.x, res.y, res.z));
+                }
                 double tentativeCost = currentNode.cost + actionCost;
                 if (neighbor.cost - tentativeCost > minimumImprovement) {
                     neighbor.previous = currentNode;

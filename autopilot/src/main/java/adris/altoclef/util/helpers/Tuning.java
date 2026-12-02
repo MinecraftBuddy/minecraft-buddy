@@ -989,6 +989,12 @@ public final class Tuning {
             java.util.Map.entry("run_bite_wither", 14.0),
             java.util.Map.entry("run_shelter_wither", 1.0),
             java.util.Map.entry("run_turn_fight", 1.0),
+            // (2 Dec 2026, a fix) a run in the nether with a melee chaser within 12 (out of its sight only closer than 8): the
+            // run's goal measures the crowd's distance flat, so it stays ahead of them on the ground, and its search prices a
+            // dig, a pillar, a drop of 3 or more and a cell within 3 of a chaser at twenty blocks of walking each (RunKeepAhead).
+            // Four deaths to wither skeletons: at the run's 24 blocks the path dug down, pillared, dropped or doubled back past
+            // them and a gap of 9 to 10 was 2 within 2.5 s. Off: the run's goal and search as before
+            java.util.Map.entry("run_keep_ahead", 1.0),
             java.util.Map.entry("spawner_wait_cap", 90.0),
             // (fixes of 18 Nov 2026, three live looks at the newest build: stalls of 11 to 40 minutes at full health)
             // the fill where the buddy stands only in a source: in a cave stream the click every 3 s filled nothing and cut the

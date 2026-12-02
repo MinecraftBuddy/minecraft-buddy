@@ -108,6 +108,9 @@ final class CombatBrain {
     // (Tuning run_break_line, off) the skeleton kinds of them the buddy is under fire from, nearest first (underFire); the
     // committed run's search prices their lines. empty with the key off
     private List<Mob> _underFire = List.of();
+    // (Tuning run_keep_ahead, on) the melee foes close enough to hold the rule, as numbers for the committed run's goal and its
+    // search (RunKeepAhead); null with the key off, outside the nether or with none close
+    private adris.altoclef.util.helpers.RunKeepAhead.Chase _chase;
     // every blaze the tracker has, calm or not (crowd() keeps the live ones in range). the hostile list only lists the charged ones, so a run steered back into the ones
     // that were just waiting for it to turn around
     private List<Mob> _crowdBlazes = List.of();
@@ -656,6 +659,7 @@ final class CombatBrain {
         _ranSince = false;
         _foeMobs = List.of();
         _underFire = List.of();
+        _chase = null;
         _crowdBlazes = List.of();
         _swingAt.clear();
         _stance = CombatRules.Stance.CALM;
@@ -817,7 +821,8 @@ final class CombatBrain {
                 if (fleeSearch) return flee();
                 // (a run that goes on from the last one has the old origin and a longer way: the old task's goal is met already)
                 if (_run == null || _run.stopped() || !_run.sameRun(_commit.originX(), _commit.originZ(), _commit.runDistance())) {
-                    _run = new CommittedRunTask(_commit.originX(), _commit.originZ(), _commit.runDistance(), this::crowd, () -> _underFire);
+                    _run = new CommittedRunTask(_commit.originX(), _commit.originZ(), _commit.runDistance(), this::crowd, () -> _underFire,
+                            () -> _chase);
                 }
                 return _run;
             }
@@ -958,6 +963,29 @@ final class CombatBrain {
         return out;
     }
 
+    // (run_keep_ahead) the melee foes that hold the rule (RunKeepAhead.chaser), their feet as one snapshot; null for none. the
+    // line to the buddy is cast only for one between SIGHT_GAP and CHASE_RANGE, where it decides
+    private static adris.altoclef.util.helpers.RunKeepAhead.Chase chase(LocalPlayer player, List<Mob> mobs, List<Foe> foes) {
+        int n = Math.min(mobs.size(), foes.size());
+        double[] x = new double[n], y = new double[n], z = new double[n];
+        int k = 0;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < n; i++) {
+            Mob mob = mobs.get(i);
+            Foe foe = foes.get(i);
+            if (!mob.isAlive() || !foe.melee() || foe.distance() > adris.altoclef.util.helpers.RunKeepAhead.CHASE_RANGE) continue;
+            boolean sight = foe.distance() < adris.altoclef.util.helpers.RunKeepAhead.SIGHT_GAP || player.hasLineOfSight(mob);
+            if (!adris.altoclef.util.helpers.RunKeepAhead.chaser(true, foe.distance(), sight)) continue;
+            x[k] = mob.getX();
+            y[k] = mob.getY();
+            z[k] = mob.getZ();
+            nearest = Math.min(nearest, foe.distance());
+            k++;
+        }
+        return adris.altoclef.util.helpers.RunKeepAhead.chase(java.util.Arrays.copyOf(x, k), java.util.Arrays.copyOf(y, k),
+                java.util.Arrays.copyOf(z, k), nearest);
+    }
+
     // the goal asks this from the main thread once a tick
     private List<Entity> crowd() {
         LocalPlayer player = _player;
@@ -1044,6 +1072,7 @@ final class CombatBrain {
         sortNearestFirst(mobs, foes);
         _foeMobs = mobs;
         _underFire = adris.altoclef.util.baritone.GoalCommittedRun.lineOn() ? underFire(mobs, foes) : List.of();
+        _chase = dimension == Dimension.NETHER && adris.altoclef.util.helpers.RunKeepAhead.on() ? chase(player, mobs, foes) : null;
         // the hold's re-run source: who threw the last projectile at us, when it is a blaze or a skeleton. the run steers around it
         // like around any foe, the hostile list alone would leave it blind to a thrower it never carried
         Mob shooter = rangedSource(player, now);

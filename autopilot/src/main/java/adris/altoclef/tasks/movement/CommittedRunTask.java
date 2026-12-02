@@ -6,6 +6,7 @@ import adris.altoclef.util.baritone.GoalCommittedRun;
 import adris.altoclef.util.baritone.SnapshotGoal;
 import adris.altoclef.util.helpers.CombatCommit;
 import adris.altoclef.util.helpers.CombatRules;
+import adris.altoclef.util.helpers.RunKeepAhead;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.tasks.construction.PlaceStationTask;
 import adris.altoclef.tasks.speedrun.gamer.tasks.SkelCoverTask;
@@ -47,6 +48,8 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
     private final Supplier<List<Entity>> _crowd;
     // (run_break_line) the skeleton kinds under fire, nearest first, for the goal's search (GoalCommittedRun); null for none
     private final Supplier<? extends List<? extends Entity>> _shooters;
+    // (run_keep_ahead) the melee chasers close, for the goal and its search (GoalCommittedRun, RunKeepAhead); null for none
+    private final Supplier<RunKeepAhead.Chase> _chase;
     private long _lastIssue = Long.MIN_VALUE / 2;
     // the goal in hand is the swim to the bank, not the run (see pickGoal)
     private boolean _toShore;
@@ -77,6 +80,11 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
 
     public CommittedRunTask(double originX, double originZ, double distance, Supplier<List<Entity>> crowd,
             Supplier<? extends List<? extends Entity>> shooters) {
+        this(originX, originZ, distance, crowd, shooters, null);
+    }
+
+    public CommittedRunTask(double originX, double originZ, double distance, Supplier<List<Entity>> crowd,
+            Supplier<? extends List<? extends Entity>> shooters, Supplier<RunKeepAhead.Chase> chase) {
         // no wander: standing at the goal waiting out the quiet seconds is not "failed to make progress"
         super(false);
         _originX = originX;
@@ -84,6 +92,7 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         _distance = distance;
         _crowd = crowd;
         _shooters = shooters;
+        _chase = chase;
     }
 
     // the run the commitment asks for now is this one
@@ -116,7 +125,7 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         // the goal is asked from the pathfinder thread, so it gets thread safe copies of the loaded chunks (remade by refresh)
         GoalCommittedRun run = new GoalCommittedRun(_originX, _originZ, _distance, CROWD_CLEAR, _crowd,
                 () -> CliffAvoidance.of(new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true)),
-                WorldHelper.getCurrentDimension() == Dimension.NETHER, _shooters);
+                WorldHelper.getCurrentDimension() == Dimension.NETHER, _shooters, _chase);
         _runGoal = run;
         return run;
     }
