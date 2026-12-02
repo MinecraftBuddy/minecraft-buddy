@@ -1718,12 +1718,13 @@ public final class Tuning {
             // the rim's walk back does (GhastShelterChain.groundBack): on a bridge of 40 to 52 blocks it found "no cover and no
             // solid ground within 16", stayed put in the ghast's line, and the ball knocked the buddy off
             java.util.Map.entry("ghast_shelter_trail64", 1.0),
-            // (off: steering 215, 1 Dec 2026) the way home of an order from a stocked base by elytra: an order whose way stays
+            // (on since 2 Dec 2026: steering 215, his assignment; the smokes of 1 Dec, 6 flights home, 6 landed at the bed, none
+            // failed, no death on a way back, no flight flags) the way home of an order from a stocked base by elytra: an order whose way stays
             // in the overworld packs the base's elytra and 64 rockets, the elytra kept in the bag, and with the goods got and the
             // bed fly_home_min blocks or more across (300 by default, the buddy's FlyHome), standing in the open with no monster
             // near, the chestplate is swapped for the elytra with E open, the buddy flies to the bed, and the chestplate goes
             // back on after the landing; the autopilot is held for the flight (the buddy's FlyHome, Glide.flyHome)
-            java.util.Map.entry("fly_home", 0.0),
+            java.util.Map.entry("fly_home", 1.0),
             // (off: a switched rule for a paired A/B block, 29 Nov 2026) in the nether a partial path (the goal not reached) that
             // ends over the lava sea or a drop of 10 or more, not on fortress brick, is cut back to its newest firm node, and a
             // search tier with none is passed over (AbstractNodeCostSearch.bestSoFar): the search's fallback sent the buddy
