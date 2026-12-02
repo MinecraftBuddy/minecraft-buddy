@@ -87,6 +87,8 @@ final class FlyHome {
 	private static List<Vec3> legs = List.of();
 	private static int leg;
 	private static BlockPos found;
+	/** The scout's landing is asked (Glide.stop): the look does nothing more, a second stop would end the landing mid-air. */
+	private static boolean scoutStopping;
 	private static boolean scouted;
 	private static String scoutFor = "";
 	private static long nextScoutLook = Long.MIN_VALUE;
@@ -256,6 +258,7 @@ final class FlyHome {
 		legs = pts;
 		leg = 0;
 		found = sign;
+		scoutStopping = false;
 		scoutFor = Alto.biomeWantFor();
 		bed = homeBed.immutable();
 		to(Phase.STILL_ON);
@@ -428,7 +431,7 @@ final class FlyHome {
 	 * home's, at dusk, in thunder, or with the legs flown.
 	 */
 	private static void scoutLook(LocalPlayer p) {
-		if (found != null) return;
+		if (found != null || scoutStopping) return;
 		Level level = p.level();
 		BlockPos sign = Alto.biomeSign(level, scoutWhere, p.getX(), p.getZ(), 0);
 		if (sign != null) {
@@ -451,6 +454,7 @@ final class FlyHome {
 		}
 		if (stop == null) return;
 		Exchange.emit("flight", "action", "scout ends", "why", stop, "leg", leg + 1, "bed", Math.round(across(p)), "rockets", Glide.rockets(p));
+		scoutStopping = true;
 		Glide.stop("scout: " + stop);
 	}
 
@@ -511,7 +515,7 @@ final class FlyHome {
 		stillTicks = 0;
 		click = 0;
 		wait = pause();
-		if (next == Phase.IDLE) { from = -1; bed = null; mission = Mission.HOME; scoutWhere = null; legs = List.of(); found = null; }
+		if (next == Phase.IDLE) { from = -1; bed = null; mission = Mission.HOME; scoutWhere = null; legs = List.of(); found = null; scoutStopping = false; }
 	}
 
 	/** The flight home ends short of its flight or without the landing: the inventory shut, the elytra off again where it went on. */
