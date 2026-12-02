@@ -781,6 +781,9 @@ public final class Tuning {
             // wheel) and ends at the third gap in a row with no new closest (ObtainSweep.WalkClock): the sea-stuck retreat took
             // the buddy back from its bridge tip every 30 s for 20 minutes at b6, each walk out a "gain" on a best begun again
             java.util.Map.entry("sweep_walk_gaps", 1.0),
+            // (2 Dec 2026, a fix) a chunk's biome for a biome search is read at the top of its column, not at y 1, where 26.3
+            // has the cave biomes (SearchWithinBiomeTask.biomeAt: the cocoa search's jungle, the desert temples' desert)
+            java.util.Map.entry("biome_surface", 1.0),
             // (1 Dec 2026, a fix) a cell of a portal site given up at home that is still obsidian after 30 s of mining is left
             // (ConstructNetherPortalBucketTask.salvageCellStuck): 13 minutes by one block, portallava run 15
             java.util.Map.entry("salvage_cell_cap", 1.0),
