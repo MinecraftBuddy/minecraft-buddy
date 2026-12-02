@@ -54,6 +54,55 @@ public class ObtainSweepWalkTest {
         assertTrue(w.stalled(FORT, 340, 2400));
     }
 
+    // (sweep_walk_gaps) the b6 loop: walk out to the bridge tip (118 off), the sea-stuck retreat back to 167, again
+    @Test
+    public void aWalkTakenBackOverAndOverStallsAtTheThirdBreakWithNoNewBest() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        long t = 0;
+        w.stalled(FORT, 162, t);
+        // out to the tip: a gain, the best 118
+        for (double d : new double[]{150, 135, 118}) assertFalse(w.stalled(FORT, d, ++t));
+        assertEquals(118, w.best(), 0);
+        for (int round = 1; round <= ObtainSweep.WALK_MAX_GAPS; round++) {
+            // the retreat had the wheel for 12 s: a break; the best stays 118
+            t += 240;
+            boolean end = w.stalled(FORT, 167, t);
+            assertEquals(round == ObtainSweep.WALK_MAX_GAPS, end);
+            if (end) break;
+            assertEquals(118, w.best(), 0);
+            // walked out again to the same tip in 18 s: 49 blocks back, no new closest
+            for (int i = 1; i <= 360; i++) assertFalse(w.stalled(FORT, Math.max(118, 167 - i * 49.0 / 360), ++t));
+        }
+        assertEquals(ObtainSweep.WALK_MAX_GAPS, w.gaps());
+    }
+
+    @Test
+    public void aBreakAfterWhichTheWalkGetsCloserCountsNoMore() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        long t = 0;
+        w.stalled(FORT, 300, t);
+        for (int round = 0; round < 10; round++) {
+            // a fight drags the buddy back 30 blocks, then the walk gets 20 past its old best
+            double best = w.best();
+            t += 400;
+            assertFalse(w.stalled(FORT, best + 30, t));
+            for (int i = 1; i <= 50; i++) assertFalse(w.stalled(FORT, best + 30 - i, ++t));
+            assertEquals(0, w.gaps());
+        }
+    }
+
+    @Test
+    public void aBreakStartsTheStallClockAgainWithTheBestKept() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        w.stalled(FORT, 300, 0);
+        for (long t = 1; t <= 1000; t++) w.stalled(FORT, 300, t);
+        // dragged off to 340 by a fight of a minute: the best stays 300, the clock starts again
+        assertFalse(w.stalled(FORT, 340, 2200));
+        assertEquals(300, w.best(), 0);
+        for (long t = 2201; t < 2200 + ObtainSweep.WALK_STALL_TICKS; t++) assertFalse(w.stalled(FORT, 340 - (t - 2200) * 0.03, t));
+        assertTrue(w.stalled(FORT, 304, 2200 + ObtainSweep.WALK_STALL_TICKS));
+    }
+
     @Test
     public void anotherFortressStartsItsOwnClock() {
         ObtainSweep.WalkClock w = new ObtainSweep.WalkClock();

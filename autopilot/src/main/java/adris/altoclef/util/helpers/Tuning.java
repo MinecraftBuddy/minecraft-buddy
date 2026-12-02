@@ -777,6 +777,10 @@ public final class Tuning {
             // (1 Dec 2026, a fix) a remembered fortress handed to the old search stays its own within 128 blocks, the third
             // take-back gives it up (ObtainSweep.HandOver): the 64-block line crossed once a second at a3, vuur2 runs 3 and 9
             java.util.Map.entry("sweep_hand_keep", 1.0),
+            // (2 Dec 2026, a fix) the walk to a remembered fortress keeps its closest distance across a gap (another chain at the
+            // wheel) and ends at the third gap in a row with no new closest (ObtainSweep.WalkClock): the sea-stuck retreat took
+            // the buddy back from its bridge tip every 30 s for 20 minutes at b6, each walk out a "gain" on a best begun again
+            java.util.Map.entry("sweep_walk_gaps", 1.0),
             // (1 Dec 2026, a fix) a cell of a portal site given up at home that is still obsidian after 30 s of mining is left
             // (ConstructNetherPortalBucketTask.salvageCellStuck): 13 minutes by one block, portallava run 15
             java.util.Map.entry("salvage_cell_cap", 1.0),

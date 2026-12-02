@@ -68,6 +68,8 @@ public final class ObtainSweep {
     static final long WALK_STALL_TICKS = 1200;
     // a gap this long between two ticks of the walk (a fight, a meal, a spawner's camp on the way) is no walking time (ticks)
     static final long WALK_GAP_TICKS = 100;
+    // (Tuning sweep_walk_gaps) the walk is given up at this many gaps in a row with no new closest distance between them
+    static final int WALK_MAX_GAPS = 3;
     // how many cells out from the portal's own cell the sweep walks (chebyshev): its 3x3. an offline check of 15 rig starts
     // found every fortress in the start's own cell or one ring out
     static final int RINGS = 1;
@@ -86,7 +88,7 @@ public final class ObtainSweep {
     private int rotation;
     private long lastSave = Long.MIN_VALUE;
     // the walk to a remembered fortress and its clock (WALK_STALL_TICKS)
-    private final WalkClock walk = new WalkClock();
+    private final WalkClock walk = new WalkClock(adris.altoclef.util.helpers.Tuning.get("sweep_walk_gaps", 0) > 0);
     // the remembered fortress the last step left to the old search (it was within WALK_TO_REMEMBERED), null while the sweep
     // walks itself or gave up: a drop of the old search's (oldSearchDropped) is about this one
     private RunState.Pos handed;
@@ -237,8 +239,9 @@ public final class ObtainSweep {
             }
             handed = null;
             if (!walk.stalled(f, d, now)) return new GetToXZTask(f.x, f.z);
-            giveUp(mod, f, "the walk to it came no closer than " + Math.round(walk.best()) + " blocks in "
-                    + WALK_STALL_TICKS / 20 + " s, " + Math.round(d) + " blocks off");
+            giveUp(mod, f, "the walk to it came no closer than " + Math.round(walk.best()) + " blocks "
+                    + (walk.gaps() >= WALK_MAX_GAPS ? "between " + walk.gaps() + " breaks in a row (sweep_walk_gaps)" : "in " + WALK_STALL_TICKS / 20 + " s")
+                    + ", " + Math.round(d) + " blocks off");
         }
         walk.reset();
         handed = null;
@@ -307,11 +310,28 @@ public final class ObtainSweep {
     // (fortress_sweep) the walk to one remembered fortress: stalled once it gained no WALK_GAIN blocks on its best distance in
     // WALK_STALL_TICKS of its own ticks. a gap between two ticks longer than WALK_GAP_TICKS is no walking time, and whatever
     // took the wheel moved the buddy, so the best starts again from where the walk goes on. pure, for the test
+    //
+    // (Tuning sweep_walk_gaps, a fix of 2 Dec 2026, on) a gap keeps the best, the closest the walk ever came, and starts the
+    // stall clock again; WALK_MAX_GAPS gaps in a row with no new best between them end the walk. with the best started again
+    // at each gap, a walk that something took the wheel from over and over could never stall: at fortress 6 of set b the
+    // walk to a remembered fortress 160 blocks across the lava sea ended on the buddy's own bridge tip, the sea-stuck retreat
+    // took it 50 blocks back every 30 s, each walk out gained more than WALK_GAIN on the best begun at the retreat, and it
+    // went on 20 minutes to the stall (cascade t1-bf4e-proef runs 25 and 40, 37 and 44 retreats)
     static final class WalkClock {
+        private final boolean gapsKept;
         private Object target;
         private double best;
         private long stall;
         private long at;
+        private int gaps;
+
+        WalkClock() {
+            this(false);
+        }
+
+        WalkClock(boolean gapsKept) {
+            this.gapsKept = gapsKept;
+        }
 
         // one tick of the walk to target, d blocks off at game tick now. true once it has stalled
         boolean stalled(Object target, double d, long now) {
@@ -320,17 +340,23 @@ public final class ObtainSweep {
                 best = d;
                 stall = 0;
                 at = now;
+                gaps = 0;
                 return false;
             }
             long step = now - at;
             at = now;
             if (step < 0 || step > WALK_GAP_TICKS) {
-                best = d;
-                return false;
+                if (!gapsKept) {
+                    best = d;
+                    return false;
+                }
+                stall = 0;
+                return ++gaps >= WALK_MAX_GAPS;
             }
             if (d <= best - WALK_GAIN) {
                 best = d;
                 stall = 0;
+                gaps = 0;
                 return false;
             }
             stall += step;
@@ -339,6 +365,10 @@ public final class ObtainSweep {
 
         double best() {
             return best;
+        }
+
+        int gaps() {
+            return gaps;
         }
 
         void reset() {
