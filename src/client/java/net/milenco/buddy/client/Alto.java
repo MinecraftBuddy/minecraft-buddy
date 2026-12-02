@@ -650,6 +650,30 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.Tuning.get("fly_home", 0) > 0;
 	}
 
+	/** The autopilot's fly_scout switch (steering 215, off): a wander for a biome-bound block may be flown (FlyHome's scout). */
+	static boolean flyScoutOn() {
+		return present() && adris.altoclef.util.helpers.Tuning.get("fly_scout", 0) > 0;
+	}
+
+	/** (fly_scout) What the autopilot's mine task wanders for now, when it grows in some biomes only; null otherwise. */
+	static adris.altoclef.util.helpers.BiomeWant.Where biomeWant(long gameTime) {
+		return present() ? adris.altoclef.util.helpers.BiomeWant.current(gameTime) : null;
+	}
+
+	/** (fly_scout) The block the wander under way is for, for the log. */
+	static String biomeWantFor() {
+		return present() ? adris.altoclef.util.helpers.BiomeWant.currentFor() : "";
+	}
+
+	/** (fly_scout) The nearest column top in the loaded chunks showing w's block in its biome, minDist or more across; null with none. */
+	static net.minecraft.core.BlockPos biomeSign(net.minecraft.world.level.Level level, adris.altoclef.util.helpers.BiomeWant.Where w,
+			double x, double z, double minDist) {
+		var mod = present() ? adris.altoclef.AltoClef.getInstance() : null;
+		if (mod == null || w == null) return null;
+		return adris.altoclef.util.helpers.BiomeWant.signNear(level, adris.altoclef.util.helpers.BiomeWant.copy(mod.getChunkTracker().getLoadedChunks()),
+			w, x, z, minDist);
+	}
+
 	/** (fly_home) The least distance across from the base's bed for a flight home, in blocks (fly_home_min, 300). */
 	static double flyHomeMin() {
 		return present() ? adris.altoclef.util.helpers.Tuning.get("fly_home_min", FlyHome.MIN_DIST) : FlyHome.MIN_DIST;
@@ -682,7 +706,7 @@ final class Alto {
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour)
 		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item())) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
-			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"), FlyHome.ROCKETS));
+			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"), FlyHome.rocketsFor(Obtain.item(), flyScoutOn())));
 		}
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;

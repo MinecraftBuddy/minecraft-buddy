@@ -2059,6 +2059,11 @@ public class MineAndCollectTask extends ResourceTask {
 
         @Override
         protected Task getWanderTask(AltoClef mod) {
+            // (Tuning fly_scout, off) a wander for a block that grows in some biomes only is said to the buddy, whose
+            // scouting flight may take it to such a biome (BiomeWant)
+            if (WorldHelper.getCurrentDimension() == Dimension.OVERWORLD && mod.getWorld() != null) {
+                adris.altoclef.util.helpers.BiomeWant.wander(_blocks, mod.getWorld().getGameTime());
+            }
             // the buddy's fork: with ores hidden from the client (legitMine) a walk over the ground never shows one. down to
             // the ore's height and a branch mine there instead
             if (Baritone.settings().legitMine.value && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) {

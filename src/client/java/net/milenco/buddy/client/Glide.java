@@ -137,6 +137,17 @@ final class Glide {
 		return true;
 	}
 
+	/**
+	 * (fly_scout) The flight to a point under way goes on to another point: the next leg of a scouting flight, or where it saw
+	 * what it looks for. False when no flight to a point is in the air (a landing already begun keeps its spot).
+	 */
+	static boolean retarget(Vec3 to) {
+		if (mode != Mode.FLY || point == null || to == null) return false;
+		point = to;
+		cruiseFloor = Double.NaN;
+		return true;
+	}
+
 	/** (fly_home) The take-off here toward {@code to} has room to climb (climb, with roomAbove): the spot is open enough to fly from. */
 	static boolean canClimbToward(LocalPlayer p, Vec3 to) {
 		return !Double.isNaN(climb(p, (float) Flight.yawTo(p.getX(), p.getZ(), to.x, to.z)));

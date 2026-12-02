@@ -71,4 +71,65 @@ class FlyHomeTest {
 		assertFalse(FlyHome.packs("elytra"));
 		assertFalse(FlyHome.packs("minecraft:firework_rocket"));
 	}
+
+	// ---------- (fly_scout) ----------
+
+	private static String scout(boolean wander, boolean scouted, boolean day, boolean thunder, int rockets, double bed) {
+		return FlyHome.scoutNo(true, true, wander, scouted, day, thunder, true, false, FAR, FAR, 400, rockets, FlyHome.reserve(bed));
+	}
+
+	@Test
+	void scoutsOnceByDayWithRocketsOverTheWayHomes() {
+		assertNull(scout(true, false, true, false, 128, 100));
+		assertEquals("fly_scout off", FlyHome.scoutNo(false, true, true, false, true, false, true, false, FAR, FAR, 400, 128, 8));
+		assertEquals("no wander for a biome-bound block", scout(false, false, true, false, 128, 100));
+		assertEquals("scouted already this order", scout(true, true, true, false, 128, 100));
+		assertEquals("not by day", scout(true, false, false, false, 128, 100));
+		assertEquals("thunder", scout(true, false, true, true, 128, 100));
+		// 1000 blocks out the way home keeps 33; a scout needs 16 more
+		assertEquals(33, FlyHome.reserve(1000));
+		assertEquals(8, FlyHome.reserve(0));
+		assertNull(scout(true, false, true, false, 49, 1000));
+		assertEquals("too few rockets over the way home's", scout(true, false, true, false, 48, 1000));
+		assertEquals("a monster near", FlyHome.scoutNo(true, true, true, false, true, false, true, false, 5, FAR, 400, 128, 8));
+	}
+
+	@Test
+	void takesOffByDayAndLandsBeforeDusk() {
+		assertTrue(FlyHome.dayToFly(0));
+		assertTrue(FlyHome.dayToFly(10_000));
+		assertFalse(FlyHome.dayToFly(10_001));
+		assertTrue(FlyHome.dayToStay(11_000));
+		assertFalse(FlyHome.dayToStay(12_000));
+		assertFalse(FlyHome.dayToFly(23_500));
+		assertTrue(FlyHome.dayToFly(24_000 * 3 + 500));
+	}
+
+	@Test
+	void theLegsAreASquareSpiralOnAwayFromTheBed() {
+		// the walk went 200 east of the bed: the first leg on east, then south, west, west, north, north
+		var l = FlyHome.legs(200, 0, 0, 0, 500, 6000);
+		assertEquals(700, l.get(0)[0], 1e-9);
+		assertEquals(0, l.get(0)[1], 1e-9);
+		assertEquals(700, l.get(1)[0], 1e-9);
+		assertEquals(500, l.get(1)[1], 1e-9);
+		assertEquals(-300, l.get(2)[0], 1e-9);
+		assertEquals(500, l.get(2)[1], 1e-9);
+		assertEquals(-300, l.get(3)[0], 1e-9);
+		assertEquals(-500, l.get(3)[1], 1e-9);
+		double flown = 0, x = 200, z = 0;
+		for (double[] q : l) { flown += Math.hypot(q[0] - x, q[1] - z); x = q[0]; z = q[1]; }
+		assertEquals(6000, flown, 1e-6);
+		// from the bed itself: east first
+		assertEquals(500, FlyHome.legs(0, 0, 0, 0, 500, 500).get(0)[0], 1e-9);
+	}
+
+	@Test
+	void anOrderThatMayScoutPacksMoreRockets() {
+		assertEquals(FlyHome.SCOUT_ROCKETS, FlyHome.rocketsFor("smooth_red_sandstone", true));
+		assertEquals(FlyHome.SCOUT_ROCKETS, FlyHome.rocketsFor("lime_bed", true));
+		assertEquals(FlyHome.SCOUT_ROCKETS, FlyHome.rocketsFor("cocoa_beans", true));
+		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("smooth_red_sandstone", false));
+		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("diamond", true));
+	}
 }

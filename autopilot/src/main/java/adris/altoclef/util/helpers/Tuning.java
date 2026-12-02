@@ -784,6 +784,12 @@ public final class Tuning {
             // (2 Dec 2026, a fix) a chunk's biome for a biome search is read at the top of its column, not at y 1, where 26.3
             // has the cave biomes (SearchWithinBiomeTask.biomeAt: the cocoa search's jungle, the desert temples' desert)
             java.util.Map.entry("biome_surface", 1.0),
+            // (off: steering 215's long legs, the critic's change of 2 Dec 2026) a wander of the mine task for a block that grows
+            // in some biomes only (BiomeWant: red sand, cactus, acacia, cherry, jungle wood, cocoa, bamboo, melon, mangrove, dark
+            // and pale oak) lets the buddy fly to look for it with the packed elytra (the buddy's FlyHome, scout): over the
+            // loaded chunks for a column showing the block in its biome, in square legs out from where the walk went, landed
+            // by the block seen; rockets kept for the way home; once an order, by day, with no thunder
+            java.util.Map.entry("fly_scout", 0.0),
             // (1 Dec 2026, a fix) a cell of a portal site given up at home that is still obsidian after 30 s of mining is left
             // (ConstructNetherPortalBucketTask.salvageCellStuck): 13 minutes by one block, portallava run 15
             java.util.Map.entry("salvage_cell_cap", 1.0),

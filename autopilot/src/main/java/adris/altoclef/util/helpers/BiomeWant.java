@@ -1,0 +1,174 @@
+package adris.altoclef.util.helpers;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * (Tuning fly_scout, steering 215: the long legs of an order by elytra) The blocks that grow in some biomes only, the biomes
+ * they grow in, and what a chunk there shows on top (the sign a flight lands by). The mine task says here what it wanders
+ * for (MineAndCollectTask's wander, wander()); the buddy's scouting flight reads it (current()) and looks over the loaded
+ * chunks for a sign (signNear).
+ * <p>
+ * Only blocks no other biome has, as 26.3 generates them (the critic, 2 Dec 2026, from OverworldBiomeBuilder and
+ * BiomeDefaultFeatures): terracotta, mud and packed ice are made, huge mushrooms grow in the dark forest too, dead bushes in
+ * swamps and old-growth taiga too, and the plains' tulips only where a noise allows; those walk. The biome is read where a
+ * player sees it, at the top of a column: below lie the cave biomes.
+ */
+public final class BiomeWant {
+    private BiomeWant() {}
+
+    /** Where a block grows (biome ids without the namespace) and what a column there shows on top. */
+    public record Where(Set<String> biomes, Set<String> signs) {}
+
+    private static final List<String> BADLANDS = List.of("badlands", "eroded_badlands", "wooded_badlands");
+    private static final List<String> DESERT_BADLANDS = List.of("desert", "badlands", "eroded_badlands", "wooded_badlands");
+    private static final List<String> SAVANNA = List.of("savanna", "savanna_plateau", "windswept_savanna");
+    private static final List<String> JUNGLE = List.of("jungle", "sparse_jungle", "bamboo_jungle");
+
+    private static Where where(List<String> biomes, String... signs) {
+        return new Where(Set.copyOf(biomes), Set.of(signs));
+    }
+
+    private static final Where RED_SAND = where(BADLANDS, "red_sand");
+    private static final Where CACTUS = where(DESERT_BADLANDS, "cactus");
+    private static final Where ACACIA = where(SAVANNA, "acacia_leaves", "acacia_log");
+    private static final Where CHERRY = where(List.of("cherry_grove"), "cherry_leaves", "cherry_log");
+    private static final Where JUNGLE_WOOD = where(JUNGLE, "jungle_leaves", "jungle_log");
+    private static final Where MANGROVE = where(List.of("mangrove_swamp"), "mangrove_leaves", "mangrove_log", "mangrove_roots");
+    private static final Where DARK_OAK = where(List.of("dark_forest"), "dark_oak_leaves", "dark_oak_log");
+    private static final Where PALE_OAK = where(List.of("pale_garden"), "pale_oak_leaves", "pale_oak_log");
+
+    /** Block id (no namespace) to where it grows. */
+    static final Map<String, Where> MAP = Map.ofEntries(
+            Map.entry("red_sand", RED_SAND),
+            // natural red sandstone lies under the badlands' red sand: the flight lands by the sand
+            Map.entry("red_sandstone", RED_SAND),
+            Map.entry("cactus", CACTUS),
+            Map.entry("acacia_log", ACACIA),
+            Map.entry("acacia_leaves", ACACIA),
+            Map.entry("cherry_log", CHERRY),
+            Map.entry("cherry_leaves", CHERRY),
+            Map.entry("jungle_log", JUNGLE_WOOD),
+            Map.entry("jungle_leaves", JUNGLE_WOOD),
+            // cocoa hangs on the jungle's trunks, under the leaves the flight sees
+            Map.entry("cocoa", JUNGLE_WOOD),
+            Map.entry("bamboo", where(List.of("jungle", "bamboo_jungle"), "bamboo")),
+            Map.entry("melon", where(JUNGLE, "melon")),
+            Map.entry("mangrove_log", MANGROVE),
+            Map.entry("mangrove_leaves", MANGROVE),
+            Map.entry("mangrove_roots", MANGROVE),
+            Map.entry("dark_oak_log", DARK_OAK),
+            Map.entry("dark_oak_leaves", DARK_OAK),
+            Map.entry("pale_oak_log", PALE_OAK),
+            Map.entry("pale_oak_leaves", PALE_OAK));
+
+    /** Where any of these blocks grows (the union), null when none of them is biome-bound. Pure, for the test. */
+    public static Where of(String... blockIds) {
+        Set<String> biomes = new LinkedHashSet<>(), signs = new LinkedHashSet<>();
+        for (String id : blockIds) {
+            Where w = MAP.get(id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id);
+            if (w == null) continue;
+            biomes.addAll(w.biomes());
+            signs.addAll(w.signs());
+        }
+        return biomes.isEmpty() ? null : new Where(Set.copyOf(biomes), Set.copyOf(signs));
+    }
+
+    public static Where of(Block[] blocks) {
+        String[] ids = new String[blocks.length];
+        for (int i = 0; i < blocks.length; i++) ids[i] = BuiltInRegistries.BLOCK.getKey(blocks[i]).getPath();
+        return of(ids);
+    }
+
+    // ---------- what the mine task wanders for ----------
+
+    /** A wander older than this (game ticks) is no longer under way. */
+    static final long FRESH_TICKS = 60;
+
+    private static Where want;
+    private static String wantFor = "";
+    private static long wantAt = Long.MIN_VALUE;
+
+    /** The mine task wanders for these blocks at game tick now (its wander, every tick it wanders); nothing for the rest. */
+    public static synchronized void wander(Block[] blocks, long now) {
+        if (Tuning.get("fly_scout", 0) <= 0) return;
+        Where w = of(blocks);
+        if (w == null) return;
+        want = w;
+        wantAt = now;
+        wantFor = BuiltInRegistries.BLOCK.getKey(blocks[0]).getPath();
+    }
+
+    /** What the mine task wanders for now, null when it does not (or for nothing biome-bound). */
+    public static synchronized Where current(long now) {
+        return want != null && now >= wantAt && now - wantAt <= FRESH_TICKS ? want : null;
+    }
+
+    /** The first block of the wander under way, for the log. */
+    public static synchronized String currentFor() {
+        return wantFor;
+    }
+
+    public static synchronized void clear() {
+        want = null;
+        wantFor = "";
+        wantAt = Long.MIN_VALUE;
+    }
+
+    // ---------- the look over the loaded chunks ----------
+
+    /** Every STEP-th column of a chunk is looked at (4 by 4 a chunk: the biomes come in cells of 4 too). */
+    static final int STEP = 4;
+
+    /**
+     * The nearest column top showing one of w's signs, in a loaded chunk, where the biome at that top is one of w's, at
+     * least minDist blocks across from (fromX, fromZ); null with none. A chunk whose centre column is of none of w's biomes
+     * is passed over (a patch's edge chunk may be missed; the next look takes it once nearer).
+     */
+    public static BlockPos signNear(Level level, Iterable<ChunkPos> loaded, Where w, double fromX, double fromZ, double minDist) {
+        BlockPos best = null;
+        double bestD = Double.POSITIVE_INFINITY;
+        for (ChunkPos c : loaded) {
+            int cx = c.getMinBlockX() + 8, cz = c.getMinBlockZ() + 8;
+            if (!biomeIs(level, cx, cz, w)) continue;
+            for (int dx = 1; dx < 16; dx += STEP) {
+                for (int dz = 1; dz < 16; dz += STEP) {
+                    int x = c.getMinBlockX() + dx, z = c.getMinBlockZ() + dz;
+                    double d = Math.hypot(x + 0.5 - fromX, z + 0.5 - fromZ);
+                    if (d < minDist || d >= bestD) continue;
+                    int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+                    if (top <= level.getMinY()) continue;
+                    BlockPos at = new BlockPos(x, top, z);
+                    String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(at).getBlock()).getPath();
+                    if (!w.signs().contains(id) || !biomeIs(level, x, z, w)) continue;
+                    best = at;
+                    bestD = d;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** The biome at the top of the column (x, z) is one of w's. */
+    static boolean biomeIs(Level level, int x, int z, Where w) {
+        int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), level.getMinY());
+        return level.getBiome(new BlockPos(x, top, z)).unwrapKey().map(k -> w.biomes().contains(k.identifier().getPath())).orElse(false);
+    }
+
+    /** A copy of the loaded chunks, so the caller may walk it while the tracker changes. */
+    public static List<ChunkPos> copy(Iterable<ChunkPos> loaded) {
+        List<ChunkPos> out = new ArrayList<>();
+        for (ChunkPos c : loaded) out.add(c);
+        return out;
+    }
+}

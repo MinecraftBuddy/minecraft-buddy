@@ -1,5 +1,7 @@
 package net.milenco.buddy.client;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.client.Minecraft;
@@ -31,6 +33,10 @@ import net.milenco.buddy.version.Game;
  * landing the chestplate goes back on the same way, and the walk home takes up again for the last blocks. The autopilot
  * is held from the stand still to the swap back (holds, Jobs.autopilot), for its chains would fight the flight.
  * <p>
+ * <p>
+ * (fly_scout, off) The same swap and flight serve a scout: out from a wander of the autopilot for a block that grows in some
+ * biomes only, to where the block shows, and down by it (scoutBegins, scoutLook).
+ * <p>
  * Never with the inventory open while hurt or with a monster near: the swap stops, the inventory shuts, and a swap back
  * that cannot be made standing still is left to Stash.wearBest. A flight that cannot start or does not land is not tried
  * again for a minute; a spot not open enough is looked at again after ten seconds, the walk going on meanwhile.
@@ -51,6 +57,39 @@ final class FlyHome {
 	private static final int CHEST_SLOT = 6;
 
 	private enum Phase { IDLE, STILL_ON, SWAP_ON, FLY, STILL_BACK, SWAP_BACK }
+
+	/** What the flight is for: home to the bed with the goods, or (fly_scout) out to look for a biome-bound block. */
+	private enum Mission { HOME, SCOUT }
+
+	// ---------- (fly_scout, off; steering 215's long legs, the critic's change of 2 Dec 2026) ----------
+	// The autopilot's mine task wanders for a block that grows in some biomes only (the autopilot's BiomeWant) and none shows
+	// in the loaded chunks: with the packed elytra the buddy swaps as for the flight home and flies square legs out from
+	// where the walk went, looking over the newly loaded chunks every second for a column that shows the block in its biome;
+	// seen, the flight goes there and lands by it, the chestplate goes back on, and the autopilot's search takes it from
+	// there (the goods then fly home by fly_home). One scout an order, by day, with no thunder; rockets kept for the way home.
+
+	/** Rockets the pass takes for an order that may scout (the generated base holds 192). */
+	static final int SCOUT_ROCKETS = 128;
+	/** Rockets over the reserve a scout needs to begin. */
+	static final int SCOUT_MIN_ROCKETS = 16;
+	/** The first two legs' length; each next pair one more of it (a square spiral), SCOUT_MAX in all. */
+	static final double SCOUT_SIDE = 500, SCOUT_MAX = 6000;
+	/** A leg's point this near across: on to the next leg. The legs' points' height (the cruise keeps above the ground ahead). */
+	static final double SCOUT_TURN = 120, SCOUT_Y = 110;
+	/** The day's time (ticks, 0 the morning) up to which a scout takes off (16:00), and from which a scout in the air lands (17:30). */
+	static final long DAY_LAST = 10_000, DAY_LAND = 11_500;
+	/** The items whose order may scout, by name (the rockets the pass takes): the biome-bound blocks and the dyes from cactus. */
+	private static final String[] SCOUT_ITEMS = { "red_sand", "cactus", "acacia", "cherry", "jungle", "cocoa", "bamboo", "melon",
+		"mangrove", "dark_oak", "pale_oak", "green_", "lime_", "cyan_" };
+
+	private static Mission mission = Mission.HOME;
+	private static adris.altoclef.util.helpers.BiomeWant.Where scoutWhere;
+	private static List<Vec3> legs = List.of();
+	private static int leg;
+	private static BlockPos found;
+	private static boolean scouted;
+	private static String scoutFor = "";
+	private static long nextScoutLook = Long.MIN_VALUE;
 
 	private static Phase phase = Phase.IDLE;
 	private static BlockPos bed;
@@ -91,6 +130,67 @@ final class FlyHome {
 		return no(on, overworld, goods, dist, min, open, inWater, nearestHostile, nearestCreeper, elytraLeft, rockets) == null;
 	}
 
+	/** (fly_scout) The rockets kept for the flight home from this far across: 25 a thousand blocks and 8 more (the critic's). */
+	static int reserve(double bedAcross) {
+		return (int) Math.ceil(Math.max(0, bedAcross) * 25 / 1000.0) + 8;
+	}
+
+	/** The rockets the pass takes: SCOUT_ROCKETS for an order that may scout (fly_scout on, a biome-bound item), else ROCKETS. */
+	static int rocketsFor(String item, boolean scoutOn) {
+		return scoutOn && scoutItem(item) ? SCOUT_ROCKETS : ROCKETS;
+	}
+
+	static boolean scoutItem(String item) {
+		if (item == null) return false;
+		for (String k : SCOUT_ITEMS) if (item.contains(k)) return true;
+		return false;
+	}
+
+	/** A scout may take off at this time of day (the morning to 16:00), and may stay up (to 17:30). */
+	static boolean dayToFly(long dayTime) { return Math.floorMod(dayTime, 24_000L) <= DAY_LAST; }
+	static boolean dayToStay(long dayTime) { return Math.floorMod(dayTime, 24_000L) <= DAY_LAND; }
+
+	/** Why the buddy does not scout now, null when it does (pure, FlyHomeTest). */
+	static String scoutNo(boolean on, boolean overworld, boolean wander, boolean scoutedThisOrder, boolean day, boolean thunder,
+			boolean open, boolean inWater, double nearestHostile, double nearestCreeper, int elytraLeft, int rockets, int reserve) {
+		if (!on) return "fly_scout off";
+		if (!overworld) return "not in the overworld";
+		if (!wander) return "no wander for a biome-bound block";
+		if (scoutedThisOrder) return "scouted already this order";
+		if (!day) return "not by day";
+		if (thunder) return "thunder";
+		if (elytraLeft <= Glide.LOW_ELYTRA) return "no elytra fit to fly";
+		if (rockets < reserve + SCOUT_MIN_ROCKETS) return "too few rockets over the way home's";
+		if (inWater) return "in water";
+		if (!open) return "no open sky";
+		if (nearestHostile < LandingSafety.HOSTILE_CLEAR) return "a monster near";
+		if (nearestCreeper < LandingSafety.CREEPER_CLEAR) return "a creeper near";
+		return null;
+	}
+
+	/**
+	 * The scout's legs from (sx, sz): first on away from the bed (where the walk went; east from the bed itself), then a right
+	 * turn after each, the lengths side, side, 2 side, 2 side, ... until max in all (a square spiral). Pure, FlyHomeTest.
+	 */
+	static List<double[]> legs(double sx, double sz, double bedX, double bedZ, double side, double max) {
+		double hx = sx - bedX, hz = sz - bedZ, h = Math.hypot(hx, hz);
+		if (h < 1) { hx = 1; hz = 0; } else { hx /= h; hz /= h; }
+		List<double[]> out = new ArrayList<>();
+		double x = sx, z = sz, flown = 0;
+		for (int i = 0; flown < max - 1e-6; i++) {
+			double len = Math.min(side * (i / 2 + 1), max - flown);
+			x += hx * len;
+			z += hz * len;
+			flown += len;
+			out.add(new double[] { x, z });
+			// a right turn (east to south, the game's z growing south)
+			double t = hx;
+			hx = -hz;
+			hz = t;
+		}
+		return out;
+	}
+
 	/** The pass takes the flight's elytra and rockets for this order: not for an order of either, which the pass would bring. */
 	static boolean packs(String item) {
 		String i = item == null ? "" : item.startsWith("minecraft:") ? item.substring("minecraft:".length()) : item;
@@ -112,6 +212,59 @@ final class FlyHome {
 	 * a flight wants it (Glide flies, or the flight home puts it on or flies). Otherwise the chestplate stays worn and the
 	 * packed elytra in the bag.
 	 */
+	/** (fly_scout) A new order: it may scout once. */
+	static void orderBegins() {
+		scouted = false;
+		nextScoutLook = Long.MIN_VALUE;
+	}
+
+	/**
+	 * (fly_scout, off) On an order from a base, while the autopilot does the order (Obtain's whole-order tick), at most once
+	 * every LOOK_MS: true when a scouting flight begins here (the stand still for the swap first). False wherever it does not
+	 * (the autopilot goes on): see scoutNo; and where the block already shows in the loaded chunks nearer than fly_home_min
+	 * (the walk takes it), or a flight home or scout is under way.
+	 */
+	static boolean scoutBegins(LocalPlayer p, BlockPos homeBed) {
+		if (phase != Phase.IDLE || homeBed == null || scouted || !Alto.flyScoutOn()) return false;
+		long now = OrderClock.ms(p.level());
+		if (now < nextScoutLook && nextScoutLook - now <= RETRY_MS) return false;
+		nextScoutLook = now + LOOK_MS;
+		Level level = p.level();
+		var w = Alto.biomeWant(level.getGameTime());
+		boolean overworld = level.dimension().equals(Level.OVERWORLD);
+		double bedAcross = Math.hypot(homeBed.getX() + 0.5 - p.getX(), homeBed.getZ() + 0.5 - p.getZ());
+		int elytra = elytraLeft(p), rockets = Glide.rockets(p), res = reserve(bedAcross);
+		boolean day = dayToFly(level.getOverworldClockTime()), thunder = level.isThundering(), wet = p.isInLiquid();
+		double inf = Double.POSITIVE_INFINITY;
+		if (scoutNo(true, overworld, w != null, false, day, thunder, true, wet, inf, inf, elytra, rockets, res) != null) return false;
+		// the block in sight already: near, the autopilot walks to it; far, the flight goes straight there
+		BlockPos sign = Alto.biomeSign(level, w, p.getX(), p.getZ(), 0);
+		List<Vec3> pts = new ArrayList<>();
+		if (sign != null) {
+			if (Math.hypot(sign.getX() + 0.5 - p.getX(), sign.getZ() + 0.5 - p.getZ()) < Alto.flyHomeMin()) return false;
+			pts.add(Vec3.atBottomCenterOf(sign.above()));
+		} else {
+			for (double[] q : legs(p.getX(), p.getZ(), homeBed.getX() + 0.5, homeBed.getZ() + 0.5, SCOUT_SIDE, SCOUT_MAX))
+				pts.add(new Vec3(q[0], Math.max(SCOUT_Y, p.getY() + 20), q[1]));
+		}
+		boolean open = !p.isPassenger() && p.onGround() && level.canSeeSky(p.blockPosition().above()) && Glide.canClimbToward(p, pts.get(0));
+		double[] near = nearest(p);
+		String no = scoutNo(true, overworld, true, false, day, thunder, open, wet, near[0], near[1], elytra, rockets, res);
+		if (no != null) return false;
+		mission = Mission.SCOUT;
+		scoutWhere = w;
+		legs = pts;
+		leg = 0;
+		found = sign;
+		scoutFor = Alto.biomeWantFor();
+		bed = homeBed.immutable();
+		to(Phase.STILL_ON);
+		lastTickAt = System.currentTimeMillis();
+		Exchange.emit("flight", "action", "scout begins", "for", scoutFor, "seen", sign != null, "to", where(BlockPos.containing(pts.get(0))),
+			"rockets", rockets, "reserve", res, "bed", Math.round(bedAcross));
+		return true;
+	}
+
 	static boolean elytraCounts() {
 		if (Obtain.item() == null || !Alto.flyHomeOn()) return true;
 		return Glide.active() || phase == Phase.STILL_ON || phase == Phase.SWAP_ON || phase == Phase.FLY;
@@ -156,14 +309,14 @@ final class FlyHome {
 		phaseTicks++;
 		if (!p.isAlive()) {
 			screenOpen = false;
-			Exchange.emit("flight", "action", "home failed", "why", "dead", "phase", phaseName());
+			Exchange.emit("flight", "action", failed(), "why", "dead", "phase", phaseName());
 			retryLater(p);
 			to(Phase.IDLE);
 			return false;
 		}
 		if (Obtain.item() == null || !AfkHelperClient.active() || AfkConfig.get().afk) {
 			closeInventory(mc, p);
-			Exchange.emit("flight", "action", "home failed", "why", "the order is off", "phase", phaseName());
+			Exchange.emit("flight", "action", failed(), "why", "the order is off", "phase", phaseName());
 			to(Phase.IDLE);
 			return false;
 		}
@@ -227,13 +380,18 @@ final class FlyHome {
 			default -> {
 				closeInventory(mc, p);
 				if (!fitElytraWorn(p)) { fail(mc, p, "the elytra did not go on"); return; }
-				Vec3 to = Vec3.atBottomCenterOf(bed);
+				Vec3 to = mission == Mission.SCOUT ? legs.get(leg) : Vec3.atBottomCenterOf(bed);
 				double dist = Math.hypot(to.x - p.getX(), to.z - p.getZ());
 				// Glide says why it cannot ("cannot"), and the chestplate goes back on
 				if (!Glide.flyHome(p, to)) { fail(mc, p, "cannot fly"); return; }
 				flownAt = OrderClock.ms(p.level());
 				to(Phase.FLY);
-				Exchange.emit("flight", "action", "home", "dist", Math.round(dist), "bed", where(bed), "rockets", Glide.rockets(p),
+				if (mission == Mission.SCOUT) {
+					// one scout an order from the take-off on, whatever it finds
+					scouted = true;
+					Exchange.emit("flight", "action", "scout", "for", scoutFor, "dist", Math.round(dist), "legs", legs.size(),
+						"rockets", Glide.rockets(p), "elytra", Glide.elytraLeft(p));
+				} else Exchange.emit("flight", "action", "home", "dist", Math.round(dist), "bed", where(bed), "rockets", Glide.rockets(p),
 					"elytra", Glide.elytraLeft(p));
 			}
 		}
@@ -241,9 +399,19 @@ final class FlyHome {
 
 	/** The flight under way (Glide steers); once down, how it ended, and the chestplate back on. */
 	private static void fly(LocalPlayer p) {
-		if (Glide.active()) return;
+		if (Glide.active()) {
+			if (mission == Mission.SCOUT && phaseTicks % 20 == 0) scoutLook(p);
+			return;
+		}
 		String why = Glide.lastEnd();
 		long s = (OrderClock.ms(p.level()) - flownAt) / 1000;
+		if (mission == Mission.SCOUT) {
+			Exchange.emit("flight", "action", "scout landed", "why", why == null ? "the flight ended" : why, "found", found != null,
+				"dist", found == null ? -1 : Math.round(Math.hypot(found.getX() + 0.5 - p.getX(), found.getZ() + 0.5 - p.getZ())),
+				"bed", Math.round(across(p)), "s", s, "rockets", Glide.rockets(p), "wet", p.isInLiquid());
+			to(Phase.STILL_BACK);
+			return;
+		}
 		double left = Math.round(across(p) * 10) / 10.0;
 		if ("landed".equals(why) && !p.isInLiquid()) {
 			Exchange.emit("flight", "action", "home landed", "dist", left, "s", s);
@@ -252,6 +420,38 @@ final class FlyHome {
 			retryLater(p);
 		}
 		to(Phase.STILL_BACK);
+	}
+
+	/**
+	 * (fly_scout) Once a second in the air: the loaded chunks looked over for the block in its biome (seen: the flight goes
+	 * there and lands by it); else the next leg once near this one's point; down on the spot when the rockets reach the way
+	 * home's, at dusk, in thunder, or with the legs flown.
+	 */
+	private static void scoutLook(LocalPlayer p) {
+		if (found != null) return;
+		Level level = p.level();
+		BlockPos sign = Alto.biomeSign(level, scoutWhere, p.getX(), p.getZ(), 0);
+		if (sign != null) {
+			found = sign;
+			Glide.retarget(Vec3.atBottomCenterOf(sign.above()));
+			Exchange.emit("flight", "action", "scout saw", "for", scoutFor, "block", AfkHelperClient.itemId(new ItemStack(level.getBlockState(sign).getBlock().asItem())),
+				"at", where(sign), "dist", Math.round(Math.hypot(sign.getX() + 0.5 - p.getX(), sign.getZ() + 0.5 - p.getZ())), "leg", leg + 1);
+			return;
+		}
+		String stop = null;
+		if (Glide.rockets(p) <= reserve(across(p))) stop = "rockets kept for the way home";
+		else if (!dayToStay(level.getOverworldClockTime())) stop = "dusk";
+		else if (level.isThundering()) stop = "thunder";
+		else {
+			Vec3 pt = legs.get(leg);
+			if (Math.hypot(pt.x - p.getX(), pt.z - p.getZ()) < SCOUT_TURN) {
+				if (++leg >= legs.size()) stop = "the legs flown";
+				else Glide.retarget(legs.get(leg));
+			}
+		}
+		if (stop == null) return;
+		Exchange.emit("flight", "action", "scout ends", "why", stop, "leg", leg + 1, "bed", Math.round(across(p)), "rockets", Glide.rockets(p));
+		Glide.stop("scout: " + stop);
 	}
 
 	/** Standing still for the swap back; hurt or with a monster near, the swap is left to Stash.wearBest and the walk goes on. */
@@ -311,13 +511,13 @@ final class FlyHome {
 		stillTicks = 0;
 		click = 0;
 		wait = pause();
-		if (next == Phase.IDLE) { from = -1; bed = null; }
+		if (next == Phase.IDLE) { from = -1; bed = null; mission = Mission.HOME; scoutWhere = null; legs = List.of(); found = null; }
 	}
 
 	/** The flight home ends short of its flight or without the landing: the inventory shut, the elytra off again where it went on. */
 	private static void fail(Minecraft mc, LocalPlayer p, String why) {
 		closeInventory(mc, p);
-		Exchange.emit("flight", "action", "home failed", "why", why, "phase", phaseName(), "dist", Math.round(across(p)));
+		Exchange.emit("flight", "action", failed(), "why", why, "phase", phaseName(), "dist", Math.round(across(p)));
 		retryLater(p);
 		boolean on = LivingEntity.canGlideUsing(p.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST);
 		to(on && phase != Phase.STILL_ON ? Phase.STILL_BACK : Phase.IDLE);
@@ -332,6 +532,7 @@ final class FlyHome {
 
 	private static void retryLater(LocalPlayer p) {
 		nextLook = OrderClock.ms(p.level()) + RETRY_MS;
+		nextScoutLook = nextLook;
 	}
 
 	/** Hurt, wet, burning, or a monster or creeper within a landing spot's clearances: no inventory open, no swap. */
@@ -456,6 +657,9 @@ final class FlyHome {
 
 	/** A player's pause between two clicks, in ticks (150 to 350 ms). */
 	private static int pause() { return ThreadLocalRandom.current().nextInt(3, 8); }
+
+	/** The log's word for a flight that failed: a scout's or the way home's. */
+	private static String failed() { return mission == Mission.SCOUT ? "scout failed" : "home failed"; }
 
 	private static String phaseName() { return phase.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '); }
 
