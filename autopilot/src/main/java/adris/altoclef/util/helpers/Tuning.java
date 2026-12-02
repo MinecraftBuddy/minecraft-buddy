@@ -764,6 +764,13 @@ public final class Tuning {
             // Off: the camp walk as before. Off since 1 Dec 2026 15:15: its smoke at the three worst places (b4, a2, a3) came home 6
             // of 12, no better than without it; at b4 it fired but found no level ground near the rim
             java.util.Map.entry("camp_level_first", 0.0),
+            // (2 Dec 2026, a switched rule) the blaze camp walk takes the level route: once the feet stand 10 or more above the
+            // spawner on the walk, a node over the lava sea more than 6 above the spawner costs ten times the sea's price
+            // (CliffAvoidance.HIGH_SEA_NODE_COST), and the first sea-stuck repeat of such a walk drops the spawner as camp_stall
+            // does (CampRouteLevel). The walk took the short high gap from a rim over the long level fortress bridge at the
+            // three fortresses in the sea, ended on a tip high above the spawner, and waited two 90 s loops of camp_stall: 13
+            // of 28 runs there home with 9 rods. Off: every sea node at one price, camp_stall alone gives the spawner up
+            java.util.Map.entry("camp_route_level", 0.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

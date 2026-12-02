@@ -47,6 +47,10 @@ public final class CliffAvoidance {
     // did the same off a ledge in 129). twenty steps a node: a short crossing still goes, a long one is the long way round.
     // fortress bridges stand over the sea too and are what we cross it on, they keep the plain cliff cost
     public static final double SEA_NODE_COST = ActionCosts.WALK_ONE_BLOCK_COST * 20;
+    // (Tuning camp_route_level, off) a sea node high above a blaze camp far below, on the walk to that camp: two hundred steps
+    // a node, so a long level fortress bridge beats a short high gap from a rim, and the gap still goes when it is the only
+    // way. see CalculationContext.seaDearAbove, adris.altoclef.util.helpers.CampRouteLevel
+    public static final double HIGH_SEA_NODE_COST = SEA_NODE_COST * 10;
     static final int SEA_DEPTH = 64;
 
     private CliffAvoidance() {}
@@ -76,13 +80,25 @@ public final class CliffAvoidance {
         }
         boolean fortress = onFortressBricks(context.get(x, y - 1, z));
         if (!fortress && overSea(context.bsi, memo, x, y, z)) {
-            return SEA_NODE_COST;
+            return seaCost(y, context.seaDearAbove);
         }
         if (!nearADrop(context.bsi, memo, x, y, z)) {
             // (the nether's lava edges, Tuning nether_lava_edges, route jar 3: CalculationContext.lavaEdges)
             return context.lavaEdges && lavaNear(context.bsi, memo, x, y, z) ? NODE_COST : 0;
         }
         return fortress ? FORTRESS_NODE_COST : NODE_COST;
+    }
+
+    // the price of a sea node with the feet at y: SEA_NODE_COST, or HIGH_SEA_NODE_COST above dearAbove (Tuning
+    // camp_route_level; Integer.MAX_VALUE when no camp walk asks for it, so never)
+    public static double seaCost(int y, int dearAbove) {
+        return y > dearAbove ? HIGH_SEA_NODE_COST : SEA_NODE_COST;
+    }
+
+    // penalty's sea branch over Cells, for its tests: nothing on fortress brick (the floor the sea is crossed on) or off the
+    // sea, else seaCost
+    public static double seaPenalty(Cells cells, boolean fortressFloor, int x, int y, int z, int dearAbove) {
+        return !fortressFloor && overSea(cells, x, y, z) ? seaCost(y, dearAbove) : 0;
     }
 
     private static boolean overSea(BlockStateInterface bsi, Memo memo, int x, int y, int z) {

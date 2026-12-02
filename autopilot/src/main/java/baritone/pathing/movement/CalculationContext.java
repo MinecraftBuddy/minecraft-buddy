@@ -145,6 +145,10 @@ public class CalculationContext {
     public boolean lavaEdges;
     // a diagonal edging round a blocked corner needs a floor under the open corner (MovementDiagonal.cost)
     public boolean diagEdgeFloor;
+    // (Tuning camp_route_level, off) sea nodes with the feet above this y cost CliffAvoidance.HIGH_SEA_NODE_COST: a blaze camp
+    // walk far above its camp asks for it (CampRouteLevel). Integer.MAX_VALUE when none does. read once here, on the tick
+    // thread; A* only, as cliffEdges; not final so a test can set it
+    public int seaDearAbove;
     // (Tuning partial_path_firm, off) the nether only: a partial path that ends over the lava sea or a deep drop is cut back to
     // its newest firm node (AbstractNodeCostSearch.bestSoFar). read once here, on the tick thread; not final so a test can set it
     public boolean partialPathFirm;
@@ -325,6 +329,7 @@ public class CalculationContext {
         // read once here on the tick thread, never live from the cost code on the search thread
         long jumpsOffUntil = alto.jumpsOffUntilTick();
         long now = world == null ? 0 : world.getGameTime();
+        this.seaDearAbove = adris.altoclef.util.helpers.CampRouteLevel.seaDearAbove(now);
         this.flowEscape = world != null && FlowEscape.on() ? FlowEscape.current(now) : null;
         this.allowParkour =ExperimentalMovement.jumpMoveAllowed(nether, fastMode, Baritone.settings().allowParkour.value, jumpsOffUntil, now);
         this.allowParkourPlace = ExperimentalMovement.jumpMoveAllowed(nether, fastMode, Baritone.settings().allowParkourPlace.value, jumpsOffUntil, now);

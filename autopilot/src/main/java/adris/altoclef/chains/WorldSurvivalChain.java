@@ -526,17 +526,24 @@ public class WorldSurvivalChain extends SingleTaskChain {
     // (Tuning sea_stuck_drop_chunk, SeaStuckRepeat) a walk back from about the same stand as an earlier one drops the chunk the
     // chunk search heads for: its part path ends on that stand each time, and the search would take the same chunk again.
     // (Tuning camp_level_first, CampLevelFirst) with no chunk search under way, a blaze camp walk whose camp lies far below
-    // goes down to the spawner's level first: its part path ends on that stand each time too, and goes no lower from there
+    // goes down to the spawner's level first: its part path ends on that stand each time too, and goes no lower from there.
+    // (Tuning camp_route_level, CampRouteLevel) before both: a blaze camp walk far above its camp drops its spawner, no level
+    // route found with the high sea dear (with camp_level_first on too, the drop comes first)
     private final adris.altoclef.util.helpers.SeaStuckRepeat _seaRepeat = new adris.altoclef.util.helpers.SeaStuckRepeat();
 
     private void dropChunkOnRepeat(AltoClef mod, BlockPos feet, long now) {
         boolean dropChunk = adris.altoclef.util.helpers.SeaStuckRepeat.on();
         boolean levelFirst = adris.altoclef.util.helpers.CampLevelFirst.on();
-        if (!dropChunk && !levelFirst) return;
+        boolean routeLevel = adris.altoclef.util.helpers.CampRouteLevel.on();
+        if (!dropChunk && !levelFirst && !routeLevel) return;
         if (!_seaRepeat.start(now, feet.getX(), feet.getY(), feet.getZ())) return;
         Task user = mod.getUserTaskChain().getCurrentTask();
+        if (routeLevel) {
+            adris.altoclef.tasks.resources.CollectBlazeRodsTask blaze = blazeTask(user);
+            if (blaze != null && blaze.routeLevelDrop(mod, feet)) return;
+        }
         if (!dropChunk) {
-            levelFirstOnRepeat(mod, user, feet);
+            if (levelFirst) levelFirstOnRepeat(mod, user, feet);
             return;
         }
         adris.altoclef.tasks.movement.GetToChunkTask[] walk = new adris.altoclef.tasks.movement.GetToChunkTask[1];
@@ -561,10 +568,9 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 + " dropped this run (sea_stuck_drop_chunk)");
     }
 
-    // (camp_level_first) the blaze task under the user task, asked whether its camp walk goes down to the spawner's level first
-    // (CollectBlazeRodsTask.levelFirstAsk). true when it does
-    private static boolean levelFirstOnRepeat(AltoClef mod, Task user, BlockPos feet) {
-        if (user == null) return false;
+    // the blaze task under the user task, null when there is none
+    private static adris.altoclef.tasks.resources.CollectBlazeRodsTask blazeTask(Task user) {
+        if (user == null) return null;
         adris.altoclef.tasks.resources.CollectBlazeRodsTask[] blaze = new adris.altoclef.tasks.resources.CollectBlazeRodsTask[1];
         user.thisOrChildSatisfies(task -> {
             if (task instanceof adris.altoclef.tasks.resources.CollectBlazeRodsTask b) {
@@ -573,8 +579,15 @@ public class WorldSurvivalChain extends SingleTaskChain {
             }
             return false;
         });
-        if (blaze[0] == null || !blaze[0].levelFirstAsk(mod, feet)) return false;
-        BlockPos spawner = blaze[0].currentSpawner();
+        return blaze[0];
+    }
+
+    // (camp_level_first) the blaze task under the user task, asked whether its camp walk goes down to the spawner's level first
+    // (CollectBlazeRodsTask.levelFirstAsk). true when it does
+    private static boolean levelFirstOnRepeat(AltoClef mod, Task user, BlockPos feet) {
+        adris.altoclef.tasks.resources.CollectBlazeRodsTask blaze = blazeTask(user);
+        if (blaze == null || !blaze.levelFirstAsk(mod, feet)) return false;
+        BlockPos spawner = blaze.currentSpawner();
         Debug.logInternal("sea stuck: again from " + feet.toShortString() + " on the walk to the blaze camp, the spawner at "
                 + (spawner == null ? "?" : spawner.toShortString()) + " far below: the walk goes down to its level first (camp_level_first)");
         return true;

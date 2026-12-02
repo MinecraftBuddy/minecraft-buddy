@@ -2836,6 +2836,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private final adris.altoclef.util.helpers.CampLevelFirst.Clock _levelClock = new adris.altoclef.util.helpers.CampLevelFirst.Clock();
     private long _levelSince;
     private final java.util.Set<BlockPos> _levelHad = new java.util.HashSet<>();
+    // (Tuning camp_route_level, CampRouteLevel) whether this camp walk's feet stood CampRouteLevel.DROP or more above its
+    // spawner: from then on its searches price the sea high above the spawner dear, and a sea-stuck repeat drops the spawner
+    private boolean _campHigh;
 
     // (a fix of 11 Nov 2026) a pillbox made anew at the cell of the one still running as this task's child is the same box to the
     // task runner, which keeps the old child (BlazePillboxTask.isEqual compares the cell): the old one, built, said so 20
@@ -2918,7 +2921,16 @@ public class CollectBlazeRodsTask extends ResourceTask {
                 + Math.round(_campWalkBest) + " blocks in " + Math.round(adris.altoclef.util.helpers.CampStallRules.STALL_S)
                 + " s, the spawner at " + spawner.toShortString() + (forRun ? " dropped for the run" : " dropped for a while, kept for later")
                 + " (camp_stall, " + by + ")");
+        campDrop(mod, spawner, forRun, "camp_stall");
+        return true;
+    }
+
+    // a camp's spawner given up (camp_stall, camp_route_level): the walk and the camp forgotten, the spawner banned for the run
+    // (forRun) or kept for later, and the search for another. why: the rule's name, for the sweep's log
+    private void campDrop(AltoClef mod, BlockPos spawner, boolean forRun, String why) {
         _campWalkFor = null;
+        _campHigh = false;
+        adris.altoclef.util.helpers.CampRouteLevel.clear();
         _campLureWatch.reset();
         _lure = null;
         _fight.corner(null);
@@ -2930,12 +2942,11 @@ public class CollectBlazeRodsTask extends ResourceTask {
             if (spawner.equals(_rodSpawner)) _rodSpawner = null;
             // (fortress_sweep) the sweep hears it: the fortress round this spawner is given up there too, so the sweep walks on to
             // its next cell rather than handing the same fortress back to the old search, which walked back to it
-            ObtainSweep.fortressDropped(mod, spawner, "camp_stall");
+            ObtainSweep.fortressDropped(mod, spawner, why);
         } else {
             _campFarDropped.add(spawner);
         }
         dropSpawner(mod);
-        return true;
     }
 
     // (Tuning camp_left) a chase's tick far from the camp: the walk's give-up clock and check run, so a camp left behind for
@@ -2952,6 +2963,29 @@ public class CollectBlazeRodsTask extends ResourceTask {
         if (!adris.altoclef.util.helpers.CampStallRules.chaseCounts(adris.altoclef.util.helpers.CampStallRules.leftOn(), _campWalkBest != null, d)) return false;
         campClock(mod, _campWalkFor, false);
         return campStallDrop(mod, _campWalkFor, "chase");
+    }
+
+    // (Tuning camp_route_level, CampRouteLevel) the survival chain's sea-stuck walk back started again from about the same
+    // stand (SeaStuckRepeat): when the camp walk is under way and far above its camp (_campHigh), the searches found no level
+    // route even with the high sea dear, so the spawner is dropped as camp_stall drops one, at once rather than after two
+    // loops of CampStallRules.STALL_S. true when it was
+    public boolean routeLevelDrop(AltoClef mod, BlockPos feet) {
+        BlockPos spawner = _foundBlazeSpawner;
+        BlockPos camp = _campWalkFor;
+        if (spawner == null || camp == null) return false;
+        long now = mod.getWorld().getGameTime();
+        boolean walking = _campWalkTick >= 0 && now >= _campWalkTick && now - _campWalkTick <= adris.altoclef.util.helpers.CampLevelFirst.WALK_RECENT;
+        if (!adris.altoclef.util.helpers.CampRouteLevel.dropOnRepeat(adris.altoclef.util.helpers.CampRouteLevel.on(), walking, _campHigh)) {
+            return false;
+        }
+        spawner = spawner.immutable();
+        double best = _campWalkBest != null ? _campWalkBest : mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp));
+        boolean forRun = adris.altoclef.util.helpers.CampStallRules.forRun(best, _campFarDropped.contains(spawner));
+        Debug.logInternal("camp walk: no level route to the spawner at " + spawner.getX() + " " + spawner.getY() + " " + spawner.getZ()
+                + ", dropped at the first sea_stuck repeat at " + feet.toShortString() + " (" + (feet.getY() - spawner.getY()) + " above it), "
+                + (forRun ? "for the run" : "for a while, kept for later") + " (camp_route_level)");
+        campDrop(mod, spawner, forRun, "camp_route_level");
+        return true;
     }
 
     // (Tuning camp_level_first, CampLevelFirst) the survival chain's sea-stuck walk back started again from about the same
@@ -3043,6 +3077,24 @@ public class CollectBlazeRodsTask extends ResourceTask {
         _levelGoal = null;
     }
 
+    // (Tuning camp_route_level, CampRouteLevel) a tick of the camp walk: once the feet stand CampRouteLevel.DROP or more
+    // above the spawner, sea nodes more than CampRouteLevel.ABOVE above it are dear for this walk's searches, said once a
+    // walk. the holder is set again at each tick and lapses by itself when the walk stops ticking (another chain, another
+    // branch of this task); a drop and the task's stop clear it
+    private void campRouteLevel(AltoClef mod) {
+        if (_foundBlazeSpawner == null || !adris.altoclef.util.helpers.CampRouteLevel.on()) return;
+        int campY = _foundBlazeSpawner.getY();
+        int dearAbove = adris.altoclef.util.helpers.CampRouteLevel.dearAbove(campY);
+        if (!_campHigh) {
+            BlockPos feet = mod.getPlayer().blockPosition();
+            if (!adris.altoclef.util.helpers.CampRouteLevel.high(true, feet.getY(), campY)) return;
+            _campHigh = true;
+            Debug.logInternal("camp walk: sea nodes above y " + dearAbove + " dear, the feet at " + feet.toShortString() + " "
+                    + (feet.getY() - campY) + " above the spawner at " + _foundBlazeSpawner.toShortString() + " (camp_route_level)");
+        }
+        adris.altoclef.util.helpers.CampRouteLevel.walking(dearAbove, mod.getWorld().getGameTime());
+    }
+
     private Task campWalk(AltoClef mod, BlockPos camp) {
         if (!camp.equals(_campWalkFor)) {
             _campWalkFor = camp;
@@ -3052,8 +3104,10 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkRods = -1;
             _campWalkAt = -1;
             _campWalkNear = false;
+            _campHigh = false;
         }
         _campWalkTick = mod.getWorld().getGameTime();
+        campRouteLevel(mod);
         // (Tuning camp_level_first) down to the spawner's level first; the camp walk's clocks and give-ups wait meanwhile
         Task level = levelFirstWalk(mod);
         if (level != null) return level;
@@ -4164,6 +4218,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
 
     @Override
     protected void onResourceStop(AltoClef mod, Task interruptTask) {
+        // (Tuning camp_route_level) the dear high sea is the camp walk's alone
+        adris.altoclef.util.helpers.CampRouteLevel.clear();
         // (Tuning fireproof_rush: no fire walk outside the rods task; it runs out by itself in a second and a half anyway)
         baritone.altoclef.AltoClefSettings.getInstance().walkThroughFire(false);
         mod.getBlockTracker().stopTracking(Blocks.SPAWNER);

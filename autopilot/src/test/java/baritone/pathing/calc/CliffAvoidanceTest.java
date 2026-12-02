@@ -232,6 +232,31 @@ public class CliffAvoidanceTest {
         assertEquals(CliffAvoidance.NODE_COST, cost(w, 6, 2), 0);
     }
 
+    // (camp_route_level) the lava sea at y 30, over it a cobblestone step at y 63 (x 0), fortress brick at y 63 (x 4) and a
+    // low cobblestone step at y 55 (x 8); a blaze camp at y 50: on its walk, sea nodes with the feet above y 56 are dear
+    @Test
+    public void theHighSeaIsDearOnlyOnTheCampWalk() {
+        MapWorld w = new MapWorld();
+        for (int x = -3; x <= 11; x++) {
+            for (int z = -3; z <= 3; z++) {
+                w.set(x, 30, z, Blocks.LAVA.defaultBlockState());
+            }
+        }
+        w.set(0, 63, 0, Blocks.COBBLESTONE.defaultBlockState());
+        w.set(4, 63, 0, Blocks.NETHER_BRICKS.defaultBlockState());
+        w.set(8, 55, 0, Blocks.COBBLESTONE.defaultBlockState());
+        Ctx off = new Ctx(w, true);
+        assertEquals(Integer.MAX_VALUE, off.seaDearAbove);
+        assertEquals(CliffAvoidance.SEA_NODE_COST, CliffAvoidance.penalty(off, new CliffAvoidance.Memo(), 0, 64, 0), 0);
+        assertEquals(CliffAvoidance.SEA_NODE_COST, CliffAvoidance.penalty(off, new CliffAvoidance.Memo(), 8, 56, 0), 0);
+        assertEquals(CliffAvoidance.FORTRESS_NODE_COST, CliffAvoidance.penalty(off, new CliffAvoidance.Memo(), 4, 64, 0), 0);
+        Ctx on = new Ctx(w, true);
+        on.seaDearAbove = adris.altoclef.util.helpers.CampRouteLevel.dearAbove(50);
+        assertEquals(CliffAvoidance.HIGH_SEA_NODE_COST, CliffAvoidance.penalty(on, new CliffAvoidance.Memo(), 0, 64, 0), 0);
+        assertEquals(CliffAvoidance.SEA_NODE_COST, CliffAvoidance.penalty(on, new CliffAvoidance.Memo(), 8, 56, 0), 0);
+        assertEquals(CliffAvoidance.FORTRESS_NODE_COST, CliffAvoidance.penalty(on, new CliffAvoidance.Memo(), 4, 64, 0), 0);
+    }
+
     @Test
     public void nothingOutsideTheNether() {
         MapWorld w = shelf();
