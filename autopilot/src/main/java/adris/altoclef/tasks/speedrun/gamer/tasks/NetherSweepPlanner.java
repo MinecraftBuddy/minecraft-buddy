@@ -177,6 +177,11 @@ public final class NetherSweepPlanner {
     private double bestDist = Double.NaN;
     private double stuckFor;
     private int gaps;
+    // (Tuning sweep_cell_gaps, a fix of 2 Dec 2026, on) past MAX_GAP_RESETS gaps the best distance is kept across a gap, as the
+    // fortress walk's clock keeps it (sweep_walk_gaps): a waypoint across b6's lava sea had the sea_stuck retreat take the buddy
+    // back every 30 s, the gap cleared the best, the walk back from the retreat beat the cleared best by 8 blocks each time and
+    // the stuck seconds never added up (17 min on box 1, 2 Dec, after the fortress itself was given up). package-visible for the test
+    boolean gapsKept = adris.altoclef.util.helpers.Tuning.get("sweep_cell_gaps", 0) > 0;
     // seconds between this step and the last one, 0 when something else had the wheel in between
     private double stepSeconds;
     // waypoints given up on or skipped, for the life of this planner: a cell picked up again never hands them back
@@ -439,9 +444,11 @@ public final class NetherSweepPlanner {
             // and whatever dragged us off (a fight, a ghast run) moved us, so the old best distance means nothing either. the
             // stuck seconds start over for the first couple of gaps only, or a waypoint that keeps getting interrupted would
             // never be given up on
-            bestDist = Double.NaN;
             if (++gaps <= MAX_GAP_RESETS) {
+                bestDist = Double.NaN;
                 stuckFor = 0;
+            } else if (!gapsKept) {
+                bestDist = Double.NaN;
             }
         }
         lastStepAt = now;

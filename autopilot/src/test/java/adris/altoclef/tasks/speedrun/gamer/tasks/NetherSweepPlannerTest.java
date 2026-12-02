@@ -471,6 +471,44 @@ public class NetherSweepPlannerTest {
         assertFalse(NetherComplexGrid.cellOf(a.x(), a.z()).equals(home));
     }
 
+    // ---- (sweep_cell_gaps) a retreat every 30 s off a waypoint across a lava sea
+
+    // the walk toward (0,0) from the east gets to 120 off and stands on the rim 10 s, a retreat takes the bot back to 200 off
+    // (10 s with no step, a gap), the walk comes back 8 blocks a second; true once the planner gave a waypoint up in time
+    private static boolean givesUpUnderRetreats(NetherSweepPlanner p, int seconds) {
+        begin(p, 200, 0);
+        int t = 1, x = 200;
+        while (t < seconds) {
+            // walking in: 200 to 120 in 10 s
+            for (int i = 0; i < 10 && t < seconds; i++, t++) {
+                x = Math.max(120, x - 8);
+                p.step(Goal.FORTRESS, x, 0, t);
+                if (p.takeGiveUp()) return true;
+            }
+            // on the rim, no way on, for 10 s (the retreat comes after three searches with no way on in 10 s)
+            for (int i = 0; i < 10 && t < seconds; i++, t++) {
+                p.step(Goal.FORTRESS, 120, 0, t);
+                if (p.takeGiveUp()) return true;
+            }
+            // the retreat: 10 s with no step (a gap), back at 200
+            t += 10;
+            x = 200;
+        }
+        return false;
+    }
+
+    @Test
+    public void aWaypointAcrossTheSeaIsGivenUpUnderRetreats() {
+        assertTrue(planner.gapsKept);
+        assertTrue(givesUpUnderRetreats(planner, 600));
+    }
+
+    @Test
+    public void withoutTheFixTheRetreatsHoldTheWaypointForEver() {
+        planner.gapsKept = false;
+        assertFalse(givesUpUnderRetreats(planner, 600));
+    }
+
     // ---- stuck give-ups: one retry, then the pocket rule
 
     @Test

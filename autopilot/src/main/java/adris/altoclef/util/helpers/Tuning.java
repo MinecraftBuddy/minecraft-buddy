@@ -784,6 +784,10 @@ public final class Tuning {
             // (2 Dec 2026, a fix) a chunk's biome for a biome search is read at the top of its column, not at y 1, where 26.3
             // has the cave biomes (SearchWithinBiomeTask.biomeAt: the cocoa search's jungle, the desert temples' desert)
             java.util.Map.entry("biome_surface", 1.0),
+            // (a fix of 2 Dec 2026, on) the sweep's cell walk keeps a waypoint's best distance across a break after the first two
+            // (NetherSweepPlanner): a sea_stuck retreat every 30 s no longer reads the walk back as progress, so a waypoint across
+            // a lava sea is given up after 20 walking seconds no closer (b6, 17 min on the same rim after sweep_walk_gaps)
+            java.util.Map.entry("sweep_cell_gaps", 1.0),
             // (off: steering 215's long legs, the critic's change of 2 Dec 2026) a wander of the mine task for a block that grows
             // in some biomes only (BiomeWant: red sand, cactus, acacia, cherry, jungle wood, cocoa, bamboo, melon, mangrove, dark
             // and pale oak) lets the buddy fly to look for it with the packed elytra (the buddy's FlyHome, scout): over the
