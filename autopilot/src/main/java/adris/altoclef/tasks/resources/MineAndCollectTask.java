@@ -493,6 +493,9 @@ public class MineAndCollectTask extends ResourceTask {
         private BlockPos _stallFeet;
         private int _stallFeetAt;
         private int _stallStill;
+        // (nopath_cluster) the block the last timed-out search was for, and its tick
+        private BlockPos _timedOutPos;
+        private int _timedOutAt;
         private Task _pickupTask;
         // what _pickupTask was built for
         private ItemTarget[] _pickupFor;
@@ -2138,6 +2141,20 @@ public class MineAndCollectTask extends ResourceTask {
             return adris.altoclef.util.helpers.Tuning.get("stall_vein_still", 0) > 0;
         }
 
+        // (Tuning nopath_cluster, a fix of 3 Dec 2026, on) records a timed-out search and says whether the one before was for a
+        // block of the same patch (NoPathScope.clusterRepeat); stone and logs keep their own rules
+        private boolean clusterRepeat(BlockPos stuck, NoPathScope.Verdict verdict) {
+            if (verdict != NoPathScope.Verdict.TIMED_OUT || _stoneOnly || _logsOnly
+                    || adris.altoclef.util.helpers.Tuning.get("nopath_cluster", 0) <= 0) {
+                return false;
+            }
+            int now = WorldHelper.getTicks();
+            boolean again = NoPathScope.clusterRepeat(_timedOutPos, _timedOutAt, stuck, now);
+            _timedOutPos = again ? null : stuck.immutable();
+            _timedOutAt = now;
+            return again;
+        }
+
         static boolean sameSpot(BlockPos a, BlockPos b) {
             return Math.abs(a.getX() - b.getX()) <= 3 && Math.abs(a.getY() - b.getY()) <= 3 && Math.abs(a.getZ() - b.getZ()) <= 3;
         }
@@ -2219,14 +2236,18 @@ public class MineAndCollectTask extends ResourceTask {
             }
             // stone and logs have no veins to speak of (a hillside, a tree with its own rules)
             boolean veins = verdict == NoPathScope.Verdict.EXHAUSTED && !_stoneOnly && !_logsOnly;
-            List<BlockPos> cells = NoPathScope.cells(stuck, veins ? mod.getBlockTracker().getKnownLocations(_blocks) : List.of(), verdict, veins);
+            boolean cluster = clusterRepeat(stuck, verdict);
+            List<BlockPos> cells = NoPathScope.cells(stuck, veins || cluster ? mod.getBlockTracker().getKnownLocations(_blocks) : List.of(),
+                    cluster ? NoPathScope.Verdict.EXHAUSTED : verdict, veins || cluster);
             BanPolicy.noPathBlock(mod.getBans(), dim, stuck.getX(), stuck.getY(), stuck.getZ());
             Set<Bans.Key> vein = new LinkedHashSet<>();
             for (int i = 1; i < cells.size(); i++) {
                 BlockPos cell = cells.get(i);
                 vein.add(Bans.Key.block(dim, cell.getX(), cell.getY(), cell.getZ()));
             }
-            if (!vein.isEmpty()) {
+            if (!vein.isEmpty() && cluster) {
+                BanPolicy.noPathCluster(mod.getBans(), vein, stuck.getX(), stuck.getY(), stuck.getZ());
+            } else if (!vein.isEmpty()) {
                 BanPolicy.noPathVein(mod.getBans(), vein, stuck.getX(), stuck.getY(), stuck.getZ());
             }
             // a strike either way, like the stall this replaces: a block that times out every time has to reach the long ban.
@@ -2240,7 +2261,8 @@ public class MineAndCollectTask extends ResourceTask {
             }
             Debug.logMessage("No way to the block at " + stuck.getX() + " " + stuck.getY() + " " + stuck.getZ()
                     + (verdict == NoPathScope.Verdict.EXHAUSTED ? " (searched it all)" : " (search timed out)")
-                    + (vein.isEmpty() ? "" : ", skipping its vein too") + ".");
+                    + (vein.isEmpty() ? "" : cluster ? ", skipping its patch for five minutes (" + vein.size() + " cells, nopath_cluster)"
+                    : ", skipping its vein too") + ".");
             // (Tuning tunnel_no_fakes) a band whose picks end no path, BAND_NO_PATH in a row, is let go: a latch keeps the pit away
             // (StoneDigRank.pitWanted), and its band's stones won every pick over any other
             if (_stoneOnly && _tunnel.latched() && StoneDigRank.inBand(stuck.getY(), _tunnel.floor())) {

@@ -797,8 +797,14 @@ public final class Tuning {
             java.util.Map.entry("sweep_cell_gaps", 1.0),
             // (3 Dec 2026, a fix) a spawner the old search dropped takes its cell with it, as bricks seen there do
             // (NetherSweepPlanner.dropFortressNear): at the lava-sea forts the sweep had never seen the fortress, so after the
-            // drop it went on walking the dropped fortress's own cell, 8 to 12 of its 13 minutes over the same bridge to the stall
-            java.util.Map.entry("sweep_drop_cell", 1.0),
+            // drop it went on walking the dropped fortress's own cell, 8 to 12 of its 13 minutes over the same bridge to the stall.
+            // off since 3 Dec 2026 15:40: its proef on all fifteen fortresses died 7 of 28 (5 wither skeletons) against 2 of 41
+            // for the version without it on the same server and hours
+            java.util.Map.entry("sweep_drop_cell", 0.0),
+            // (3 Dec 2026, a fix) a second timed-out search for a block within 6 of the last one, within two minutes, takes the
+            // patch's known cells out for five minutes (MineAndCollectTask, NoPathScope.clusterRepeat): one cell at a time, a
+            // cluster of obsidian 117 below a lake kept the buddy afloat among drowned (six deaths), soul sand got 405 bans
+            java.util.Map.entry("nopath_cluster", 1.0),
             // (off: steering 215's long legs, the critic's change of 2 Dec 2026) a wander of the mine task for a block that grows
             // in some biomes only (BiomeWant: red sand, cactus, acacia, cherry, jungle wood, cocoa, bamboo, melon, mangrove, dark
             // and pale oak) lets the buddy fly to look for it with the packed elytra (the buddy's FlyHome, scout): over the

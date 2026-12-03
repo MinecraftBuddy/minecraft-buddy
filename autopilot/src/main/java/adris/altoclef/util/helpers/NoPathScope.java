@@ -25,6 +25,12 @@ public final class NoPathScope {
     // a block this far off that the search timed out on is not coming back in two minutes
     public static final double FAR_SQ = 64.0 * 64.0;
 
+    // (Tuning nopath_cluster) a timed-out search for a block this close to the block the last timed-out search was for, this
+    // soon after it, speaks for the whole patch: the next pick is always the neighbour, so one cell at a time a cluster of 21
+    // obsidian 117 below a lake kept the buddy afloat over it for two minutes, and a soul sand patch got 405 bans on 55 cells
+    public static final int CLUSTER_GAP = 6;
+    public static final int CLUSTER_TICKS = 2400;
+
     private NoPathScope() {
     }
 
@@ -33,6 +39,15 @@ public final class NoPathScope {
     // every couple of minutes
     public static int strikesAllowed(Verdict verdict, double distSq) {
         return verdict == Verdict.TIMED_OUT && distSq > FAR_SQ ? 0 : 2;
+    }
+
+    // the second timed-out search in one patch: `last` and `lastAt` the block and tick of the one before (null for none)
+    public static boolean clusterRepeat(BlockPos last, int lastAt, BlockPos now, int nowAt) {
+        if (last == null || nowAt < lastAt || nowAt - lastAt > CLUSTER_TICKS) {
+            return false;
+        }
+        return Math.abs(last.getX() - now.getX()) <= CLUSTER_GAP && Math.abs(last.getY() - now.getY()) <= CLUSTER_GAP
+                && Math.abs(last.getZ() - now.getZ()) <= CLUSTER_GAP;
     }
 
     // baritone only counts empty searches (and, separately, the ones that ran out of nodes). this turns the two counters into

@@ -139,4 +139,40 @@ public class NoPathScopeTest {
         assertEquals(2, NoPathScope.strikesAllowed(NoPathScope.Verdict.TIMED_OUT, 30 * 30));
         assertEquals(2, NoPathScope.strikesAllowed(NoPathScope.Verdict.EXHAUSTED, 200 * 200));
     }
+
+    // ---- clusterRepeat (nopath_cluster)
+
+    @Test
+    public void theFirstTimedOutSearchIsNoRepeat() {
+        assertFalse(NoPathScope.clusterRepeat(null, 0, T, 100));
+    }
+
+    @Test
+    public void aNeighbourSoonAfterIsARepeat() {
+        // the obsidian cluster: the next pick two blocks along, ten seconds later
+        assertTrue(NoPathScope.clusterRepeat(T, 1000, T.east(2), 1200));
+        // the same block again, after its one-minute ban, still within two minutes
+        assertTrue(NoPathScope.clusterRepeat(T, 1000, T, 1000 + NoPathScope.CLUSTER_TICKS));
+        // the edge of the patch, six along every axis
+        assertTrue(NoPathScope.clusterRepeat(T, 1000, T.offset(6, -6, 6), 1100));
+    }
+
+    @Test
+    public void farOffOrLateIsNoRepeat() {
+        assertFalse(NoPathScope.clusterRepeat(T, 1000, T.east(7), 1100));
+        assertFalse(NoPathScope.clusterRepeat(T, 1000, T.below(7), 1100));
+        assertFalse(NoPathScope.clusterRepeat(T, 1000, T.east(), 1001 + NoPathScope.CLUSTER_TICKS));
+        // a tick counter that went back (a new connection) starts over
+        assertFalse(NoPathScope.clusterRepeat(T, 1000, T.east(), 10));
+    }
+
+    @Test
+    public void aRepeatTakesThePatchAsAVein() {
+        // what the task does with a repeat: the touching known cells, as for a search that looked at everything
+        BlockPos e = T.east();
+        BlockPos far = T.east(9);
+        List<BlockPos> out = NoPathScope.cells(T, List.of(T, e, e.east(), far), Verdict.EXHAUSTED, true);
+        assertEquals(3, out.size());
+        assertFalse(out.contains(far));
+    }
 }
