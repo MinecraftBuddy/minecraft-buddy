@@ -1095,6 +1095,76 @@ public final class CombatCommit {
         witchNoMelee = on;
     }
 
+    // (Tuning pack_run_early, a fix of 3 Dec 2026, on; PackRunEarly) the pack of wither skeletons as the brain saw it before this
+    // step, null with the key off or outside the nether: two or more on our floor within 8 with a line, the nearest closing, is
+    // the run at 8 and not at WITHER_START_RANGE
+    private PackRunEarly.Pack pack;
+    // (lines only) each pack run, early or at 4, measured to its end
+    private final PackRunEarly.GapWatch packGap = new PackRunEarly.GapWatch();
+    // the pack's lines, on a line of their own (the step's other notes may be written on the same step)
+    private String packNote;
+
+    public void packFacts(PackRunEarly.Pack facts) {
+        pack = facts;
+    }
+
+    public String takePackNote() {
+        String note = packNote;
+        packNote = null;
+        return note;
+    }
+
+    private void addPackNote(String line) {
+        packNote = packNote == null ? line : packNote + "; " + line;
+    }
+
+    // (Tuning shield_takeover, a fix of 3 Dec 2026, on; the brain hands it in before each step, off in a bare machine) a melee foe
+    // in reach whose blow the shield took counts as one that hit us for the takeover: a blocked blow leaves no hurt, so in a
+    // fight on a magma cube it could not reach a wither skeleton stood at 0.6-1.0 for 7 s, its blows on the shield, and the
+    // fight never turned on it ("No way to get to the target")
+    private boolean shieldTakeover;
+    // foe id to the tick the shield took its blow (CombatBrain puts each blocked blow on the nearest melee foe in reach)
+    private final Map<Integer, Long> shieldBlocks = new HashMap<>();
+    // the foe a takeover turned on by its blocked blow alone this step, -1 for none (the brain's line names it)
+    private int shieldTurned = -1;
+
+    public void shieldTakeover(boolean on) {
+        shieldTakeover = on;
+    }
+
+    public void shieldBlocked(int id, long now) {
+        shieldBlocks.put(id, now);
+        if (shieldBlocks.size() > 32) shieldBlocks.values().removeIf(at -> now - at > HIT_MEMORY || at > now);
+    }
+
+    public int takeShieldTurned() {
+        int id = shieldTurned;
+        shieldTurned = -1;
+        return id;
+    }
+
+    // ticks since the shield took a blow of this foe, NEVER for none
+    private long sinceShieldBlock(int id, long now) {
+        Long at = shieldBlocks.get(id);
+        return at == null || at > now ? NEVER : now - at;
+    }
+
+    // (shield_takeover) the foe hit us lately, or the shield took its blow lately with the key on
+    static boolean hitOrBlocked(boolean on, long sinceHit, long sinceBlock) {
+        return sinceHit <= HIT_MEMORY || (on && sinceBlock <= HIT_MEMORY);
+    }
+
+    // (shield_takeover) the melee foe a blow the shield took is put on: the nearest in reach by the gap to its box (the blow
+    // knocks it back off the shield, a step at most), null for none in reach
+    public static Foe blockedBy(List<Foe> foes) {
+        Foe best = null;
+        for (Foe foe : foes) {
+            if (!foe.melee() || !foe.inReach()) continue;
+            if (best == null || foe.reachGap() < best.reachGap()) best = foe;
+        }
+        return best;
+    }
+
     // (the buddy's fork, Tuning unarmed_no_corner_fight, a fix of 13 Nov 2026, on; the brain hands it in before each step, off in
     // a bare machine) unarmed, a run with no room is no fight: the brain puts a block between the buddy and the mob, or digs down
     // and shuts the cell over the buddy's head (CornerWallTask), and the run holds there. only with neither to be had (no full
@@ -1732,6 +1802,11 @@ public final class CombatCommit {
     }
 
     public void reset() {
+        // (lines only) a pack run that ends in a death or a new world still gets its line, taken by the brain
+        if (packGap.on() && lastTick != Long.MIN_VALUE) addPackNote(packGap.end(lastTick));
+        pack = null;
+        shieldBlocks.clear();
+        shieldTurned = -1;
         holdId = -1;
         lastSplitType = null;
         lastSplits = false;
@@ -1872,6 +1947,14 @@ public final class CombatCommit {
             case RUN -> run(t);
             default -> idle(t);
         };
+        // (lines only) a pack run's gap: each of its ticks counted, its line once it is over
+        if (packGap.on()) {
+            if (mode == Mode.RUN) {
+                packGap.tick(t.now(), t.foes());
+            } else {
+                addPackNote(packGap.end(t.now()));
+            }
+        }
         if (before == Mode.NONE || mode != Mode.NONE) {
             if (mode == Mode.NONE) clearChase();
             return event;
@@ -2679,6 +2762,11 @@ public final class CombatCommit {
                 return startRun(t, Why.HEAVY, Event.RUN_START);
             }
         }
+        // (Tuning pack_run_early, a fix of 3 Dec 2026, on) two or more wither skeletons on our floor with a line within 8, the
+        // nearest closing: the run starts now, not at the 4 below where the first blows land before the sprint. outside the
+        // cooldown, as the rule below
+        Foe early = packEarly(t);
+        if (early != null) return startPackRun(t, early, Event.RUN_START);
         // a wither skeleton close with a line on us: one target, hit it first. outside the cooldown and past the shooter-sight gate
         // below (a fortress always has a blaze looking at us), because its walk to us is the thing that costs the hp
         Foe wither = witherComing(t);
@@ -2700,7 +2788,10 @@ public final class CombatCommit {
                 }
                 if (meter == null) {
                     ranFrom.put(wither.id(), t.now());
-                    return startRun(t, Why.HEAVY, Event.RUN_START);
+                    Event event = startRun(t, Why.HEAVY, Event.RUN_START);
+                    // (lines only: the run at 4 is measured as the early one is)
+                    packGap.start(t.now(), wither.distance());
+                    return event;
                 }
             } else {
                 return startFight(t, wither, Why.IN_WAY, Event.FIGHT_START, false);
@@ -2939,6 +3030,32 @@ public final class CombatCommit {
             if (best == null || foe.distance() < best.distance()) best = foe;
         }
         return best;
+    }
+
+    // (Tuning pack_run_early) the nearest of a pack that is a run now (PackRunEarly.early), null for none. not with the meter
+    // deciding (its run is its own), not from one we ran from inside the zone expiry (as witherComing), and not where the pair
+    // fight would take the pair (wither_pair_fight, off: it fights the nearest at 4 as before)
+    private Foe packEarly(Tick t) {
+        if (pack == null || meter != null || !PackRunEarly.early(true, pack.withers(), pack.nearest(), pack.closing())) return null;
+        Foe nearest = null;
+        for (Foe foe : t.foes()) {
+            if (foe.id() == pack.nearestId() && foe.wither()) nearest = foe;
+        }
+        if (nearest == null || gaveUpOn(nearest, t.now())) return null;
+        Long ran = ranFrom.get(nearest.id());
+        if (ran != null && t.now() >= ran && t.now() - ran < RunZones.EXPIRY_TICKS) return null;
+        if (witherPairFight() && t.health() > witherPairStart() && witherPair(t.foes(), false, t.guardHealth())) return null;
+        return nearest;
+    }
+
+    // (pack_run_early) the run from the pack, its line, and its gap measured
+    private Event startPackRun(Tick t, Foe nearest, Event event) {
+        ranFrom.put(nearest.id(), t.now());
+        Event out = startRun(t, Why.HEAVY, event);
+        addPackNote(String.format(java.util.Locale.ROOT, "pack run early: %d wither skeletons, nearest %.1f, closing %.1f",
+                pack.withers(), nearest.distance(), pack.closing()));
+        packGap.start(t.now(), nearest.distance());
+        return out;
     }
 
     private static double sq(double v) {
@@ -3232,6 +3349,13 @@ public final class CombatCommit {
         // the lone wither skeleton corner is one skeleton's: a crowd turning up is a crowd again, latch or no latch (loneWither
         // says no to a crowd too, so the stay below lets it go)
         if (bail == Why.NONE && witherCorner && meter == null && crowded(t.health(), t.foes(), false, true)) bail = Why.CROWD;
+        // (Tuning pack_run_early) the same pack closing while the fight is on something else (a cube it cannot reach, a blaze):
+        // the run, as from idle. not while the target is a wither skeleton (the lone one's fight and its corner keep their
+        // rules), not cornered, not holding a chaser the meter's run did not shake
+        if (bail == Why.NONE && held == null && !cornered && target != null && !target.wither()) {
+            Foe early = packEarly(t);
+            if (early != null) return startPackRun(t, early, Event.FIGHT_TO_RUN);
+        }
         if (bail != Why.NONE) {
             // (before the stay below: a fast mob that hit us makes the fight stay, and up on a pillar there is nothing to stay for)
             int perchHeight = perchAt(t);
@@ -3457,9 +3581,12 @@ public final class CombatCommit {
             if (foe.id() == target.id() || !foe.melee() || foe.kind() == Kind.UNTOUCHABLE || foe.mustRun(t.guardHealth())) continue;
             // (same wither rule as the other enderman paths)
             if (foe.standsAndFights() && witherOnFloor(t)) continue;
-            if (!foe.hitUs() || !foe.inReach() || gaveUpOn(foe, t.now()) || stillIgnored(foe, t.now())) continue;
+            // (shield_takeover: a blow the shield took counts as a hit)
+            if (!hitOrBlocked(shieldTakeover, foe.sinceHit(), sinceShieldBlock(foe.id(), t.now()))) continue;
+            if (!foe.inReach() || gaveUpOn(foe, t.now()) || stillIgnored(foe, t.now())) continue;
             if (best == null || foe.reachGap() < best.reachGap()) best = foe;
         }
+        if (best != null && !best.hitUs()) shieldTurned = best.id();
         return best;
     }
 
@@ -3644,6 +3771,8 @@ public final class CombatCommit {
     }
 
     private Event startRun(Tick t, Why reason, Event event) {
+        // (lines only) a pack run that gives way to another run is over
+        if (packGap.on()) addPackNote(packGap.end(t.now()));
         noteChase(t);
         holdId = -1;
         fleeWord = -1;

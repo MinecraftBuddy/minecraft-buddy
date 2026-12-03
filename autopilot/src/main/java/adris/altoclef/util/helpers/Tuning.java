@@ -805,6 +805,22 @@ public final class Tuning {
             // patch's known cells out for five minutes (MineAndCollectTask, NoPathScope.clusterRepeat): one cell at a time, a
             // cluster of obsidian 117 below a lake kept the buddy afloat among drowned (six deaths), soul sand got 405 bans
             java.util.Map.entry("nopath_cluster", 1.0),
+            // (3 Dec 2026, a fix) in the nether, two or more wither skeletons on the buddy's floor within 8 with a line to it, the
+            // nearest 1.5 blocks or more closer by its own feet over the last second: the run starts then, from nothing
+            // committed or from a fight on something else (a cube it cannot reach, a blaze), not at 4 (PackRunEarly). In the
+            // anchor deaths the pack closed from 7-13 blocks while the buddy stood, and two or three blows and the Wither
+            // effect landed in the 0.6 s between the run's start at 4 and the sprint. A lone wither skeleton keeps its fight
+            // at 4, a pack that is not closing (across a fence, on a parallel bridge) starts nothing. Off: the run at 4
+            java.util.Map.entry("pack_run_early", 1.0),
+            // (3 Dec 2026, a fix) a blow the shield took is put on the nearest melee foe in reach, and counts as a hit of that
+            // foe for the fight's takeover (CombatCommit.takeover): a wither skeleton stood at 0.6-1.0 for 7 s, its blows on the
+            // shield, while the fight kept a magma cube it could not reach as its target. Off: only a blow that hurt counts
+            java.util.Map.entry("shield_takeover", 1.0),
+            // (3 Dec 2026, a fix) a fire resistance drink waits while a melee foe with a line is within 6, and during a committed
+            // run while one is within 12 (FireResRules.contactHolds); in lava, burning, or at an edge in a blaze's sight it goes
+            // down as before. In an anchor death the drink went down with a wither skeleton at 0.9: 1.6 s at a fifth of the
+            // speed with no shield. Off: the drink whatever the fight is doing
+            java.util.Map.entry("drink_hold_contact", 1.0),
             // (off: steering 215's long legs, the critic's change of 2 Dec 2026) a wander of the mine task for a block that grows
             // in some biomes only (BiomeWant: red sand, cactus, acacia, cherry, jungle wood, cocoa, bamboo, melon, mangrove, dark
             // and pale oak) lets the buddy fly to look for it with the packed elytra (the buddy's FlyHome, scout): over the

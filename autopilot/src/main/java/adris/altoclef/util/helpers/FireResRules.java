@@ -14,8 +14,23 @@ public final class FireResRules {
     // (Tuning fire_drink_exposed) a blaze sees and shoots this far (Blaze's attack goal follows a target to 48)
     public static final double EXPOSED_RANGE = 48;
     public static final String EXPOSED_SWITCH = "fire_drink_exposed";
+    // (Tuning drink_hold_contact) a melee foe with a line this close holds the drink, and during a committed run one this close
+    // with or without a line (a chaser round a corner is still on our heels)
+    public static final double CONTACT_HOLD = 6;
+    public static final double RUN_HOLD = 12;
+    public static final String CONTACT_SWITCH = "drink_hold_contact";
 
     private FireResRules() {
+    }
+
+    // (Tuning drink_hold_contact, a fix of 3 Dec 2026) the drink is 1.6 s at a fifth of the speed with no shield: not with a
+    // melee foe on us. in lava or burning (fire, the burn after it) and at an edge in a blaze's sight (exposed, steering 217)
+    // the drink goes down whatever is close. melee: the nearest melee foe's distance (infinite for none); sees: it has a line
+    // to us; running: a committed run is on
+    public static boolean contactHolds(boolean on, boolean inLava, boolean onFire, boolean exposed, boolean running, double melee,
+                                       boolean sees) {
+        if (!on || inLava || onFire || exposed) return false;
+        return melee <= RUN_HOLD && running || melee <= CONTACT_HOLD && sees;
     }
 
     // (Tuning fire_drink_exposed, steering 217) a fireball's push is what throws us off a bridge or a rim into lava or a deep

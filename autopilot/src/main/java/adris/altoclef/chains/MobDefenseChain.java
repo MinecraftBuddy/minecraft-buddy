@@ -161,6 +161,11 @@ public class MobDefenseChain extends SingleTaskChain {
         return _brain.mode();
     }
 
+    // (Tuning drink_hold_contact) the nearest melee foe of the last snapshot, null for none
+    public Mob nearestMeleeFoe() {
+        return _brain.nearestMelee();
+    }
+
     // the heal-up hold is on (CombatCommit.recovering), a re-run from it included
     public boolean isRecovering() {
         return _brain.recovering();

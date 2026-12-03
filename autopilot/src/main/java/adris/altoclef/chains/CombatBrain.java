@@ -111,6 +111,10 @@ final class CombatBrain {
     // (Tuning run_keep_ahead, on) the melee foes close enough to hold the rule, as numbers for the committed run's goal and its
     // search (RunKeepAhead); null with the key off, outside the nether or with none close
     private adris.altoclef.util.helpers.RunKeepAhead.Chase _chase;
+    // (Tuning pack_run_early) where each wither skeleton foe stood over the last second, for how fast the pack closes
+    private final adris.altoclef.util.helpers.PackRunEarly.Track _packTrack = new adris.altoclef.util.helpers.PackRunEarly.Track();
+    // (Tuning drink_hold_contact) this tick's nearest melee foe, null for none (FoodChain's fire resistance hold)
+    private Mob _nearestMelee;
     // every blaze the tracker has, calm or not (crowd() keeps the live ones in range). the hostile list only lists the charged ones, so a run steered back into the ones
     // that were just waiting for it to turn around
     private List<Mob> _crowdBlazes = List.of();
@@ -543,6 +547,43 @@ final class CombatBrain {
         return _meleeNear;
     }
 
+    // (Tuning drink_hold_contact) this tick's nearest melee foe, null for none
+    Mob nearestMelee() {
+        return _nearestMelee;
+    }
+
+    static boolean shieldTakeoverOn() {
+        return adris.altoclef.util.helpers.Tuning.get("shield_takeover", 0) > 0;
+    }
+
+    // (Tuning pack_run_early) the wither skeleton foes on our floor within PackRunEarly.RANGE with a line to us, the nearest of
+    // them and how much it closed by its own feet over the last second. every wither skeleton foe's feet are noted, so one that
+    // walks in from 16 has its second behind it at 8; the line is cast only for the ones within range on our floor
+    private adris.altoclef.util.helpers.PackRunEarly.Pack packFacts(LocalPlayer player, List<Mob> mobs, List<Foe> foes, long now) {
+        int count = 0;
+        Mob nearestMob = null;
+        Foe nearest = null;
+        for (int i = 0; i < Math.min(mobs.size(), foes.size()); i++) {
+            Foe foe = foes.get(i);
+            Mob mob = mobs.get(i);
+            if (!foe.wither() || !mob.isAlive()) continue;
+            _packTrack.note(mob.getId(), now, mob.getX(), mob.getY(), mob.getZ());
+            if (foe.distance() > adris.altoclef.util.helpers.PackRunEarly.RANGE
+                    || Math.abs(foe.y()) > adris.altoclef.util.helpers.PackRunEarly.FLOOR) continue;
+            if (!adris.altoclef.util.helpers.PackRunEarly.counts(foe.distance(), foe.y(), mob.hasLineOfSight(player))) continue;
+            count++;
+            if (nearest == null || foe.distance() < nearest.distance()) {
+                nearest = foe;
+                nearestMob = mob;
+            }
+        }
+        _packTrack.prune(now);
+        if (nearest == null) return new adris.altoclef.util.helpers.PackRunEarly.Pack(0, -1, Double.POSITIVE_INFINITY, 0);
+        double closing = adris.altoclef.util.helpers.PackRunEarly.closing(_packTrack.then(nearestMob.getId(), now), nearestMob.getX(),
+                nearestMob.getY(), nearestMob.getZ(), player.getX(), player.getY(), player.getZ());
+        return new adris.altoclef.util.helpers.PackRunEarly.Pack(count, nearest.id(), nearest.distance(), closing);
+    }
+
     int meleeAround() {
         return _meleeAround;
     }
@@ -654,6 +695,8 @@ final class CombatBrain {
 
     void reset() {
         _commit.reset();
+        _packTrack.clear();
+        _nearestMelee = null;
         _lastRunEnd = Long.MIN_VALUE / 2;
         _lastRunHp = -1;
         _ranSince = false;
@@ -1033,6 +1076,10 @@ final class CombatBrain {
         // dead is not a fight or a run or a hold: the entities go away around a corpse and that is not a "fight over"
         if (player.isDeadOrDying() || player.getHealth() <= 0) {
             _commit.reset();
+            // (lines only) a pack run that ended in the death
+            String packNote = _commit.takePackNote();
+            if (packNote != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + packNote);
+            _nearestMelee = null;
             _swingAt.clear();
             _run = null;
             _flee = null;
@@ -1071,6 +1118,14 @@ final class CombatBrain {
         if (_commit.mode() == Mode.RUN && GoalFlee.on()) addBlazesInBite(mod, dimension, book, now, player, mobs, foes);
         sortNearestFirst(mobs, foes);
         _foeMobs = mobs;
+        // (Tuning drink_hold_contact) the nearest melee foe, for the food chain's fire resistance hold
+        _nearestMelee = null;
+        for (int i = 0; i < Math.min(mobs.size(), foes.size()); i++) {
+            if (foes.get(i).melee() && mobs.get(i).isAlive()) {
+                _nearestMelee = mobs.get(i);
+                break;
+            }
+        }
         _underFire = adris.altoclef.util.baritone.GoalCommittedRun.lineOn() ? underFire(mobs, foes) : List.of();
         _chase = dimension == Dimension.NETHER && adris.altoclef.util.helpers.RunKeepAhead.on() ? chase(player, mobs, foes) : null;
         // the hold's re-run source: who threw the last projectile at us, when it is a blaze or a skeleton. the run steers around it
@@ -1222,6 +1277,11 @@ final class CombatBrain {
             _commit.witchCloseFacts(witchClose, witchNear && hasBlade(mod), witchNear && player.hasEffect(MobEffects.WEAKNESS));
             // (Tuning wither_gap) the world's side of a gap that holds, handed over before the step as the perch's is
             if (_commit.gapping()) _commit.gapFacts(gapFacts(player, foes));
+            // (Tuning pack_run_early, a fix of 3 Dec 2026, on: the pack of wither skeletons on our floor, PackRunEarly) the nether only
+            _commit.packFacts(dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackRunEarly.on()
+                    ? packFacts(player, mobs, foes, now) : null);
+            // (Tuning shield_takeover, a fix of 3 Dec 2026, on: a blow the shield took counts as a hit for the takeover)
+            _commit.shieldTakeover(shieldTakeoverOn());
             CombatCommit.Tick tick = new CombatCommit.Tick(now, player.getHealth(), player.getX(), player.getZ(), foes, target,
                     way(mod, mobs, foes).withRim(rim).withLavaClose(lavaClose), armed(mod, foes), tryingToMove(mod, player), creeperRepeat, body(mod, dimension),
                     boxedIn(mod, player, mobs, foes), 0, _commit.recovering() && (freshShot || blazeWatching(mod, player)), lingering(player));
@@ -1232,6 +1292,14 @@ final class CombatBrain {
             if (perchNote != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + perchNote);
             String holdNote = _commit.takeHoldNote();
             if (holdNote != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + holdNote);
+            String packNote = _commit.takePackNote();
+            if (packNote != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + packNote);
+            // (shield_takeover) the fight turned on a foe whose blows only the shield took
+            int turned = _commit.takeShieldTurned();
+            if (turned >= 0 && mod.getWorld().getEntity(turned) instanceof Mob turnedMob) {
+                Debug.logInternal(String.format(java.util.Locale.ROOT, "combat: [%s] shield block counts as a hit: %s at %.1f",
+                        dimension.name().toLowerCase(java.util.Locale.ROOT), MobReachability.shortName(turnedMob), turnedMob.distanceTo(player)));
+            }
             // (Tuning wither_gap, off: a run from two or three wither skeletons at good health, begun this step or going on, is
             // the fight from a cell they cannot enter, found or made, where there is one)
             if (_commit.mode() == Mode.RUN && dimension == Dimension.NETHER && WitherGapRules.on()) {
@@ -1516,7 +1584,7 @@ final class CombatBrain {
                 nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning), nearestWither(player));
         _stance = stance(mod, nearest, creeperClose, bite);
         logStance(mod, dimension, now, nearest, creeperClose, bite);
-        logHurt(mod, dimension);
+        logHurt(mod, dimension, foes);
     }
 
     // the cheap foe check first, the cell scan only when one is close enough to matter (rimScan). same edge the kill task steps back from.
@@ -1822,13 +1890,18 @@ final class CombatBrain {
     private int _shieldWear = -1;
     private long _shieldWearToldAt = -100;
 
-    private void logShieldBlock(AltoClef mod, Dimension dimension, LocalPlayer player) {
+    private void logShieldBlock(AltoClef mod, Dimension dimension, LocalPlayer player, List<Foe> foes) {
         net.minecraft.world.item.ItemStack off = player.getOffhandItem();
         int wear = off.is(Items.SHIELD) ? off.getDamageValue() : -1;
         int was = _shieldWear;
         _shieldWear = wear;
         if (was < 0 || wear <= was) return;
         long now = mod.getWorld().getGameTime();
+        // (Tuning shield_takeover) the blow goes on the nearest melee foe in reach, for the takeover
+        if (shieldTakeoverOn()) {
+            Foe by = CombatCommit.blockedBy(foes);
+            if (by != null) _commit.shieldBlocked(by.id(), now);
+        }
         if (now - _shieldWearToldAt < 2) return;
         _shieldWearToldAt = now;
         String near = null;
@@ -1844,9 +1917,9 @@ final class CombatBrain {
                 + ", " + player.getTicksUsingItem() + " ticks of use" + (near == null ? "" : ", nearest " + near) + ")");
     }
 
-    private void logHurt(AltoClef mod, Dimension dimension) {
+    private void logHurt(AltoClef mod, Dimension dimension, List<Foe> foes) {
         LocalPlayer player = mod.getPlayer();
-        logShieldBlock(mod, dimension, player);
+        logShieldBlock(mod, dimension, player, foes);
         float hp = player.getHealth();
         float before = _lastHealth;
         _lastHealth = hp;
