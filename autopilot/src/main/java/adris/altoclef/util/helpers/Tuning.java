@@ -795,6 +795,10 @@ public final class Tuning {
             // (NetherSweepPlanner): a sea_stuck retreat every 30 s no longer reads the walk back as progress, so a waypoint across
             // a lava sea is given up after 20 walking seconds no closer (b6, 17 min on the same rim after sweep_walk_gaps)
             java.util.Map.entry("sweep_cell_gaps", 1.0),
+            // (3 Dec 2026, a fix) a spawner the old search dropped takes its cell with it, as bricks seen there do
+            // (NetherSweepPlanner.dropFortressNear): at the lava-sea forts the sweep had never seen the fortress, so after the
+            // drop it went on walking the dropped fortress's own cell, 8 to 12 of its 13 minutes over the same bridge to the stall
+            java.util.Map.entry("sweep_drop_cell", 1.0),
             // (off: steering 215's long legs, the critic's change of 2 Dec 2026) a wander of the mine task for a block that grows
             // in some biomes only (BiomeWant: red sand, cactus, acacia, cherry, jungle wood, cocoa, bamboo, melon, mangrove, dark
             // and pale oak) lets the buddy fly to look for it with the packed elytra (the buddy's FlyHome, scout): over the

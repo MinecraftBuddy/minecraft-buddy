@@ -390,6 +390,20 @@ public final class NetherSweepPlanner {
     // new fortress. unlike giveUpFortress a spot far from every sighting costs none of them (the old search may drop a fortress
     // the sweep never saw), and the cell being swept goes on
     public void dropFortressNear(RunState.Pos near) {
+        dropFortressNear(near, false);
+    }
+
+    // (Tuning sweep_drop_cell) with cellToo the spawner's cell is spoken for as reportFortress marks a cell with bricks seen in
+    // it: never swept again, and if it is the cell being swept the sweep walks on to the next. a fortress the sweep never saw
+    // (the old search found it) left its cell unmarked, so the sweep went on walking the dropped fortress's own cell
+    public void dropFortressNear(RunState.Pos near, boolean cellToo) {
+        if (cellToo) {
+            String key = NetherComplexGrid.cellOf(near.x, near.z).key();
+            state.fortressCells.add(key);
+            state.visitedCells.add(key);
+            state.deferredCells.remove(key);
+            dropCell(key);
+        }
         long radius2 = (long) EXHAUSTED_BLOCKS * EXHAUSTED_BLOCKS;
         List<RunState.Pos> gone = new ArrayList<>();
         for (RunState.Pos k : state.fortress) {

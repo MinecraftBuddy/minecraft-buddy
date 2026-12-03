@@ -299,7 +299,7 @@ public final class ObtainSweep {
         ObtainSweep s = of(mod);
         int before = s.state.fortress.size();
         RunState.Pos at = new RunState.Pos(spawner.getX(), spawner.getY(), spawner.getZ());
-        s.planner.dropFortressNear(at);
+        s.planner.dropFortressNear(at, adris.altoclef.util.helpers.Tuning.get("sweep_drop_cell", 0) > 0);
         if (s.handed != null && s.planner.isGivenUp(s.handed)) s.handed = null;
         s.walk.reset();
         Debug.logInternal("fortress sweep: the spawner at " + spawner.toShortString() + " dropped by the old search (" + why + "), "

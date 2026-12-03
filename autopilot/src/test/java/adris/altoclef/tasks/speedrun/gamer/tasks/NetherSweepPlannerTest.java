@@ -22,6 +22,7 @@ import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -1000,6 +1001,36 @@ public class NetherSweepPlannerTest {
         assertTrue(planner.isGivenUp(pos(2000 + 100, 2000)));
         assertFalse(planner.report(Sight.FORTRESS, pos(2000 + 100, 2000)));
         assertEquals(1, state.fortress.size());
+    }
+
+    @Test
+    public void aSpawnerDroppedInTheCellBeingSweptTakesTheCellWithIt() {
+        state.netherPortal = pos(EDGE_X, MID_Z);
+        Cell own = NetherComplexGrid.cellOf(EDGE_X, MID_Z);
+        NetherSweepPlanner real = new NetherSweepPlanner(state, cfg);
+        real.leashToPortal(1);
+        assertEquals(own.key(), sweepTo(real));
+        // the old search found the fortress, the sweep never saw a brick of it, and its spawner is dropped in the own cell
+        real.dropFortressNear(pos(EDGE_X, MID_Z + 40), true);
+        assertTrue(state.visitedCells.contains(own.key()));
+        assertTrue(state.fortressCells.contains(own.key()));
+        assertTrue(real.isGivenUp(pos(EDGE_X, MID_Z + 40)));
+        // the sweep walks on to the next cell, not the dropped fortress's own
+        Action a = real.step(Goal.FORTRESS, EDGE_X, MID_Z, 1);
+        assertEquals(Kind.GOTO, a.kind());
+        assertNotEquals(own.key(), real.currentCellKey());
+    }
+
+    @Test
+    public void withoutTheCellTheDroppedFortresssCellIsSweptOn() {
+        state.netherPortal = pos(EDGE_X, MID_Z);
+        Cell own = NetherComplexGrid.cellOf(EDGE_X, MID_Z);
+        NetherSweepPlanner real = new NetherSweepPlanner(state, cfg);
+        real.leashToPortal(1);
+        assertEquals(own.key(), sweepTo(real));
+        real.dropFortressNear(pos(EDGE_X, MID_Z + 40), false);
+        assertFalse(state.visitedCells.contains(own.key()));
+        assertEquals(own.key(), real.currentCellKey());
     }
 
     // one step from the portal, the cell it started
