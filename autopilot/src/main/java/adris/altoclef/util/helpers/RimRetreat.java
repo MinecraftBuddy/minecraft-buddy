@@ -194,7 +194,12 @@ public final class RimRetreat {
     // a step to the nearest firm cell within RimFirm.NEAR, else blocks on the drop side; nothing either on the stand the last
     // guard gave up on. a walk under way that gets nothing ends
     private Task firmStep(AltoClef mod, long now, BlockPos feet, CliffAvoidance.Cells cells, String why) {
-        feet = standOn(mod.getPlayer(), feet);
+        BlockPos stand = standOn(mod.getPlayer(), feet);
+        if (!stand.equals(feet)) {
+            adris.altoclef.Debug.logInternal("rim stand: the block under the body at " + stand.below().toShortString()
+                    + ", not the feet's open cell " + feet.toShortString() + " (rim_stand_support)");
+            feet = stand;
+        }
         if (!SafeStand.unsafe(cells, feet.getX(), feet.getY(), feet.getZ()) || feet.equals(_guardGaveUp)) {
             _backTicks = 0;
             return null;
