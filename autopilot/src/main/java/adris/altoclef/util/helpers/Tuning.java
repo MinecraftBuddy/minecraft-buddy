@@ -952,6 +952,10 @@ public final class Tuning {
             // bridges where the one face is the stand block's side (RimRetreat, RimFirm, RimGuardTask): the sea-stuck walk back had
             // no path six times and the buddy stood on a single cobblestone block over the deltas' sea till a cube's hit
             java.util.Map.entry("rim_retreat_firm", 1.0),
+            // (4 Dec 2026, a fix) the rim guard of rim_retreat_firm takes the cell over the block that carries the body, not
+            // the feet's cell, when the centre hangs over air on an edge (RimRetreat.standOn): the guard of the air cell
+            // walked the body off the last sliver of a bridge stub, 30 blocks down. Off: the feet's cell, as before
+            java.util.Map.entry("rim_stand_support", 1.0),
             // (29 Nov 2026, a fix, rule 55) a stalled magma cube is no stalled cube within 3 beside a rim stand and under it by no
             // more than its jump brings its top over the feet (size 1 2.4, size 2 3.6, at most 4; MobReachability, CubeReach): a
             // size-2 cube three below was ignored as stalled, jumped, and knocked the buddy into the lava

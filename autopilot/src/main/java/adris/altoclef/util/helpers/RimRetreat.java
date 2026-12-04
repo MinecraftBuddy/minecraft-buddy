@@ -194,6 +194,7 @@ public final class RimRetreat {
     // a step to the nearest firm cell within RimFirm.NEAR, else blocks on the drop side; nothing either on the stand the last
     // guard gave up on. a walk under way that gets nothing ends
     private Task firmStep(AltoClef mod, long now, BlockPos feet, CliffAvoidance.Cells cells, String why) {
+        feet = standOn(mod.getPlayer(), feet);
         if (!SafeStand.unsafe(cells, feet.getX(), feet.getY(), feet.getZ()) || feet.equals(_guardGaveUp)) {
             _backTicks = 0;
             return null;
@@ -221,6 +222,23 @@ public final class RimRetreat {
         _backTicks = GUARD_TICKS;
         _backSince = now;
         return _back;
+    }
+
+    // (Tuning rim_stand_support, a fix of 4 Dec 2026, on) the cell the body stands in: the feet's cell when it has a floor,
+    // else the cell over the block that carries the body. on an edge the centre hangs over air and blockPosition() is that
+    // air cell; the guard built for it walked the body "back to the middle" of the air and off the last sliver of the block
+    // (cascade, 4 Dec: 30 blocks down on a bridge stub at a fortress). only a full step down counts (a slab or a fence keeps
+    // the feet's cell). off: the feet's cell, as before
+    static BlockPos standOn(net.minecraft.world.entity.Entity player, BlockPos feet) {
+        if (player == null || Tuning.get("rim_stand_support", 0) <= 0 || !player.onGround()) return feet;
+        var level = player.level();
+        BlockPos under = feet.below();
+        if (!level.getBlockState(under).getCollisionShape(level, under).isEmpty()) return feet;
+        BlockPos on = player.getOnPos();
+        if (on.getY() != under.getY() || on.equals(under)) return feet;
+        if (level.getBlockState(on).getCollisionShape(level, on).isEmpty()) return feet;
+        if (Math.abs(on.getX() - feet.getX()) > 1 || Math.abs(on.getZ() - feet.getZ()) > 1) return feet;
+        return on.above();
     }
 
     // (gold_hold_off_rim) the feet stand where a knock ends in lava or a fall, in the nether (where the drops end in lava)
