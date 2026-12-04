@@ -30,6 +30,23 @@ public final class BricksHome {
         return Tuning.get(SWITCH, 0) > 0;
     }
 
+    // (Tuning bricks_smelt_hold, a fix of 4 Dec 2026, on) a smelt begun in the overworld holds however far its own walks go (a
+    // fuel trip to a coal ore 39 blocks from the bed turned the step to the walk home at 32 and back to the smelt at 24, 94
+    // times in 19 game minutes till the stall clock, 0 blocks made: 16 of 37 nether bricks orders since 3 Dec stalled in the
+    // smelt); and the base's furnaces counted for the netherrack reach SMELT_SLACK past SMELT_NEAR (the plain smelt's own two
+    // furnaces stood 25 blocks off, so 0 counted and each load sent the buddy to the nether for 59 netherrack more). Off: the
+    // band of SMELT_SLACK and furnaces within SMELT_NEAR, as before
+    public static final String HOLD_SWITCH = "bricks_smelt_hold";
+
+    public static boolean hold() {
+        return Tuning.get(HOLD_SWITCH, 0) > 0;
+    }
+
+    // how far from the bed a furnace counts as the base's for the netherrack it holds
+    public static double furnaceReach(boolean hold) {
+        return SMELT_NEAR + (hold ? SMELT_SLACK : 0);
+    }
+
     // nether bricks (the item) still to make for the order: four for every block not in the bag
     public static int bricksNeed(int count, int blocksHave) {
         return PER_BLOCK * Math.max(0, count - Math.max(0, blocksHave));
@@ -51,10 +68,13 @@ public final class BricksHome {
         return distance <= BRICKS_IN_VIEW;
     }
 
-    // the smelt may run here: the overworld, within SMELT_NEAR of the bed, or within SMELT_SLACK more once it has begun. never in
-    // the nether: a smelt there fetches its fuel and a furnace from the overworld, the lookup has no dimension check
-    public static boolean smeltHere(boolean overworld, double bedDistance, boolean begun) {
-        return overworld && bedDistance <= SMELT_NEAR + (begun ? SMELT_SLACK : 0);
+    // the smelt may run here: the overworld, within SMELT_NEAR of the bed, or within SMELT_SLACK more once it has begun (with
+    // hold: anywhere in the overworld once begun). never in the nether: a smelt there fetches its fuel and a furnace from the
+    // overworld, the lookup has no dimension check
+    public static boolean smeltHere(boolean overworld, double bedDistance, boolean begun, boolean hold) {
+        if (!overworld) return false;
+        if (begun && hold) return true;
+        return bedDistance <= SMELT_NEAR + (begun ? SMELT_SLACK : 0);
     }
 
     public enum Where {
@@ -85,7 +105,7 @@ public final class BricksHome {
     // the step of the order now. blocksInView counts in the nether only (in the overworld a nether brick block is a player's
     // build); stockAtBase: a chest within SMELT_NEAR of the bed holds nether bricks (the item) or netherrack at the last look
     public static Step step(int count, int blocksHave, int bricksHave, int netherrackHave, int inFurnaces, Where where,
-                            double bedDistance, boolean smelting, boolean blocksInView, boolean stockAtBase) {
+                            double bedDistance, boolean smelting, boolean blocksInView, boolean stockAtBase, boolean hold) {
         int need = bricksNeed(count, blocksHave);
         if (need <= 0) return Step.DONE;
         if (bricksHave >= need) return Step.CRAFT;
@@ -95,7 +115,7 @@ public final class BricksHome {
             return where == Where.NETHER ? Step.DIG : Step.TO_NETHER;
         }
         if (where != Where.OVERWORLD) return Step.HOME;
-        return smeltHere(true, bedDistance, smelting) ? Step.SMELT : Step.TO_BED;
+        return smeltHere(true, bedDistance, smelting, hold) ? Step.SMELT : Step.TO_BED;
     }
 
     public static Where where(boolean overworld, boolean nether) {

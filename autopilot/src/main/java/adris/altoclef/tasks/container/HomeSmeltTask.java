@@ -260,12 +260,12 @@ public class HomeSmeltTask extends Task {
         return out;
     }
 
-    // of these items, what the base's furnaces held at the last look of each (overworld, within SMELT_NEAR of the bed), asked from
-    // any dimension: the netherrack and the bricks there are no netherrack to dig
-    public static int heldNear(AltoClef mod, BlockPos bed, Item... items) {
+    // of these items, what the base's furnaces held at the last look of each (overworld, within reach of the bed: SMELT_NEAR,
+    // or BricksHome.furnaceReach), asked from any dimension: the netherrack and the bricks there are no netherrack to dig
+    public static int heldNear(AltoClef mod, BlockPos bed, double reach, Item... items) {
         int sum = 0;
         for (ContainerCache c : mod.getItemStorage().getCachedContainers(c -> c.getDimension() == Dimension.OVERWORLD
-                && c.getContainerType() == ContainerType.FURNACE && near(c.getBlockPos(), bed))) {
+                && c.getContainerType() == ContainerType.FURNACE && c.getBlockPos().distSqr(bed) <= reach * reach)) {
             sum += c.getItemCount(items);
         }
         return sum;

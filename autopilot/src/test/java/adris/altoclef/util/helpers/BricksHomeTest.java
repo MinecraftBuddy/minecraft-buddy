@@ -58,27 +58,50 @@ public class BricksHomeTest {
 
     @Test
     public void theSmeltRunsInTheOverworldNearTheBedOnly() {
-        assertTrue(BricksHome.smeltHere(true, 0, false));
-        assertTrue(BricksHome.smeltHere(true, 24, false));
-        assertFalse(BricksHome.smeltHere(true, 24.5, false));
+        assertTrue(BricksHome.smeltHere(true, 0, false, false));
+        assertTrue(BricksHome.smeltHere(true, 24, false, false));
+        assertFalse(BricksHome.smeltHere(true, 24.5, false, false));
         // never in the nether, however near
-        assertFalse(BricksHome.smeltHere(false, 0, false));
-        assertFalse(BricksHome.smeltHere(false, 0, true));
+        assertFalse(BricksHome.smeltHere(false, 0, false, false));
+        assertFalse(BricksHome.smeltHere(false, 0, true, false));
     }
 
     @Test
     public void aSmeltBegunGoesOnEightBlocksFarther() {
-        assertTrue(BricksHome.smeltHere(true, 30, true));
-        assertTrue(BricksHome.smeltHere(true, 32, true));
-        assertFalse(BricksHome.smeltHere(true, 32.5, true));
-        assertFalse(BricksHome.smeltHere(true, 30, false));
+        assertTrue(BricksHome.smeltHere(true, 30, true, false));
+        assertTrue(BricksHome.smeltHere(true, 32, true, false));
+        assertFalse(BricksHome.smeltHere(true, 32.5, true, false));
+        assertFalse(BricksHome.smeltHere(true, 30, false, false));
+    }
+
+    @Test
+    public void withHoldASmeltBegunHoldsAnywhereInTheOverworld() {
+        // the fuel trip to a coal ore 39 blocks from the bed: no walk home at 32, so no flip back at 24
+        assertTrue(BricksHome.smeltHere(true, 39, true, true));
+        assertTrue(BricksHome.smeltHere(true, 200, true, true));
+        // not begun: the bed first, as before
+        assertTrue(BricksHome.smeltHere(true, 24, false, true));
+        assertFalse(BricksHome.smeltHere(true, 24.5, false, true));
+        // never in the nether
+        assertFalse(BricksHome.smeltHere(false, 0, true, true));
+        assertEquals(BricksHome.SMELT_NEAR + BricksHome.SMELT_SLACK, BricksHome.furnaceReach(true), 1e-9);
+        assertEquals(BricksHome.SMELT_NEAR, BricksHome.furnaceReach(false), 1e-9);
+    }
+
+    @Test
+    public void withHoldTheStepStaysTheSmeltOnItsFuelTrip() {
+        // 64 bricks made, the rest in the furnaces, the buddy 39 blocks out for fuel: the smelt, not the walk to the bed
+        assertEquals(Step.SMELT, BricksHome.step(32, 0, 64, 0, 64, Where.OVERWORLD, 39, true, false, false, true));
+        assertEquals(Step.TO_BED, BricksHome.step(32, 0, 64, 0, 64, Where.OVERWORLD, 39, true, false, false, false));
+        // home from the nether, not begun: to the bed first
+        assertEquals(Step.TO_BED, BricksHome.step(32, 0, 0, 128, 0, Where.OVERWORLD, 39, false, false, false, true));
     }
 
     // ---- the steps of an order of 32
 
     private static Step step(int blocks, int bricks, int rack, int inFurnaces, Where where, double bed, boolean smelting,
                              boolean inView, boolean stock) {
-        return BricksHome.step(32, blocks, bricks, rack, inFurnaces, where, bed, smelting, inView, stock);
+        return BricksHome.step(32, blocks, bricks, rack, inFurnaces, where, bed, smelting, inView, stock, false);
     }
 
     @Test

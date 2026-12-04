@@ -962,6 +962,10 @@ public final class Tuning {
             // the feet's cell, when the centre hangs over air on an edge (RimRetreat.standOn): the guard of the air cell
             // walked the body off the last sliver of a bridge stub, 30 blocks down. Off: the feet's cell, as before
             java.util.Map.entry("rim_stand_support", 1.0),
+            // (4 Dec 2026, a fix) a nether bricks smelt begun in the overworld holds however far its fuel trip goes, and the
+            // base's furnaces count for the netherrack out to 32 blocks of the bed (BricksHome.hold): the step flipped between
+            // the smelt and the walk to the bed at 24 and 32 blocks, 94 times till the stall clock. Off: as before
+            java.util.Map.entry("bricks_smelt_hold", 1.0),
             // (29 Nov 2026, a fix, rule 55) a stalled magma cube is no stalled cube within 3 beside a rim stand and under it by no
             // more than its jump brings its top over the feet (size 1 2.4, size 2 3.6, at most 4; MobReachability, CubeReach): a
             // size-2 cube three below was ignored as stalled, jumped, and knocked the buddy into the lava

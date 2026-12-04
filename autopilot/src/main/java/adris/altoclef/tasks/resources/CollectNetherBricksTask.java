@@ -101,7 +101,8 @@ public class CollectNetherBricksTask extends ResourceTask {
         int blocks = mod.getItemStorage().getItemCount(Items.NETHER_BRICKS);
         int bricks = mod.getItemStorage().getItemCount(Items.NETHER_BRICK);
         int rack = mod.getItemStorage().getItemCountInventoryOnly(Items.NETHERRACK);
-        int inFurnaces = HomeSmeltTask.heldNear(mod, _bed, Items.NETHERRACK, Items.NETHER_BRICK);
+        boolean hold = BricksHome.hold();
+        int inFurnaces = HomeSmeltTask.heldNear(mod, _bed, BricksHome.furnaceReach(hold), Items.NETHERRACK, Items.NETHER_BRICK);
         Dimension dim = WorldHelper.getCurrentDimension();
         boolean overworld = dim == Dimension.OVERWORLD;
         boolean nether = dim == Dimension.NETHER;
@@ -124,7 +125,7 @@ public class CollectNetherBricksTask extends ResourceTask {
             }
         }
         BricksHome.Step step = BricksHome.step(_count, blocks, bricks, rack, inFurnaces, BricksHome.where(overworld, nether),
-                bedDistance, _smelting, inView, stock.isPresent());
+                bedDistance, _smelting, inView, stock.isPresent(), hold);
         // the netherrack and the bricks kept up to the need on this task's own level, under all it runs (the walk home through the
         // portal too): the movements build with what is held above it, and the buddy's full-bag throw spares what is protected.
         // without it the junk rule kept 64 netherrack of the 128
