@@ -195,7 +195,19 @@ public class HomeSmeltTask extends Task {
     private Task fuelFirst(AltoClef mod, int[] sizes) {
         double have = StorageHelper.calculateInventoryFuelCount(mod);
         int need = SmeltSplit.batchFuel(sizes, 0);
-        switch (SmeltSplit.fuelStep(sizes, have, _fuelTicks)) {
+        SmeltSplit.FuelStep fuelStep = SmeltSplit.fuelStep(sizes, have, _fuelTicks);
+        // (bricks_smelt_hold, 4 Dec 2026) the bag holds the first load's fuel and the base's chests near the bed no fuel: the
+        // loads start now and each fetches its own. with 109 of 128 smelts in the bag CollectFuelTask went for coal ore 200
+        // blocks out in its 90 s, and the order's task, restarted out there, walked back to the bed and began again (2 of the
+        // steenlus proef's 20 runs stalled so)
+        if (fuelStep == SmeltSplit.FuelStep.FETCH && BricksHome.hold() && sizes.length > 0
+                && have >= need - SmeltSplit.batchFuel(sizes, 1)
+                && chestNear(mod, _bed, Items.COAL, Items.CHARCOAL).isEmpty()
+                && chestNear(mod, _bed, java.util.stream.Stream.concat(java.util.Arrays.stream(ItemHelper.LOG),
+                        java.util.Arrays.stream(ItemHelper.PLANKS)).toArray(Item[]::new)).isEmpty()) {
+            fuelStep = SmeltSplit.FuelStep.SHRINK;
+        }
+        switch (fuelStep) {
             case LOAD -> {
                 _fuelReady = true;
                 return null;
