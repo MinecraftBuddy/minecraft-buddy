@@ -771,6 +771,12 @@ public final class Tuning {
             // three fortresses in the sea, ended on a tip high above the spawner, and waited two 90 s loops of camp_stall: 13
             // of 28 runs there home with 9 rods. Off: every sea node at one price, camp_stall alone gives the spawner up
             java.util.Map.entry("camp_route_level", 0.0),
+            // (4 Dec 2026, a switched rule) the blaze camp walk drops its spawner at the first sea stuck, as camp_stall does,
+            // at any height and with any bag (CampSeaDrop): at a fortress whose spawners lie across the lava sea the walk
+            // bridged out until the bag ran short, the walk back took it to the shore to try again, and camp_stall dropped
+            // each spawner only after 90 s without coming closer (a2: both in about 7 minutes, a quarter of its runs stalled
+            // with no rod). Off: the walk back alone, camp_stall gives the spawner up
+            java.util.Map.entry("camp_sea_drop", 0.0),
             // (30 Nov 2026, fixes) the creeper hunt: a walk to a creeper that gains no block in 15 s sets it aside, the one walked
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups

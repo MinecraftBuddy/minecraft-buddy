@@ -2988,6 +2988,28 @@ public class CollectBlazeRodsTask extends ResourceTask {
         return true;
     }
 
+    // (Tuning camp_sea_drop, CampSeaDrop) the survival chain's sea stuck, the first one: when the camp walk is under way its
+    // spawner is dropped as camp_stall drops one, at once rather than after a second try and CampStallRules.STALL_S; the walk
+    // back to firm ground goes on. true when it was
+    public boolean seaStuckDrop(AltoClef mod, BlockPos feet) {
+        BlockPos spawner = _foundBlazeSpawner;
+        BlockPos camp = _campWalkFor;
+        if (spawner == null || camp == null) return false;
+        long now = mod.getWorld().getGameTime();
+        boolean walking = _campWalkTick >= 0 && now >= _campWalkTick && now - _campWalkTick <= adris.altoclef.util.helpers.CampLevelFirst.WALK_RECENT;
+        if (!adris.altoclef.util.helpers.CampSeaDrop.drop(adris.altoclef.util.helpers.CampSeaDrop.on(), walking)) {
+            return false;
+        }
+        spawner = spawner.immutable();
+        double best = _campWalkBest != null ? _campWalkBest : mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp));
+        boolean forRun = adris.altoclef.util.helpers.CampStallRules.forRun(best, _campFarDropped.contains(spawner));
+        Debug.logInternal("camp walk: sea stuck at " + feet.toShortString() + " on the walk to the spawner at " + spawner.getX() + " "
+                + spawner.getY() + " " + spawner.getZ() + " (" + Math.round(best) + " blocks at the closest), dropped "
+                + (forRun ? "for the run" : "for a while, kept for later") + " (camp_sea_drop)");
+        campDrop(mod, spawner, forRun, "camp_sea_drop");
+        return true;
+    }
+
     // (Tuning camp_level_first, CampLevelFirst) the survival chain's sea-stuck walk back started again from about the same
     // stand (SeaStuckRepeat): when the camp walk is under way and its camp lies CampLevelFirst.DROP or more below the feet,
     // the walk goes down to the spawner's level first, its sub-goal picked at the walk's next tick, from the firm ground the

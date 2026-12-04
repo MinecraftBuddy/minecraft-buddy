@@ -424,6 +424,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
                     && adris.altoclef.util.helpers.SeaStuck.overSea(cells, fortress, feet.getX(), feet.getY(), feet.getZ());
         }
         if (!_seaStuck.tick(now, _overSea, mod.getClientBaritone().getPathingBehavior().calcFailures())) return null;
+        // (camp_sea_drop, CampSeaDrop) a blaze camp walk stuck over the sea drops its spawner at once; the walk back below goes on
+        if (adris.altoclef.util.helpers.CampSeaDrop.on()) {
+            adris.altoclef.tasks.resources.CollectBlazeRodsTask blaze = blazeTask(mod.getUserTaskChain().getCurrentTask());
+            if (blaze != null) blaze.seaStuckDrop(mod, player.blockPosition());
+        }
         dropChunkOnRepeat(mod, player.blockPosition(), now);
         // (way_out_trail) stuck over the sea on the way to the portal: back the way the buddy came in, once a visit
         Task wayBack = toOverworld(mod) ? wayOutStart(mod, now, "sea stuck") : null;
