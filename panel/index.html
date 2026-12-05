@@ -12,7 +12,9 @@
   --line: #2c343c; --line2: #36404a; --line3: #4a5662;
   --text: #e6e9ec; --soft: #c3ccd4; --muted: #93a0ac; --faint: #6f7b86;
   --accent: #c97d4a; --accent-ink: #1b120b; --accent-soft: #3a2a1d; --accent-dim: #2a2219; --accent-line: #5a3f28; --accent-text: #f0c6a3; --accent-note: #c79a76;
-  --ok: #5dbb7a; --ok-text: #9fd3a8;
+  /* good is blue, not green, a warning yellow and a fault red: blue, yellow and red stay apart with red/green colour
+     blindness */
+  --ok: #4ea3e8; --ok-text: #a9d2f5; --ok-ink: #0b1a26; --ok-soft: #1f3242; --warn: #e8c04a; --bad: #ef6f62;
   --bad-bg: #1f1a18; --bad-card: #241c1a; --bad-line: #4a2c26; --bad-text: #f3b1a7; --bad-title: #f1dcd6; --bad-note: #c4aaa3; --bad-badge: #5a2a24;
   --sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -253,6 +255,8 @@ label.pfrow select { flex: 1 1 auto; }
 .back { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 2; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
 .at { font: 12px var(--mono); color: #e0a173; background: none; border: 0; padding: 0; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
 .at:hover { color: #f0bb92; }
+.lk { font: inherit; color: #e0a173; background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.lk:hover { color: #f0bb92; } .lk:disabled { color: var(--muted); cursor: default; }
 .needs { background: #221d12; border-color: #5a4a22; gap: 8px; }
 .needs h2 { color: #ead48f; }
 .need { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 8px; background: #2a2416; color: #f1e6c4; font-size: 13.5px; }
@@ -558,7 +562,7 @@ kbd { font: 11px/1 var(--mono); border: 1px solid var(--line3); border-bottom-wi
 .tbl tbody tr:first-child td { border-top: 0; } .tbl thead + tbody tr:first-child td { border-top: 1px solid var(--line); }
 .tbl td.b { text-align: right; white-space: nowrap; }
 .tbl input { width: 100%; padding: 6px 8px; }
-.pill { font-size: 11px; padding: 2px 6px; border-radius: 999px; background: #2a3b2e; color: var(--ok-text); }
+.pill { font-size: 11px; padding: 2px 6px; border-radius: 999px; background: var(--ok-soft); color: var(--ok-text); }
 .profs { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .plist { flex: 0 1 220px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .plist button { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; }
@@ -595,7 +599,7 @@ kbd { font: 11px/1 var(--mono); border: 1px solid var(--line3); border-bottom-wi
 .tgst { display: flex; flex-direction: column; gap: 6px; }
 .tgst div { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
 .tgst i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--faint); transform: translateY(-1px); }
-.tgst .ok i { background: var(--ok); } .tgst .warn i { background: var(--accent); } .tgst .bad i { background: #e0675a; }
+.tgst .ok i { background: var(--ok); } .tgst .warn i { background: var(--warn); } .tgst .bad i { background: var(--bad); }
 .tgst .bad span { color: var(--bad-text); }
 .tgsub { font-size: 14px; color: var(--text); margin: 12px 0 -6px; }
 /* Telegram switched off: its settings and every other place it shows go (also the Telegram side of Trusted players) */
@@ -628,7 +632,7 @@ dialog#rawdlg td code { word-break: break-all; }
   background: var(--sunk); border: 1px solid var(--line); counter-increment: step; }
 .steps li::before { content: counter(step); grid-row: span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
   font-weight: 600; background: var(--line2); color: var(--text); }
-.steps li.done::before { content: '✓'; background: var(--ok); color: #0d1a10; }
+.steps li.done::before { content: '✓'; background: var(--ok); color: var(--ok-ink); }
 .steps li.cur { border-color: var(--accent); }
 .steps b { font-size: 14px; }
 .steps .act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -713,8 +717,8 @@ dialog#rawdlg td code { word-break: break-all; }
       </div>
       <div class="legend">
         <span><i style="background:#e05c5c"></i>Home bed</span>
-        <span><i style="background:#d29a4c"></i>Chest</span>
-        <span><i style="background:#c9d84f"></i>Field</span>
+        <span><i style="background:#e8c04a"></i>Chest</span>
+        <span><i style="background:#38b6c8"></i>Field</span>
         <span><i style="background:#fff;border-radius:50%"></i>Player</span>
         <span><i style="background:#fff;transform:rotate(45deg);width:8px;height:8px"></i>NPC</span>
         <span><i style="background:#ff5a4a;border-radius:50%;border:0;width:8px;height:8px"></i>Monster</span>
@@ -2296,7 +2300,8 @@ function drawMap() {
   }
   g.drawImage(mapImg, (M.x0 - vx0) * k, (M.z0 - vz0) * k, M.size * k, M.size * k);
   const px = x => (x - vx0) * k, pz = z => (z - vz0) * k, u = dpr;
-  const MARK = {bed: '#e05c5c', chest: '#d29a4c', field: '#c9d84f'};
+  // red, yellow and cyan: apart also with red/green colour blindness (a monster is red too, but round)
+  const MARK = {bed: '#e05c5c', chest: '#e8c04a', field: '#38b6c8'};
   for (const p of M.places || []) {
     const s = Math.max(9 * u, k * .8), x = px(p.x + .5) - s / 2, z = pz(p.z + .5) - s / 2;
     g.fillStyle = MARK[p.kind] || '#fff'; g.fillRect(x, z, s, s); g.strokeStyle = '#14181c'; g.lineWidth = u; g.strokeRect(x, z, s, s);
@@ -2631,34 +2636,49 @@ function playChat(lines) {
   }
   while (box.children.length > 10) box.firstElementChild.remove();
 }
-let after = -1, oldest = null, loadingOld = false, logBusy = false;
+/* oldest: where each feed's lines start in the panel's history, as each scrolls back on its own (0: nothing older) */
+let after = -1, oldest = {chat: null, act: null}, loadingOld = {}, logBusy = false;
 async function log() {
   // one ask at a time: two at once showed a line twice
   if (logBusy) return;
   logBusy = true;
   try {
     const j = await (await fetch('/api/log?after=' + after)).json();
-    if (j.after < after) { for (const id of ['feed-chat', 'feed-act']) { const b = $(id); b.replaceChildren(b.firstElementChild); b.dataset.first = ''; } PROBS.clear(); oldest = null; OBE = []; obDirty = true; }
+    if (j.after < after) { for (const id of ['feed-chat', 'feed-act']) { const b = $(id); b.replaceChildren(b.firstElementChild); b.dataset.first = ''; } PROBS.clear(); oldest = {chat: null, act: null}; OBE = []; obDirty = true; }
     const fresh = after >= 0 && j.start === undefined;
     // the order's timeline reads back from where this first page starts, by a cursor of its own
-    if (after < 0 || j.start !== undefined) { oldest = j.start; obCur = j.start; obBackTo = j.lines.length ? j.lines[0].t : Date.now(); }
+    if (after < 0 || j.start !== undefined) { oldest = {chat: j.start, act: j.start}; obCur = j.start; obBackTo = j.lines.length ? j.lines[0].t : Date.now(); }
     after = j.after;
     if (j.lines.length) take(j.lines, 'end', fresh);
+    if (j.start !== undefined) fill();
   } catch (e) {} finally { logBusy = false; }
 }
-/* scrolled to the top: the 200 lines before what is shown, from the panel's own history */
-async function older() {
-  if (loadingOld || !oldest) return;
-  loadingOld = true;
-  try { const j = await (await fetch('/api/log?before=' + oldest)).json(); take(j.lines, 'start'); oldest = j.start; } catch (e) {}
-  loadingOld = false;
+/* a feed shown with too few lines to scroll (the last 200 of the history were nearly all the other kind): its older
+   lines at once, as no scroll asks for them */
+function fill() {
+  for (const f of ['chat', 'act']) if (!$('feed-' + f).hidden && $('feed-' + f).scrollTop < 40) older(f);
 }
-for (const id of ['feed-chat', 'feed-act']) $(id).addEventListener('scroll', () => { if ($(id).scrollTop < 40) older(); });
+/* scrolled to the top: the 200 lines of that feed before what is shown, from the panel's own history; still at the top
+   after them (the server stops after 5 MB of the other feed's lines), the next 200 at once */
+async function older(feed) {
+  if (loadingOld[feed] || !oldest[feed]) return;
+  loadingOld[feed] = true;
+  let more = false;
+  try {
+    const j = await (await fetch('/api/log?before=' + oldest[feed] + '&feed=' + feed)).json();
+    more = j.start > 0 && j.start < oldest[feed];
+    take(j.lines, 'start'); oldest[feed] = j.start;
+  } catch (e) {}
+  loadingOld[feed] = false;
+  if (more && !$('feed-' + feed).hidden && $('feed-' + feed).scrollTop < 40) older(feed);
+}
+for (const f of ['chat', 'act']) $('feed-' + f).addEventListener('scroll', () => { if ($('feed-' + f).scrollTop < 40) older(f); });
 for (const b of document.querySelectorAll('[data-feed]')) b.addEventListener('click', () => {
   for (const x of document.querySelectorAll('[data-feed]')) x.setAttribute('aria-selected', String(x === b));
   for (const f of ['chat', 'act', 'prob', 'players']) $('feed-' + f).hidden = f !== b.dataset.feed;
   if (b.dataset.feed === 'players') players();
   const box = $('feed-' + b.dataset.feed); box.scrollTop = b.dataset.feed === 'prob' ? 0 : box.scrollHeight;
+  fill();
 });
 /* who is online, and since when (the server's list as the buddy sees it) */
 function ago(ms) {
@@ -3393,13 +3413,18 @@ function gRender() {
     if (!g.java) row('bad', 'No Java in the container: the image has Temurin 25');
     row(g.headlessmc && g.minecraft ? 'ok' : 'warn', g.headlessmc ? 'HeadlessMC ' + esc(g.headlessmc) + ' · Minecraft ' + esc(s.minecraft) + ' with ' + esc(s.loader) + (g.minecraft ? '' : ' (not installed)') : 'The game is not installed yet');
     if (g.headlessmc) row(g.mods_missing.length ? 'warn' : 'ok', g.mods_missing.length ? 'Mods missing: ' + esc(g.mods_missing.join(', ')) : 'Mods (' + g.mods.length + '): ' + esc(g.mods.map(f => f.replace(/\.jar$/, '')).join(', ')));
-    row(g.buddy ? 'ok' : 'warn', g.buddy ? 'The buddy ' + esc(g.buddy) : 'The buddy\'s mod is not installed');
+    if (!g.buddy) row('warn', 'The buddy\'s mod is not installed');
     if (g.docker.update && g.docker.update.done) row(g.docker.update.error || (g.docker.update.summary || {}).skipped || (g.docker.update.summary || {}).failed ? 'warn' : 'ok', 'Last update: ' + esc(imageUpdateText(g.docker.update)) + ' (' + new Date(g.docker.update.done * 1000).toLocaleString() + ')');
-    const rel = g.docker.release || {};
-    row(g.docker.updater ? (rel.newer ? 'warn' : 'ok') : 'warn', 'Image ' + esc(g.docker.version || '?') + (g.docker.updater ? ' · updates via Watchtower' : ' · no updater (start it with compose.yaml to enable updates)'));
-    if (rel.newer) row('warn', 'Version ' + esc(rel.latest) + ' is out' + (rel.url ? ': <a href="' + esc(rel.url) + '" target="_blank" rel="noopener noreferrer">what changed</a>' : ''));
-    else if (rel.latest) row('ok', 'Up to date: ' + esc(rel.latest) + ' is the newest release');
-    else if (rel.error) row('warn', 'Could not look for a newer version: ' + esc(rel.error));
+    // One line for the version: the image's, the mod's only where a jar put in by hand differs from it, an update when
+    // a newer release is out, and the notes of that release (or of this version when it is the newest).
+    const rel = g.docker.release || {}, up = g.docker.updater, v = g.docker.version || g.buddy || '?';
+    let t = 'Version ' + esc(v) + (g.buddy && g.buddy !== v ? ', mod ' + esc(g.buddy) : '');
+    if (rel.newer && up) t += ' (<button type="button" class="lk" data-g="image"' + (busy ? ' disabled' : '') + '>update</button>)';
+    if (rel.url && (rel.newer || rel.latest === v)) t += ' (<a href="' + esc(rel.url) + '" target="_blank" rel="noopener noreferrer">release notes</a>)';
+    if (rel.newer && !up) t += ' · ' + esc(rel.latest) + ' is out';
+    if (!up) t += ' · no updater: start it with compose.yaml to enable updates';
+    else if (!rel.newer && rel.error) t += ' · could not look for a newer version: ' + esc(rel.error);
+    row(up && !rel.newer && !rel.error ? 'ok' : 'warn', t);
     row(g.accounts.length ? 'ok' : 'warn', g.accounts.length ? 'Account: ' + esc(g.accounts.join(', ')) : 'No Minecraft account yet: log in');
     row(s.server ? 'ok' : 'warn', s.server ? 'Server: ' + esc(s.server) : 'No server yet');
     if (sv.error) row('bad', 'Service: ' + esc(sv.error));

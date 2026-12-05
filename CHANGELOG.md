@@ -3,6 +3,31 @@
 What is new and what changed in each version. Each section is also the text of that version's
 [release](https://github.com/MinecraftBuddy/minecraft-buddy/releases).
 
+## 0.5.25
+
+- Settings, Status shows the version on one line: an update link when a newer one is out, and the release notes.
+
+## 0.5.24
+
+- Scrolling up in the panel's chat now loads 200 older messages at a time, also when the buddy's activity filled the
+  hours between them. Chat and Activity each scroll back on their own.
+
+## 0.5.23
+
+- An Update now always brings the newest mod along. A buddy set up with jars of its own (`BUDDY_JARS: folder`) keeps
+  them only while they are not older than the update's.
+
+## 0.5.22
+
+- The panel's colours now stay apart with red/green colour blindness: online, running and done are blue instead of
+  green, a warning in the Telegram settings is yellow, and on the map a chest is yellow and a field cyan.
+
+## 0.5.21
+
+- **Walk there** while the buddy sits: the buddy rides on as long as that gets closer, then walks the rest. A boat goes
+  over the water to the shore; a horse, a pig with its stick or a happy ghast is steered there; a minecart follows its
+  rails. From a cushion or a bed the buddy gets up first.
+
 ## 0.5.20
 
 - Browsers and password managers now fill in only the panel's password, no other field.
