@@ -90,11 +90,28 @@ public final class NoPathScope {
     // caller says veins are a thing for this block) everything of `known` that touches it, edges and corners, walking out
     // from the block until the cap
     public static List<BlockPos> cells(BlockPos target, Collection<BlockPos> known, Verdict verdict, boolean veins) {
-        List<BlockPos> out = new ArrayList<>();
-        out.add(target.immutable());
         if (verdict != Verdict.EXHAUSTED || !veins) {
+            List<BlockPos> out = new ArrayList<>();
+            out.add(target.immutable());
             return out;
         }
+        return flood(target, known, 1, VEIN_CAP);
+    }
+
+    // (nopath_cluster) the patch a repeat bans: every known cell reached from the block in steps of up to CLUSTER_STEP on each
+    // axis, up to CLUSTER_CAP. a natural obsidian patch under a lake lies in pieces a block apart, so the touching flood stopped
+    // at 10 of its 21 cells and the next pick was the next piece of the same patch (3.5 minutes afloat over it, drowned)
+    public static final int CLUSTER_STEP = 2;
+    public static final int CLUSTER_CAP = 64;
+
+    public static List<BlockPos> clusterCells(BlockPos target, Collection<BlockPos> known) {
+        return flood(target, known, CLUSTER_STEP, CLUSTER_CAP);
+    }
+
+    // the block itself first, then the cells of `known` within `step` on each axis of a cell already taken, until `cap`
+    private static List<BlockPos> flood(BlockPos target, Collection<BlockPos> known, int step, int cap) {
+        List<BlockPos> out = new ArrayList<>();
+        out.add(target.immutable());
         Set<BlockPos> pool = new HashSet<>();
         for (BlockPos pos : known) {
             pool.add(pos.immutable());
@@ -104,11 +121,11 @@ public final class NoPathScope {
         seen.add(target.immutable());
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         queue.add(target.immutable());
-        while (!queue.isEmpty() && out.size() < VEIN_CAP) {
+        while (!queue.isEmpty() && out.size() < cap) {
             BlockPos at = queue.poll();
-            for (int dx = -1; dx <= 1 && out.size() < VEIN_CAP; dx++) {
-                for (int dy = -1; dy <= 1 && out.size() < VEIN_CAP; dy++) {
-                    for (int dz = -1; dz <= 1 && out.size() < VEIN_CAP; dz++) {
+            for (int dx = -step; dx <= step && out.size() < cap; dx++) {
+                for (int dy = -step; dy <= step && out.size() < cap; dy++) {
+                    for (int dz = -step; dz <= step && out.size() < cap; dz++) {
                         BlockPos next = at.offset(dx, dy, dz);
                         if (pool.contains(next) && seen.add(next)) {
                             out.add(next);

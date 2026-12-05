@@ -175,4 +175,32 @@ public class NoPathScopeTest {
         assertEquals(3, out.size());
         assertFalse(out.contains(far));
     }
+
+    @Test
+    public void aClusterBanCrossesOneBlockGaps() {
+        // a patch in pieces one block apart: the touching flood stops at the first piece, the cluster's takes all of them
+        BlockPos piece2 = T.east(2);
+        BlockPos piece3 = piece2.south(2).below();
+        BlockPos far = T.east(5);
+        List<BlockPos> known = List.of(T, T.north(), piece2, piece3, far);
+        assertEquals(2, NoPathScope.cells(T, known, Verdict.EXHAUSTED, true).size());
+        List<BlockPos> out = NoPathScope.clusterCells(T, known);
+        assertEquals(T, out.get(0));
+        assertTrue(out.contains(piece2) && out.contains(piece3));
+        // three blocks of air between is another patch
+        assertFalse(out.contains(far));
+    }
+
+    @Test
+    public void aClusterBanStopsAtItsCap() {
+        List<BlockPos> sheet = new ArrayList<>();
+        for (int x = 0; x < 20; x++) {
+            for (int z = 0; z < 20; z++) {
+                sheet.add(T.offset(x, 0, z));
+            }
+        }
+        assertEquals(NoPathScope.CLUSTER_CAP, NoPathScope.clusterCells(T, sheet).size());
+        // a vein's cap stays its own
+        assertEquals(NoPathScope.VEIN_CAP, NoPathScope.cells(T, sheet, Verdict.EXHAUSTED, true).size());
+    }
 }

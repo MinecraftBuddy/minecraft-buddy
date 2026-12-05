@@ -2237,8 +2237,8 @@ public class MineAndCollectTask extends ResourceTask {
             // stone and logs have no veins to speak of (a hillside, a tree with its own rules)
             boolean veins = verdict == NoPathScope.Verdict.EXHAUSTED && !_stoneOnly && !_logsOnly;
             boolean cluster = clusterRepeat(stuck, verdict);
-            List<BlockPos> cells = NoPathScope.cells(stuck, veins || cluster ? mod.getBlockTracker().getKnownLocations(_blocks) : List.of(),
-                    cluster ? NoPathScope.Verdict.EXHAUSTED : verdict, veins || cluster);
+            List<BlockPos> cells = cluster ? NoPathScope.clusterCells(stuck, mod.getBlockTracker().getKnownLocations(_blocks))
+                    : NoPathScope.cells(stuck, veins ? mod.getBlockTracker().getKnownLocations(_blocks) : List.of(), verdict, veins);
             BanPolicy.noPathBlock(mod.getBans(), dim, stuck.getX(), stuck.getY(), stuck.getZ());
             Set<Bans.Key> vein = new LinkedHashSet<>();
             for (int i = 1; i < cells.size(); i++) {
