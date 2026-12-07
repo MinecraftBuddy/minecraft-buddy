@@ -332,4 +332,18 @@ public class CreeperBowHuntTest {
         assertEquals(119, CreeperBowHunt.approachRefY(true, false, from, 119), 0);
         assertEquals(119, CreeperBowHunt.approachRefY(true, true, Double.NaN, 119), 0);
     }
+
+    // (creeper_bow_line, creeper_aside_grow) both on by default; a creeper set aside again stays aside 1, 2, 4, then 8 game
+    // minutes at most; without grow always 1
+    @Test
+    public void aCreeperSetAsideAgainStaysAsideLonger() {
+        assertTrue(CreeperBowHunt.bowLineOn());
+        assertTrue(CreeperBowHunt.asideGrowOn());
+        assertEquals(1200, CreeperBowHunt.asideTicks(true, 1));
+        assertEquals(2400, CreeperBowHunt.asideTicks(true, 2));
+        assertEquals(4800, CreeperBowHunt.asideTicks(true, 3));
+        assertEquals(9600, CreeperBowHunt.asideTicks(true, 4));
+        assertEquals(9600, CreeperBowHunt.asideTicks(true, 40));
+        assertEquals(1200, CreeperBowHunt.asideTicks(false, 5));
+    }
 }

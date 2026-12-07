@@ -101,6 +101,17 @@ public class ForcedBowTask extends Task {
                 .getType() == HitResult.Type.MISS;
     }
 
+    // the bow's own line to a mob from the eye: its middle and the aim point (raised by the arrow's drop) both clear of blocks,
+    // and with spareOthers no other body on the way to the aim point. onTick draws only with this line; the creeper hunt reads its
+    // line by the same test (CreeperBowHunt.bowLineOn), so a hunt that sees the middle never holds a bow that sees no shot
+    public static boolean shotLine(AltoClef mod, Vec3 eye, Entity target, boolean spareOthers) {
+        AABB box = target.getBoundingBox();
+        Vec3 c = box.getCenter();
+        double[] point = aimPoint(new double[]{eye.x, eye.y, eye.z}, new double[]{c.x, c.y, c.z}, box.maxY);
+        Vec3 aim = new Vec3(point[0], point[1], point[2]);
+        return clear(mod, eye, c) && clear(mod, eye, aim) && !(spareOthers && bodyInTheWay(mod, eye, aim, target));
+    }
+
     // a body other than the target and the buddy on the arrow's way from `from` to `to`: anything an arrow can hit (a player, an
     // animal, another mob), its box widened by the arrow's own half width and a little more
     public static boolean bodyInTheWay(AltoClef mod, Vec3 from, Vec3 to, Entity target) {
@@ -191,7 +202,7 @@ public class ForcedBowTask extends Task {
         boolean drawing = player.isUsingItem() && player.getUseItem().is(Items.BOW);
         if (drawing && !_wasDrawing) _draws++;
         _wasDrawing = drawing;
-        if (!clear(mod, eyeV, c) || !clear(mod, eyeV, aim) || _spareOthers && bodyInTheWay(mod, eyeV, aim, _target)) {
+        if (!shotLine(mod, eyeV, _target, _spareOthers)) {
             // no line: no draw begun and none loosed (a draw under way stays held); the chain closes in after a while
             setDebugState("no line");
             return null;

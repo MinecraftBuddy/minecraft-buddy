@@ -268,6 +268,29 @@ public final class CreeperBowHunt {
         return Tuning.get("creeper_approach_anchor", 0) > 0;
     }
 
+    // (Tuning creeper_bow_line, a fix of 7 Dec 2026, on) the hunt's line to a creeper is the bow's own (ForcedBowTask.shotLine: the
+    // middle and the aim point clear, no other body on the way), for the plan and for an engaged creeper's lost rule. With the
+    // middle alone the plan chose the bow at a creeper in a cave whose aim point the roof blocked, the bow stood on "no line", and
+    // the engaged creeper was never lost: 7.8 game minutes with no arrow loosed until the dry give-up (cascade, mobs2 run 66)
+    public static boolean bowLineOn() {
+        return Tuning.get("creeper_bow_line", 0) > 0;
+    }
+
+    // (Tuning creeper_aside_grow, a fix of 7 Dec 2026, on) a creeper set aside again is set aside twice as long as the time before,
+    // up to ASIDE_GROW_MAX times ASIDE_TICKS: a cave group of six with no line from within APPROACH came back to the walk every
+    // minute, 21 set-asides and no shot in the last 10 game minutes before the dry give-up (cascade, mobs2 run 76)
+    public static final int ASIDE_GROW_MAX = 8;
+
+    public static boolean asideGrowOn() {
+        return Tuning.get("creeper_aside_grow", 0) > 0;
+    }
+
+    // how long a creeper set aside for the `times`-th time (from 1) stays aside: ASIDE_TICKS, doubled each time with grow
+    public static long asideTicks(boolean grow, int times) {
+        if (!grow || times <= 1) return ASIDE_TICKS;
+        return ASIDE_TICKS * Math.min(ASIDE_GROW_MAX, 1L << Math.min(times - 1, 10));
+    }
+
     // the height a creeper's band is measured from: the walk's start for the creeper walked to (once known), the buddy's feet else
     public static double approachRefY(boolean anchor, boolean walkedTo, double fromY, double playerY) {
         return anchor && walkedTo && !Double.isNaN(fromY) ? fromY : playerY;

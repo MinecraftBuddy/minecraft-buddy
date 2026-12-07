@@ -789,6 +789,12 @@ public final class Tuning {
             // a step up or down no longer flips the walk and the search's wander (CreeperBowHunt.approachRefY): a gunpowder order's
             // walks to creepers on a slope below flipped every 1-3 s and the wander led 50 blocks away (mobs1 run 14)
             java.util.Map.entry("creeper_approach_anchor", 1.0),
+            // (7 Dec 2026, fixes, row E1207-0905.3) the hunt reads a creeper's line by the bow's own test, so the bow is never held
+            // at a creeper whose aim point a cave roof blocks (CreeperBowHunt.bowLineOn: mobs2 run 66, 7.8 minutes with no arrow);
+            // a creeper set aside again stays aside twice as long, up to 8 minutes (asideGrowOn: mobs2 run 76, one cave group
+            // set aside 21 times in 10 minutes)
+            java.util.Map.entry("creeper_bow_line", 1.0),
+            java.util.Map.entry("creeper_aside_grow", 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),

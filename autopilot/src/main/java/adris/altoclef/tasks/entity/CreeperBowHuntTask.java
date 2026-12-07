@@ -99,7 +99,7 @@ public class CreeperBowHuntTask extends Task {
                 double d = c.distanceTo(player);
                 boolean lit = lit(c);
                 boolean fusing = lit || c.getSwelling(1) > 0.001f;
-                boolean line = d <= CreeperBowHunt.SCAN && ForcedBowTask.clear(mod, eye, c.getBoundingBox().getCenter());
+                boolean line = d <= CreeperBowHunt.SCAN && line(mod, eye, c);
                 boolean walkedTo = CreeperBowHunt.approachWatchOn() && c.getId() == _approachFor;
                 double dyMax = CreeperBowHunt.approachDy(CreeperBowHunt.dayBelowOn(), CreeperBowHunt.day(mod.getWorld().getOverworldClockTime()),
                         walkedTo);
@@ -345,9 +345,20 @@ public class CreeperBowHuntTask extends Task {
     }
 
     private void setAside(int id, long now, String why) {
-        _aside.put(id, now + CreeperBowHunt.ASIDE_TICKS);
-        log("creeper " + id + " set aside from the walk for " + CreeperBowHunt.ASIDE_TICKS / 1200 + " game minute: " + why);
+        int times = _asideTimes.merge(id, 1, Integer::sum);
+        long ticks = CreeperBowHunt.asideTicks(CreeperBowHunt.asideGrowOn(), times);
+        _aside.put(id, now + ticks);
+        log("creeper " + id + " set aside from the walk for " + ticks / 1200 + " game minute" + (ticks == 1200 ? "" : "s")
+                + (times > 1 ? " (time " + times + ")" : "") + ": " + why);
     }
+
+    // the line to a creeper: the bow's own with creeper_bow_line (the hunt's bow spares other bodies), its middle alone else
+    private static boolean line(AltoClef mod, Vec3 eye, Creeper c) {
+        return CreeperBowHunt.bowLineOn() ? ForcedBowTask.shotLine(mod, eye, c, true) : ForcedBowTask.clear(mod, eye, c.getBoundingBox().getCenter());
+    }
+
+    // (creeper_aside_grow) how often each creeper was set aside in this hunt
+    private final Map<Integer, Integer> _asideTimes = new HashMap<>();
 
     // the path's next nodes from where the walker is, as {x, y, z}
     private static List<int[]> pathAhead(AltoClef mod) {
@@ -423,7 +434,7 @@ public class CreeperBowHuntTask extends Task {
                 } else {
                     e.distance = c.distanceTo(player);
                     e.fusing = lit(c) || c.getSwelling(1) > 0.001f;
-                    if (e.distance <= CreeperBowHunt.SCAN && ForcedBowTask.clear(mod, eye, c.getBoundingBox().getCenter())) e.seenAt = now;
+                    if (e.distance <= CreeperBowHunt.SCAN && line(mod, eye, c)) e.seenAt = now;
                     long unseen = GameClock.since(e.seenAt, now);
                     if (CreeperBowHunt.lost(unseen, e.distance)) how = End.LOST;
                     where = e.distance > CreeperBowHunt.LOST_RANGE ? " past " + (int) CreeperBowHunt.LOST_RANGE + " blocks"
