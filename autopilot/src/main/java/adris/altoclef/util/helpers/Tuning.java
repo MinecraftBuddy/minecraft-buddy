@@ -853,6 +853,11 @@ public final class Tuning {
             // (2 Dec 2026, a fix) one colour of wool with a gettable dye and no sheep of it in sight is crafted from white wool
             // and the dye (CollectWoolTask.dyeCraft): light blue wool and pink carpet stalled 40 minutes, verf smokes
             java.util.Map.entry("wool_dye_craft", 1.0),
+            // (7 Dec 2026, fixes, row E1207-1505.1) a dyed bed: the world's beds taken are the order's colour only (CollectBedTask), and
+            // a bed's endless wool count is dyed three at a time (CollectWoolTask.dyeTarget): 9 of 9 dyed bed orders of the final
+            // sweep stood 40 minutes between the base's red bed in a chest and white sheep for 999999 white wool
+            java.util.Map.entry("bed_own_colour", 1.0),
+            java.util.Map.entry("wool_dye_step", 1.0),
             // (30 Nov 2026, a fix) the body's cells at a fire hit kept out of the paths for 30 s (WorldSurvivalChain.burnt):
             // the wander walked back through the same burning cell 16 times in 90 s, look 246
             // off since 30 Nov 12:35: the anchor's smoke with it on had 5 dead in 7 runs (3 running off from wither skeletons),

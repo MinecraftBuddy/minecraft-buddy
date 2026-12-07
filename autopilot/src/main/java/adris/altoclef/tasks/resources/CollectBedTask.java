@@ -28,11 +28,31 @@ public class CollectBedTask extends CraftWithMatchingWoolTask {
     private static final double BED_DY = 8;
 
     private final ItemTarget _visualBedTarget;
+    // (Tuning bed_own_colour, a fix of 7 Dec 2026, on) the beds this task takes from the world: its own ones. a blue bed order
+    // went after the base's red bed in a chest and the wool's sheep in turn, once a second for 40 game minutes, standing still:
+    // 9 of 9 dyed bed orders of the final sweep (lime_bed, blue_bed, mc-test1 wideo2-mc1 run 43); off, any bed as before
+    private final Item[] _beds;
+    private final Block[] _bedBlocks;
 
     public CollectBedTask(Item[] beds, ItemTarget wool, int count) {
         // Top 3 are wool, must be the same.
         super(new ItemTarget(beds, count), colorfulItems -> colorfulItems.wool, colorfulItems -> colorfulItems.bed, createBedRecipe(wool), new boolean[]{true, true, true, false, false, false, false, false, false});
         _visualBedTarget = new ItemTarget(beds, count);
+        _beds = beds;
+        _bedBlocks = ItemHelper.itemsToBlocks(beds);
+    }
+
+    // the bed items and blocks taken from the world: the task's own with the switch on, any bed otherwise
+    private Item[] takenBeds() {
+        return ownColourOn() ? _beds : ItemHelper.BED;
+    }
+
+    private Block[] takenBedBlocks() {
+        return ownColourOn() ? _bedBlocks : BEDS;
+    }
+
+    static boolean ownColourOn() {
+        return adris.altoclef.util.helpers.Tuning.get("bed_own_colour", 0) > 0;
     }
 
     public CollectBedTask(Item bed, String woolCatalogueName, int count) {
@@ -57,13 +77,13 @@ public class CollectBedTask extends CraftWithMatchingWoolTask {
     @Override
     protected void onResourceStart(AltoClef mod) {
         super.onResourceStart(mod);
-        mod.getBlockTracker().trackBlock(BEDS);
+        mod.getBlockTracker().trackBlock(takenBedBlocks());
     }
 
     @Override
     protected void onResourceStop(AltoClef mod, Task interruptTask) {
         super.onResourceStop(mod, interruptTask);
-        mod.getBlockTracker().stopTracking(BEDS);
+        mod.getBlockTracker().stopTracking(takenBedBlocks());
     }
 
     @Override
@@ -79,7 +99,7 @@ public class CollectBedTask extends CraftWithMatchingWoolTask {
         boolean level = adris.altoclef.util.helpers.Tuning.get("world_bed_level", 0) > 0;
         Predicate<BlockPos> notSpawn = pos -> !Respawn.isSpawnBed(pos.getX(), pos.getY(), pos.getZ()) && pos.closerToCenterThan(me, BED_REACH)
                 && (!level || Math.abs(pos.getY() - me.y) <= BED_DY);
-        Optional<BlockPos> nearestBed = mod.getBlockTracker().getNearestTracking(notSpawn, BEDS);
+        Optional<BlockPos> nearestBed = mod.getBlockTracker().getNearestTracking(notSpawn, takenBedBlocks());
         if (nearestBed.isPresent() && WorldHelper.canBreak(mod, nearestBed.get())) {
             for (Block CopperBlock : copperBlocks) {
                 Block blockBelow = mod.getWorld().getBlockState(nearestBed.get().below()).getBlock();
@@ -89,7 +109,7 @@ public class CollectBedTask extends CraftWithMatchingWoolTask {
                 }
             }
             // Failure + blacklisting is encapsulated within THIS task)
-            return new MineAndCollectTask(new ItemTarget(ItemHelper.BED), BEDS, MiningRequirement.HAND).onlyWhere(notSpawn);
+            return new MineAndCollectTask(new ItemTarget(takenBeds()), takenBedBlocks(), MiningRequirement.HAND).onlyWhere(notSpawn);
         }
         return super.onResourceTick(mod);
     }

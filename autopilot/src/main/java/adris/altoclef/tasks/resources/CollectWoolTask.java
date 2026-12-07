@@ -123,7 +123,8 @@ public class CollectWoolTask extends ResourceTask {
                 setDebugState("Dyeing white wool " + colour.getName());
                 ItemTarget white = new ItemTarget("white_wool", 1);
                 ItemTarget d = new ItemTarget(dye, 1);
-                return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(_wools[0], _count,
+                return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(_wools[0],
+                        dyeTarget(adris.altoclef.util.helpers.Tuning.get("wool_dye_step", 0) > 0, _count, mod.getItemStorage().getItemCount(_wools[0])),
                         adris.altoclef.util.CraftingRecipe.newShapedRecipe(colour.getName() + "_wool_dyed", new ItemTarget[]{white, d, null, null}, 1)));
             }
         }
@@ -152,6 +153,17 @@ public class CollectWoolTask extends ResourceTask {
             }
             return false;
         }, new ItemTarget(_wools, _count));
+    }
+
+    // (Tuning wool_dye_step, a fix of 7 Dec 2026, on) the wool dyed in one go: a bed's matching wool asks for "all of it"
+    // (CraftWithMatchingMaterialsTask, 999999), and the dyeing asked its recipe's resources for 999999 white wool, so it killed
+    // white sheep without end and never got to the dye or a craft (9 of 9 dyed bed orders of the final sweep). An endless count
+    // is dyed DYE_STEP at a time, the parent asking again for more; a real count as before
+    static final int DYE_STEP = 3;
+    static final int ENDLESS = 99999;
+
+    static int dyeTarget(boolean step, int count, int held) {
+        return step && count >= ENDLESS ? held + DYE_STEP : count;
     }
 
     // (wool_dye_craft) whether one colour of wool is crafted from white wool and its dye: not white, its dye gettable, no
