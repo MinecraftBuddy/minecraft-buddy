@@ -100,9 +100,11 @@ public class CreeperBowHuntTask extends Task {
                 boolean lit = lit(c);
                 boolean fusing = lit || c.getSwelling(1) > 0.001f;
                 boolean line = d <= CreeperBowHunt.SCAN && ForcedBowTask.clear(mod, eye, c.getBoundingBox().getCenter());
+                boolean walkedTo = CreeperBowHunt.approachWatchOn() && c.getId() == _approachFor;
                 double dyMax = CreeperBowHunt.approachDy(CreeperBowHunt.dayBelowOn(), CreeperBowHunt.day(mod.getWorld().getOverworldClockTime()),
-                        CreeperBowHunt.approachWatchOn() && c.getId() == _approachFor);
-                boolean approachable = Math.abs(c.getY() - player.getY()) <= dyMax && !aside(c.getId(), now)
+                        walkedTo);
+                double refY = CreeperBowHunt.approachRefY(CreeperBowHunt.approachAnchorOn(), walkedTo, _approachFromY, player.getY());
+                boolean approachable = Math.abs(c.getY() - refY) <= dyMax && !aside(c.getId(), now)
                         && mod.getEntityTracker().isEntityReachable(c);
                 seen.add(new Seen(c.getId(), d, lit, fusing, line, approachable));
                 byId.put(c.getId(), c);
@@ -177,7 +179,7 @@ public class CreeperBowHuntTask extends Task {
                     setDebugState("Waiting: a creeper by the way");
                     return null;
                 }
-                if (approachStalled(plan.id(), distance(seen, plan.id()), now)) return null;
+                if (approachStalled(plan.id(), distance(seen, plan.id()), now, player.getY())) return null;
                 if (_walk == null || _walkTo != plan.id()) {
                     _walk = new GetToEntityTask(c, CreeperBowHunt.APPROACH);
                     _walkTo = plan.id();
@@ -310,13 +312,16 @@ public class CreeperBowHuntTask extends Task {
     private int _approachFor = -1;
     private long _approachSince;
     private double _approachBest;
+    // (creeper_approach_anchor) the buddy's height when the walk to _approachFor began
+    private double _approachFromY = Double.NaN;
 
-    private boolean approachStalled(int id, double d, long now) {
+    private boolean approachStalled(int id, double d, long now, double y) {
         if (!CreeperBowHunt.approachWatchOn()) return false;
         if (_approachFor != id) {
             _approachFor = id;
             _approachSince = now;
             _approachBest = d;
+            _approachFromY = y;
             return false;
         }
         if (d <= _approachBest - 1) {

@@ -259,6 +259,20 @@ public final class CreeperBowHunt {
         return Tuning.get("creeper_approach_watch", 0) > 0;
     }
 
+    // (Tuning creeper_approach_anchor, a fix of 7 Dec 2026, on) the height of the creeper walked to is measured from where its walk
+    // began, not from the buddy's feet: a creeper on a slope 8 below sat at APPROACH_DY_KEEP, each step of the walk lifted the buddy
+    // a block over it, the search stepped back down, and walk and search flipped every 1 to 3 s; the search's wander then led 50
+    // blocks away from a creeper 27 off, and five creepers were set aside in nine minutes with no walk closer than 29 blocks
+    // (cascade, mobs1 run 14, a gunpowder order given up after 10 dry minutes). The band stays as deep as at the walk's start
+    public static boolean approachAnchorOn() {
+        return Tuning.get("creeper_approach_anchor", 0) > 0;
+    }
+
+    // the height a creeper's band is measured from: the walk's start for the creeper walked to (once known), the buddy's feet else
+    public static double approachRefY(boolean anchor, boolean walkedTo, double fromY, double playerY) {
+        return anchor && walkedTo && !Double.isNaN(fromY) ? fromY : playerY;
+    }
+
     // whether the walk to a creeper has stalled: no gain of a block on best since `since`, for APPROACH_STALL_TICKS
     public static boolean approachStalled(double best, double now, long since, long tick) {
         return now > best - 1 && GameClock.since(since, tick) >= APPROACH_STALL_TICKS;

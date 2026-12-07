@@ -319,4 +319,17 @@ public class CreeperBowHuntTest {
         assertTrue(CreeperBowHunt.day(24000 * 3 + 6000));
         assertFalse(CreeperBowHunt.day(18000));
     }
+
+    // (creeper_approach_anchor) the creeper walked to keeps its band from the walk's start: a step up does not take a creeper
+    // 8 below out of it; any other creeper, or one before its walk began, is measured from the feet
+    @Test
+    public void theWalkedToCreepersHeightCountsFromTheWalksStart() {
+        assertTrue(CreeperBowHunt.approachAnchorOn());
+        double from = 118, creeper = 110;
+        double keep = CreeperBowHunt.approachDy(false, true, true);
+        assertTrue(Math.abs(creeper - CreeperBowHunt.approachRefY(true, true, from, 119)) <= keep);
+        assertFalse(Math.abs(creeper - CreeperBowHunt.approachRefY(false, true, from, 119)) <= keep);
+        assertEquals(119, CreeperBowHunt.approachRefY(true, false, from, 119), 0);
+        assertEquals(119, CreeperBowHunt.approachRefY(true, true, Double.NaN, 119), 0);
+    }
 }

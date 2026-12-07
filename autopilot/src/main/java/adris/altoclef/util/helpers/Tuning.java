@@ -785,6 +785,10 @@ public final class Tuning {
             // to keeps 8 of height (CreeperBowHunt.approachStalled); the dry give-up waits up to 2 minutes while a creeper is
             // engaged (giveUpWhy): the kruit2 smoke's two give-ups
             java.util.Map.entry("creeper_approach_watch", 1.0),
+            // (7 Dec 2026, a fix, row E1207-0905.3) the height band of the creeper walked to is measured from where the walk began, so
+            // a step up or down no longer flips the walk and the search's wander (CreeperBowHunt.approachRefY): a gunpowder order's
+            // walks to creepers on a slope below flipped every 1-3 s and the wander led 50 blocks away (mobs1 run 14)
+            java.util.Map.entry("creeper_approach_anchor", 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),
