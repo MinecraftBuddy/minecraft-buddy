@@ -141,7 +141,9 @@ public class KillAndLootTask extends ResourceTask {
             setDebugState("Waiting for the loot to show up");
             return null;
         }
-        if (!mod.getEntityTracker().entityFound(_toKill) || !slimeChaseWanted(mod)) {
+        boolean chase = mod.getEntityTracker().entityFound(_toKill) && slimeChaseWanted(mod);
+        slimeDryTick(mod, chase);
+        if (!chase) {
             if (isInWrongDimension(mod)) {
                 setDebugState("Going to correct dimension.");
                 return getToCorrectDimensionTask(mod);
@@ -195,6 +197,24 @@ public class KillAndLootTask extends ResourceTask {
     // (creeper_bow_hunt) the bow hunt for a hunt of any creeper (not one given animal), with the switch on and a bow and arrows
     static boolean bowHuntWanted(boolean creepers, int onlyId, boolean on, boolean canShoot) {
         return creepers && onlyId < 0 && on && canShoot;
+    }
+
+    // (slime_hunt_giveup) a tick of the overworld's slime hunt on the order's dry clock (SlimeHunt): a slime the chase holds, or a
+    // ball gained, starts it again. The buddy reads the clock and gives a slime ball order up at its limit
+    private void slimeDryTick(AltoClef mod, boolean chase) {
+        if (_toKill != net.minecraft.world.entity.monster.cubemob.Slime.class || _onlyId >= 0 || mod.getWorld() == null
+                || WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.OVERWORLD) {
+            return;
+        }
+        long dry = adris.altoclef.util.helpers.SlimeHunt.ORDER.dry();
+        if (adris.altoclef.util.helpers.SlimeHunt.ORDER.tick(mod.getWorld().getGameTime(), chase,
+                mod.getItemStorage().getItemCount(net.minecraft.world.item.Items.SLIME_BALL))) {
+            adris.altoclef.Debug.logInternal("slime hunt: " + adris.altoclef.util.helpers.SlimeHunt.giveUpWhy(
+                    adris.altoclef.util.helpers.SlimeHunt.ORDER.dry()) + " (" + adris.altoclef.util.helpers.SlimeHunt.SWITCH + ")");
+        } else if (dry >= 1200 && adris.altoclef.util.helpers.SlimeHunt.ORDER.dry() == 0) {
+            adris.altoclef.Debug.logInternal("slime hunt: the dry clock starts again after " + dry / 20 + " s ("
+                    + adris.altoclef.util.helpers.SlimeHunt.SWITCH + ")");
+        }
     }
 
     // slimes of the overworld live in slime chunks below y 40 (a swamp's at night never came: 243 of 270 slimes seen in the

@@ -680,6 +680,10 @@ public final class Tuning {
             // gunpowder): CreeperStep's step at 4 never lets the sword's 3 land, and a tnt order chased 137 creepers for 40
             // minutes with none killed (CreeperBowHunt.tallied, KillAndLootTask)
             java.util.Map.entry("creeper_hunt_giveup", 1.0),
+            // (7 Dec 2026, a fix, row E1207-0905.3; read by the buddy, Alto.slimeHuntGaveUp) a slime ball order gives up alive after
+            // 20 game minutes of the slime hunt with no slime in reach and no ball gained: the hunt had no end of its own, and 13 of
+            // 14 slime ball orders from a base mined till the rig stopped them at 40 minutes (SlimeHunt, KillAndLootTask)
+            java.util.Map.entry(SlimeHunt.SWITCH, 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),

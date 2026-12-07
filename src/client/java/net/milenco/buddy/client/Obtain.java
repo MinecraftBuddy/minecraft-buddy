@@ -665,6 +665,16 @@ final class Obtain {
 			giveUp("the wheat field: " + field);
 			return false;
 		}
+		// (the autopilot's slime_hunt_giveup) a slime ball order's hunt went twenty game minutes with no slime in reach: the order
+		// ends here, given up alive with its reason (the hunt had no end of its own and mined on until stopped from outside)
+		if (item != null && item.replace("minecraft:", "").equals("slime_ball")) {
+			String slime = Alto.slimeHuntGaveUp();
+			if (slime != null) {
+				Exchange.emit("obtain", "action", "gives up", "item", item, "why", slime);
+				giveUp("the slime hunt: " + slime);
+				return false;
+			}
+		}
 		// Soprano first: an item its catalogue knows is got by it whole, and the buddy's own layer (the kit, the night's
 		// hole, out of the water, digging out, throwing junk away) keeps out of its way; the order, its status, a stop and
 		// the delivery stay the buddy's

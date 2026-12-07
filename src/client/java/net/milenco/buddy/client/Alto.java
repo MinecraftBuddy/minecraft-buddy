@@ -548,6 +548,21 @@ final class Alto {
 		}
 	}
 
+	/**
+	 * (the autopilot's slime_hunt_giveup) Why this order's slime hunt gives up: twenty game minutes of the hunt with no slime
+	 * in reach and no slime ball gained. Null while it goes on, with the switch off, and without the autopilot (or an older one).
+	 * Only a slime ball order is given up for it (Obtain): a kit's slime ball step keeps its own clock.
+	 */
+	static String slimeHuntGaveUp() {
+		if (!present()) return null;
+		try {
+			if (!adris.altoclef.util.helpers.SlimeHunt.on()) return null;
+			return adris.altoclef.util.helpers.SlimeHunt.giveUpWhy(adris.altoclef.util.helpers.SlimeHunt.ORDER.dry());
+		} catch (LinkageError e) {
+			return null;
+		}
+	}
+
 	/** The things a step for food gathers: AltoClef's food task does that better than a hunt for one kind. */
 	private static final java.util.Set<String> FOODISH = new java.util.HashSet<>(ObtainKit.ANY_FOOD);
 	static {
