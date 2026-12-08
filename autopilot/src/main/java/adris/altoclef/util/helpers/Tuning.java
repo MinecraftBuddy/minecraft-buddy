@@ -818,6 +818,10 @@ public final class Tuning {
             // (8 Dec 2026, a fix, row L255) under the base's ground a failed search of any kind counts toward the base guard's
             // give-way, so blocks may go into the box's air to climb out (BaseGuard.underOn): realfort-t1v r29
             java.util.Map.entry("base_under_give_way", 1.0),
+            // (8 Dec 2026, a fix) the shear task's shears go into the hand before the swing on its own blocks, a block that breaks
+            // at once too, and glow lichen and large fern are on the shears' list (ShearHand): glow lichen 0 of 9 in a sweep from a
+            // base, 141 lichens broken with a pickaxe or a sword
+            java.util.Map.entry(ShearHand.SWITCH, 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),

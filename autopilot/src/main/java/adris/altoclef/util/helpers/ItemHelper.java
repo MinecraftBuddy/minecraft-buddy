@@ -415,8 +415,10 @@ public class ItemHelper {
                 || b == Blocks.DEAD_BUSH
                 || b == Blocks.VINE
                 || b == Blocks.TRIPWIRE
-                || isOfBlockType(b, BlockTags.WOOL)
-                || b == Blocks.NETHER_SPROUTS;
+                || b == Blocks.NETHER_SPROUTS
+                // (Tuning shear_in_hand, on) glow lichen drops itself only to shears; a large fern gives shears two ferns
+                || (b == Blocks.GLOW_LICHEN || b == Blocks.LARGE_FERN) && ShearHand.on()
+                || isOfBlockType(b, BlockTags.WOOL);
     }
 
     public static boolean isOfBlockType(Block b, TagKey<Block> tag) {

@@ -14,6 +14,7 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.MineStick;
 import adris.altoclef.util.helpers.ReachHold;
+import adris.altoclef.util.helpers.ShearHand;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.ToolPick;
 import adris.altoclef.util.helpers.ToolSwap;
@@ -1007,6 +1008,30 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
             }
             if (_handSaid && !handIsATool && !held.isEmpty()) {
                 setDebugState("Block in range, mining... (swinging " + ToolPick.nameOf(held) + ")");
+            }
+            // (Tuning shear_in_hand, a fix of 8 Dec 2026, on) the tool a task forces for this block (the shear task's shears on its
+            // own blocks) goes into the hand before the swing, a block that breaks in one swing too, and a crack under way too: the
+            // swap below reads no forced rule and skips instant blocks, so grass, fern and dead bush went with whatever was in the
+            // hand, and the wrong tool's break drops nothing of the block (ShearHand)
+            if (ShearHand.on() && !combatHolds) {
+                var bag = mod.getPlayer().getInventory().getNonEquipmentItems();
+                int want = ShearHand.pick(bag, held, state, baritone.altoclef.AltoClefSettings.getInstance()::shouldForceUseTool);
+                if (want >= 0) {
+                    Item forced = bag.get(want).getItem();
+                    boolean allowed = !mod.getClientBaritone().getPathingBehavior().isPathing() && !mod.getFoodChain().isTryingToEat();
+                    if (!allowed && _swapBlockedTicks++ < SWAP_BLOCKED_CAP) {
+                        return null;
+                    }
+                    // three misses and the swing goes on with what the hand holds, as for any swap (ToolSwap)
+                    if (allowed && _toolSwap.mayTry(forced)) {
+                        if (mod.getSlotHandler().forceEquipItem(forced)) {
+                            _toolSwap.landed();
+                        } else {
+                            _toolSwap.missed(forced);
+                        }
+                        return null;
+                    }
+                }
             }
             // a block that goes in one swing doesn't care what is in the hand
             if (bestToolSlot.isPresent() && !crackedAlready && !breaksInstantly(mod, swingAt)) {

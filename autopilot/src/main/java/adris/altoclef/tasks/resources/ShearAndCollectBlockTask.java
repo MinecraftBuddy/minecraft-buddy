@@ -5,15 +5,22 @@ import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
-import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.util.helpers.ShearHand;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 
 public class ShearAndCollectBlockTask extends MineAndCollectTask {
 
+    // the blocks this task shears: the shears go into the hand for these (ShearHand), whatever the shears' list says
+    private final Set<Block> _own;
+
     public ShearAndCollectBlockTask(ItemTarget[] itemTargets, Block... blocksToMine) {
         super(itemTargets, blocksToMine, MiningRequirement.HAND);
+        _own = new HashSet<>(Arrays.asList(blocksToMine));
     }
 
     public ShearAndCollectBlockTask(Item[] items, int count, Block... blocksToMine) {
@@ -27,9 +34,7 @@ public class ShearAndCollectBlockTask extends MineAndCollectTask {
     @Override
     protected void onStart(AltoClef mod) {
         mod.getBehaviour().push();
-        mod.getBehaviour().forceUseTool((blockState, itemStack) ->
-                itemStack.getItem() == Items.SHEARS && ItemHelper.areShearsEffective(blockState.getBlock())
-        );
+        mod.getBehaviour().forceUseTool((blockState, itemStack) -> ShearHand.shearsFor(blockState, itemStack, _own));
         super.onStart(mod);
     }
 
