@@ -566,6 +566,14 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
             if (block instanceof EndPortalFrameBlock || block instanceof EndPortalBlock || block == Blocks.LAVA) {
                 return true;
             }
+            // (Tuning kelp_surface, on) kelp within reach of the water's top is broken from the surface. It stands in water
+            // with water beside and above, which avoidBreaking below turns down (a block next to water would let it flow),
+            // so the tracker's scan and the kelp order's own search never had one; breaking a cell that already holds water
+            // lets nothing new flow. Only that kelp, only while altoclef runs: deeper kelp and every other block keep the rule
+            if (adris.altoclef.util.helpers.KelpReach.isKelp(state) && adris.altoclef.util.helpers.KelpReach.on()
+                    && adris.altoclef.util.helpers.KelpReach.nearTop(adris.altoclef.util.helpers.KelpReach.column(ctx.bsi, pos.getX(), pos.getZ()), pos.getY())) {
+                return true;
+            }
         }
         if (MovementHelper.getMiningDurationTicks(ctx, pos.getX(), pos.getY(), pos.getZ(), state, true) >= COST_INF) {
             return false;

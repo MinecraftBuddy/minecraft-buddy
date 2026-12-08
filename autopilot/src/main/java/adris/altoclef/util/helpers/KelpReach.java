@@ -68,6 +68,22 @@ public final class KelpReach {
         };
     }
 
+    // the same column read through Baritone's block cache, which the pather's own thread may ask (MineProcess.plausibleToBreak)
+    public static Column column(baritone.utils.BlockStateInterface bsi, int x, int z) {
+        return new Column() {
+            @Override
+            public boolean water(int y) {
+                return bsi.get0(x, y, z).getFluidState().is(FluidTags.WATER);
+            }
+
+            @Override
+            public boolean open(int y) {
+                BlockState state = bsi.get0(x, y, z);
+                return state.isAir() && state.getFluidState().isEmpty();
+            }
+        };
+    }
+
     public static boolean isKelp(BlockState state) {
         return state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT);
     }
