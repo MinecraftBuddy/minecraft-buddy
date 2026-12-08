@@ -310,6 +310,46 @@ public class BansTest {
         assertEquals(List.of("ban: - block 9 9 9 (overworld), test (expired)", "ban: - 3 logs of the tree near 0 70 0, tree stalled twice (expired)"), lines);
     }
 
+    // (Tuning lava_ban_grow) one mob let go of for lava by it again: 60 s, 120 s, 240 s, then for the run, until it hits us. a
+    // spider across a lava pit was walked at again after each 60 s ban, seven times in nine minutes (the wide draw, 8 Dec 2026)
+    @Test
+    public void aLavaBanGrowsEachTimeTheSameMobEarnsItAgain() {
+        Key spider = Key.entity(11);
+        long t = 0;
+        bans.tick(t);
+        long[] lengths = new long[3];
+        for (int round = 0; round < 3; round++) {
+            assertTrue(bans.banGrowing(spider, "lava by it: spider", 1200, 3, Until.HIT_US));
+            long start = t;
+            while (bans.entityBanned(11)) {
+                t += 20;
+                bans.tick(t);
+            }
+            lengths[round] = t - start;
+        }
+        assertEquals(1200, lengths[0]);
+        assertEquals(2400, lengths[1]);
+        assertEquals(4800, lengths[2]);
+        assertTrue(lines.toString(), lines.contains("ban: entity #11 again, ban 2 of it: 2 min or until it hits us (lava_ban_grow)"));
+        assertTrue(bans.banGrowing(spider, "lava by it: spider", 1200, 3, Until.HIT_US));
+        t += 1_000_000;
+        bans.tick(t);
+        assertTrue("the fourth lasts the run", bans.entityBanned(11));
+        bans.hitBy(11);
+        assertFalse("a hit proves it can reach us", bans.entityBanned(11));
+        // off (no doublings): a minute every time, as before
+        Key other = Key.entity(12);
+        for (int i = 0; i < 3; i++) {
+            assertTrue(bans.banGrowing(other, "lava by it: spider", 1200, 0, Until.HIT_US));
+            long start = t;
+            while (bans.entityBanned(12)) {
+                t += 20;
+                bans.tick(t);
+            }
+            assertEquals(1200, t - start);
+        }
+    }
+
     // (Tuning entity_ban_grow) one mob that strikes out again: 60 s, 120 s, 240 s, then for the run, until it hits us. the defence
     // picked one zombie it could not reach 25 times in 40 minutes, 60 s each time (test heel)
     @Test

@@ -89,8 +89,11 @@ public final class BanPolicy {
     public static final int ENTITY_GROWS = 3;
 
     // a mob by the lava we will not walk at: banned outright, not a strike (a stall never adds one while we wait)
+    // (Tuning lava_ban_grow, a fix of 8 Dec 2026, on) the same mob banned for it again: 60 s, 120 s, 240 s, then for the run
+    // or until it hits us (Bans.banGrowing); off, 60 s every time
     public static boolean lavaShore(Bans bans, int id, String what) {
-        return bans.ban(Key.entity(id), "lava by it: " + what, LAVA_SHORE, Until.HIT_US);
+        int grow = adris.altoclef.util.helpers.Tuning.get("lava_ban_grow", 0) > 0 ? ENTITY_GROWS : 0;
+        return bans.banGrowing(Key.entity(id), "lava by it: " + what, LAVA_SHORE, grow, Until.HIT_US);
     }
 
     // ---- entities. `what` is EntityTracker.describe, it goes in the line

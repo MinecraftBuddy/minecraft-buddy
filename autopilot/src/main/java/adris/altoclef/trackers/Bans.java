@@ -77,6 +77,8 @@ public final class Bans {
     // (Tuning entity_ban_grow) the strike bans each key has earned this run, for strikeGrowing. kept past the ban and its count,
     // which both end with the ban's clock
     private final Map<Key, Integer> rounds = new HashMap<>();
+    // (Tuning lava_ban_grow) the plain growing bans each key has earned this run, for banGrowing; apart from the strikes' count
+    private final Map<Key, Integer> banRounds = new HashMap<>();
     // chunks that unloaded since, per dimension (packed x/z). a load only counts as a REload for these: the client also sends
     // a load for a chunk that is still there whenever a tracked block in it changes, a furnace going lit is enough
     private final Map<Dimension, Set<Long>> unloaded = new HashMap<>();
@@ -176,6 +178,7 @@ public final class Bans {
         bans.clear();
         strikes.clear();
         rounds.clear();
+        banRounds.clear();
         unloaded.clear();
         nextExpiry = Long.MAX_VALUE;
     }
@@ -186,6 +189,24 @@ public final class Bans {
     // a different reason is a second ban that has to run out on its own
     public synchronized boolean ban(Key key, String reason, long ticks, Until... until) {
         return add(key, reason, ticks, false, null, false, until);
+    }
+
+    // (Tuning lava_ban_grow, a fix of 8 Dec 2026, on) a plain ban that grows each time the same key earns it again, as
+    // strikeGrowing's: the first `ticks`, each next twice the last, past `doublings` of them the run (its events still end it).
+    // 0 doublings: `ticks` every time, as ban. a spider across a lava pit was let go of for a minute seven times in nine
+    // minutes and walked at again each time, no string got (the wide draw, 8 Dec 2026)
+    public synchronized boolean banGrowing(Key key, String reason, long ticks, int doublings, Until... until) {
+        int round = doublings > 0 ? banRounds.getOrDefault(key, 0) : 0;
+        long t = growTicks(ticks, round, doublings);
+        boolean added = add(key, reason, t, false, null, false, until);
+        if (added && doublings > 0) {
+            banRounds.put(key, round + 1);
+            if (round > 0) {
+                EnumSet<Until> events = until.length == 0 ? EnumSet.noneOf(Until.class) : EnumSet.of(until[0], until);
+                log.accept("ban: " + key + " again, ban " + (round + 1) + " of it: " + describe(t, events) + " (lava_ban_grow)");
+            }
+        }
+        return added;
     }
 
     // a ban only callers asking for `scope` see (banned(key, scope)). the trackers never ask, so every other task still gets
