@@ -139,6 +139,14 @@ public class DefaultGoToDimensionTask extends Task {
 
         Optional<BlockPos> closest = mod.getMiscBlockTracker().getLastUsedNetherPortal(Dimension.NETHER);
         if (closest.isPresent()) {
+            // (Tuning portal_last_stand, a fix of 8 Dec 2026, on) in the portal's own blocks the walk stops and the buddy stands
+            // until the crossing: the walk to the cell ends inside the portal, where the goal task's step out of a portal fires,
+            // and the buddy bobbed in and out and never stayed the 4 s a crossing needs (a portal the exit had passed over:
+            // cascade, realfort-t1w run 14, 20 game minutes lost with 9 rods; the same three lines in vooruit r23, row E1202-1505.3)
+            if (lastStandOn() && inPortal(mod)) {
+                setDebugState("Standing in the last nether portal");
+                return null;
+            }
             setDebugState("Going to last nether portal pos");
             return new GetToBlockTask(closest.get());
         }
@@ -395,6 +403,16 @@ public class DefaultGoToDimensionTask extends Task {
         // Keep in mind that getting to the end requires going to the nether first.
         setDebugState("TODO: Get to End, Same as BeatMinecraft");
         return null;
+    }
+
+    static boolean lastStandOn() {
+        return adris.altoclef.util.helpers.Tuning.get("portal_last_stand", 0) > 0;
+    }
+
+    // the feet or the head in a portal block
+    private static boolean inPortal(AltoClef mod) {
+        BlockPos feet = mod.getPlayer().blockPosition();
+        return mod.getWorld().getBlockState(feet).is(Blocks.NETHER_PORTAL) || mod.getWorld().getBlockState(feet.above()).is(Blocks.NETHER_PORTAL);
     }
 
     // the portal to walk into, within 2000 blocks; empty means build one

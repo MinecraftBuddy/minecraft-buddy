@@ -812,6 +812,9 @@ public final class Tuning {
             // (8 Dec 2026, a fix, row E1208-0305.1) the creeper the bow is on stays the bow's out to 18 blocks, so a creeper about
             // 16 off no longer flips the plan between the bow and the walk every tick (CreeperBowHunt.kept)
             java.util.Map.entry("creeper_bow_keep", 1.0),
+            // (8 Dec 2026, a fix, rows E1202-1505.3 and L255) in the last nether portal's blocks the way home stands still until the
+            // crossing, instead of the walk to the cell stepping out again (DefaultGoToDimensionTask.lastStandOn): realfort-t1w r14
+            java.util.Map.entry("portal_last_stand", 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),
