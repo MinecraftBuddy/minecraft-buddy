@@ -313,7 +313,7 @@ public final class CreeperBowHunt {
         return ASIDE_TICKS * Math.min(ASIDE_GROW_MAX, 1L << Math.min(times - 1, 10));
     }
 
-    // (Tuning creeper_line_seek, off: an A/B test of 8 Dec 2026) a creeper the hunt would walk up to or wait for with no line from
+    // (Tuning creeper_line_seek, on since its A/B block was confirmed, 8 Dec 2026) a creeper the hunt would walk up to or wait for with no line from
     // where the buddy stands gets a stand cell with the bow's line instead: a cell CELL_MIN to CELL_MAX off it at the buddy's own
     // height, walked to; with no such cell it is set aside at once. The game: a creeper takes a player as its target only with
     // sight (its target goal must see, within 16), and with no line it only strolls, so one inside APPROACH with no line never
@@ -323,7 +323,7 @@ public final class CreeperBowHunt {
     // arrow. A creeper below the band (down to BELOW_MAX under the buddy) is sought the same way from the buddy's height (the
     // ledge over a cave mouth: it walks to the cliff foot and cannot come within 3 to light), never walked down to
     public static boolean lineSeekOn() {
-        return Tuning.get("creeper_line_seek", 0) > 0;
+        return Tuning.get("creeper_line_seek", 1) > 0;
     }
 
     // the stand cells: CELL_MIN to CELL_MAX from the creeper (3D, the cell's feet to the creeper's, as Seen.distance), CELL_CLEAR

@@ -795,10 +795,11 @@ public final class Tuning {
             // set aside 21 times in 10 minutes)
             java.util.Map.entry("creeper_bow_line", 1.0),
             java.util.Map.entry("creeper_aside_grow", 1.0),
-            // (8 Dec 2026, off: an A/B test) a creeper with no bow's line from where the buddy stands is shot from a stand cell 9 to
-            // 14 off at the buddy's height that has the line, walked to, or set aside at once when none has; one below the band is
+            // (8 Dec 2026, on: confirmed by the A/B block realfort-zicht, 90 pairs, home with 8 gunpowder A 54 B 67, z 2.08 against
+            // 2.00, deaths 1 and 1) a creeper with no bow's line from where the buddy stands is shot from a stand cell 9 to 14 off
+            // at the buddy's height that has the line, walked to, or set aside at once when none has; one below the band is
             // sought so from above (CreeperBowHunt.lineSeekOn: 666 set-asides for no line in 10 s against 557 kills, 5-8 Dec)
-            java.util.Map.entry("creeper_line_seek", 0.0),
+            java.util.Map.entry("creeper_line_seek", 1.0),
             // (8 Dec 2026, a fix, row E1207-2105.1) a drowned with a trident is priced as the shooter it is, by night, at a buddy
             // in water or once aggressive (DangerShadow.kindOf, MobThreat's row): mobs3 run 26, 14 tridents unseen by the meter
             java.util.Map.entry("drowned_trident", 1.0),

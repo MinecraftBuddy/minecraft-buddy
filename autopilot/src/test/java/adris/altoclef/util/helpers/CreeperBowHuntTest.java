@@ -393,10 +393,10 @@ public class CreeperBowHuntTest {
         return false;
     }
 
-    // (creeper_line_seek) off by its code default: the A arm of its block
+    // (creeper_line_seek) on by its code default since its block was confirmed (realfort-zicht, 8 Dec 2026)
     @Test
-    public void theLineSeekIsOffByDefault() {
-        assertFalse(CreeperBowHunt.lineSeekOn());
+    public void theLineSeekIsOnByDefault() {
+        assertTrue(CreeperBowHunt.lineSeekOn());
     }
 
     // a stand cell: a floor below, room for feet and head, 9 to 14 off the creeper, at the band's height, with the bow's line
