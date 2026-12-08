@@ -13,14 +13,12 @@ import java.util.Locale;
 import java.util.Set;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.piglin.Piglin;
-import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -155,8 +153,7 @@ public final class StandPick {
         boolean gold = wearsGold(player);
         for (Entity e : mod.getWorld().entitiesForRendering()) {
             if (!(e instanceof Mob mob) || !mob.isAlive() || mob.distanceTo(player) > MOB_RANGE) continue;
-            String kind = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
-            if (mob instanceof Piglin p && p.isHolding(s -> s.getItem() instanceof CrossbowItem)) kind = "piglin_crossbow";
+            String kind = DangerShadow.kindOf(mob, player);
             if (!MobThreat.known(kind)) continue;
             int size = mob instanceof Slime s ? s.getSize() : 1;
             MobThreat row = MobThreat.of(kind, size);

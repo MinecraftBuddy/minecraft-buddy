@@ -715,8 +715,16 @@ final class Alto {
 	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire, boolean creepers,
 			net.minecraft.core.BlockPos bed) {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
-		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted(), creepers))
+		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted(), creepers)) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line(n.name(), n.any(), n.count()));
+			// (the autopilot's base_pack_spare_shield, on) an order that stays in the overworld takes a second shield along when
+			// the base holds one: the kit's spare shield is otherwise made on the way, and with no iron smelted in the bag that
+			// is a walk home to the base's furnace (steering 213: nothing is made on the way that could be made at home). An ender
+			// pearl order's shield broke deep in a cave; the walk home for the spare went twice into the cave's group of
+			// creepers and skeletons, the second time to the death (cascade, mobs3 run 47). The nether's bag stays as it was
+			if (n.name().equals("shield") && packSpareShield(leg))
+				lines.add(new adris.altoclef.util.helpers.BasePack.Line("spare shield", n.any(), 2));
+		}
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour)
 		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item())) {
@@ -1458,6 +1466,12 @@ final class Alto {
 		if (bagOnly && !(overworld || !netherShieldIngots() ? shieldMakings(p) : shieldMakings(p, 2, 12, false))) return null;
 		return new Run("kit a spare shield", pieceMinutes("shield") * 60_000L, () -> night(new adris.altoclef.tasks.squashed.GatherBillTask(
 			new adris.altoclef.util.ItemTarget("shield", 2))));
+	}
+
+	/** Whether the stocking pass takes a spare shield: the autopilot's base_pack_spare_shield (on), for an order that stays in the overworld. */
+	static boolean packSpareShield(ObtainKit.Danger leg) {
+		return present() && adris.altoclef.util.helpers.Tuning.get("base_pack_spare_shield", 0) > 0
+			&& leg.ordinal() < ObtainKit.Danger.NETHER.ordinal();
 	}
 
 	/** The autopilot's spare_shield_deep switch (on since 19 Nov 2026); off without the autopilot. */

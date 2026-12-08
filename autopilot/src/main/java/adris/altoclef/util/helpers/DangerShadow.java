@@ -26,6 +26,7 @@ import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.cubemob.AbstractCubeMob;
 import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.zombie.Drowned;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -104,6 +105,23 @@ public final class DangerShadow {
 
     static boolean biteOn() {
         return Tuning.get("risk_flee", 0) >= 1 && Tuning.get("risk_blaze_bite", 1) > 0;
+    }
+
+    // (Tuning drowned_trident, a fix of 8 Dec 2026, on) the threat row's kind of a mob (MobThreat): the entity type's path, a
+    // piglin with a crossbow "piglin_crossbow", and a drowned with a trident in hand "drowned_trident" while it may throw: by
+    // night, at a buddy in water, or once it is aggressive (the flag its attack goals set, which the client sees). By day a
+    // drowned takes as its target only a player in water (Drowned.okTarget) and keeps one it has while it sees it; a drowned
+    // by day that has none stays a zombie, as before
+    public static String kindOf(Mob mob, LocalPlayer player) {
+        if (mob instanceof Piglin p && p.isHolding(s -> s.getItem() instanceof CrossbowItem)) return "piglin_crossbow";
+        String kind = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
+        if (mob instanceof Drowned d && drownedTridentOn() && d.getMainHandItem().is(Items.TRIDENT)
+                && (d.isAggressive() || player.isInWater() || !d.level().isBrightOutside())) return "drowned_trident";
+        return kind;
+    }
+
+    static boolean drownedTridentOn() {
+        return Tuning.get("drowned_trident", 0) > 0;
     }
 
     // the ids of the blazes in their bite at the last reading; empty with the key off or the meter not reading
@@ -485,8 +503,7 @@ public final class DangerShadow {
             if (!(e instanceof Mob mob) || !mob.isAlive()) continue;
             double distance = mob.distanceTo(player);
             if (distance > SHOOTER_RANGE) continue;
-            String kind = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
-            if (mob instanceof Piglin p && p.isHolding(s -> s.getItem() instanceof CrossbowItem)) kind = "piglin_crossbow";
+            String kind = kindOf(mob, player);
             int size = mob instanceof AbstractCubeMob cube ? cube.getSize() : 1;
             MobThreat row = MobThreat.forMeter(kind, size);
             boolean shooter = row != null && row.shot() > 0;

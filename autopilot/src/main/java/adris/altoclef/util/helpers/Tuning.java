@@ -795,6 +795,13 @@ public final class Tuning {
             // set aside 21 times in 10 minutes)
             java.util.Map.entry("creeper_bow_line", 1.0),
             java.util.Map.entry("creeper_aside_grow", 1.0),
+            // (8 Dec 2026, a fix, row E1207-2105.1) a drowned with a trident is priced as the shooter it is, by night, at a buddy
+            // in water or once aggressive (DangerShadow.kindOf, MobThreat's row): mobs3 run 26, 14 tridents unseen by the meter
+            java.util.Map.entry("drowned_trident", 1.0),
+            // (8 Dec 2026, steering 213, row E1207-2105.1) the stocking pass of an order that stays in the overworld takes a second
+            // shield when the base holds one, so the kit's spare is not made on the way (the buddy's Alto.pack): mobs3 run 47 walked
+            // home through a cave's mob group for the spare's furnace and died
+            java.util.Map.entry("base_pack_spare_shield", 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),

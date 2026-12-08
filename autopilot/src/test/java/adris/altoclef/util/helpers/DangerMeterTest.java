@@ -505,4 +505,21 @@ public class DangerMeterTest {
         assertEquals(0, MobThreat.forMeter("slime", 1).melee(), 1e-9);
         assertTrue(MobThreat.forMeter("slime", 4).melee() > MobThreat.forMeter("slime", 2).melee());
     }
+
+    // (drowned_trident) a drowned throwing tridents from water it cannot leave toward us: priced as a zombie it needs a way and
+    // scores nothing; its trident row shoots within 10 with a line, never in melee (mobs3 run 26)
+    @Test
+    public void drownedWithTridentShoots() {
+        Mob plain = mob("drowned", 6, 0, 1, false, true);
+        Mob trident = mob("drowned_trident", 6, 0, 1, false, true);
+        assertEquals(0, DangerMeter.damage3(plain, us(20, false), plain.distance()), 1e-9);
+        assertTrue(DangerMeter.damage3(trident, us(20, false), trident.distance()) > 2);
+        MobThreat row = MobThreat.of("drowned_trident", 1);
+        assertNotNull(row);
+        assertEquals(0, row.melee(), 1e-9);
+        assertEquals(10, row.range(), 1e-9);
+        assertTrue(MobThreat.known("drowned_trident"));
+        Mob far = mob("drowned_trident", 14, 0, 1, false, true);
+        assertEquals(0, DangerMeter.damage3(far, us(20, false), far.distance()), 1e-9);
+    }
 }

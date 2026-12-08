@@ -86,6 +86,13 @@ public record MobThreat(String kind, double width, double height, double eye, do
             Map.entry("zombie", zombie("zombie")),
             Map.entry("husk", zombie("husk")),
             Map.entry("drowned", zombie("drowned")),
+            // (Tuning drowned_trident, a fix of 8 Dec 2026, on: DangerShadow.kindOf) a drowned with a trident in hand throws it at its
+            // target, never in melee: every 40 ticks within 10 blocks with a line (DrownedTridentAttackGoal), 8 raw (ThrownTrident),
+            // 4.48 through iron, thrown at the speed and spread of a skeleton's arrow (1.6, Mob.rangedAttackUncertainty). Priced as
+            // a zombie, one throwing from a cave lake scored nothing and the meter saw only the enderman being fought: 14 tridents,
+            // 20 hp to 0 through full diamond (cascade, mobs3 run 26)
+            Map.entry("drowned_trident", new MobThreat("drowned_trident", 0.6, 1.95, 1.74, 2.3, false, 35, false,
+                    0, 0, false, 2.24, 10, 4, 0, 4.48, SafeStand.HIT, false, 20)),
             Map.entry("zombie_villager", zombie("zombie_villager")),
             // 7 raw (3.9 through iron) once a second, its box 2.9 high; neutral until looked at or hit
             Map.entry("enderman", new MobThreat("enderman", 0.6, 2.9, 2.55, 4.0, false, 64, true,
