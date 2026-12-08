@@ -151,8 +151,11 @@ public final class ItemPickupRules {
             "iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots",
             "diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots");
 
+    // (Tuning swim_gunpowder, a fix of 8 Dec 2026, on) gunpowder too: a creeper shot on a shore drops it into the water, and the
+    // pickup and the creeper hunt's fetch skipped it there ("in water"), on a gunpowder order whose every drop counts (cascade,
+    // mobs3 runs 55 and 86: 3 of 8 drops left in the water; 16 such drops over the lanes of 5 to 8 Dec)
     public static boolean worthSwimming(String itemPath) {
-        return SWIM_FOR.contains(itemPath);
+        return SWIM_FOR.contains(itemPath) || itemPath.equals("gunpowder") && Tuning.get("swim_gunpowder", 0) > 0;
     }
 
     public static boolean worthSwimming(ItemEntity drop) {
