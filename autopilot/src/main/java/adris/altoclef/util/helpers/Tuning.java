@@ -822,6 +822,10 @@ public final class Tuning {
             // at once too, and glow lichen and large fern are on the shears' list (ShearHand): glow lichen 0 of 9 in a sweep from a
             // base, 141 lichens broken with a pickaxe or a sword
             java.util.Map.entry(ShearHand.SWITCH, 1.0),
+            // (8 Dec 2026, a fix; read by the buddy, Alto.noSafeWay) an order whose only way is one the buddy keeps off ends at once,
+            // given up alive with the reason (NoSafeWay): tall grass and large fern never drop themselves, the netherite upgrade
+            // template is a bastion's, wild potatoes grow only in villages' fields; each stalled 40 minutes in a sweep from a base
+            java.util.Map.entry(NoSafeWay.SWITCH, 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),

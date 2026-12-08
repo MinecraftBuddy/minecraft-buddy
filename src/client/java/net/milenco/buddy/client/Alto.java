@@ -563,6 +563,27 @@ final class Alto {
 		}
 	}
 
+	/**
+	 * (the autopilot's no_safe_way) Why an order for count of item has no safe way: its only way is one the buddy keeps off (the
+	 * netherite upgrade template's bastion, a village's potato field, a plant whose own item never drops). Null when it has one,
+	 * with the switch off, and without the autopilot (or an older one). The bag counts as the order counts it; a container the
+	 * autopilot knows (the base's chests, once the stocking pass looked into them) counts too: its resource task fetches from there.
+	 */
+	static String noSafeWay(String item, int count, net.minecraft.client.player.LocalPlayer p) {
+		if (!present() || item == null || p == null) return null;
+		try {
+			if (!adris.altoclef.util.helpers.NoSafeWay.on()) return null;
+			var mod = instance();
+			return adris.altoclef.util.helpers.NoSafeWay.why(item, count, id -> ObtainSteps.count(p, id), id -> {
+				if (mod == null) return false;
+				var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(id));
+				return it.isPresent() && mod.getItemStorage().hasItemContainer(it.get());
+			});
+		} catch (LinkageError e) {
+			return null;
+		}
+	}
+
 	/** The things a step for food gathers: AltoClef's food task does that better than a hunt for one kind. */
 	private static final java.util.Set<String> FOODISH = new java.util.HashSet<>(ObtainKit.ANY_FOOD);
 	static {

@@ -340,6 +340,8 @@ final class Obtain {
 	static boolean fromBase() { return homeBed != null && item != null; }
 
 	private static boolean packPending, gotSaid;
+	/** (the autopilot's no_safe_way) This order's way asked after, once the stocking pass is over (whole). */
+	private static boolean safeWayAsked;
 	/** The brew at home is still to come (or under way): after the pass, before the order sets out (brewTick). */
 	private static boolean brewPending;
 	/** The portal at home is still to come (or under way): after the brew, before the order sets out (portalTick). */
@@ -376,6 +378,7 @@ final class Obtain {
 		// the last order's base portal is not this one's (an order resumed takes its own up again from the file)
 		Alto.homePortal(null);
 		gotSaid = false;
+		safeWayAsked = false;
 		homeTries = 0;
 		homeOff = false;
 		storePending = false;
@@ -991,6 +994,18 @@ final class Obtain {
 		if (packPending) {
 			Boolean pr = packTick(mc, p, now);
 			if (pr != null) return pr;
+		}
+		// (the autopilot's no_safe_way) once the pass has looked into the base's chests, and before the brew and the portal at home:
+		// an order whose only way is one the buddy keeps off (a bastion's template, a village's potatoes, a plant whose own item
+		// never drops) ends here, given up alive with its reason, where it went on until stopped from outside. Asked once an order
+		if (!safeWayAsked) {
+			safeWayAsked = true;
+			String none = Alto.noSafeWay(item, count, p);
+			if (none != null) {
+				Exchange.emit("obtain", "action", "gives up", "item", item, "why", none);
+				giveUp("no safe way: " + none);
+				return false;
+			}
 		}
 		// and after the pass the fire resistance brewed at the base's stand, before the order sets out (base_brew_home)
 		if (brewPending) {
