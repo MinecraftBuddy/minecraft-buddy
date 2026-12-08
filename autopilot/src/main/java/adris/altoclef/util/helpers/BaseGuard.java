@@ -124,9 +124,18 @@ public final class BaseGuard {
         var pathing = mod.getClientBaritone().getPathingBehavior();
         // failures first, then the exhausted ones (PathingBehavior.calcExhausted)
         int failures = pathing.calcFailures();
-        String line = WATCH.tick(mod.getWorld().getGameTime(), in, x, y, z, pathing.calcExhausted(), failures, pit, hit);
+        boolean under = underOn() && in && pitDepth(box, y);
+        String line = WATCH.tick(mod.getWorld().getGameTime(), in, x, y, z, pathing.calcExhausted(), failures, pit, under, hit);
         _give = WATCH.level();
         if (line != null) adris.altoclef.Debug.logInternal("base guard: " + line + " (base_guard_give_way)");
+    }
+
+    // (Tuning base_under_give_way, a fix of 8 Dec 2026, on) under the base's ground, blocks in the bag or not, failed searches of
+    // any kind count toward the give-way. there the searches run out of time, not out of cells, so the exhausted count never
+    // came: 37 minutes under a base's pad that floats over the ground, every way up a block put into the guarded box, 239 searches
+    // run out of time, none exhausted, the give-way never fired (cascade, realfort-t1v run 29, with 9 rods)
+    static boolean underOn() {
+        return Tuning.get("base_under_give_way", 0) > 0;
     }
 
     // (base_portal_cast) the feet PIT_DEPTH or more under the bed: under the base's ground
@@ -193,6 +202,13 @@ public final class BaseGuard {
         // as above, with baritone's count of failed searches of any kind (calcFailures) and whether the feet are in a pit
         // (under the base's ground with no block to place)
         public String tick(long now, boolean inBox, int x, int y, int z, int exhausted, int failures, boolean pit, boolean hit) {
+            return tick(now, inBox, x, y, z, exhausted, failures, pit, false, hit);
+        }
+
+        // as above, with whether the feet are under the base's ground (base_under_give_way): there a failed search of any kind
+        // counts toward shut in, as an exhausted one does elsewhere
+        public String tick(long now, boolean inBox, int x, int y, int z, int exhausted, int failures, boolean pit, boolean under,
+                boolean hit) {
             if (_last != Long.MIN_VALUE && now < _last) startOver();
             _last = now;
             if (_lastExhausted != Integer.MIN_VALUE && exhausted > _lastExhausted) {
@@ -220,7 +236,8 @@ public final class BaseGuard {
                 _az = z;
                 _anchorAt = now;
             }
-            boolean stuck = now - _anchorAt >= STUCK_TICKS && failsSince(now - STUCK_TICKS) >= FAILS;
+            boolean stuck = now - _anchorAt >= STUCK_TICKS && (failsSince(now - STUCK_TICKS) >= FAILS
+                    || under && since(_anyFails, _anyFailCount, now - STUCK_TICKS) >= FAILS);
             // (base_portal_cast) in a pit the breaks at once, from either level
             if (_level < 2 && pit && now - _anchorAt >= PIT_TICKS && since(_anyFails, _anyFailCount, now - PIT_TICKS) >= FAILS) {
                 giveWay(2, now, x, y, z);
@@ -232,7 +249,8 @@ public final class BaseGuard {
                 giveWay(1, now, x, y, z);
                 return "gives way to blocks put into lava, fire and air in the base's box: " + (hit
                         ? "lava or fire hurt the buddy at " + x + " " + y + " " + z
-                        : "no way from " + x + " " + y + " " + z + " for " + (now - _anchorAt) / 20 + " s");
+                        : "no way from " + x + " " + y + " " + z + (under ? " under the base's ground" : "") + " for "
+                                + (now - _anchorAt) / 20 + " s");
             }
             if (far(x, y, z, _gx, _gy, _gz, CLEAR_DIST) && !hit) {
                 if (_awaySince == Long.MIN_VALUE) _awaySince = now;

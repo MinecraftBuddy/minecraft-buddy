@@ -188,6 +188,31 @@ public class BaseGuardTest {
         assertEquals(0, v.level());
     }
 
+    // (base_under_give_way) under the base's ground with blocks in the bag, searches that run out of time every two seconds: the
+    // places go after ten seconds at one spot; the same searches above the ground, or with the switch off, give nothing
+    @Test
+    public void underTheBaseTimedOutSearchesLetThePlacesGo() {
+        for (boolean under : new boolean[]{true, false}) {
+            BaseGuard.GiveWay w = new BaseGuard.GiveWay();
+            long t = 1000;
+            int failures = 0;
+            String gave = null;
+            for (int i = 0; i <= BaseGuard.GiveWay.STUCK_TICKS + 40; i++) {
+                if (i % 40 == 20) failures++;
+                String line = w.tick(t + i, true, 5 + (i % 2), 71, 5, 0, failures, false, under, false);
+                if (line != null) gave = line;
+            }
+            if (under) {
+                assertNotNull(gave);
+                assertTrue(gave.contains("under the base's ground"));
+                assertEquals(1, w.level());
+            } else {
+                assertEquals(null, gave);
+                assertEquals(0, w.level());
+            }
+        }
+    }
+
     // (base_portal_cast) in a pit under the base's ground with no block to place, searches that run out of time and never out
     // of cells: the breaks at once after thirty seconds at one spot, no exhausted search needed (smoke of 29 Nov 2026, t7)
     @Test
