@@ -22,6 +22,7 @@ import baritone.Baritone;
 import baritone.api.utils.Dimension;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.ItemPickupRules;
+import adris.altoclef.util.helpers.KelpReach;
 import adris.altoclef.util.helpers.LocalBlockSearch;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.HotbarTools;
@@ -2480,8 +2481,9 @@ public class MineAndCollectTask extends ResourceTask {
                 if (!drop.isAlive() || !mod.getEntityTracker().isEntityReachable(drop)) return false;
                 // never worth a swim, whatever the water setting says
                 if (ItemPickupRules.lavaBlocksPickup(drop)) return false;
-                // in the water the pickup task can't see it anymore and would wander until the patience ran out
-                if (!Baritone.settings().altoPickupItemsInWater.value && !ItemPickupRules.isPickupSafe(drop)) return false;
+                // in the water the pickup task can't see it anymore and would wander until the patience ran out (save kelp at the
+                // water's top, Tuning kelp_surface: KelpReach)
+                if (!Baritone.settings().altoPickupItemsInWater.value && !ItemPickupRules.isPickupSafe(drop) && !KelpReach.pickup(drop)) return false;
                 Item item = drop.getItem().getItem();
                 ItemTarget[] wanted = dropTargets();
                 if (wanted != null) {

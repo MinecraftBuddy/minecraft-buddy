@@ -484,7 +484,9 @@ public interface WorldHelper {
                     // obsidian climbed from y 45 to 49, the line's band edges, so the block went out at 49 and the wander took the
                     // buddy back to 45 where it came in again, 43 minutes and a stalled run
                     int waterTop = pos.getY() < 64 ? getGroundHeight(mod, pos.getX(), pos.getZ(), Blocks.WATER) : -1;
-                    if (pos.getY() < 64 && waterTop > pos.getY() && (!OceanRule.topOn() || mod.getPlayer().getY() >= waterTop)) {
+                    if (pos.getY() < 64 && waterTop > pos.getY() && (!OceanRule.topOn() || mod.getPlayer().getY() >= waterTop)
+                            // (Tuning kelp_surface, on) save kelp within reach of the water's top, broken from the surface (KelpReach)
+                            && !(KelpReach.on() && KelpReach.surface(mod.getWorld(), pos))) {
                         if (keep) OceanRule.KEPT.note(mod.getWorld(), pos.asLong(), now);
                         return false;
                     }

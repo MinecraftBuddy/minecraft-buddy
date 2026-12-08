@@ -12,6 +12,7 @@ import adris.altoclef.tasks.squashed.CataloguedResourceTask;
 import adris.altoclef.util.*;
 import baritone.api.utils.Dimension;
 import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.util.helpers.KelpReach;
 import net.minecraft.world.entity.animal.squid.GlowSquid;
 import net.minecraft.world.entity.animal.chicken.Chicken;
 import net.minecraft.world.entity.animal.fish.Cod;
@@ -661,8 +662,14 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
             simple("milk", Items.MILK_BUCKET, CollectMilkTask::new);
             mine("apple", Blocks.OAK_LEAVES, Items.APPLE);
             smelt("baked_potato", Items.BAKED_POTATO, "potato");
-            // the buddy's fork: kelp, dried in a smoker, an ocean's food
-            mine("kelp", MiningRequirement.HAND, new Block[]{Blocks.KELP, Blocks.KELP_PLANT}, Items.KELP);
+            // the buddy's fork: kelp, dried in a smoker, an ocean's food. (Tuning kelp_surface, on) only kelp within reach of the
+            // water's top, broken from the surface with no dive to the sea floor; the world itself is looked at round the feet
+            // when the tracker's few known kelp blocks are all deeper (KelpReach)
+            BillBook.GATHER.put("kelp", MiningRequirement.HAND);
+            put("kelp", new Item[]{Items.KELP}, count -> {
+                MineAndCollectTask kelp = new MineAndCollectTask(new ItemTarget(new Item[]{Items.KELP}, count), new Block[]{Blocks.KELP, Blocks.KELP_PLANT}, MiningRequirement.HAND);
+                return KelpReach.on() ? kelp.onlyWhere(KelpReach::surfaceHere).localSearch(KelpReach.LOCAL_SEARCH) : kelp;
+            }).dontMineIfPresent();
             smelt("dried_kelp", Items.DRIED_KELP, "kelp");
             shapedRecipe2x2("mushroom_stew", Items.MUSHROOM_STEW, 1, "red_mushroom", "brown_mushroom", "bowl", o);
             shapedRecipe2x2("suspicious_stew", Items.SUSPICIOUS_STEW, 1, "red_mushroom", "brown_mushroom", "bowl", "suspicious_stew_flower");

@@ -158,8 +158,9 @@ public final class ItemPickupRules {
         return SWIM_FOR.contains(itemPath) || itemPath.equals("gunpowder") && Tuning.get("swim_gunpowder", 0) > 0;
     }
 
+    // (Tuning kelp_surface, on) and kelp floating at the water's top, where its break from the surface leaves it (KelpReach)
     public static boolean worthSwimming(ItemEntity drop) {
-        return worthSwimming(BuiltInRegistries.ITEM.getKey(drop.getItem().getItem()).getPath());
+        return worthSwimming(BuiltInRegistries.ITEM.getKey(drop.getItem().getItem()).getPath()) || KelpReach.pickup(drop);
     }
 
     public static boolean isPickupSafe(ItemEntity item) {

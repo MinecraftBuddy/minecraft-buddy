@@ -826,6 +826,9 @@ public final class Tuning {
             // given up alive with the reason (NoSafeWay): tall grass and large fern never drop themselves, the netherite upgrade
             // template is a bastion's, wild potatoes grow only in villages' fields; each stalled 40 minutes in a sweep from a base
             java.util.Map.entry(NoSafeWay.SWITCH, 1.0),
+            // (8 Dec 2026, a fix) kelp within two blocks of the water's top is broken from the surface past the ocean rule, and its
+            // drops are picked up at the water's top (KelpReach); deeper kelp and every other block keep the ocean rule
+            java.util.Map.entry(KelpReach.SWITCH, 1.0),
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),
