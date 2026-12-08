@@ -135,6 +135,24 @@ public final class CreeperBowHunt {
     // = the creeper a step back is under way from (-1 none), cornered = one whose step back ran out of time (-1 none): no new
     // step back from it, and a draw at it may begin down to the step's trigger
     public static Plan plan(List<Seen> seen, int target, boolean drawing, boolean grace, int backing, int cornered) {
+        return plan(seen, target, drawing, grace, backing, cornered, false);
+    }
+
+    // (Tuning creeper_bow_keep, a fix of 8 Dec 2026, on) the creeper the bow is on stays the bow's out to SHOOT_KEEP, past the
+    // SHOOT_MAX a draw may begin at: one standing about 16 off flipped the plan between the bow and the walk to APPROACH within
+    // a second, the draw cut and begun again each time (45 flips in one lane's log of a night's gunpowder orders, mobs3)
+    public static final double SHOOT_KEEP = 18;
+
+    public static boolean keepOn() {
+        return Tuning.get("creeper_bow_keep", 0) > 0;
+    }
+
+    // the bow's own creeper within SHOOT_KEEP: not skipped, a line or a short loss of it, past `min`
+    static boolean kept(Seen s, boolean keep, boolean grace, double min) {
+        return keep && !skip(s) && (s.line() || grace) && s.distance() > min && s.distance() <= SHOOT_KEEP;
+    }
+
+    public static Plan plan(List<Seen> seen, int target, boolean drawing, boolean grace, int backing, int cornered, boolean keep) {
         // 1. out of a lit creeper's 7 (or one with charge whose line is on us): it blows, and drops nothing
         Seen leave = null;
         for (Seen s : seen) {
@@ -143,7 +161,9 @@ public final class CreeperBowHunt {
         if (leave != null) return new Plan(Act.LEAVE, leave.id());
         // 2. the draw under way is loosed while its creeper may still be shot
         Seen held = find(seen, target);
-        if (drawing && held != null && (finishable(held) || grace && inReach(held))) return new Plan(Act.SHOOT, held.id());
+        if (drawing && held != null && (finishable(held) || grace && inReach(held) || kept(held, keep, grace, CreeperStep.TRIGGER))) {
+            return new Plan(Act.SHOOT, held.id());
+        }
         // 3. a step back under way goes on to BACK_TO; a new one from the nearest unlit creeper in view inside SHOOT_MIN
         Seen back = find(seen, backing);
         if (back != null && !skip(back) && back.distance() < BACK_TO) return new Plan(Act.BACK_OFF, back.id());
@@ -153,7 +173,8 @@ public final class CreeperBowHunt {
         }
         if (near != null) return new Plan(Act.BACK_OFF, near.id());
         // 4. the bow: at the one it was on while it may be shot, else the nearest that may (the nearest walks in first)
-        if (held != null && (shootable(held, cornered) || grace && !skip(held) && held.distance() >= SHOOT_MIN && held.distance() <= SHOOT_MAX)) {
+        if (held != null && (shootable(held, cornered) || grace && !skip(held) && held.distance() >= SHOOT_MIN && held.distance() <= SHOOT_MAX
+                || kept(held, keep, grace, SHOOT_MIN - 1e-9))) {
             return new Plan(Act.SHOOT, held.id());
         }
         Seen shot = null;

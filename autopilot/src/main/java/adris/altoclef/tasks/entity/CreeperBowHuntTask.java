@@ -159,7 +159,7 @@ public class CreeperBowHuntTask extends Task {
             _backing = -1;
         }
         if (_cornered >= 0 && now >= _corneredUntil) _cornered = -1;
-        Plan plan = CreeperBowHunt.plan(seen, target, drawing, grace, _backing, _cornered);
+        Plan plan = CreeperBowHunt.plan(seen, target, drawing, grace, _backing, _cornered, CreeperBowHunt.keepOn());
         if (plan.act() != Act.WAIT) _waitFor = -1;
         if (plan.act() != Act.BACK_OFF) _backing = -1;
         // (creeper_line_seek: the walk to a line cell in place of the wait is watched for a blocked path as the walk up to one is)

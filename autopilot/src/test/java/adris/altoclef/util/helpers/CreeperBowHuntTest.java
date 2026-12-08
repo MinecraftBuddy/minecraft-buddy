@@ -568,4 +568,18 @@ public class CreeperBowHuntTest {
         assertFalse(stall.stalled(25, 3 * t + 1));
         assertNotNull(stall.over(CreeperBowHunt.SEEK_MAX_TICKS));
     }
+
+    // (creeper_bow_keep) the bow's own creeper about 16 off stays the bow's to 18, drawing or not; without the switch it flips to
+    // the walk; a new creeper there is still walked up to, and past 18 the bow lets go
+    @Test
+    public void bowKeepsItsCreeperPastShootMax() {
+        List<Seen> at17 = List.of(calm(1, 17, true));
+        is(Act.APPROACH, 1, CreeperBowHunt.plan(at17, 1, true, false, -1, -1, false));
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(at17, 1, true, false, -1, -1, true));
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(at17, 1, false, false, -1, -1, true));
+        is(Act.APPROACH, 1, CreeperBowHunt.plan(at17, -1, false, false, -1, -1, true));
+        is(Act.APPROACH, 1, CreeperBowHunt.plan(List.of(calm(1, 19, true)), 1, true, false, -1, -1, true));
+        is(Act.SHOOT, 1, CreeperBowHunt.plan(List.of(calm(1, 17, false)), 1, true, true, -1, -1, true));
+        is(Act.LEAVE, 2, CreeperBowHunt.plan(List.of(calm(1, 17, true), new Seen(2, 5, true, true, true, true)), 1, true, false, -1, -1, true));
+    }
 }
