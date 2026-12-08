@@ -9,15 +9,20 @@ import adris.altoclef.util.helpers.CombatCommit;
 import adris.altoclef.util.helpers.CombatLog;
 import adris.altoclef.util.helpers.CreeperEscape;
 import adris.altoclef.util.helpers.CreeperStep;
+import adris.altoclef.util.helpers.CreeperTurn;
 import adris.altoclef.util.helpers.EntityHelper;
+import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
+import baritone.behavior.look.CombatAimMath;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -51,6 +56,7 @@ public class CreeperStepTask extends CustomBaritoneGoalTask {
     // the raw phase is over for good once we are clear or the ticks are up, it never comes back mid step
     private boolean _raw;
     private boolean _rawLogged;
+    private boolean _turnLogged;
     private boolean _issued;
     private boolean _failLogged;
     // (Tuning creeper_no_heading_block, a fix of 13 Nov 2026, on) no safe heading: a block between the buddy and the creeper, else
@@ -92,6 +98,7 @@ public class CreeperStepTask extends CustomBaritoneGoalTask {
         _startTick = mod.getWorld().getGameTime();
         _raw = true;
         _rawLogged = false;
+        _turnLogged = false;
         _issued = false;
         _failLogged = false;
         _noHeading = false;
@@ -181,14 +188,35 @@ public class CreeperStepTask extends CustomBaritoneGoalTask {
             releaseRaw(mod);
             return false;
         }
-        mod.getInputControls().forceLook(heading.yaw(), player.getXRot());
-        mod.getInputControls().hold(Input.MOVE_FORWARD);
-        mod.getInputControls().hold(Input.SPRINT);
-        if (heading.jump()) {
-            mod.getInputControls().hold(Input.JUMP);
-        } else {
-            mod.getInputControls().release(Input.JUMP);
+        // the head turns toward the heading like a hand on a mouse (CreeperTurn), through the look helper so the look
+        // behaviour has the head this tick and the combat aim does not pull it back; the keys carry the buddy the heading's
+        // way from where the head points now (back while it turns round, forward with the sprint once it is about there)
+        // (Tuning creeper_turn_smooth, on, a fix of 8 Dec 2026; 0 is the old one-tick turn with forward and the sprint)
+        if (adris.altoclef.util.helpers.Tuning.get("creeper_turn_smooth", 1) <= 0) {
+            mod.getInputControls().forceLook(heading.yaw(), player.getXRot());
+            mod.getInputControls().hold(Input.MOVE_FORWARD);
+            mod.getInputControls().hold(Input.SPRINT);
+            key(mod, Input.JUMP, heading.jump());
+            return true;
         }
+        long last = mod.getControllerExtras().lastSwingTick();
+        long sinceSwing = last == Long.MIN_VALUE ? Long.MAX_VALUE : mod.getWorld().getGameTime() - last;
+        float yaw = CreeperTurn.step(player.getYRot(), heading.yaw(), CreeperTurn.cap(sinceSwing),
+                CombatAimMath.mouseQuantum(Minecraft.getInstance().options.sensitivity().get()));
+        if (!_turnLogged) {
+            _turnLogged = true;
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "[combat] creeper turn: %.0f degrees to the heading, last swing %s",
+                    Math.abs(CombatAimMath.wrap(heading.yaw() - player.getYRot())),
+                    sinceSwing == Long.MAX_VALUE ? "none" : sinceSwing + " ticks ago"));
+        }
+        LookHelper.lookAt(mod, new Rotation(yaw, player.getXRot()));
+        CreeperTurn.Keys keys = CreeperTurn.keys(yaw, heading.yaw());
+        key(mod, Input.MOVE_FORWARD, keys.forward());
+        key(mod, Input.MOVE_BACK, keys.back());
+        key(mod, Input.MOVE_LEFT, keys.left());
+        key(mod, Input.MOVE_RIGHT, keys.right());
+        key(mod, Input.SPRINT, keys.sprint());
+        key(mod, Input.JUMP, heading.jump());
         return true;
     }
 
@@ -248,8 +276,19 @@ public class CreeperStepTask extends CustomBaritoneGoalTask {
         releaseRaw(mod);
     }
 
+    private static void key(AltoClef mod, Input input, boolean down) {
+        if (down) {
+            mod.getInputControls().hold(input);
+        } else {
+            mod.getInputControls().release(input);
+        }
+    }
+
     private static void releaseRaw(AltoClef mod) {
         mod.getInputControls().release(Input.MOVE_FORWARD);
+        mod.getInputControls().release(Input.MOVE_BACK);
+        mod.getInputControls().release(Input.MOVE_LEFT);
+        mod.getInputControls().release(Input.MOVE_RIGHT);
         mod.getInputControls().release(Input.SPRINT);
         mod.getInputControls().release(Input.JUMP);
     }
