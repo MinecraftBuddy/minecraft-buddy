@@ -3,11 +3,13 @@ package adris.altoclef.tasks.entity;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.movement.CreeperStepTask;
+import adris.altoclef.tasks.movement.CustomBaritoneGoalTask;
 import adris.altoclef.tasks.movement.GetToEntityTask;
 import adris.altoclef.tasks.movement.TimeoutWanderTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.CreeperBowHunt;
 import adris.altoclef.util.helpers.CreeperBowHunt.Act;
+import adris.altoclef.util.helpers.CreeperBowHunt.Cell;
 import adris.altoclef.util.helpers.CreeperBowHunt.End;
 import adris.altoclef.util.helpers.CreeperBowHunt.Engagement;
 import adris.altoclef.util.helpers.CreeperBowHunt.Plan;
@@ -15,6 +17,9 @@ import adris.altoclef.util.helpers.CreeperBowHunt.Seen;
 import adris.altoclef.util.helpers.CreeperBowHunt.Tally;
 import adris.altoclef.util.helpers.GameClock;
 import adris.altoclef.util.helpers.WorldHelper;
+import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalBlock;
+import baritone.api.pathing.goals.GoalComposite;
 import baritone.api.pathing.path.IPathExecutor;
 import baritone.api.utils.BetterBlockPos;
 import java.util.ArrayList;
@@ -23,13 +28,22 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 // (Tuning creeper_bow_hunt, on) the creeper hunt with the bow, played tick by tick from CreeperBowHunt.plan: out of a lit
@@ -93,6 +107,8 @@ public class CreeperBowHuntTask extends Task {
         List<Seen> seen = new ArrayList<>();
         Map<Integer, Creeper> byId = new HashMap<>();
         boolean drainingNear = false;
+        boolean seekOn = CreeperBowHunt.lineSeekOn();
+        List<Creeper> belowNow = new ArrayList<>();
         try {
             for (Creeper c : mod.getEntityTracker().getTrackedEntities(Creeper.class)) {
                 if (!c.isAlive()) continue;
@@ -106,6 +122,12 @@ public class CreeperBowHuntTask extends Task {
                 double refY = CreeperBowHunt.approachRefY(CreeperBowHunt.approachAnchorOn(), walkedTo, _approachFromY, player.getY());
                 boolean approachable = Math.abs(c.getY() - refY) <= dyMax && !aside(c.getId(), now)
                         && mod.getEntityTracker().isEntityReachable(c);
+                // (creeper_line_seek) one below the band, BELOW_MAX under the buddy at most: sought from the buddy's height when a
+                // cell there has the line (looked up once every creeper is known, below)
+                if (seekOn && !approachable && !fusing && d <= CreeperBowHunt.LOST_RANGE && !aside(c.getId(), now)
+                        && CreeperBowHunt.band(c.getY(), refY, dyMax, player.getY()) == CreeperBowHunt.Band.BELOW) {
+                    belowNow.add(c);
+                }
                 seen.add(new Seen(c.getId(), d, lit, fusing, line, approachable));
                 byId.put(c.getId(), c);
                 drainingNear |= fusing && d <= CreeperBowHunt.SCAN;
@@ -113,6 +135,17 @@ public class CreeperBowHuntTask extends Task {
         } catch (ConcurrentModificationException | ArrayIndexOutOfBoundsException | NullPointerException e) {
             // the tracker rebuilds its lists on another thread now and then: a tick of standing, the next one looks again
             return null;
+        }
+        _creepers.clear();
+        for (Creeper c : byId.values()) _creepers.put(c.getId(), c.position());
+        _below.clear();
+        for (Creeper c : belowNow) {
+            if (lineCells(mod, player, c, now).isEmpty()) continue;
+            _below.add(c.getId());
+            for (int i = 0; i < seen.size(); i++) {
+                Seen s = seen.get(i);
+                if (s.id() == c.getId()) seen.set(i, new Seen(s.id(), s.distance(), s.lit(), s.fusing(), s.line(), true));
+            }
         }
         int target = tally.target();
         Creeper held = byId.get(target);
@@ -129,7 +162,8 @@ public class CreeperBowHuntTask extends Task {
         Plan plan = CreeperBowHunt.plan(seen, target, drawing, grace, _backing, _cornered);
         if (plan.act() != Act.WAIT) _waitFor = -1;
         if (plan.act() != Act.BACK_OFF) _backing = -1;
-        if (plan.act() != Act.APPROACH) _blockedFor = -1;
+        // (creeper_line_seek: the walk to a line cell in place of the wait is watched for a blocked path as the walk up to one is)
+        if (plan.act() != Act.APPROACH && !(seekOn && plan.act() == Act.WAIT)) _blockedFor = -1;
         // (creeper_drop_fetch) gunpowder lying within reach is fetched before a walk, a wait or the search
         if ((plan.act() == Act.APPROACH || plan.act() == Act.WAIT || plan.act() == Act.NONE) && !drainingNear && CreeperBowHunt.dropFetchOn()) {
             Task fetch = dropFetch(mod, player, now);
@@ -175,11 +209,14 @@ public class CreeperBowHuntTask extends Task {
             }
             case APPROACH: {
                 Creeper c = byId.get(plan.id());
+                // (creeper_line_seek) with no line from here the walk goes to a cell with the line, not up to the creeper; one below
+                // the band is never walked up to
+                if (seekOn && (_below.contains(plan.id()) || !seenLine(seen, plan.id()))) return seek(mod, player, c, plan.id(), now);
                 if (now < _walkAgainAt) {
                     setDebugState("Waiting: a creeper by the way");
                     return null;
                 }
-                if (approachStalled(plan.id(), distance(seen, plan.id()), now, player.getY())) return null;
+                if (approachStalled(mod, plan.id(), distance(seen, plan.id()), now, player.getY())) return null;
                 if (_walk == null || _walkTo != plan.id()) {
                     _walk = new GetToEntityTask(c, CreeperBowHunt.APPROACH);
                     _walkTo = plan.id();
@@ -189,11 +226,14 @@ public class CreeperBowHuntTask extends Task {
                 return _walk;
             }
             case WAIT: {
+                // (creeper_line_seek) a creeper with no line never comes: a cell with the line is walked to instead of the stand
+                if (seekOn) return seek(mod, player, byId.get(plan.id()), plan.id(), now);
                 if (_waitFor != plan.id()) {
                     _waitFor = plan.id();
                     _waitSince = now;
+                    startLog(mod, plan.id(), now);
                 } else if (GameClock.since(_waitSince, now) >= CreeperBowHunt.LINE_WAIT_TICKS) {
-                    setAside(plan.id(), now, "no line to it in " + CreeperBowHunt.LINE_WAIT_TICKS / 20 + " s within "
+                    setAside(mod, plan.id(), now, "no line to it in " + CreeperBowHunt.LINE_WAIT_TICKS / 20 + " s within "
                             + (int) CreeperBowHunt.APPROACH + " blocks");
                     _waitFor = -1;
                 }
@@ -255,7 +295,7 @@ public class CreeperBowHuntTask extends Task {
                 _blockedFor = to;
                 _blockedSince = now;
             } else if (GameClock.since(_blockedSince, now) >= CreeperBowHunt.LINE_WAIT_TICKS) {
-                setAside(to, now, "every walk to it passed a creeper for " + CreeperBowHunt.LINE_WAIT_TICKS / 20 + " s");
+                setAside(mod, to, now, "every walk to it passed a creeper for " + CreeperBowHunt.LINE_WAIT_TICKS / 20 + " s");
                 _blockedFor = -1;
             }
         }
@@ -315,7 +355,7 @@ public class CreeperBowHuntTask extends Task {
     // (creeper_approach_anchor) the buddy's height when the walk to _approachFor began
     private double _approachFromY = Double.NaN;
 
-    private boolean approachStalled(int id, double d, long now, double y) {
+    private boolean approachStalled(AltoClef mod, int id, double d, long now, double y) {
         if (!CreeperBowHunt.approachWatchOn()) return false;
         if (_approachFor != id) {
             _approachFor = id;
@@ -330,7 +370,7 @@ public class CreeperBowHuntTask extends Task {
             return false;
         }
         if (!CreeperBowHunt.approachStalled(_approachBest, d, _approachSince, now)) return false;
-        setAside(id, now, "the walk to it came no closer than " + CreeperBowHunt.num(_approachBest) + " blocks in "
+        setAside(mod, id, now, "the walk to it came no closer than " + CreeperBowHunt.num(_approachBest) + " blocks in "
                 + CreeperBowHunt.APPROACH_STALL_TICKS / 20 + " s");
         _approachFor = -1;
         return true;
@@ -344,12 +384,206 @@ public class CreeperBowHuntTask extends Task {
         return false;
     }
 
-    private void setAside(int id, long now, String why) {
+    private void setAside(AltoClef mod, int id, long now, String why) {
         int times = _asideTimes.merge(id, 1, Integer::sum);
         long ticks = CreeperBowHunt.asideTicks(CreeperBowHunt.asideGrowOn(), times);
         _aside.put(id, now + ticks);
         log("creeper " + id + " set aside from the walk for " + ticks / 1200 + " game minute" + (ticks == 1200 ? "" : "s")
                 + (times > 1 ? " (time " + times + ")" : "") + ": " + why);
+        lineLog(mod, id, now);
+    }
+
+    // (creeper_line_seek) the seek's clock, the height its band was taken at, its walk and for whom; the creepers below the band
+    // sought this tick; every creeper's feet this tick (for the cells' room from the others); the last cell search per creeper
+    private final CreeperBowHunt.SeekClock _seek = new CreeperBowHunt.SeekClock();
+    private int _seekBandY;
+    private CellWalk _seekWalk;
+    private int _seekWalkFor = -1;
+    private final Set<Integer> _below = new java.util.HashSet<>();
+    private final Map<Integer, Vec3> _creepers = new HashMap<>();
+    private final Map<Integer, CellSearch> _cells = new HashMap<>();
+
+    private record CellSearch(long at, int bandY, BlockPos me, BlockPos it, List<Cell> cells) {
+    }
+
+    // (creeper_line_seek) in place of the wait, and before the walk up to a creeper with no line from where the buddy stands: the
+    // walk to a cell with the bow's line to it, or a set-aside at once when no cell has it. at a cell the bow is held until the
+    // plan shoots, for LINE_WAIT_TICKS at most; the walk's path keeps PATH_CLEAR off every creeper (walkBlocked) and a walk that
+    // gains no block on its nearest cell in APPROACH_STALL_TICKS is given up. null stands this tick
+    private Task seek(AltoClef mod, LocalPlayer player, Creeper c, int id, long now) {
+        if (_seek.tick(id, now, CreeperBowHunt.ORDER.arrowsUsed())) {
+            // the band stays at the height the seek began at: a step up or down on the way does not move the cells
+            _seekBandY = player.blockPosition().getY();
+            startLog(mod, id, now);
+        }
+        List<Cell> cells = lineCells(mod, player, c, now);
+        if (cells.isEmpty()) {
+            setAside(mod, id, now, "no cell with the bow's line " + (int) CreeperBowHunt.CELL_MIN + "-" + (int) CreeperBowHunt.CELL_MAX
+                    + " off at our height");
+            _seek.reset();
+            return null;
+        }
+        String over = _seek.over(now);
+        if (over != null) {
+            setAside(mod, id, now, over);
+            _seek.reset();
+            return null;
+        }
+        BlockPos feet = player.blockPosition();
+        if (holds(cells, feet)) {
+            _seek.atCell(now);
+            mod.getSlotHandler().forceEquipItem(Items.BOW);
+            setDebugState("At a cell with the bow's line, waiting for the line");
+            return null;
+        }
+        if (now < _walkAgainAt) {
+            setDebugState("Waiting: a creeper by the way");
+            return null;
+        }
+        // the walk is kept while one of its cells still has the line; it is made again from the cells for another creeper, or
+        // when it stands the buddy in a cell that has lost the line
+        if (_seekWalk == null || _seekWalkFor != id || !_seekWalk.overlaps(cells) || holds(_seekWalk._cells, feet)) {
+            _seekWalk = new CellWalk(CreeperBowHunt.goalCells(cells, player.getX(), player.getZ(), c.getX(), c.getZ()));
+            _seekWalkFor = id;
+            _seek.newWay(now);
+        }
+        Cell near = CreeperBowHunt.nearest(_seekWalk._cells, player.getX(), player.getY(), player.getZ());
+        if (_seek.stalled(CreeperBowHunt.toCell(near, player.getX(), player.getY(), player.getZ()), now)) {
+            setAside(mod, id, now, "the walk to a cell with the bow's line came no closer than " + CreeperBowHunt.num(_seek.best())
+                    + " blocks in " + CreeperBowHunt.APPROACH_STALL_TICKS / 20 + " s");
+            _seek.reset();
+            return null;
+        }
+        if (walkBlocked(mod, id, now, _seekWalk)) return null;
+        setDebugState("Walking to a cell with the bow's line to a creeper");
+        return _seekWalk;
+    }
+
+    private static boolean holds(List<Cell> cells, BlockPos p) {
+        for (Cell c : cells) {
+            if (c.is(p.getX(), p.getY(), p.getZ())) return true;
+        }
+        return false;
+    }
+
+    // the band's height for a creeper's cells: where the seek of it began while that seek is under way, the buddy's feet else
+    private int bandFor(int id, LocalPlayer player, long now) {
+        return _seek.live(id, now) ? _seekBandY : player.blockPosition().getY();
+    }
+
+    // (creeper_line_seek) the stand cells with the bow's line to creeper c (CreeperBowHunt.lineCells). one search serves
+    // CELL_SEARCH_TICKS, and longer while neither the buddy, the creeper nor the band moved a block
+    private List<Cell> lineCells(AltoClef mod, LocalPlayer player, Creeper c, long now) {
+        int bandY = bandFor(c.getId(), player, now);
+        BlockPos me = player.blockPosition(), it = c.blockPosition();
+        CellSearch had = _cells.get(c.getId());
+        if (had != null && (GameClock.since(had.at(), now) < CreeperBowHunt.CELL_SEARCH_TICKS
+                || had.bandY() == bandY && had.me().equals(me) && had.it().equals(it))) {
+            return had.cells();
+        }
+        if (_cells.size() > 64) _cells.values().removeIf(s -> GameClock.since(s.at(), now) > 1200);
+        Level level = mod.getWorld();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        CreeperBowHunt.Grid grid = (x, y, z) -> kind(level, at.set(x, y, z));
+        List<double[]> others = new ArrayList<>();
+        for (Map.Entry<Integer, Vec3> e : _creepers.entrySet()) {
+            if (e.getKey().intValue() != c.getId()) others.add(new double[]{e.getValue().x, e.getValue().y, e.getValue().z});
+        }
+        CreeperBowHunt.LineFrom line = (x, y, z) -> {
+            try {
+                return ForcedBowTask.shotLine(mod, new Vec3(x + 0.5, y + CreeperBowHunt.EYE, z + 0.5), c, true);
+            } catch (ConcurrentModificationException | ArrayIndexOutOfBoundsException | NullPointerException e) {
+                // (the entity lists change on the packet thread now and then: that cell counts as no line until the next search)
+                return false;
+            }
+        };
+        List<Cell> cells = CreeperBowHunt.lineCells(grid, line, c.getX(), c.getY(), c.getZ(), others, bandY, player.getX(), player.getY(),
+                player.getZ());
+        _cells.put(c.getId(), new CellSearch(now, bandY, me, it, cells));
+        return cells;
+    }
+
+    // a block as the cell search sees it
+    private static CreeperBowHunt.Kind kind(Level level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        Block b = s.getBlock();
+        if (!s.getFluidState().isEmpty() || b instanceof BaseFireBlock || b instanceof CampfireBlock || b == Blocks.MAGMA_BLOCK
+                || b == Blocks.COBWEB || b == Blocks.POWDER_SNOW || b == Blocks.SWEET_BERRY_BUSH || b == Blocks.WITHER_ROSE
+                || b == Blocks.CACTUS || b == Blocks.POINTED_DRIPSTONE) {
+            return CreeperBowHunt.Kind.HAZARD;
+        }
+        if (s.getCollisionShape(level, pos).isEmpty()) return CreeperBowHunt.Kind.OPEN;
+        return s.isFaceSturdy(level, pos, Direction.UP) ? CreeperBowHunt.Kind.FLOOR : CreeperBowHunt.Kind.WALL;
+    }
+
+    // (creeper_line_seek's log line, in both arms, so the A/B block can be read) at each set-aside and each start of a wait (with
+    // the switch, of a seek): the creeper's line cells and the nearest, whether it sees the buddy by the game's own test (its eye to
+    // the buddy's: a creeper takes a target only with sight), and the bow's line from where the buddy stands. with the switch off
+    // the search only feeds this line
+    private void lineLog(AltoClef mod, int id, long now) {
+        LocalPlayer player = mod.getPlayer();
+        if (player == null || !(mod.getWorld().getEntity(id) instanceof Creeper c)) return;
+        try {
+            List<Cell> cells = lineCells(mod, player, c, now);
+            Cell near = CreeperBowHunt.nearest(cells, player.getX(), player.getY(), player.getZ());
+            log("creeper " + id + ": line cells " + cells.size()
+                    + (near == null ? "" : " (nearest at " + CreeperBowHunt.num(CreeperBowHunt.toCell(near, player.getX(), player.getY(), player.getZ())) + " blocks)")
+                    + ", vanilla eye line " + (c.hasLineOfSight(player) ? "clear" : "blocked")
+                    + ", bow line " + (ForcedBowTask.shotLine(mod, player.getEyePosition(), c, true) ? "clear" : "blocked"));
+        } catch (ConcurrentModificationException | ArrayIndexOutOfBoundsException | NullPointerException e) {
+            // (the entity lists change on the packet thread now and then: the line is left out, the hunt goes on)
+        }
+    }
+
+    // the line at the start of a wait or a seek, once a CELL_SEARCH_TICKS per creeper: a plan that flips between two creepers
+    // every tick would write it every tick
+    private final Map<Integer, Long> _startLogAt = new HashMap<>();
+
+    private void startLog(AltoClef mod, int id, long now) {
+        Long at = _startLogAt.get(id);
+        if (at != null && GameClock.since(at, now) < CreeperBowHunt.CELL_SEARCH_TICKS) return;
+        if (_startLogAt.size() > 64) _startLogAt.values().removeIf(t -> GameClock.since(t, now) > 1200);
+        _startLogAt.put(id, now);
+        lineLog(mod, id, now);
+    }
+
+    // (creeper_line_seek) the walk to any of a few cells with the bow's line to a creeper: baritone's path ends in whichever it
+    // reaches first. no wander of its own: a walk that gets nowhere is the seek's to give up
+    static final class CellWalk extends CustomBaritoneGoalTask {
+        private final List<Cell> _cells;
+        private final Set<Long> _at = new java.util.HashSet<>();
+
+        CellWalk(List<Cell> cells) {
+            super(false);
+            _cells = cells;
+            for (Cell c : cells) _at.add(BlockPos.asLong(c.x(), c.y(), c.z()));
+        }
+
+        // one of its cells is still among these
+        boolean overlaps(List<Cell> cells) {
+            for (Cell c : cells) {
+                if (_at.contains(BlockPos.asLong(c.x(), c.y(), c.z()))) return true;
+            }
+            return false;
+        }
+
+        @Override
+        protected Goal newGoal(AltoClef mod) {
+            Goal[] goals = new Goal[_cells.size()];
+            for (int i = 0; i < goals.length; i++) goals[i] = new GoalBlock(_cells.get(i).x(), _cells.get(i).y(), _cells.get(i).z());
+            return new GoalComposite(goals);
+        }
+
+        // only itself: a new walk always takes over, so the path watch (walkBlocked) reads the walk that runs
+        @Override
+        protected boolean isEqual(Task other) {
+            return other == this;
+        }
+
+        @Override
+        protected String toDebugString() {
+            return "Walking to a cell with the bow's line";
+        }
     }
 
     // the line to a creeper: the bow's own with creeper_bow_line (the hunt's bow spares other bodies), its middle alone else

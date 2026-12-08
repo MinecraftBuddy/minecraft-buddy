@@ -1,6 +1,7 @@
 package adris.altoclef.util.helpers;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -289,6 +290,279 @@ public final class CreeperBowHunt {
     public static long asideTicks(boolean grow, int times) {
         if (!grow || times <= 1) return ASIDE_TICKS;
         return ASIDE_TICKS * Math.min(ASIDE_GROW_MAX, 1L << Math.min(times - 1, 10));
+    }
+
+    // (Tuning creeper_line_seek, off: an A/B test of 8 Dec 2026) a creeper the hunt would walk up to or wait for with no line from
+    // where the buddy stands gets a stand cell with the bow's line instead: a cell CELL_MIN to CELL_MAX off it at the buddy's own
+    // height, walked to; with no such cell it is set aside at once. The game: a creeper takes a player as its target only with
+    // sight (its target goal must see, within 16), and with no line it only strolls, so one inside APPROACH with no line never
+    // comes to the buddy and the LINE_WAIT_TICKS stand was dead time. The cascade rig's logs of 5-8 Dec: 666 set-asides "no line
+    // to it in 10 s within 12 blocks" against 557 kills, gunpowder 8 of 15 orders home; in run 86's last 10 minutes three
+    // creepers were walked to the 12-block ring (one through 45 blocks of stone), stood 10 s with no line each and set aside, no
+    // arrow. A creeper below the band (down to BELOW_MAX under the buddy) is sought the same way from the buddy's height (the
+    // ledge over a cave mouth: it walks to the cliff foot and cannot come within 3 to light), never walked down to
+    public static boolean lineSeekOn() {
+        return Tuning.get("creeper_line_seek", 0) > 0;
+    }
+
+    // the stand cells: CELL_MIN to CELL_MAX from the creeper (3D, the cell's feet to the creeper's, as Seen.distance), CELL_CLEAR
+    // from every other creeper, feet within CELL_BAND of the band's height, no drop of CELL_EDGE_DROP or more beside them (a blast's
+    // push or a step back off a cliff)
+    public static final double CELL_MIN = 9;
+    public static final double CELL_MAX = 14;
+    public static final double CELL_CLEAR = 9;
+    public static final int CELL_BAND = 2;
+    public static final int CELL_EDGE_DROP = 4;
+    // the eye over the feet of a player standing
+    public static final double EYE = 1.62;
+    // a creeper this far under the buddy at most is sought from the buddy's height (the game's target range)
+    public static final double BELOW_MAX = 16;
+    // one search of a creeper's cells serves this long (a new one only once the buddy, the creeper or the band moved)
+    public static final long CELL_SEARCH_TICKS = 20;
+    // the most cells in one walk's goal (the farthest from the creeper first)
+    public static final int GOAL_CELLS = 32;
+    // a seek's clock keeps running through plans of another kind this short that loose no arrow (a line that flickers on the walk
+    // holds the bow for ForcedBowTask's grace), and a seek ends after this long whatever else
+    public static final long SEEK_GAP = 60;
+    public static final long SEEK_MAX_TICKS = 900;
+
+    private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    // a block as the cell search sees it: OPEN room for the body (no collision, no fluid, nothing that hurts or holds), FLOOR a top
+    // to stand on, WALL any other collision, HAZARD a fluid or a block that hurts or holds (fire, magma, cobweb, powder snow, ...)
+    public enum Kind { OPEN, FLOOR, WALL, HAZARD }
+
+    public interface Grid {
+        Kind at(int x, int y, int z);
+    }
+
+    // the bow's line to the creeper from the eye of a buddy standing in cell x, y, z (feet)
+    public interface LineFrom {
+        boolean clear(int x, int y, int z);
+    }
+
+    // a stand cell (feet block), its distance from the creeper and from the buddy (feet to feet)
+    public record Cell(int x, int y, int z, double fromCreeper, double fromBuddy) {
+        public boolean is(int px, int py, int pz) {
+            return x == px && y == py && z == pz;
+        }
+    }
+
+    // a floor below, room for the body in the feet and head blocks
+    public static boolean standable(Grid g, int x, int y, int z) {
+        return g.at(x, y - 1, z) == Kind.FLOOR && g.at(x, y, z) == Kind.OPEN && g.at(x, y + 1, z) == Kind.OPEN;
+    }
+
+    // how far the floor of column x, z lies under the floor of a cell with its feet at y: 0 for a wall beside or a floor level with
+    // it, CELL_EDGE_DROP for that far or more (a fluid is no floor)
+    static int drop(Grid g, int x, int y, int z) {
+        Kind feet = g.at(x, y, z);
+        if (feet == Kind.FLOOR || feet == Kind.WALL) return 0;
+        for (int k = 0; k < CELL_EDGE_DROP; k++) {
+            Kind below = g.at(x, y - 1 - k, z);
+            if (below == Kind.FLOOR || below == Kind.WALL) return k;
+        }
+        return CELL_EDGE_DROP;
+    }
+
+    // an edge cell: on one of its four sides a drop of CELL_EDGE_DROP or more
+    public static boolean edge(Grid g, int x, int y, int z) {
+        for (int[] s : SIDES) {
+            if (drop(g, x + s[0], y, z + s[1]) >= CELL_EDGE_DROP) return true;
+        }
+        return false;
+    }
+
+    // a cell in a 1-wide passage: the two cells of an opposite pair (east and west, or north and south) both blocked at foot or
+    // head height. a creeper coming down it leaves no step aside
+    public static boolean narrow(Grid g, int x, int y, int z) {
+        return blocked(g, x + 1, y, z) && blocked(g, x - 1, y, z) || blocked(g, x, y, z + 1) && blocked(g, x, y, z - 1);
+    }
+
+    private static boolean blocked(Grid g, int x, int y, int z) {
+        return g.at(x, y, z) != Kind.OPEN || g.at(x, y + 1, z) != Kind.OPEN;
+    }
+
+    // the stand cells with the bow's line to a creeper at cx, cy, cz (feet), around it in its ring and in the band's five layers
+    // (bandY +- CELL_BAND), away from the others ({x, y, z} feet); the floor checks come before the line, which costs the most.
+    // ordered by CELL_ORDER: the farthest whole block from the creeper first, then the nearest to the buddy (bx, by, bz, feet)
+    public static List<Cell> lineCells(Grid g, LineFrom line, double cx, double cy, double cz, List<double[]> others, int bandY,
+                                       double bx, double by, double bz) {
+        List<Cell> out = new ArrayList<>();
+        int r = (int) Math.ceil(CELL_MAX);
+        int x0 = (int) Math.floor(cx), z0 = (int) Math.floor(cz);
+        for (int y = bandY - CELL_BAND; y <= bandY + CELL_BAND; y++) {
+            for (int x = x0 - r; x <= x0 + r; x++) {
+                for (int z = z0 - r; z <= z0 + r; z++) {
+                    double d = dist(x + 0.5, y, z + 0.5, cx, cy, cz);
+                    if (d < CELL_MIN || d > CELL_MAX || nearOther(x + 0.5, y, z + 0.5, others)) continue;
+                    if (!standable(g, x, y, z) || edge(g, x, y, z) || narrow(g, x, y, z)) continue;
+                    if (!line.clear(x, y, z)) continue;
+                    out.add(new Cell(x, y, z, d, dist(x + 0.5, y, z + 0.5, bx, by, bz)));
+                }
+            }
+        }
+        out.sort(CELL_ORDER);
+        return out;
+    }
+
+    // farthest from the creeper by whole blocks first (more arrows before it walks in from there), the nearest to the buddy next
+    public static final Comparator<Cell> CELL_ORDER = Comparator.comparingInt((Cell c) -> -(int) Math.floor(c.fromCreeper()))
+            .thenComparingDouble(Cell::fromBuddy);
+
+    // the one cell to pick when one must be: the first by CELL_ORDER
+    public static Cell farthest(List<Cell> cells) {
+        Cell best = null;
+        for (Cell c : cells) {
+            if (best == null || CELL_ORDER.compare(c, best) < 0) best = c;
+        }
+        return best;
+    }
+
+    // how far the buddy's feet (bx, by, bz) are from a cell's
+    public static double toCell(Cell c, double bx, double by, double bz) {
+        return dist(c.x() + 0.5, c.y(), c.z() + 0.5, bx, by, bz);
+    }
+
+    // the cell nearest the buddy's feet now, null for none
+    public static Cell nearest(List<Cell> cells, double bx, double by, double bz) {
+        Cell best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Cell c : cells) {
+            double d = toCell(c, bx, by, bz);
+            if (d < bestD) {
+                best = c;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    // the walk's goal out of the cells (in CELL_ORDER): the ones whose straight way from the buddy (bx, bz) keeps PATH_CLEAR off the
+    // creeper (cx, cz) across the ground, all when none does (the walk's own path watch stops what passes it), GOAL_CELLS at most
+    public static List<Cell> goalCells(List<Cell> cells, double bx, double bz, double cx, double cz) {
+        List<Cell> clear = new ArrayList<>();
+        for (Cell c : cells) {
+            if (segmentDistance(bx, bz, c.x() + 0.5, c.z() + 0.5, cx, cz) >= PATH_CLEAR) clear.add(c);
+        }
+        List<Cell> from = clear.isEmpty() ? cells : clear;
+        return new ArrayList<>(from.subList(0, Math.min(GOAL_CELLS, from.size())));
+    }
+
+    // the distance across the ground from point p to the segment a-b
+    static double segmentDistance(double ax, double az, double bx, double bz, double px, double pz) {
+        double dx = bx - ax, dz = bz - az;
+        double len = dx * dx + dz * dz;
+        double t = len <= 1e-9 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / len));
+        double qx = ax + t * dx - px, qz = az + t * dz - pz;
+        return Math.sqrt(qx * qx + qz * qz);
+    }
+
+    private static boolean nearOther(double x, double y, double z, List<double[]> others) {
+        for (double[] o : others) {
+            if (dist(x, y, z, o[0], o[1], o[2]) < CELL_CLEAR) return true;
+        }
+        return false;
+    }
+
+    private static double dist(double ax, double ay, double az, double bx, double by, double bz) {
+        double dx = ax - bx, dy = ay - by, dz = az - bz;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    // where a creeper lies against the walk's height band (refY +- dyMax): IN it (walked up to or waited for as before), BELOW it
+    // and no deeper than BELOW_MAX under the buddy's feet (with creeper_line_seek sought from the buddy's height, never walked
+    // down to), OUT (above the band, or deeper)
+    public enum Band { IN, BELOW, OUT }
+
+    public static Band band(double creeperY, double refY, double dyMax, double playerY) {
+        double dy = creeperY - refY;
+        if (Math.abs(dy) <= dyMax) return Band.IN;
+        if (dy < 0 && playerY - creeperY <= BELOW_MAX) return Band.BELOW;
+        return Band.OUT;
+    }
+
+    // (creeper_line_seek) the clock of the walk to one creeper's line cells. begun at the seek's first tick, and begun again for
+    // another creeper, after an arrow, or after a gap of more than SEEK_GAP: a short plan of another kind that looses no arrow
+    // keeps it running, so a line that flickers on the walk (the bow held a moment) does not start a fresh wait each time. the
+    // seek ends LINE_WAIT_TICKS after the buddy first stood in a cell, SEEK_MAX_TICKS after its start, or once the way to the
+    // nearest cell gained no block in APPROACH_STALL_TICKS
+    public static final class SeekClock {
+        private int _id = -1;
+        private long _since;
+        private long _last = Long.MIN_VALUE;
+        private int _arrows;
+        private long _atCell = Long.MIN_VALUE;
+        private double _best = Double.NaN;
+        private long _bestAt;
+
+        // a tick of the seek of creeper id, with the arrows the order has loosed so far; true when the clock began anew
+        public boolean tick(int id, long now, int arrowsUsed) {
+            boolean fresh = id != _id || arrowsUsed != _arrows || GameClock.since(_last, now) > SEEK_GAP;
+            if (fresh) {
+                _id = id;
+                _since = now;
+                _arrows = arrowsUsed;
+                _atCell = Long.MIN_VALUE;
+                _best = Double.NaN;
+                _bestAt = now;
+            }
+            _last = now;
+            return fresh;
+        }
+
+        public int id() {
+            return _id;
+        }
+
+        // the seek of creeper id is under way: its clock ran within SEEK_GAP
+        public boolean live(int id, long now) {
+            return id == _id && GameClock.since(_last, now) <= SEEK_GAP;
+        }
+
+        public void reset() {
+            _id = -1;
+        }
+
+        // the buddy stands in a cell: the first such tick starts the wait at the cell
+        public void atCell(long now) {
+            if (_atCell == Long.MIN_VALUE) _atCell = now;
+        }
+
+        public boolean arrived() {
+            return _atCell != Long.MIN_VALUE;
+        }
+
+        // the way to the nearest cell now (blocks), on a tick off the cells: whether it gained no block for APPROACH_STALL_TICKS
+        public boolean stalled(double toCell, long now) {
+            if (Double.isNaN(_best) || toCell <= _best - 1) {
+                _best = toCell;
+                _bestAt = now;
+                return false;
+            }
+            return GameClock.since(_bestAt, now) >= APPROACH_STALL_TICKS;
+        }
+
+        public double best() {
+            return _best;
+        }
+
+        // a walk to other cells (the creeper strolled): the way's best is measured anew, the seek's own time runs on
+        public void newWay(long now) {
+            _best = Double.NaN;
+            _bestAt = now;
+        }
+
+        // why the seek ends now by its time, null while it goes on
+        public String over(long now) {
+            if (arrived() && GameClock.since(_atCell, now) >= LINE_WAIT_TICKS) {
+                return "no line to it in " + LINE_WAIT_TICKS / 20 + " s at a cell with the bow's line";
+            }
+            if (GameClock.since(_since, now) >= SEEK_MAX_TICKS) {
+                return "no cell with the bow's line reached in " + SEEK_MAX_TICKS / 20 + " s";
+            }
+            return null;
+        }
     }
 
     // the height a creeper's band is measured from: the walk's start for the creeper walked to (once known), the buddy's feet else

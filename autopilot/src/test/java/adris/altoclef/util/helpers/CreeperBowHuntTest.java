@@ -7,11 +7,18 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import adris.altoclef.util.helpers.CreeperBowHunt.Act;
+import adris.altoclef.util.helpers.CreeperBowHunt.Band;
+import adris.altoclef.util.helpers.CreeperBowHunt.Cell;
 import adris.altoclef.util.helpers.CreeperBowHunt.End;
+import adris.altoclef.util.helpers.CreeperBowHunt.Kind;
 import adris.altoclef.util.helpers.CreeperBowHunt.Plan;
+import adris.altoclef.util.helpers.CreeperBowHunt.SeekClock;
 import adris.altoclef.util.helpers.CreeperBowHunt.Seen;
 import adris.altoclef.util.helpers.CreeperBowHunt.Tally;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.IntBinaryOperator;
 import org.junit.Test;
 
 // the creeper bow hunt: the bow from 6 to 16 with a line, a step back inside 6, never a shot at a lit or charged one and out
@@ -345,5 +352,220 @@ public class CreeperBowHuntTest {
         assertEquals(9600, CreeperBowHunt.asideTicks(true, 4));
         assertEquals(9600, CreeperBowHunt.asideTicks(true, 40));
         assertEquals(1200, CreeperBowHunt.asideTicks(false, 5));
+    }
+
+    // (creeper_line_seek) a made-up world: ground (FLOOR) up to top(x, z), open above it, and blocks put apart
+    private static final class World implements CreeperBowHunt.Grid {
+        private final Map<String, Kind> _put = new HashMap<>();
+        private final IntBinaryOperator _top;
+
+        World(IntBinaryOperator top) {
+            _top = top;
+        }
+
+        World put(int x, int y, int z, Kind k) {
+            _put.put(x + "," + y + "," + z, k);
+            return this;
+        }
+
+        @Override
+        public Kind at(int x, int y, int z) {
+            Kind k = _put.get(x + "," + y + "," + z);
+            if (k != null) return k;
+            return y <= _top.applyAsInt(x, z) ? Kind.FLOOR : Kind.OPEN;
+        }
+    }
+
+    // flat ground with its top at 63: the feet stand at 64
+    private static World flat() {
+        return new World((x, z) -> 63);
+    }
+
+    private static final CreeperBowHunt.LineFrom ALL_CLEAR = (x, y, z) -> true;
+
+    // a creeper at 0.5 64 0.5, the buddy at 11.5 64 0.5, the band at 64
+    private static List<Cell> cells(CreeperBowHunt.Grid g, CreeperBowHunt.LineFrom line, List<double[]> others) {
+        return CreeperBowHunt.lineCells(g, line, 0.5, 64, 0.5, others, 64, 11.5, 64, 0.5);
+    }
+
+    private static boolean has(List<Cell> cells, int x, int y, int z) {
+        for (Cell c : cells) if (c.is(x, y, z)) return true;
+        return false;
+    }
+
+    // (creeper_line_seek) off by its code default: the A arm of its block
+    @Test
+    public void theLineSeekIsOffByDefault() {
+        assertFalse(CreeperBowHunt.lineSeekOn());
+    }
+
+    // a stand cell: a floor below, room for feet and head, 9 to 14 off the creeper, at the band's height, with the bow's line
+    @Test
+    public void aLineCellStandsInTheRingWithTheLine() {
+        List<Cell> cells = cells(flat(), ALL_CLEAR, List.of());
+        assertFalse(cells.isEmpty());
+        for (Cell c : cells) {
+            assertTrue(c.fromCreeper() >= CreeperBowHunt.CELL_MIN && c.fromCreeper() <= CreeperBowHunt.CELL_MAX);
+            assertEquals("only the feet on the ground stand", 64, c.y());
+        }
+        assertTrue(has(cells, 10, 64, 0));
+        assertFalse("too near", has(cells, 5, 64, 0));
+        assertFalse("too far", has(cells, 15, 64, 0));
+        // no line from a cell, no cell
+        List<Cell> east = cells(flat(), (x, y, z) -> x >= 0, List.of());
+        assertTrue(has(east, 10, 64, 0));
+        assertFalse(has(east, -10, 64, 0));
+        // 9 off every other creeper
+        List<Cell> two = cells(flat(), ALL_CLEAR, List.<double[]>of(new double[]{0.5, 64, 12.5}));
+        assertFalse(has(two, 0, 64, 11));
+        assertTrue(has(two, 11, 64, 0));
+    }
+
+    @Test
+    public void noCellInWaterOnMagmaOrUnderARoof() {
+        assertTrue(CreeperBowHunt.standable(flat(), 10, 64, 0));
+        assertFalse(CreeperBowHunt.standable(flat().put(10, 64, 0, Kind.HAZARD), 10, 64, 0));
+        assertFalse(CreeperBowHunt.standable(flat().put(10, 63, 0, Kind.HAZARD), 10, 64, 0));
+        assertFalse(CreeperBowHunt.standable(flat().put(10, 65, 0, Kind.WALL), 10, 64, 0));
+        assertFalse("no floor", CreeperBowHunt.standable(flat(), 10, 65, 0));
+        assertFalse(has(cells(flat().put(10, 64, 0, Kind.HAZARD), ALL_CLEAR, List.of()), 10, 64, 0));
+    }
+
+    // a cell beside a drop of 4 or more is an edge (a blast's push, a step back off it); a drop of 3 is not
+    @Test
+    public void noCellOnTheEdgeOfADrop() {
+        World cliff = new World((x, z) -> x >= 12 ? 59 : 63);
+        assertTrue(CreeperBowHunt.edge(cliff, 11, 64, 0));
+        assertFalse(CreeperBowHunt.edge(cliff, 10, 64, 0));
+        List<Cell> cells = cells(cliff, ALL_CLEAR, List.of());
+        assertFalse(has(cells, 11, 64, 0));
+        assertTrue(has(cells, 10, 64, 0));
+        World step = new World((x, z) -> x >= 12 ? 60 : 63);
+        assertEquals(3, CreeperBowHunt.drop(step, 12, 64, 0));
+        assertFalse(CreeperBowHunt.edge(step, 11, 64, 0));
+        // water is no floor: a deep pond beside is a drop
+        World pond = flat();
+        for (int y = 60; y <= 63; y++) pond.put(12, y, 0, Kind.HAZARD);
+        assertTrue(CreeperBowHunt.edge(pond, 11, 64, 0));
+        // a wall beside is no drop
+        assertFalse(CreeperBowHunt.edge(flat().put(12, 64, 0, Kind.WALL), 11, 64, 0));
+    }
+
+    // a cell whose two cells across (east and west, or north and south) are both blocked at foot or head height is in a 1-wide
+    // passage
+    @Test
+    public void noCellInAOneWidePassage() {
+        World corridor = flat().put(10, 64, 1, Kind.WALL).put(10, 64, -1, Kind.WALL);
+        assertTrue(CreeperBowHunt.narrow(corridor, 10, 64, 0));
+        assertFalse(has(cells(corridor, ALL_CLEAR, List.of()), 10, 64, 0));
+        assertTrue(CreeperBowHunt.narrow(flat().put(10, 65, 1, Kind.WALL).put(10, 64, -1, Kind.WALL), 10, 64, 0));
+        assertTrue(CreeperBowHunt.narrow(flat().put(11, 64, 0, Kind.WALL).put(9, 65, 0, Kind.FLOOR), 10, 64, 0));
+        assertFalse("one wall beside", CreeperBowHunt.narrow(flat().put(10, 64, 1, Kind.WALL), 10, 64, 0));
+        assertFalse("a corner", CreeperBowHunt.narrow(flat().put(10, 64, 1, Kind.WALL).put(11, 64, 0, Kind.WALL), 10, 64, 0));
+    }
+
+    // the cells lie in five layers about the band's height: 2 up is in, 3 up is not
+    @Test
+    public void theCellsLieAtOurHeight() {
+        World hills = new World((x, z) -> x <= -9 ? 65 : z >= 9 ? 66 : 63);
+        List<Cell> cells = cells(hills, ALL_CLEAR, List.of());
+        boolean up2 = false;
+        for (Cell c : cells) {
+            assertTrue(c.y() >= 64 - CreeperBowHunt.CELL_BAND && c.y() <= 64 + CreeperBowHunt.CELL_BAND);
+            up2 |= c.y() == 66;
+        }
+        assertTrue(up2);
+        // a creeper 10 below (the foot of a cliff): the cells stay at the buddy's height, right over it
+        List<Cell> over = CreeperBowHunt.lineCells(flat(), ALL_CLEAR, 0.5, 54, 0.5, List.of(), 64, 11.5, 64, 0.5);
+        assertFalse(over.isEmpty());
+        for (Cell c : over) {
+            assertEquals(64, c.y());
+            assertTrue(Math.hypot(c.x(), c.z()) <= Math.sqrt(14 * 14 - 10 * 10) + 1e-9);
+        }
+    }
+
+    // within the walk's band as before; below it down to 16 under the buddy (sought from above with the switch); else out
+    @Test
+    public void aCreeperBelowTheBandDownToSixteen() {
+        double dy = CreeperBowHunt.APPROACH_DY;
+        assertEquals(Band.IN, CreeperBowHunt.band(61, 64, dy, 64));
+        assertEquals(Band.IN, CreeperBowHunt.band(70, 64, dy, 64));
+        assertEquals(Band.BELOW, CreeperBowHunt.band(54, 64, dy, 64));
+        assertEquals(Band.BELOW, CreeperBowHunt.band(48, 64, dy, 64));
+        assertEquals(Band.OUT, CreeperBowHunt.band(47, 64, dy, 64));
+        assertEquals("above is never sought", Band.OUT, CreeperBowHunt.band(74, 64, dy, 64));
+        // by day with creeper_day_below every height is the band's
+        assertEquals(Band.IN, CreeperBowHunt.band(30, 64, Double.MAX_VALUE, 64));
+    }
+
+    // the one cell to pick: the farthest from the creeper by whole blocks, then the nearest to the buddy; the walk's goal leaves
+    // out a cell whose way passes the creeper, unless every one does
+    @Test
+    public void theFarthestCellIsPickedAndTheWayKeepsOffTheCreeper() {
+        Cell near10 = new Cell(10, 64, 0, 10.2, 1);
+        Cell far14 = new Cell(14, 64, 0, 14, 5);
+        Cell far13a = new Cell(12, 64, 6, 13.2, 4);
+        Cell far13b = new Cell(13, 64, 3, 13.8, 2);
+        assertEquals(far14, CreeperBowHunt.farthest(List.of(near10, far13a, far14, far13b)));
+        assertEquals(far13b, CreeperBowHunt.farthest(List.of(near10, far13a, far13b)));
+        assertNull(CreeperBowHunt.farthest(List.of()));
+        assertEquals(near10, CreeperBowHunt.nearest(List.of(far14, near10), 11.5, 64, 0.5));
+        List<Cell> flatCells = cells(flat(), ALL_CLEAR, List.of());
+        assertEquals(CreeperBowHunt.farthest(flatCells), flatCells.get(0));
+        // the buddy east of the creeper: a cell west of it lies past the creeper
+        Cell behind = new Cell(-12, 64, 0, 12.5, 23.5);
+        List<Cell> goal = CreeperBowHunt.goalCells(List.of(far14, behind), 11.5, 0.5, 0.5, 0.5);
+        assertEquals(List.of(far14), goal);
+        assertEquals(List.of(behind), CreeperBowHunt.goalCells(List.of(behind), 11.5, 0.5, 0.5, 0.5));
+        assertTrue(CreeperBowHunt.goalCells(flatCells, 11.5, 0.5, 0.5, 0.5).size() <= CreeperBowHunt.GOAL_CELLS);
+    }
+
+    // the seek's clock runs on through a short plan of another kind that looses no arrow (a line that flickers on the walk), and
+    // begins anew after an arrow, a long gap or for another creeper
+    @Test
+    public void theSeekClockSurvivesAShortShoot() {
+        SeekClock k = new SeekClock();
+        assertTrue(k.tick(1, 0, 5));
+        for (long now = 1; now <= 50; now++) assertFalse(k.tick(1, now, 5));
+        // 30 ticks of the bow held at a flicker of the line, no arrow
+        assertFalse(k.tick(1, 81, 5));
+        assertTrue(k.live(1, 81 + CreeperBowHunt.SEEK_GAP));
+        assertFalse(k.live(2, 81));
+        // an arrow loosed: the line was there
+        assertTrue(k.tick(1, 82, 6));
+        assertTrue(k.tick(1, 83 + CreeperBowHunt.SEEK_GAP, 6));
+        assertTrue(k.tick(2, 84 + CreeperBowHunt.SEEK_GAP, 6));
+        k.reset();
+        assertFalse(k.live(2, 84 + CreeperBowHunt.SEEK_GAP));
+    }
+
+    // a seek ends 10 s after the buddy first stood in a cell with no shot, 45 s after it began, or when the way to the nearest cell
+    // gained no block in 15 s
+    @Test
+    public void aSeekEndsAtTheCellAfterTenSeconds() {
+        SeekClock k = new SeekClock();
+        k.tick(1, 0, 0);
+        assertNull(k.over(100));
+        k.atCell(100);
+        k.atCell(150);
+        assertNull(k.over(100 + CreeperBowHunt.LINE_WAIT_TICKS - 1));
+        assertNotNull(k.over(100 + CreeperBowHunt.LINE_WAIT_TICKS));
+        SeekClock walk = new SeekClock();
+        walk.tick(1, 0, 0);
+        assertNotNull(walk.over(CreeperBowHunt.SEEK_MAX_TICKS));
+        SeekClock stall = new SeekClock();
+        stall.tick(1, 0, 0);
+        long t = CreeperBowHunt.APPROACH_STALL_TICKS;
+        assertFalse(stall.stalled(20, 0));
+        assertFalse(stall.stalled(19.5, t - 1));
+        assertTrue(stall.stalled(19.5, t));
+        assertFalse("a block gained", stall.stalled(18.9, t + 1));
+        assertFalse(stall.stalled(18.9, 2 * t));
+        assertTrue(stall.stalled(18.9, 2 * t + 1));
+        // a walk to other cells measures its way anew; the seek's own time runs on
+        stall.newWay(2 * t + 2);
+        assertFalse(stall.stalled(25, 2 * t + 2));
+        assertFalse(stall.stalled(25, 3 * t + 1));
+        assertNotNull(stall.over(CreeperBowHunt.SEEK_MAX_TICKS));
     }
 }
