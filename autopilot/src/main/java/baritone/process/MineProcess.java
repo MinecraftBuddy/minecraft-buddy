@@ -574,6 +574,10 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                     && adris.altoclef.util.helpers.KelpReach.nearTop(adris.altoclef.util.helpers.KelpReach.column(ctx.bsi, pos.getX(), pos.getZ()), pos.getY())) {
                 return true;
             }
+            // out of view the cache holds no kelp: a surface kelp seen in view lately keeps that (KelpReach.KEEP_MS)
+            if (!ctx.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) && adris.altoclef.util.helpers.KelpReach.keptOutOfView(pos)) {
+                return true;
+            }
         }
         if (MovementHelper.getMiningDurationTicks(ctx, pos.getX(), pos.getY(), pos.getZ(), state, true) >= COST_INF) {
             return false;

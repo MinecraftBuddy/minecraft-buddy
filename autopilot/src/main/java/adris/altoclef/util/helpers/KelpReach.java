@@ -88,9 +88,45 @@ public final class KelpReach {
         return state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT);
     }
 
-    // the block at pos is kelp broken from the surface (a chunk out of view holds no kelp here)
+    // surface kelp by position, with the wall-clock time it was last seen so. A chunk out of view holds no kelp in the client
+    // world nor in Baritone's cache, so a kelp at the edge of the loaded chunks went in and out of use as the feet crossed a
+    // chunk row: the order dropped it for the wander and picked it again every 8 s, 81 times in 10.7 minutes (kelp smoke r4,
+    // 8 Dec 2026). Out of view, a kelp keeps its last verdict for KEEP_MS; seen again in view, the world decides again
+    public static final long KEEP_MS = 300_000;
+    // more than this many kept and the oldest half goes (a long wander over kelp beds)
+    static final int KEEP_MAX = 2048;
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Long> SEEN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void note(long pos, boolean surface, long now) {
+        if (!surface) {
+            SEEN.remove(pos);
+            return;
+        }
+        if (SEEN.size() >= KEEP_MAX) {
+            long cut = SEEN.values().stream().sorted().skip(KEEP_MAX / 2).findFirst().orElse(now);
+            SEEN.values().removeIf(t -> t < cut);
+        }
+        SEEN.put(pos, now);
+    }
+
+    static boolean kept(long pos, long now) {
+        Long t = SEEN.get(pos);
+        return t != null && now - t <= KEEP_MS;
+    }
+
+    // a kelp out of view that was surface kelp when last in view, within KEEP_MS (MineProcess.plausibleToBreak)
+    public static boolean keptOutOfView(BlockPos pos) {
+        return on() && kept(pos.asLong(), System.currentTimeMillis());
+    }
+
+    // the block at pos is kelp broken from the surface; a chunk out of view keeps the verdict of when it was last in view
     public static boolean surface(Level level, BlockPos pos) {
-        return level != null && isKelp(level.getBlockState(pos)) && nearTop(column(level, pos.getX(), pos.getZ()), pos.getY());
+        if (level == null) return false;
+        long now = System.currentTimeMillis();
+        if (!level.hasChunkAt(pos)) return kept(pos.asLong(), now);
+        boolean s = isKelp(level.getBlockState(pos)) && nearTop(column(level, pos.getX(), pos.getZ()), pos.getY());
+        note(pos.asLong(), s, now);
+        return s;
     }
 
     // surface in the autopilot's world: the kelp order's filter (TaskCatalogue, onlyWhere)

@@ -53,4 +53,18 @@ public class KelpReachTest {
         // on dry ground, no water under it: not the kelp rule's
         assertFalse(KelpReach.atTop(c, 70));
     }
+
+    // a surface kelp whose chunk drops out of view keeps its verdict a while, so a pursuit at the edge is not dropped
+    @Test
+    public void outOfViewKeepsTheLastVerdictAWhile() {
+        long pos = 1234567L;
+        KelpReach.note(pos, true, 1_000);
+        assertTrue(KelpReach.kept(pos, 1_000 + KelpReach.KEEP_MS));
+        assertFalse(KelpReach.kept(pos, 1_001 + KelpReach.KEEP_MS));
+        // seen again in view and gone (broken, or deeper than the rule): forgotten at once
+        KelpReach.note(pos, false, 2_000);
+        assertFalse(KelpReach.kept(pos, 2_001));
+        // never seen: nothing kept
+        assertFalse(KelpReach.kept(7654321L, 2_001));
+    }
 }
