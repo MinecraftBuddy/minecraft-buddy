@@ -210,8 +210,12 @@ public class CreeperBowHuntTask extends Task {
             case APPROACH: {
                 Creeper c = byId.get(plan.id());
                 // (creeper_line_seek) with no line from here the walk goes to a cell with the line, not up to the creeper; one below
-                // the band is never walked up to
-                if (seekOn && (_below.contains(plan.id()) || !seenLine(seen, plan.id()))) return seek(mod, player, c, plan.id(), now);
+                // the band is never walked up to. one beyond the ring with no cell at our height yet is walked up to as before, so the
+                // switch never drops a creeper the walk would reach on uneven ground: within APPROACH the cells are asked again (WAIT)
+                if (seekOn && (_below.contains(plan.id()) || !seenLine(seen, plan.id()))
+                        && (_below.contains(plan.id()) || _seek.live(plan.id(), now) || !lineCells(mod, player, c, now).isEmpty())) {
+                    return seek(mod, player, c, plan.id(), now);
+                }
                 if (now < _walkAgainAt) {
                     setDebugState("Waiting: a creeper by the way");
                     return null;
