@@ -768,11 +768,11 @@ final class Alto {
 		}
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
-		// whose wander goes out along a line goes as far as a scout: the scout's rockets; (fly_line) so does one that flies it
+		// whose wander goes out along a line goes as far as a scout: the scout's rockets; (fly_line) one that flies it takes the base's whole stock
 		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item())) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"),
-				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn())));
+				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn())));
 		}
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;

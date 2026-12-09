@@ -75,6 +75,12 @@ final class FlyHome {
 
 	/** Rockets the pass takes for an order that may scout (the generated base holds 192). */
 	static final int SCOUT_ROCKETS = 128;
+	/**
+	 * (fly_line) Rockets the pass takes for an order that may fly its line: the generated base's whole stock, for the line's
+	 * length is the rockets over the reserve (128 give about 2240 blocks out from 500 off the bed, 192 about 3680; the
+	 * temperature wave is about 4096 blocks, so a band of another climate can lie 2000 and more away).
+	 */
+	static final int LINE_ROCKETS = 192;
 	/** Rockets over the reserve a scout needs to begin. */
 	static final int SCOUT_MIN_ROCKETS = 16;
 	/** The first two legs' length; each next pair one more of it (a square spiral), SCOUT_MAX in all. */
@@ -160,6 +166,12 @@ final class FlyHome {
 	 * biome_line or fly_line on, a biome-bound item), else ROCKETS.
 	 */
 	static int rocketsFor(String item, boolean scoutOn) {
+		return rocketsFor(item, scoutOn, false);
+	}
+
+	/** As rocketsFor(item, scoutOn), and LINE_ROCKETS for a biome-bound item with fly_line on. */
+	static int rocketsFor(String item, boolean scoutOn, boolean lineOn) {
+		if (lineOn && scoutItem(item)) return LINE_ROCKETS;
 		return scoutOn && scoutItem(item) ? SCOUT_ROCKETS : ROCKETS;
 	}
 
