@@ -71,6 +71,11 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     // crossing shouldn't reset that
     private Vec3 _exploreFrom;
     private BlockPos _crossingLogged;
+    // (Tuning biome_line, off) this tick's wander is for a biome-bound block and its rings have had their time: the explore
+    // aims at the order's line (BiomeLine) instead of round _exploreFrom. _lineMoved: the line's point changed, the explore
+    // starts again round the new one
+    private boolean _onLine;
+    private boolean _lineMoved;
 
     public TimeoutWanderTask(float distanceToWander, boolean increaseRange) {
         _distanceToWander = distanceToWander;
@@ -250,7 +255,56 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     private void startExplore(AltoClef mod) {
         LandMemory land = mod.getLandMemory();
         land.sweep();
+        int[] line = _onLine ? adris.altoclef.util.helpers.BiomeLine.ORDER.target() : null;
+        if (line != null) {
+            mod.getClientBaritone().getExploreProcess().explore(line[0], line[1], land);
+            return;
+        }
         mod.getClientBaritone().getExploreProcess().explore((int) _exploreFrom.x(), (int) _exploreFrom.z(), land);
+    }
+
+    // (Tuning biome_line, off; the critic's change of 9 Dec 2026) an endless wander in the overworld while the mine task (or
+    // the cocoa search) wanders for a block that grows in some biomes only (BiomeWant): the order's rings time counts, the
+    // loaded chunks' biomes are sampled meanwhile, and once the rings have had their time the explore aims along the order's
+    // line (BiomeLine). Off, or for any other wander, nothing here changes a thing
+    private void lineTick(AltoClef mod) {
+        boolean was = _onLine;
+        _onLine = false;
+        if (Float.isInfinite(_distanceToWander) && adris.altoclef.util.helpers.BiomeLine.on()
+                && WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.OVERWORLD) {
+            long now = mod.getWorld().getGameTime();
+            adris.altoclef.util.helpers.BiomeWant.Where want = adris.altoclef.util.helpers.BiomeWant.current(now);
+            if (want != null) {
+                adris.altoclef.util.helpers.BiomeLine.Line line = adris.altoclef.util.helpers.BiomeLine.ORDER;
+                Vec3 me = mod.getPlayer().position();
+                adris.altoclef.util.helpers.BiomeLine.Step step = line.tick(want, now, me.x(), me.z(),
+                        adris.altoclef.util.helpers.BaseGuard.box(), mod.getLandMemory().crossing());
+                switch (step) {
+                    case RINGS -> {
+                        if (line.sampleDue(now)) {
+                            try {
+                                adris.altoclef.util.helpers.BiomeLine.sample(mod.getWorld(), mod.getChunkTracker().getLoadedChunks(), line);
+                            } catch (java.util.ConcurrentModificationException e) {
+                                // a chunk loaded during the copy: the next look takes it
+                            }
+                        }
+                    }
+                    case START -> {
+                        Debug.logInternal(line.startLog(adris.altoclef.util.helpers.BiomeWant.currentFor()));
+                        _lineMoved = true;
+                    }
+                    case REAIM -> {
+                        Debug.logInternal(line.reaimLog());
+                        _lineMoved = true;
+                    }
+                    case LINE -> {
+                    }
+                }
+                _onLine = step != adris.altoclef.util.helpers.BiomeLine.Step.RINGS;
+            }
+        }
+        // off the line (the want went stale): the explore goes back round _exploreFrom
+        if (was && !_onLine) _lineMoved = true;
     }
 
     private boolean checkFailing(AltoClef mod) {
@@ -298,6 +352,7 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     @Override
     protected Task onTick(AltoClef mod) {
         boolean failing = checkFailing(mod);
+        lineTick(mod);
         if (mod.getClientBaritone().getPathingBehavior().isPathing()) {
             _progressChecker.reset();
         }
@@ -381,6 +436,12 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
         if (_reorigin) {
             _reorigin = false;
             _origin = mod.getPlayer().position();
+            mod.getClientBaritone().getExploreProcess().onLostControl();
+        }
+        // (biome_line) the line began or aims further on: the explore starts again round its point (a crossing keeps its own
+        // aim; the explore after it starts round the line's point anyway)
+        if (_lineMoved && !mod.getLandMemory().crossing()) {
+            _lineMoved = false;
             mod.getClientBaritone().getExploreProcess().onLostControl();
         }
         if (!mod.getClientBaritone().getExploreProcess().isActive()) {

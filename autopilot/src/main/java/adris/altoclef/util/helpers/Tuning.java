@@ -890,6 +890,14 @@ public final class Tuning {
             // loaded chunks for a column showing the block in its biome, in square legs out from where the walk went, landed
             // by the block seen; rockets kept for the way home; once an order, by day, with no thunder
             java.util.Map.entry("fly_scout", 0.0),
+            // (off: the critic's change of 9 Dec 2026) a wander for a block that grows in some biomes only (BiomeWant) keeps to
+            // the explore's rings for 12 game minutes of the order's wandering for it, then goes out along one heading
+            // (BiomeLine): outward from the base through the buddy, or toward the warm side seen (away from the cold) for jungle,
+            // acacia, bamboo, melon, cocoa, mangrove, cactus and red sand, toward the mountains and off the sea for cherry and
+            // pale oak; the explore aims 1024 blocks ahead on it, and 1024 further within 64. The rings alone stood a median
+            // 1057 blocks from the base after 40 game minutes, inside the base's temperature band. The pass takes the scout's
+            // rockets for such an order (the buddy's FlyHome)
+            java.util.Map.entry("biome_line", 0.0),
             // (1 Dec 2026, a fix) a cell of a portal site given up at home that is still obsidian after 30 s of mining is left
             // (ConstructNetherPortalBucketTask.salvageCellStuck): 13 minutes by one block, portallava run 15
             java.util.Map.entry("salvage_cell_cap", 1.0),

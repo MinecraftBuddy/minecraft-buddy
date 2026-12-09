@@ -85,6 +85,7 @@ adris.altoclef.trace.RepeatCounter#MILESTONES diagnostics: log lines, traces, sn
 adris.altoclef.trace.Trace#RING,cooldown,sink diagnostics: log lines, traces, snapshots, their throttles; no decision reads them
 adris.altoclef.trackers.BlockTracker#_config settings loaded from the config files
 adris.altoclef.util.baritone.GoalDodgeProjectiles#NO_SHOTS a constant table (the scan sees an array store beside a read of it)
+adris.altoclef.util.helpers.BiomeLine#ORDER the wander's line of the order under way, begun anew at every order's start (RunMemory.orderStart)
 adris.altoclef.util.helpers.BlazeCover#ELEVATIONS,SIDES a constant table (the scan sees an array store beside a read of it)
 adris.altoclef.util.helpers.BlazeFightRules#pocketShieldUntil unreviewed at 33b6aca: a time stamp or a mark of the work under way, as it was
 adris.altoclef.util.helpers.BlazePillbox#SIDES a constant table (the scan sees an array store beside a read of it)

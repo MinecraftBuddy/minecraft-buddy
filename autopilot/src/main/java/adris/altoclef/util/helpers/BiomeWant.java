@@ -17,7 +17,7 @@ import java.util.Set;
  * (Tuning fly_scout, steering 215: the long legs of an order by elytra) The blocks that grow in some biomes only, the biomes
  * they grow in, and what a chunk there shows on top (the sign a flight lands by). The mine task says here what it wanders
  * for (MineAndCollectTask's wander, wander()); the buddy's scouting flight reads it (current()) and looks over the loaded
- * chunks for a sign (signNear).
+ * chunks for a sign (signNear). (Tuning biome_line) The wander itself reads it too, for its line (BiomeLine).
  * <p>
  * Only blocks no other biome has, as 26.3 generates them (the critic, 2 Dec 2026, from OverworldBiomeBuilder and
  * BiomeDefaultFeatures): terracotta, mud and packed ice are made, huge mushrooms grow in the dark forest too, dead bushes in
@@ -99,14 +99,30 @@ public final class BiomeWant {
     private static String wantFor = "";
     private static long wantAt = Long.MIN_VALUE;
 
+    /**
+     * The want is kept for the scouting flight (fly_scout) and for the wander's line (biome_line, BiomeLine); with both off
+     * nothing is kept and current() stays null.
+     */
+    static boolean kept() {
+        return Tuning.get("fly_scout", 0) > 0 || Tuning.get(BiomeLine.SWITCH, 0) > 0;
+    }
+
     /** The mine task wanders for these blocks at game tick now (its wander, every tick it wanders); nothing for the rest. */
     public static synchronized void wander(Block[] blocks, long now) {
-        if (Tuning.get("fly_scout", 0) <= 0) return;
-        Where w = of(blocks);
+        if (!kept()) return;
+        String[] ids = new String[blocks.length];
+        for (int i = 0; i < blocks.length; i++) ids[i] = BuiltInRegistries.BLOCK.getKey(blocks[i]).getPath();
+        wander(ids, now);
+    }
+
+    /** The same by block ids (no namespace), for the test. */
+    static synchronized void wander(String[] ids, long now) {
+        if (!kept()) return;
+        Where w = of(ids);
         if (w == null) return;
         want = w;
         wantAt = now;
-        wantFor = BuiltInRegistries.BLOCK.getKey(blocks[0]).getPath();
+        wantFor = ids[0];
     }
 
     /** What the mine task wanders for now, null when it does not (or for nothing biome-bound). */

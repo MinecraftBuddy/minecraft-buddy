@@ -1,0 +1,306 @@
+package adris.altoclef.util.helpers;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * (Tuning biome_line, off; the critic's change of 9 Dec 2026) A wander for a block that grows in some biomes only (BiomeWant)
+ * goes out along a line once the rings have had their time. The explore's rings go round where each wander began
+ * (ExploreProcess), so an order from a base for mangrove, jungle or acacia wood, cactus or red sand stood a median 1057 blocks
+ * from the base after 40 game minutes: still inside the base's temperature band (26.3's temperature noise has a main wave of
+ * 4096 blocks).
+ * <p>
+ * The rings first, for RINGS_TICKS of the order's wandering for such blocks in all, counted across the wander's restarts
+ * (every interrupt starts the wander again round where it stands); meanwhile the surface biomes of the loaded chunks go into
+ * bands (sample). Then one heading for the order (heading): outward from the base through where the buddy stands, or by the
+ * bands the rings saw. The explore aims at a point AHEAD blocks along it, and AHEAD further once that point is less than REAIM
+ * ahead (reaim). The explore's water handling stays as it is: the line only moves the point its frontier scan is measured
+ * from. Pure but for the world read in sample (BiomeLineTest).
+ */
+public final class BiomeLine {
+    private BiomeLine() {}
+
+    public static final String SWITCH = "biome_line";
+
+    /** The order's wander for biome-bound blocks this long (game ticks) on the rings before the line: 12 game minutes. */
+    static final long RINGS_TICKS = 12 * 60 * 20;
+    /** How far ahead on the heading the explore aims (as far as a crossing aims, LandFrontier.CROSSING_BLOCKS). */
+    static final double AHEAD = 1024;
+    /** The point aimed at this near ahead along the heading: AHEAD further. */
+    static final double REAIM = 64;
+    /** While the rings run, the loaded chunks are looked over once this often (game ticks), each chunk once. */
+    static final long SAMPLE_TICKS = 200;
+    /** A band counts with this many columns seen (a chunk's worth at BiomeWant.STEP)... */
+    static final int MIN_COLUMNS = 16;
+    /** ...and its columns' middle this far or more from the base: a band all round the base shows no side. */
+    static final double MIN_PULL = 32;
+
+    public static boolean on() {
+        return Tuning.get(SWITCH, 0) > 0;
+    }
+
+    // ---------- the bands, by biome id: never Biome's temperature floats, which do not follow the generator's bands ----------
+
+    enum Band { WARM, COLD, MOUNTAIN, OCEAN }
+
+    static boolean in(Band band, String id) {
+        return switch (band) {
+            case COLD -> id.startsWith("snowy_") || id.startsWith("frozen_") || id.equals("deep_frozen_ocean") || id.equals("ice_spikes")
+                    || id.equals("taiga") || (id.startsWith("old_growth_") && id.endsWith("_taiga")) || id.equals("grove")
+                    || id.equals("jagged_peaks");
+            case WARM -> id.contains("savanna") || id.contains("jungle") || id.equals("desert") || id.contains("badlands")
+                    || id.equals("lukewarm_ocean") || id.equals("deep_lukewarm_ocean") || id.equals("warm_ocean")
+                    || id.equals("mangrove_swamp");
+            case MOUNTAIN -> id.equals("meadow") || id.equals("cherry_grove") || id.equals("grove") || id.equals("snowy_slopes")
+                    || id.endsWith("_peaks") || id.startsWith("windswept_");
+            case OCEAN -> id.contains("ocean");
+        };
+    }
+
+    /** What a line looks for: the warm side, the mountains away from the sea, or no side (straight outward). */
+    enum Aim { WARM, MOUNTAIN, OUTWARD }
+
+    static Aim aim(Set<String> biomes) {
+        // cherry groves and pale gardens lie up in the mountains, never by the sea
+        if (biomes.contains("cherry_grove") || biomes.contains("pale_garden")) return Aim.MOUNTAIN;
+        // the dark forest follows humidity, which changes every thousand blocks or so: no side to read from the rings
+        if (biomes.contains("dark_forest")) return Aim.OUTWARD;
+        for (String b : biomes) if (in(Band.WARM, b)) return Aim.WARM;
+        return Aim.OUTWARD;
+    }
+
+    /** The columns seen per band: how many, and the sums of their x and z. */
+    static final class Sums {
+        private final long[] n = new long[Band.values().length];
+        private final double[] x = new double[n.length], z = new double[n.length];
+
+        void add(String biome, double cx, double cz) {
+            for (Band b : Band.values()) {
+                if (!in(b, biome)) continue;
+                n[b.ordinal()]++;
+                x[b.ordinal()] += cx;
+                z[b.ordinal()] += cz;
+            }
+        }
+
+        long count(Band b) {
+            return n[b.ordinal()];
+        }
+
+        /** The unit vector from (fromX, fromZ) toward the band's middle; null with too few columns, or the middle too near. */
+        double[] toward(Band b, double fromX, double fromZ) {
+            int i = b.ordinal();
+            if (n[i] < MIN_COLUMNS) return null;
+            double dx = x[i] / n[i] - fromX, dz = z[i] / n[i] - fromZ, len = Math.hypot(dx, dz);
+            return len < MIN_PULL ? null : new double[]{dx / len, dz / len};
+        }
+
+        void clear() {
+            java.util.Arrays.fill(n, 0);
+            java.util.Arrays.fill(x, 0);
+            java.util.Arrays.fill(z, 0);
+        }
+    }
+
+    /** A heading: a unit vector in x and z, and what bent it (warm, cold, mountain, ocean, mountain+ocean or none). */
+    record Heading(double dx, double dz, String bent) {
+        /** As the game's yaw shows it: 0 south (+z), 90 west, 180 north, -90 east. */
+        int yaw() {
+            return (int) Math.round(Math.toDegrees(Math.atan2(-dx, dz)));
+        }
+    }
+
+    /**
+     * The line's heading (pure): straight outward from the base through the buddy, unless the bands say a side. Warm targets:
+     * toward the warm columns' middle if warm was seen, else away from the cold ones' if cold was seen. Cherry and pale oak:
+     * toward the mountains' middle and away from the ocean's. The middles are taken from the base: which side of it they lie.
+     */
+    static Heading heading(Aim aim, double baseX, double baseZ, double meX, double meZ, Sums seen) {
+        double ox = meX - baseX, oz = meZ - baseZ, len = Math.hypot(ox, oz);
+        // standing on the base there is no outward: east, as a crossing picks then (LandFrontier.crossingTarget)
+        Heading out = len < 1 ? new Heading(1, 0, "none") : new Heading(ox / len, oz / len, "none");
+        switch (aim) {
+            case WARM -> {
+                double[] w = seen.toward(Band.WARM, baseX, baseZ);
+                if (w != null) return new Heading(w[0], w[1], "warm");
+                double[] c = seen.toward(Band.COLD, baseX, baseZ);
+                if (c != null) return new Heading(-c[0], -c[1], "cold");
+            }
+            case MOUNTAIN -> {
+                double[] m = seen.toward(Band.MOUNTAIN, baseX, baseZ), o = seen.toward(Band.OCEAN, baseX, baseZ);
+                double hx = 0, hz = 0;
+                if (m != null) {
+                    hx += m[0];
+                    hz += m[1];
+                }
+                if (o != null) {
+                    hx -= o[0];
+                    hz -= o[1];
+                }
+                double l = Math.hypot(hx, hz);
+                // mountains on the sea's side cancel out: no side then
+                if (l > 0.1) return new Heading(hx / l, hz / l, m != null && o != null ? "mountain+ocean" : m != null ? "mountain" : "ocean");
+            }
+            case OUTWARD -> {
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The next point to aim at (pure): null while (tx, tz) lies REAIM or more ahead of the buddy along the heading; else AHEAD
+     * further along it, as often as it takes to lie ahead again (a crossing may have carried the buddy past it).
+     */
+    static double[] reaim(double tx, double tz, Heading h, double meX, double meZ) {
+        double ahead = (tx - meX) * h.dx() + (tz - meZ) * h.dz();
+        if (ahead >= REAIM) return null;
+        double k = Math.max(1, Math.ceil((REAIM - ahead) / AHEAD));
+        return new double[]{tx + h.dx() * AHEAD * k, tz + h.dz() * AHEAD * k};
+    }
+
+    // ---------- the order's line ----------
+
+    /** What one tick of a wander under the switch did. */
+    public enum Step { RINGS, START, REAIM, LINE }
+
+    /** The order's line: the rings' time, the base, the bands seen, the heading and the point aimed at. */
+    public static final class Line {
+        private BiomeWant.Where want;
+        private long ticks, lastTick = Long.MIN_VALUE, nextSample = Long.MIN_VALUE;
+        private double baseX, baseZ, fromX, fromZ, tx, tz;
+        private String baseFrom = "";
+        private final Sums seen = new Sums();
+        private final LongOpenHashSet looked = new LongOpenHashSet();
+        private Heading heading;
+
+        /**
+         * One tick of a wander for w at game tick now, the buddy at (x, z). base: the order's base (BaseGuard's box), null
+         * for none (then the first wander's spot is taken). Another want than the last starts the line over. Each game tick
+         * counts once, however often it is asked.
+         */
+        public synchronized Step tick(BiomeWant.Where w, long now, double x, double z, BaseGuard.Box base, boolean crossing) {
+            if (!w.equals(want)) {
+                reset();
+                want = w;
+                if (base != null) {
+                    baseX = base.x() + 0.5;
+                    baseZ = base.z() + 0.5;
+                    baseFrom = "base";
+                } else {
+                    baseX = x;
+                    baseZ = z;
+                    baseFrom = "first wander";
+                }
+            }
+            if (now != lastTick) {
+                lastTick = now;
+                ticks++;
+            }
+            if (heading == null) {
+                if (ticks < RINGS_TICKS) return Step.RINGS;
+                heading = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen);
+                fromX = x;
+                fromZ = z;
+                tx = x + heading.dx() * AHEAD;
+                tz = z + heading.dz() * AHEAD;
+                return Step.START;
+            }
+            // a crossing aims where the gate says; the point is looked at again once it is over
+            if (crossing) return Step.LINE;
+            double[] t = reaim(tx, tz, heading, x, z);
+            if (t == null) return Step.LINE;
+            tx = t[0];
+            tz = t[1];
+            return Step.REAIM;
+        }
+
+        /** The point the explore aims at, null while the rings run. */
+        public synchronized int[] target() {
+            return heading == null ? null : new int[]{(int) Math.floor(tx), (int) Math.floor(tz)};
+        }
+
+        /** While the rings run, true once every SAMPLE_TICKS: the loaded chunks are looked over (sample). */
+        public synchronized boolean sampleDue(long now) {
+            if (heading != null) return false;
+            if (now >= nextSample || nextSample - now > SAMPLE_TICKS) {
+                nextSample = now + SAMPLE_TICKS;
+                return true;
+            }
+            return false;
+        }
+
+        /** True the first time a chunk is asked about: its columns go into the bands then. */
+        synchronized boolean firstLook(int chunkX, int chunkZ) {
+            return looked.add(ChunkPos.pack(chunkX, chunkZ));
+        }
+
+        synchronized void see(String biome, double x, double z) {
+            seen.add(biome, x, z);
+        }
+
+        synchronized long ticks() {
+            return ticks;
+        }
+
+        synchronized Heading heading() {
+            return heading;
+        }
+
+        /** The game log's line at the line's start. */
+        public synchronized String startLog(String forBlock) {
+            if (heading == null) return "";
+            return String.format(Locale.ROOT, "biome line: rings done after %d s, heading %d deg from %d %d, bent by %s, for %s; aiming at %d %d,"
+                            + " outward from %d %d (the %s), columns seen warm %d cold %d mountain %d ocean %d",
+                    ticks / 20, heading.yaw(), (int) Math.floor(fromX), (int) Math.floor(fromZ), heading.bent(), forBlock,
+                    (int) Math.floor(tx), (int) Math.floor(tz), (int) Math.floor(baseX), (int) Math.floor(baseZ), baseFrom,
+                    seen.count(Band.WARM), seen.count(Band.COLD), seen.count(Band.MOUNTAIN), seen.count(Band.OCEAN));
+        }
+
+        /** The game log's line at a re-aim. */
+        public synchronized String reaimLog() {
+            return String.format(Locale.ROOT, "biome line: re-aim to %d %d", (int) Math.floor(tx), (int) Math.floor(tz));
+        }
+
+        public synchronized void reset() {
+            want = null;
+            ticks = 0;
+            lastTick = Long.MIN_VALUE;
+            nextSample = Long.MIN_VALUE;
+            baseX = baseZ = fromX = fromZ = tx = tz = 0;
+            baseFrom = "";
+            seen.clear();
+            looked.clear();
+            heading = null;
+        }
+    }
+
+    /** The line of the order under way, begun anew at every order's start (RunMemory.orderStart). */
+    public static final Line ORDER = new Line();
+
+    public static void orderStart() {
+        ORDER.reset();
+    }
+
+    /**
+     * (while the rings run) Every loaded chunk not looked at yet: the biome at the top of every BiomeWant.STEP-th column (where
+     * a player sees it; below lie the cave biomes) goes into the line's bands.
+     */
+    public static void sample(Level level, Iterable<ChunkPos> loaded, Line line) {
+        for (ChunkPos c : loaded) {
+            if (!level.hasChunk(c.x(), c.z()) || !line.firstLook(c.x(), c.z())) continue;
+            for (int dx = 1; dx < 16; dx += BiomeWant.STEP) {
+                for (int dz = 1; dz < 16; dz += BiomeWant.STEP) {
+                    final int x = c.getMinBlockX() + dx, z = c.getMinBlockZ() + dz;
+                    int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), level.getMinY());
+                    level.getBiome(new BlockPos(x, top, z)).unwrapKey().ifPresent(k -> line.see(k.identifier().getPath(), x + 0.5, z + 0.5));
+                }
+            }
+        }
+    }
+}

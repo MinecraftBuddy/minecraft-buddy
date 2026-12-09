@@ -92,10 +92,11 @@ public final class RunMemory {
     // positions known per block, the farthest wart known, Baritone's regions in RAM and region files on disk, and cleared
     public static Map<String, Object> orderStart(String source) {
         // the order's own tallies start from nothing, fresh run or not (the creeper hunt's blasts and minutes, CreeperBowHunt; the
-        // wheat field's site, clocks and give-up, WheatField; the slime hunt's dry clock, SlimeHunt)
+        // wheat field's site, clocks and give-up, WheatField; the slime hunt's dry clock, SlimeHunt; the wander's line, BiomeLine)
         CreeperBowHunt.orderStart();
         WheatField.orderStart();
         SlimeHunt.orderStart();
+        BiomeLine.orderStart();
         double value = Tuning.now(SWITCH, 0);
         boolean fresh = clearsNow(value);
         Map<String, Object> out = new LinkedHashMap<>();

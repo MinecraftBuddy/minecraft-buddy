@@ -1,0 +1,255 @@
+package adris.altoclef.util.helpers;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+// (biome_line) the wander's line for a biome-bound block: the bands by biome id, the heading from what the rings saw, the rings'
+// time across the wander's restarts, the re-aim, and the want kept with biome_line on and fly_scout off
+public class BiomeLineTest {
+    private static final double EPS = 1e-9;
+    private Path tuning;
+    private String tuningWas;
+
+    @Before
+    public void on() throws Exception {
+        tuningWas = System.getProperty("buddy.tuning");
+        tuning = Files.createTempFile("tuning", ".properties");
+        System.setProperty("buddy.tuning", tuning.toString());
+        BiomeWant.clear();
+        BiomeLine.orderStart();
+    }
+
+    @After
+    public void off() throws Exception {
+        Files.writeString(tuning, "");
+        Tuning.now(BiomeLine.SWITCH, 0);
+        Files.deleteIfExists(tuning);
+        if (tuningWas == null) {
+            System.clearProperty("buddy.tuning");
+        } else {
+            System.setProperty("buddy.tuning", tuningWas);
+        }
+        Tuning.now(BiomeLine.SWITCH, 0);
+        BiomeWant.clear();
+        BiomeLine.orderStart();
+    }
+
+    private void set(String lines) throws Exception {
+        Files.writeString(tuning, lines);
+        Tuning.now(BiomeLine.SWITCH, 0);
+    }
+
+    private static BiomeLine.Sums seen(String biome, double x, double z, int columns) {
+        BiomeLine.Sums s = new BiomeLine.Sums();
+        for (int i = 0; i < columns; i++) s.add(biome, x, z);
+        return s;
+    }
+
+    // ---------- the bands ----------
+
+    @Test
+    public void bandsByBiomeId() {
+        assertTrue(BiomeLine.in(BiomeLine.Band.COLD, "snowy_plains"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.COLD, "frozen_river"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.COLD, "old_growth_pine_taiga"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.COLD, "taiga"));
+        assertTrue(!BiomeLine.in(BiomeLine.Band.COLD, "old_growth_birch_forest"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.WARM, "windswept_savanna"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.WARM, "eroded_badlands"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.WARM, "lukewarm_ocean"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.OCEAN, "lukewarm_ocean"));
+        assertTrue(!BiomeLine.in(BiomeLine.Band.WARM, "cold_ocean"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.MOUNTAIN, "stony_peaks"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.MOUNTAIN, "windswept_hills"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.MOUNTAIN, "meadow"));
+        for (BiomeLine.Band b : BiomeLine.Band.values()) assertTrue(!BiomeLine.in(b, "plains"));
+    }
+
+    @Test
+    public void whatEachBlockLooksFor() {
+        for (String id : new String[]{"mangrove_log", "jungle_log", "acacia_log", "cactus", "red_sand", "red_sandstone", "bamboo", "melon", "cocoa"}) {
+            assertEquals(id, BiomeLine.Aim.WARM, BiomeLine.aim(BiomeWant.of(id).biomes()));
+        }
+        assertEquals(BiomeLine.Aim.MOUNTAIN, BiomeLine.aim(BiomeWant.of("cherry_log").biomes()));
+        assertEquals(BiomeLine.Aim.MOUNTAIN, BiomeLine.aim(BiomeWant.of("pale_oak_log").biomes()));
+        assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.of("dark_oak_log").biomes()));
+    }
+
+    // ---------- the heading ----------
+
+    @Test
+    public void nothingSeenGoesStraightOutward() {
+        BiomeLine.Heading h = BiomeLine.heading(BiomeLine.Aim.WARM, 100, 100, 100, 1100, new BiomeLine.Sums());
+        assertEquals(0, h.dx(), EPS);
+        assertEquals(1, h.dz(), EPS);
+        assertEquals("none", h.bent());
+        assertEquals(0, h.yaw());
+        // on the base itself: east
+        h = BiomeLine.heading(BiomeLine.Aim.OUTWARD, 0, 0, 0, 0, new BiomeLine.Sums());
+        assertEquals(1, h.dx(), EPS);
+        assertEquals(-90, h.yaw());
+    }
+
+    @Test
+    public void warmTargetHeadsTowardTheWarmSide() {
+        // the buddy went south, the rings saw savanna to the base's east
+        BiomeLine.Sums s = seen("savanna", 600, 0, 40);
+        s.add("snowy_plains", -500, 0);
+        BiomeLine.Heading h = BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 0, 1000, s);
+        assertEquals(1, h.dx(), EPS);
+        assertEquals(0, h.dz(), EPS);
+        assertEquals("warm", h.bent());
+    }
+
+    @Test
+    public void warmTargetWithOnlyColdSeenHeadsAwayFromIt() {
+        BiomeLine.Sums s = seen("snowy_taiga", 0, -800, 40);
+        BiomeLine.Heading h = BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 1000, 0, s);
+        assertEquals(0, h.dx(), EPS);
+        assertEquals(1, h.dz(), EPS);
+        assertEquals("cold", h.bent());
+    }
+
+    @Test
+    public void aBandTooThinOrAllRoundTheBaseShowsNoSide() {
+        // fewer columns than a chunk's worth
+        BiomeLine.Sums thin = seen("desert", 800, 0, BiomeLine.MIN_COLUMNS - 1);
+        assertEquals("none", BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 0, 500, thin).bent());
+        // warm on both sides of the base: its middle is the base
+        BiomeLine.Sums round = seen("desert", 800, 0, 20);
+        for (int i = 0; i < 20; i++) round.add("desert", -800, 0);
+        BiomeLine.Heading h = BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 0, 500, round);
+        assertEquals("none", h.bent());
+        assertEquals(1, h.dz(), EPS);
+    }
+
+    @Test
+    public void cherryHeadsForTheMountainsAndOffTheSea() {
+        BiomeLine.Sums s = seen("jagged_peaks", 0, 900, 30);
+        BiomeLine.Heading h = BiomeLine.heading(BiomeLine.Aim.MOUNTAIN, 0, 0, 1000, 0, s);
+        assertEquals(0, h.dx(), EPS);
+        assertEquals(1, h.dz(), EPS);
+        assertEquals("mountain", h.bent());
+        // the sea to the west as well: between south and east
+        for (int i = 0; i < 30; i++) s.add("ocean", -900, 0);
+        h = BiomeLine.heading(BiomeLine.Aim.MOUNTAIN, 0, 0, 1000, 0, s);
+        assertEquals(Math.sqrt(0.5), h.dx(), EPS);
+        assertEquals(Math.sqrt(0.5), h.dz(), EPS);
+        assertEquals("mountain+ocean", h.bent());
+        // the sea alone
+        h = BiomeLine.heading(BiomeLine.Aim.MOUNTAIN, 0, 0, 0, 1000, seen("deep_ocean", -900, 0, 30));
+        assertEquals(1, h.dx(), EPS);
+        assertEquals("ocean", h.bent());
+    }
+
+    @Test
+    public void darkOakIgnoresTheBands() {
+        BiomeLine.Heading h = BiomeLine.heading(BiomeLine.Aim.OUTWARD, 0, 0, -700, 0, seen("jungle", 900, 0, 50));
+        assertEquals(-1, h.dx(), EPS);
+        assertEquals("none", h.bent());
+    }
+
+    // ---------- the re-aim ----------
+
+    @Test
+    public void reaimWithin64() {
+        BiomeLine.Heading east = new BiomeLine.Heading(1, 0, "none");
+        assertNull(BiomeLine.reaim(1024, 0, east, 0, 0));
+        assertNull(BiomeLine.reaim(1024, 0, east, 1024 - 65, 30));
+        assertArrayEquals(new double[]{2048, 0}, BiomeLine.reaim(1024, 0, east, 1024 - 63, 0), EPS);
+        // carried past it (a crossing): far enough on to lie ahead again
+        assertArrayEquals(new double[]{4096, 0}, BiomeLine.reaim(1024, 0, east, 3500, 200), EPS);
+    }
+
+    // ---------- the order's line ----------
+
+    @Test
+    public void ringsTimeCountsAcrossRestartsThenTheLine() {
+        BiomeWant.Where jungle = BiomeWant.of("jungle_log");
+        BiomeLine.Line line = new BiomeLine.Line();
+        long t = 1000;
+        // a wander of 5 game minutes, an interrupt of 2 minutes (no ticks), the same tick asked twice, then the rest
+        for (int i = 0; i < 6000; i++) assertEquals(BiomeLine.Step.RINGS, line.tick(jungle, t++, 0, 0, null, false));
+        t += 2400;
+        assertEquals(BiomeLine.Step.RINGS, line.tick(jungle, t, 0, 0, null, false));
+        assertEquals(BiomeLine.Step.RINGS, line.tick(jungle, t++, 0, 0, null, false));
+        assertEquals(6001, line.ticks());
+        while (line.ticks() < BiomeLine.RINGS_TICKS - 1) assertEquals(BiomeLine.Step.RINGS, line.tick(jungle, t++, 0, 0, null, false));
+        assertNull(line.target());
+        // 12 game minutes of wandering in all: the line, outward from the first wander's spot through where the buddy is
+        assertEquals(BiomeLine.Step.START, line.tick(jungle, t++, 0, 500, null, false));
+        assertArrayEquals(new int[]{0, 1524}, line.target());
+        assertEquals(BiomeLine.Step.LINE, line.tick(jungle, t++, 0, 800, null, false));
+        assertTrue(line.startLog("jungle_log").startsWith("biome line: rings done after 720 s, heading 0 deg from 0 500, bent by none, for jungle_log"));
+    }
+
+    @Test
+    public void lineFromTheBaseReaimsAndStartsOverForAnotherWant() {
+        BiomeWant.Where acacia = BiomeWant.of("acacia_log");
+        BiomeLine.Line line = new BiomeLine.Line();
+        BaseGuard.Box base = new BaseGuard.Box(-1000, 64, 0, 16);
+        long t = 0;
+        // the rings round a spot 1000 east of the bed (the box's middle is the bed's block, its centre at x.5 z.5): outward is east
+        while (line.ticks() < BiomeLine.RINGS_TICKS - 1) line.tick(acacia, t++, 0.5, 0.5, base, false);
+        assertEquals(BiomeLine.Step.START, line.tick(acacia, t++, 0.5, 0.5, base, false));
+        assertEquals(-90, line.heading().yaw());
+        assertArrayEquals(new int[]{1024, 0}, line.target());
+        assertTrue(line.startLog("acacia_log").contains("outward from -1000 0 (the base)"));
+        // a crossing keeps the point; within 64 after it: 1024 further
+        assertEquals(BiomeLine.Step.LINE, line.tick(acacia, t++, 1000.5, 0.5, base, true));
+        assertEquals(BiomeLine.Step.REAIM, line.tick(acacia, t++, 1000.5, 0.5, base, false));
+        assertArrayEquals(new int[]{2048, 0}, line.target());
+        assertEquals("biome line: re-aim to 2048 0", line.reaimLog());
+        // another want: the rings again, from nothing
+        assertEquals(BiomeLine.Step.RINGS, line.tick(BiomeWant.of("cherry_log"), t++, 1000.5, 0.5, base, false));
+        assertEquals(1, line.ticks());
+        assertNull(line.target());
+    }
+
+    @Test
+    public void orderStartClearsTheLine() {
+        BiomeWant.Where w = BiomeWant.of("mangrove_log");
+        for (long t = 0; t < 100; t++) BiomeLine.ORDER.tick(w, t, 0, 0, null, false);
+        assertEquals(100, BiomeLine.ORDER.ticks());
+        BiomeLine.orderStart();
+        assertEquals(0, BiomeLine.ORDER.ticks());
+    }
+
+    @Test
+    public void samplesOncePerIntervalWhileTheRingsRun() {
+        BiomeLine.Line line = new BiomeLine.Line();
+        assertTrue(line.sampleDue(500));
+        assertTrue(!line.sampleDue(600));
+        assertTrue(line.sampleDue(700));
+        // a chunk is looked at once
+        assertTrue(line.firstLook(3, -4));
+        assertTrue(!line.firstLook(3, -4));
+    }
+
+    // ---------- the want, kept for the line ----------
+
+    @Test
+    public void wantKeptWithBiomeLineOnAndFlyScoutOff() throws Exception {
+        set("fly_scout=0\nbiome_line=0\n");
+        BiomeWant.wander(new String[]{"jungle_log"}, 100);
+        assertNull(BiomeWant.current(100));
+        set("fly_scout=0\nbiome_line=1\n");
+        BiomeWant.wander(new String[]{"jungle_log"}, 100);
+        assertNotNull(BiomeWant.current(100));
+        assertEquals("jungle_log", BiomeWant.currentFor());
+        // a block that grows anywhere keeps nothing
+        BiomeWant.clear();
+        BiomeWant.wander(new String[]{"oak_log"}, 100);
+        assertNull(BiomeWant.current(100));
+    }
+}
