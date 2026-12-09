@@ -804,6 +804,8 @@ public final class Tuning {
             // 8 in the 4 ticks after a swing, the keys going the heading's way meanwhile (CreeperTurn): the one-tick turn of up to
             // half a circle right after a swing was all 17 of zicht's Aim Y flags. 0: the old turn
             java.util.Map.entry("creeper_turn_smooth", 1.0),
+            // a boat is boarded only after 3 s of steady client ticks since a freeze (Vulcan Timer A on the ride after one)
+            java.util.Map.entry("boat_board_steady", 1.0),
             // (8 Dec 2026, a fix, row E1208-2105.1) a mob let go of for lava by it again gets a longer ban each time, 60, 120, 240 s,
             // then the run or until it hits us (BanPolicy.lavaShore, Bans.banGrowing): a spider across a lava pit was walked at
             // again after each 60 s ban, seven times in nine minutes (wide1 r27). 0: 60 s every time

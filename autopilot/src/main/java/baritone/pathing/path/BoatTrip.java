@@ -126,6 +126,14 @@ public final class BoatTrip implements Helper {
     private static final int PICKUP_TIMEOUT = 60;
     private static final int EXIT_TIMEOUT = 30;
     private static final int CLICK_SPACING = 8;
+    // (Tuning boat_board_steady, on) a client tick this much over its 50 ms counts as a freeze: the catch-up after one
+    // bunches movement packets, and Vulcan's Timer A holds the bunched sample through the whole ride that follows (about
+    // two flags a second of ride, 9 Dec 2026). The board waits for this long of steady ticks after a freeze, at most
+    // BOARD_STEADY_MAX ticks; a gap over GAP_NANOS is the trip not ticking, no freeze
+    private static final long HITCH_NANOS = 150_000_000L;
+    private static final long GAP_NANOS = 2_000_000_000L;
+    private static final long STEADY_NANOS = 3_000_000_000L;
+    private static final int BOARD_STEADY_MAX = 100;
 
     private final Baritone baritone;
     private final IPlayerContext ctx;
@@ -134,6 +142,10 @@ public final class BoatTrip implements Helper {
     private int end;   // index of the last water position, the trip hands back to the movement that starts there
     private Phase phase;
     private int ticksInPhase;
+    // (boat_board_steady) the board's ticks spent waiting for steady ticks; the wall clock of the last tick and of the last freeze
+    private int steadyWaited;
+    private long lastTickNanos, hitchNanos;
+    private boolean hitched;
     private int waypoint;
     private double bestWaypointDist;
     private Lane lane;
@@ -569,6 +581,13 @@ public final class BoatTrip implements Helper {
 
     public Result tick() {
         ticksInPhase++;
+        long now = System.nanoTime();
+        long gap = now - lastTickNanos;
+        if (lastTickNanos != 0 && gap > HITCH_NANOS && gap < GAP_NANOS) {
+            hitchNanos = now;
+            hitched = true;
+        }
+        lastTickNanos = now;
         baritone.getInputOverrideHandler().clearAllKeys();
         switch (phase) {
             case PLACE:
@@ -591,6 +610,12 @@ public final class BoatTrip implements Helper {
     private void enter(Phase next) {
         phase = next;
         ticksInPhase = 0;
+        steadyWaited = 0;
+    }
+
+    /** (boat_board_steady) The client has ticked steadily for STEADY_NANOS since its last freeze. */
+    static boolean steadySince(long now, long hitchNanos) {
+        return now - hitchNanos >= STEADY_NANOS;
     }
 
     private Result abort(String why) {
@@ -712,7 +737,7 @@ public final class BoatTrip implements Helper {
         if (boat == null || boat.isRemoved()) {
             return abort("the boat vanished before we got in. suspicious");
         }
-        if (ticksInPhase > BOARD_TIMEOUT) {
+        if (ticksInPhase - steadyWaited > BOARD_TIMEOUT) {
             return abort("it won't let us in the boat, swimming instead");
         }
         // same deal as breaking a block: put the crosshair on the thing (forced, so the client actually
@@ -735,6 +760,12 @@ public final class BoatTrip implements Helper {
         Vec3 reachEnd = eye.add(ctx.player().getViewVector(1.0F).scale(ctx.player().entityInteractionRange()));
         Vec3 hullHit = boat.getBoundingBox().inflate(boat.getPickRadius()).clip(eye, reachEnd).orElse(null);
         boolean onBoat = hullHit != null && (over == null || over.getType() == HitResult.Type.MISS || over.getLocation().distanceToSqr(eye) > hullHit.distanceToSqr(eye));
+        if (onBoat && steadyWaited < BOARD_STEADY_MAX && adris.altoclef.util.helpers.Tuning.get("boat_board_steady", 1) > 0
+                && hitched && !steadySince(System.nanoTime(), hitchNanos)) {
+            // aimed and ready, but the client froze a moment ago: wait for steady ticks (the timeout does not count it)
+            if (steadyWaited++ == 0) logDebug("a client freeze just now, boarding once the ticks are steady");
+            return Result.CONTINUE;
+        }
         if (ticksInPhase % 5 == 1 && onBoat) {
             // no sneaking here or the boat just says no (secondary use), and the packet carries our shift
             // state so the server would refuse the ride too
