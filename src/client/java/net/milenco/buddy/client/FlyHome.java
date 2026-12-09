@@ -11,11 +11,16 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.vehicle.DismountHelper;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.Level;
@@ -38,8 +43,9 @@ import net.milenco.buddy.version.Game;
  * biomes only, to where the block shows, and down by it (scoutBegins, scoutLook).
  * <p>
  * (fly_line, off) Or, in place of the scout's spiral, the order's line once its rings have had their time (FlyLine): out
- * along the autopilot's heading, to the side, and back toward the base on a parallel line (lineBegins, lineLook); after the
- * landing the autopilot gets the keys back only once the buddy stands (ground). A line that got going and saw nothing gives
+ * along the autopilot's heading, to the side, and back toward the base on a parallel line (lineBegins, lineLook); seated in
+ * a boat beside dry land, off the boat first (ashore); after the landing the autopilot gets the keys back only once the
+ * buddy stands (ground). A line that got going and saw nothing gives
  * the order up (FlyLine.giveUp, lineGaveUp): Obtain says why and takes the buddy home to the bed, by air where the rockets
  * keep the way home's reserve (begins with givenUp), else on foot.
  * <p>
@@ -62,8 +68,11 @@ final class FlyHome {
 	/** The chest's slot in the inventory's menu (5 head, 6 chest, 7 legs, 8 feet). */
 	private static final int CHEST_SLOT = 6;
 
-	/** GROUND: (fly_line) after the line's flight, waiting to stand before the autopilot gets the keys back. */
-	private enum Phase { IDLE, STILL_ON, SWAP_ON, FLY, STILL_BACK, SWAP_BACK, GROUND }
+	/**
+	 * GROUND: (fly_line) after the line's flight, waiting to stand before the autopilot gets the keys back. ASHORE: (fly_line)
+	 * off the boat onto the dry land beside it before the stand still for the swap (FlyLine.leavesBoat).
+	 */
+	private enum Phase { IDLE, ASHORE, STILL_ON, SWAP_ON, FLY, STILL_BACK, SWAP_BACK, GROUND }
 
 	/** What the flight is for: home to the bed with the goods, or (fly_scout) out to look for a biome-bound block. */
 	private enum Mission { HOME, SCOUT }
@@ -79,7 +88,7 @@ final class FlyHome {
 	static final int SCOUT_ROCKETS = 128;
 	/**
 	 * (fly_line) Rockets the pass takes for an order that may fly its line: the generated base's whole stock, for the line's
-	 * length is the rockets over the reserve (128 give about 2240 blocks out from 500 off the bed, 192 about 3680; the
+	 * length is what the rockets cover (FlyLine.need: 128 give about 2380 blocks out from 500 off the bed, 192 about 4080; the
 	 * temperature wave is about 4096 blocks, so a band of another climate can lie 2000 and more away).
 	 */
 	static final int LINE_ROCKETS = 192;
@@ -114,6 +123,12 @@ final class FlyHome {
 	private static boolean line;
 	/** Once a second on the line, the loaded chunks within this many of the buddy go into the line's bands (Alto.lineSample). */
 	private static final int LINE_SAMPLE_R = 6;
+	/**
+	 * Getting off a boat (ASHORE): the looks tried every ASHORE_STEP degrees within ASHORE_TURN of the boat's heading (the
+	 * game keeps a rider's look within 105 of it), and at most ASHORE_MAX ticks to be off and standing.
+	 */
+	private static final float ASHORE_STEP = 22.5f, ASHORE_TURN = 90f;
+	private static final int ASHORE_MAX = 40;
 	/** The line's take-off and unit heading, and the bed's middle. */
 	private static double lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ;
 	/** Along the heading, where the ocean under the out leg began (NaN over land). */
@@ -175,9 +190,15 @@ final class FlyHome {
 		return no(on, overworld, goods, dist, min, open, inWater, nearestHostile, nearestCreeper, elytraLeft, rockets) == null;
 	}
 
-	/** (fly_scout) The rockets kept for the flight home from this far across: 25 a thousand blocks and 8 more (the critic's). */
+	/**
+	 * (fly_scout, fly_line) The rockets kept for the flight home from this far across: 38 a thousand blocks and 8 more. The
+	 * flight home cruises as low as the ground ahead allows (Flight.cruiseHeight), at any distance, and in the smoke of the
+	 * night of 9 Dec 2026 one low over hills burnt 33 rockets for 861 blocks (0.038 a block) against the 30 then kept (25 a
+	 * thousand and 8, the critic's). The line's own legs cruise at y 160 and count at FlyLine.RATE (FlyLine.need), so this
+	 * rate holds only for a flight home.
+	 */
 	static int reserve(double bedAcross) {
-		return (int) Math.ceil(Math.max(0, bedAcross) * 25 / 1000.0) + 8;
+		return (int) Math.ceil(Math.max(0, bedAcross) * 38 / 1000.0) + 8;
 	}
 
 	/**
@@ -207,6 +228,13 @@ final class FlyHome {
 	/** Why the buddy does not scout now, null when it does (pure, FlyHomeTest). */
 	static String scoutNo(boolean on, boolean overworld, boolean wander, boolean scoutedThisOrder, boolean day, boolean thunder,
 			boolean open, boolean inWater, double nearestHostile, double nearestCreeper, int elytraLeft, int rockets, int reserve) {
+		return scoutNo(on, overworld, wander, scoutedThisOrder, day, thunder, open ? null : "no open sky", inWater, nearestHostile,
+			nearestCreeper, elytraLeft, rockets, reserve);
+	}
+
+	/** As scoutNo with open; {@code notOpen}: why the buddy is not in the open (FlyLine.notOpen), null where it is. */
+	static String scoutNo(boolean on, boolean overworld, boolean wander, boolean scoutedThisOrder, boolean day, boolean thunder,
+			String notOpen, boolean inWater, double nearestHostile, double nearestCreeper, int elytraLeft, int rockets, int reserve) {
 		if (!on) return "fly_scout off";
 		if (!overworld) return "not in the overworld";
 		if (!wander) return "no wander for a biome-bound block";
@@ -216,7 +244,7 @@ final class FlyHome {
 		if (elytraLeft <= Glide.LOW_ELYTRA) return "no elytra fit to fly";
 		if (rockets < reserve + SCOUT_MIN_ROCKETS) return "too few rockets over the way home's";
 		if (inWater) return "in water";
-		if (!open) return "no open sky";
+		if (notOpen != null) return notOpen;
 		if (nearestHostile < LandingSafety.HOSTILE_CLEAR) return "a monster near";
 		if (nearestCreeper < LandingSafety.CREEPER_CLEAR) return "a creeper near";
 		return null;
@@ -354,7 +382,8 @@ final class FlyHome {
 	 * (fly_line) The line's flight begins here (the stand still for the swap first): the rings had their time (the autopilot's
 	 * BiomeLine has the heading), scoutNo lets it, the autopilot is not stuck here (FlyLine.takeoffNo), and the line reaches
 	 * FlyLine.MIN_OUT with the rockets and the day there are (FlyLine.length); the block in sight far off: straight there, as
-	 * the scout. False wherever it does not.
+	 * the scout. Seated in a boat with dry land beside it, off the boat first (ASHORE, FlyLine.leavesBoat). False wherever
+	 * it does not.
 	 */
 	private static boolean lineBegins(LocalPlayer p, BlockPos homeBed) {
 		Level level = p.level();
@@ -368,9 +397,12 @@ final class FlyHome {
 		boolean day = dayToFly(dayTime), thunder = level.isThundering(), wet = p.isInLiquid();
 		double inf = Double.POSITIVE_INFINITY;
 		if (scoutNo(true, overworld, true, false, day, thunder, true, wet, inf, inf, elytra, rockets, res) != null) return false;
-		// no take-off where the autopilot is stuck (a wall, a cave mouth) or by a take-off that came down at once
+		// no take-off where the autopilot is stuck (a wall, a cave mouth) or by a take-off that came down at once; a boat that
+		// lies still is no walk stuck (the boat is the reason below)
 		double fromFailed = Double.isNaN(lineFailX) ? inf : Math.hypot(p.getX() - lineFailX, p.getZ() - lineFailZ);
-		String held = FlyLine.takeoffNo(Alto.unsticking(), FlyLine.wentNowhere(lineSeen, OrderClock.ms(level), p.getX(), p.getY(), p.getZ()), fromFailed);
+		boolean boat = p.getVehicle() instanceof AbstractBoat;
+		String held = FlyLine.takeoffNo(Alto.unsticking(),
+			!boat && FlyLine.wentNowhere(lineSeen, OrderClock.ms(level), p.getX(), p.getY(), p.getZ()), fromFailed);
 		if (held != null) {
 			if (!held.equals(lineSaid)) {
 				lineSaid = held;
@@ -399,17 +431,23 @@ final class FlyHome {
 			double y = Math.max(FlyLine.Y, p.getY() + 20);
 			for (double[] q : FlyLine.legs(p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, out)) pts.add(new Vec3(q[0], y, q[1]));
 		}
-		boolean open = !p.isPassenger() && p.onGround() && level.canSeeSky(p.blockPosition().above()) && Glide.canClimbToward(p, pts.get(0));
+		boolean riding = p.isPassenger(), sky = level.canSeeSky(p.blockPosition().above()), ground = p.onGround();
+		String notOpen = FlyLine.notOpen(riding, boat, sky, ground, !riding && sky && ground && Glide.canClimbToward(p, pts.get(0)));
 		double[] near = nearest(p);
-		String here = scoutNo(true, overworld, true, false, day, thunder, open, wet, near[0], near[1], elytra, rockets, res);
-		if (here != null) {
-			// no take-off here (in a tunnel, under leaves or a roof, a monster near): said at most once every WAITS_MS, for a
-			// walk under cover waits here without a line in the log
+		String here = scoutNo(true, overworld, true, false, day, thunder, notOpen, wet, near[0], near[1], elytra, rockets, res);
+		// seated in a boat with nothing else in the way: off it where dry land lies beside it; over open water the line waits
+		// until the boat trip ends
+		boolean ashore = here != null && FlyLine.leavesBoat(notOpen,
+			scoutNo(true, overworld, true, false, day, thunder, (String) null, wet, near[0], near[1], elytra, rockets, res),
+			p.getVehicle() instanceof AbstractBoat b && !Float.isNaN(ashoreYaw(p, b)));
+		if (here != null && !ashore) {
+			// no take-off here (in a tunnel, under leaves or a roof, seated, a monster near): said at most once every WAITS_MS,
+			// for a walk under cover waits here without a line in the log
 			long now = OrderClock.ms(level);
 			if (lineWaitsAt == Long.MIN_VALUE || now - lineWaitsAt >= FlyLine.WAITS_MS || now < lineWaitsAt) {
 				lineWaitsAt = now;
 				Exchange.emit("flight", "action", "line waits", "why", here, "tries", lineTries, "y", Math.round(p.getY()),
-					"sky", level.canSeeSky(p.blockPosition().above()), "ground", p.onGround());
+					"sky", sky, "ground", ground, "vehicle", riding ? EntityType.getKey(p.getVehicle().getType()).getPath() : "");
 			}
 			return false;
 		}
@@ -433,13 +471,13 @@ final class FlyHome {
 		lineStop = null;
 		oceanSince = Double.NaN;
 		seaCrossing = false;
-		to(Phase.STILL_ON);
+		to(ashore ? Phase.ASHORE : Phase.STILL_ON);
 		lastTickAt = System.currentTimeMillis();
 		Vec3 end = pts.get(pts.size() - 1);
 		Exchange.emit("flight", "action", "line begins", "for", scoutFor, "seen", sign != null, "heading", h.yaw(), "bent", h.bent(),
 			"out", Math.round(out), "back", sign != null ? 0 : Math.round(out - FlyLine.along(end.x, end.z, lineSx, lineSz, lineHx, lineHz)),
 			"to", where(BlockPos.containing(pts.get(0))), "rockets", rockets, "reserve", res, "clock", FlyLine.clock(dayTime),
-			"s_left", Math.round(secs), "bed", Math.round(bedAcross));
+			"s_left", Math.round(secs), "bed", Math.round(bedAcross), "ashore", ashore);
 		return true;
 	}
 
@@ -506,6 +544,7 @@ final class FlyHome {
 			return false;
 		}
 		switch (phase) {
+			case ASHORE -> ashore(mc, p);
 			case STILL_ON -> stillOn(mc, p);
 			case SWAP_ON -> swapOn(mc, p);
 			case FLY -> fly(p);
@@ -515,6 +554,84 @@ final class FlyHome {
 			default -> { }
 		}
 		return true;
+	}
+
+	/**
+	 * (fly_line) Off the boat for the line's take-off, as a player gets off: the look turned (MouseTurn) to where the game
+	 * sets a rider down on dry land beside the boat, then on a later tick the sneak key held until the buddy is off. Once
+	 * standing in the open with room to climb, the stand still for the swap. The boat is left where it floats. Not off and
+	 * standing within ASHORE_MAX ticks, or no dry land beside the boat any more: the line is tried again later.
+	 */
+	private static void ashore(Minecraft mc, LocalPlayer p) {
+		var o = mc.options;
+		for (var k : new net.minecraft.client.KeyMapping[] { o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint, o.keyAttack, o.keyUse })
+			HeldKeys.set(k, false);
+		if (!p.isPassenger()) {
+			HeldKeys.set(o.keyShift, false);
+			if (p.isInLiquid()) { fail(mc, p, "in the water off the boat"); return; }
+			if (!p.onGround()) {
+				if (phaseTicks > ASHORE_MAX) fail(mc, p, "could not get off the boat");
+				return;
+			}
+			if (!p.level().canSeeSky(p.blockPosition().above()) || !Glide.canClimbToward(p, legs.get(0))) {
+				fail(mc, p, "no open sky off the boat");
+				return;
+			}
+			Exchange.emit("flight", "action", "line ashore", "s", Math.round(phaseTicks / 20.0 * 10) / 10.0, "at", where(p.blockPosition()));
+			to(Phase.STILL_ON);
+			return;
+		}
+		if (phaseTicks > ASHORE_MAX) { fail(mc, p, "could not get off the boat"); return; }
+		float yaw = p.getVehicle() instanceof AbstractBoat b ? ashoreYaw(p, b) : Float.NaN;
+		if (Float.isNaN(yaw)) { fail(mc, p, "no dry land beside the boat"); return; }
+		// the look first, the key on a tick after: the server sets the rider down by the look it has
+		if (MouseTurn.toward(p, yaw, p.getXRot())) { HeldKeys.set(o.keyShift, false); return; }
+		HeldKeys.set(o.keyShift, true);
+	}
+
+	/**
+	 * (fly_line) The look (yaw) for getting off this boat onto dry land: the buddy's own where it already does, else the
+	 * nearest of the boat's heading and every ASHORE_STEP within ASHORE_TURN of it; NaN for none (open water all round).
+	 */
+	private static float ashoreYaw(LocalPlayer p, AbstractBoat boat) {
+		if (ashoreAt(p, boat, p.getYRot())) return p.getYRot();
+		float best = Float.NaN, turn = Float.MAX_VALUE;
+		for (float d = -ASHORE_TURN; d <= ASHORE_TURN; d += ASHORE_STEP) {
+			float yaw = boat.getYRot() + d, t = Math.abs(Mth.wrapDegrees(yaw - p.getYRot()));
+			if (t < turn && ashoreAt(p, boat, yaw)) {
+				best = yaw;
+				turn = t;
+			}
+		}
+		return best;
+	}
+
+	/** Getting off with this look lands on dry ground under open sky, from where the boat is now and from where it drifts next tick. */
+	private static boolean ashoreAt(LocalPlayer p, AbstractBoat boat, float yaw) {
+		Vec3 m = boat.getDeltaMovement();
+		return dryBeside(p, boat, yaw, boat.getX(), boat.getZ()) && dryBeside(p, boat, yaw, boat.getX() + m.x, boat.getZ() + m.z);
+	}
+
+	/**
+	 * Where the game sets a rider down off a boat at (bx, bz) (AbstractBoat.getDismountLocationForPassenger): beside the
+	 * boat in the direction of the rider's look, on the block at the boat's top or the one below, where that one holds no
+	 * water. True where that spot is dry, with room to stand and open sky; elsewhere the game sets the rider on the boat,
+	 * over the water.
+	 */
+	private static boolean dryBeside(LocalPlayer p, AbstractBoat boat, float yaw, double bx, double bz) {
+		Level level = p.level();
+		double reach = (boat.getBbWidth() * Mth.SQRT_OF_TWO + p.getBbWidth() + 1.0E-5F) / 2.0;
+		float dx = -Mth.sin(yaw * Mth.DEG_TO_RAD), dz = Mth.cos(yaw * Mth.DEG_TO_RAD), scale = Math.max(Math.abs(dx), Math.abs(dz));
+		double x = bx + dx * reach / scale, z = bz + dz * reach / scale;
+		BlockPos at = BlockPos.containing(x, boat.getBoundingBox().maxY, z), below = at.below();
+		if (!level.getFluidState(at).isEmpty() || !level.getFluidState(below).isEmpty()) return false;
+		for (BlockPos b : new BlockPos[] { at, below }) {
+			double floor = level.getBlockFloorHeight(b);
+			if (!DismountHelper.isBlockFloorValid(floor)) continue;
+			Vec3 v = new Vec3(x, b.getY() + floor, z);
+			if (DismountHelper.canDismountTo(level, v, p, Pose.STANDING)) return level.canSeeSky(BlockPos.containing(v).above());
+		}
+		return false;
 	}
 
 	/** Standing still for the swap: the inventory opens once the buddy stands, with no monster near and unhurt. */
@@ -674,9 +791,10 @@ final class FlyHome {
 
 	/**
 	 * (fly_line) Once a second in the air on the line, the block not seen: the loaded distance ahead logged; on the out leg,
-	 * SEA_RUN of ocean under and ahead ends it there where the rest of the line no longer fits (FlyLine.restFits; the side
-	 * shift and the back leg from here), else the sea is crossed; the next leg once near this one's point; down on the spot
-	 * when the rockets reach the way home's, at dusk, in thunder, or with the legs flown.
+	 * the rockets no longer covering the rest as planned end it here (FlyLine.rocketCheck; the side shift and the back leg
+	 * from here), and so does SEA_RUN of ocean under and ahead where the rest of the line no longer fits (FlyLine.restFits),
+	 * else the sea is crossed; the next leg once near this one's point; down on the spot when the rockets reach what the way
+	 * home needs (rocketCheck), at dusk, in thunder, or with the legs flown.
 	 */
 	private static void lineLook(LocalPlayer p) {
 		Level level = p.level();
@@ -688,19 +806,25 @@ final class FlyHome {
 			"y", Math.round(p.getY()), "held", Glide.rocketHeld());
 		String stop = null;
 		long dayTime = level.getOverworldClockTime();
-		if (Glide.rockets(p) <= reserve(across(p))) stop = "rockets kept for the way home";
+		int rockets = Glide.rockets(p);
+		Vec3 last = legs.get(legs.size() - 1);
+		double needOut = FlyLine.need(u, lineOut, lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ);
+		FlyLine.Rockets r = FlyLine.rocketCheck(rockets, leg, needOut, FlyLine.need(u, Math.max(0, u), lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ),
+			reserve(Math.hypot(last.x - lineBedX, last.z - lineBedZ)));
+		if (r == FlyLine.Rockets.DOWN) stop = "rockets kept for the way home";
 		else if (!dayToStay(dayTime)) stop = "dusk";
 		else if (level.isThundering()) stop = "thunder";
-		else if (leg == 0 && seaAhead(level, p, u)) {
-			if (!FlyLine.restFits(Glide.rockets(p), u, lineOut, lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, FlyLine.secondsLeft(dayTime))) {
-				// the out leg ends here: the side shift from here, and the back leg on the parallel line as planned
-				List<double[]> q = FlyLine.legs(lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, Math.max(0, u));
-				double y = legs.get(0).y;
-				legs = List.of(legs.get(0), new Vec3(q.get(1)[0], y, q.get(1)[1]), new Vec3(q.get(2)[0], y, q.get(2)[1]));
-				leg = 1;
-				Glide.retarget(legs.get(1));
+		else if (r == FlyLine.Rockets.TURN) {
+			// burnt more than planned: the out leg ends here, and the rest still fits
+			turnHere(u);
+			Exchange.emit("flight", "action", "line turns", "why", "rockets", "u", Math.round(u), "out", Math.round(lineOut),
+				"to", where(BlockPos.containing(legs.get(1))), "bed", Math.round(across(p)), "rockets", rockets, "need", Math.round(needOut));
+			return;
+		} else if (leg == 0 && seaAhead(level, p, u)) {
+			if (!FlyLine.restFits(rockets, u, lineOut, lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, FlyLine.secondsLeft(dayTime))) {
+				turnHere(u);
 				Exchange.emit("flight", "action", "line sea", "u", Math.round(u), "to", where(BlockPos.containing(legs.get(1))),
-					"bed", Math.round(across(p)), "rockets", Glide.rockets(p));
+					"bed", Math.round(across(p)), "rockets", rockets);
 				return;
 			}
 			// the rest of the line fits: across the sea, the out leg as planned
@@ -725,6 +849,15 @@ final class FlyHome {
 		lineStop = stop;
 		scoutStopping = true;
 		Glide.stop("line: " + stop);
+	}
+
+	/** (fly_line) The out leg ends here, {@code u} along the heading: the side shift from here, and the back leg on the parallel line. */
+	private static void turnHere(double u) {
+		List<double[]> q = FlyLine.legs(lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, Math.max(0, u));
+		double y = legs.get(0).y;
+		legs = List.of(legs.get(0), new Vec3(q.get(1)[0], y, q.get(1)[1]), new Vec3(q.get(2)[0], y, q.get(2)[1]));
+		leg = 1;
+		Glide.retarget(legs.get(1));
 	}
 
 	/**
@@ -817,6 +950,8 @@ final class FlyHome {
 	// ---------- the pieces ----------
 
 	private static void to(Phase next) {
+		// the sneak key held to get off a boat goes up with the phase
+		if (phase == Phase.ASHORE && next != Phase.ASHORE) HeldKeys.set(Minecraft.getInstance().options.keyShift, false);
 		phase = next;
 		phaseTicks = 0;
 		stillTicks = 0;
@@ -834,7 +969,7 @@ final class FlyHome {
 		Exchange.emit("flight", "action", failed(), "why", why, "phase", phaseName(), "dist", Math.round(across(p)));
 		retryLater(p);
 		boolean on = LivingEntity.canGlideUsing(p.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST);
-		to(on && phase != Phase.STILL_ON ? Phase.STILL_BACK : Phase.IDLE);
+		to(on && phase != Phase.STILL_ON && phase != Phase.ASHORE ? Phase.STILL_BACK : Phase.IDLE);
 	}
 
 	/** The swap back left to Stash.wearBest (the elytra counts for nothing once idle): the inventory shut, the walk on. */

@@ -52,27 +52,68 @@ class FlyLineTest {
 	}
 
 	@Test
-	void theRocketsSetTheLengthWithTheWayHomesKeptAllAlong() {
-		// 128 rockets (the pass's), 500 out east of the bed, all day: 2240 out
+	void theRocketsSetTheLengthWithTheLegsAtTheLinesBurnAndTheReserveForTheWayHome() {
+		// 128 rockets, 500 out east of the bed, all day: 2384 out. The back leg ends abreast of the take-off, 200 to the side:
+		// 4 for the climb, 2384 out, 200 across and 2384 back at 19 a thousand, and the way home's 29 from 539 off the bed
 		double out = FlyLine.length(128, 500, 0, 1, 0, 0, 0, INF);
-		assertEquals(2240, out, EPS);
+		assertEquals(2384, out, EPS);
+		assertEquals(FlyLine.RATE * (2 * out + FlyLine.SIDE) + 29, FlyLine.need(0, out, 500, 0, 1, 0, 0, 0), EPS);
+		assertTrue(128 - FlyLine.CLIMB > FlyLine.need(0, out, 500, 0, 1, 0, 0, 0));
+		assertTrue(128 - FlyLine.CLIMB <= FlyLine.need(0, out + FlyLine.STEP, 500, 0, 1, 0, 0, 0), "a step more does not fit");
 		assertTrue(FlyLine.length(192, 500, 0, 1, 0, 0, 0, INF) > out, "more rockets, a longer line");
-		// burnt at the rate planned, the look's check (rockets over the way home's) holds on the out leg, the side shift and
-		// the back leg to its end
-		List<double[]> l = FlyLine.legs(500, 0, 1, 0, 0, 0, out);
-		double left = 128 - FlyLine.CLIMB, x = 500, z = 0;
-		for (double[] q : l) {
-			double len = Math.hypot(q[0] - x, q[1] - z);
-			for (double d = 0; d <= len; d += 8) {
-				double px = x + (q[0] - x) * d / len, pz = z + (q[1] - z) * d / len;
-				assertTrue(left - FlyLine.RATE * d > FlyHome.reserve(Math.hypot(px, pz)), "short of the way home's at " + Math.round(px) + "," + Math.round(pz));
-			}
-			left -= FlyLine.RATE * len;
-			x = q[0];
-			z = q[1];
-		}
 		// too few rockets: shorter than a useful line
 		assertTrue(FlyLine.length(40, 500, 0, 1, 0, 0, 0, INF) < FlyLine.MIN_OUT);
+	}
+
+	@Test
+	void aPlannedLineIsNeverCutByItsOwnRule() {
+		// burnt as planned (the climb, then RATE a block), the length, the sea's check and the look in the air agree: the sea
+		// is crossed all the way out, and the look flies on along the out leg, the side shift and the back leg to its end
+		for (int rockets : new int[] { 96, 128, FlyHome.LINE_ROCKETS }) {
+			for (double bedX : new double[] { 0, 400, 900 }) {
+				double out = FlyLine.length(rockets, 500, 0, 1, 0, bedX, 0, INF);
+				assertTrue(out >= FlyLine.MIN_OUT, rockets + " rockets, bed at " + bedX);
+				List<double[]> l = FlyLine.legs(500, 0, 1, 0, bedX, 0, out);
+				int keep = FlyHome.reserve(Math.hypot(l.get(2)[0] - bedX, l.get(2)[1]));
+				double left = rockets - FlyLine.CLIMB, x = 500, z = 0;
+				for (int leg = 0; leg < l.size(); leg++) {
+					double[] q = l.get(leg);
+					double len = Math.hypot(q[0] - x, q[1] - z);
+					for (double d = 0; d <= len; d += 8) {
+						double px = x + (q[0] - x) * d / len, pz = z + (q[1] - z) * d / len, u = px - 500;
+						int now = (int) Math.ceil(left - FlyLine.RATE * d);
+						String at = rockets + " rockets, bed at " + bedX + ", leg " + (leg + 1) + " at " + Math.round(px) + "," + Math.round(pz);
+						if (leg == 0) assertTrue(FlyLine.restFits(now, u, out, 500, 0, 1, 0, bedX, 0, INF), "the sea's check " + at);
+						FlyLine.Rockets r = FlyLine.rocketCheck(now, leg, FlyLine.need(u, out, 500, 0, 1, 0, bedX, 0),
+							FlyLine.need(u, Math.max(0, u), 500, 0, 1, 0, bedX, 0), keep);
+						assertEquals(FlyLine.Rockets.ON, r, "the look " + at);
+					}
+					left -= FlyLine.RATE * len;
+					x = q[0];
+					z = q[1];
+				}
+				// down at the back leg's end with the way home's reserve still there
+				assertTrue(left > keep, "the reserve at the end, " + rockets + " rockets, bed at " + bedX);
+			}
+		}
+	}
+
+	@Test
+	void theLookEndsTheOutLegWhereThePlanNoLongerFitsAndComesDownOnlyWhereNothingDoes() {
+		// on the out leg: on while the plan fits, the out leg ends here once it does not, down once not even that fits
+		assertEquals(FlyLine.Rockets.ON, FlyLine.rocketCheck(120, 0, 110.5, 60.2, 21));
+		assertEquals(FlyLine.Rockets.TURN, FlyLine.rocketCheck(110, 0, 110.5, 60.2, 21));
+		assertEquals(FlyLine.Rockets.TURN, FlyLine.rocketCheck(61, 0, 110.5, 60.2, 21));
+		assertEquals(FlyLine.Rockets.DOWN, FlyLine.rocketCheck(60, 0, 110.5, 60.2, 21));
+		// on the side shift and the back leg (the way home): down only at the back leg end's reserve
+		assertEquals(FlyLine.Rockets.ON, FlyLine.rocketCheck(22, 2, 110.5, 60.2, 21));
+		assertEquals(FlyLine.Rockets.DOWN, FlyLine.rocketCheck(21, 1, 110.5, 60.2, 21));
+		// a line out 1000 from 500 east of the bed, half of it flown: the rest out, the side shift and the back leg, and the
+		// way home from the back leg's end
+		double rest = FlyLine.RATE * (500 + FlyLine.SIDE + 1000) + FlyHome.reserve(Math.hypot(500, FlyLine.SIDE));
+		assertEquals(rest, FlyLine.need(500, 1000, 500, 0, 1, 0, 0, 0), EPS);
+		// ended here, the out leg is 500 and so is the back leg
+		assertEquals(FlyLine.RATE * (FlyLine.SIDE + 500) + FlyHome.reserve(Math.hypot(500, FlyLine.SIDE)), FlyLine.need(500, 500, 500, 0, 1, 0, 0, 0), EPS);
 	}
 
 	@Test
@@ -103,26 +144,21 @@ class FlyLineTest {
 
 	@Test
 	void theSeaIsCrossedWhileTheRestOfTheLineFits() {
-		// 192 rockets (the pass's for a line), 500 out east of the bed, all day: 3680 out
+		// 192 rockets (the pass's for a line), 500 out east of the bed, all day: 4080 out
 		double out = FlyLine.length(FlyHome.LINE_ROCKETS, 500, 0, 1, 0, 0, 0, INF);
-		assertEquals(3680, out, EPS);
+		assertEquals(4080, out, EPS);
 		// the smokes' cases: 710 and 1325 out with 175 rockets left, the rest fits: across the sea
 		assertTrue(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, INF));
 		assertTrue(FlyLine.restFits(175, 1325, out, 500, 0, 1, 0, 0, 0, INF));
-		// burnt as planned, it fits all the way out
-		for (double u = 0; u <= out; u += FlyLine.STEP) {
-			int left = (int) Math.ceil(FlyHome.LINE_ROCKETS - FlyLine.CLIMB - FlyLine.RATE * u);
-			assertTrue(FlyLine.restFits(left, u, out, 500, 0, 1, 0, 0, 0, INF), "short at " + u);
-		}
-		// more burnt than planned: the way home's would not be kept at the end, so the sea ends the out leg
-		assertFalse(FlyLine.restFits(155, 1325, out, 500, 0, 1, 0, 0, 0, INF), "the way home's after the side shift");
-		assertFalse(FlyLine.restFits(120, 1325, out, 500, 0, 1, 0, 0, 0, INF), "the way home's at the end");
+		// more burnt than planned: the rest out, across and back would not leave the way home's, so the sea ends the out leg
+		assertFalse(FlyLine.restFits(162, 1325, out, 500, 0, 1, 0, 0, 0, INF));
+		assertTrue(FlyLine.restFits(163, 1325, out, 500, 0, 1, 0, 0, 0, INF));
 		// the clock: the rest out, across and back at 25 a second, 30 s for the rest
-		assertFalse(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 300), "too late for the rest");
-		assertTrue(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 304));
-		// at the out leg's end only the side shift is left to burn: 3.8 rockets over the way home's 113 there
-		assertTrue(FlyLine.restFits(117, out, out, 500, 0, 1, 0, 0, 0, INF));
-		assertFalse(FlyLine.restFits(116, out, out, 500, 0, 1, 0, 0, 0, INF));
+		assertFalse(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 335), "too late for the rest");
+		assertTrue(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 336));
+		// at the out leg's end the side shift and the back leg are left: 3.8 + 77.5 at the line's burn and the way home's 29
+		assertTrue(FlyLine.restFits(111, out, out, 500, 0, 1, 0, 0, 0, INF));
+		assertFalse(FlyLine.restFits(110, out, out, 500, 0, 1, 0, 0, 0, INF));
 	}
 
 	@Test
@@ -184,11 +220,14 @@ class FlyLineTest {
 	@Test
 	void aLineThatGotGoingAndSawNothingGivesTheOrderUp() {
 		String bands = "warm 0, cold 11, mountain 0, ocean 4";
-		// out and back, nothing seen: given up, with the block, the heading, how far out and the bands
-		assertEquals("no cactus found: flew 3258 blocks east (bands warm 0, cold 11, mountain 0, ocean 4) and back",
+		// out and back, nothing seen: given up, with the block, the heading, how far out and what it flew over, in words
+		assertEquals("no cactus found: flew 3258 blocks east over mostly cold land, and back",
 			FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, false, "cactus", 1, 0, 3258.4, bands, true));
+		assertEquals("no cherry log found: flew 3307 blocks south-west over mostly cold land and sea, and back",
+			FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, false, "minecraft:cherry_log", -Math.sqrt(0.5), Math.sqrt(0.5), 3307,
+				"warm 9000, cold 44713, mountain 21747, ocean 26030", true));
 		// ended by the look on the way out or back: why, and where
-		assertEquals("no red sand found: flew 1325 blocks north-west (bands warm 0, cold 11, mountain 0, ocean 4), down on the way out: dusk",
+		assertEquals("no red sand found: flew 1325 blocks north-west over mostly cold land, down on the way out: dusk",
 			FlyLine.giveUp("dusk", false, false, "minecraft:red_sand", -Math.sqrt(0.5), -Math.sqrt(0.5), 1325, bands, false));
 		assertEquals("no cactus found: flew 2100 blocks south, down on the way back: rockets kept for the way home",
 			FlyLine.giveUp("rockets kept for the way home", false, false, "cactus", 0, 1, 2100, "", true));
@@ -205,10 +244,56 @@ class FlyLineTest {
 		assertEquals("south-east", FlyLine.compass(0.7, 0.7));
 		assertEquals("north-east", FlyLine.compass(0.9, -0.44));
 		assertEquals("east", FlyLine.compass(0.93, -0.36));
-		// home by air with the way home's reserve for the bed's distance (25 a thousand blocks and 8), else on foot
+		// home by air with the way home's reserve for the bed's distance (38 a thousand blocks and 8), else on foot
 		assertTrue(FlyLine.homeByAir(FlyHome.reserve(750), 750));
 		assertFalse(FlyLine.homeByAir(FlyHome.reserve(750) - 1, 750));
 		assertFalse(FlyLine.homeByAir(0, 50));
+	}
+
+	@Test
+	void theBandsInWordsForAPlayer() {
+		// the biggest band; the next too where it has at least half as many columns; ocean as sea, mountain as mountains
+		assertEquals(" over mostly cold and warm land", FlyLine.over("warm 29412, cold 44713, mountain 21747, ocean 16030"));
+		assertEquals(" over mostly cold land and sea", FlyLine.over("warm 9000, cold 44713, mountain 21747, ocean 26030"));
+		assertEquals(" over mostly sea and cold land", FlyLine.over("warm 0, cold 30000, mountain 0, ocean 50000"));
+		assertEquals(" over mostly mountains", FlyLine.over("warm 10, cold 20, mountain 900, ocean 30"));
+		assertEquals(" over mostly warm land and mountains", FlyLine.over("warm 900, cold 20, mountain 500, ocean 30"));
+		assertEquals(" over mostly sea", FlyLine.over("warm 0, cold 0, mountain 0, ocean 4"));
+		// no column in any band: plains, forests, swamps
+		assertEquals(" over temperate land", FlyLine.over("warm 0, cold 0, mountain 0, ocean 0"));
+		// no bands (an autopilot without them), or what is not a count: nothing said
+		assertEquals("", FlyLine.over(""));
+		assertEquals("", FlyLine.over(null));
+		assertEquals("", FlyLine.over("warm x, cold 3"));
+		assertEquals("no cactus found: flew 900 blocks east and back", FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, false, "cactus", 1, 0, 900, "", true));
+	}
+
+	@Test
+	void theWaitSaysWhyTheBuddyIsNotInTheOpen() {
+		assertNull(FlyLine.notOpen(false, false, true, true, true));
+		// seated in a boat under the open sky: the boat, not the sky
+		assertEquals(FlyLine.RIDING_BOAT, FlyLine.notOpen(true, true, true, false, false));
+		assertEquals("riding", FlyLine.notOpen(true, false, true, false, false));
+		assertEquals("no open sky", FlyLine.notOpen(false, false, false, true, true));
+		assertEquals("off the ground", FlyLine.notOpen(false, false, true, false, true));
+		assertEquals("no climb path", FlyLine.notOpen(false, false, true, true, false));
+		// the take-off's reason passes it on in place of "no open sky"
+		assertEquals(FlyLine.RIDING_BOAT, FlyHome.scoutNo(true, true, true, false, true, false, FlyLine.RIDING_BOAT, false, 100, 100, 400, 128, 20));
+		assertEquals("no open sky", FlyHome.scoutNo(true, true, true, false, true, false, false, false, 100, 100, 400, 128, 20));
+		assertNull(FlyHome.scoutNo(true, true, true, false, true, false, (String) null, false, 100, 100, 400, 128, 20));
+	}
+
+	@Test
+	void offTheBoatOnlyWhereTheBoatIsAllThatHoldsItAndDryLandLiesBeside() {
+		assertTrue(FlyLine.leavesBoat(FlyLine.RIDING_BOAT, null, true));
+		// over open water: the line waits until the boat trip ends
+		assertFalse(FlyLine.leavesBoat(FlyLine.RIDING_BOAT, null, false));
+		// something else holds it too (a monster near): it waits seated
+		assertFalse(FlyLine.leavesBoat(FlyLine.RIDING_BOAT, "a monster near", true));
+		// on a horse, or not seated at all
+		assertFalse(FlyLine.leavesBoat("riding", null, true));
+		assertFalse(FlyLine.leavesBoat("no open sky", null, true));
+		assertFalse(FlyLine.leavesBoat(null, null, true));
 	}
 
 	@Test

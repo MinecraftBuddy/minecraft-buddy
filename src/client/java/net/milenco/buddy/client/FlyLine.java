@@ -14,9 +14,11 @@ import java.util.Locale;
  * <p>
  * The cruise keeps to y 160 or more (cruiseFloor), an unloaded column ahead counting as ground UNLOADED_TOP high, and fires
  * no rocket while less than LOADED_MIN ahead is loaded (Glide): a flight faster than the chunks arrive glides until they
- * catch up. A sea under the out leg ends it only where the rest of the line no longer fits (restFits). No take-off while
- * the autopilot is stuck (takeoffNo), and a take-off that came down at once leaves the line for another try (usedUp). A line
- * that got going and saw nothing gives the order up, and the buddy goes home to the bed (giveUp).
+ * catch up. The rockets are planned one way throughout (need): the legs at the line's own burn, the way home from the back
+ * leg's end at FlyHome.reserve. A sea under the out leg ends it only where the rest of the line no longer fits (restFits).
+ * No take-off while the autopilot is stuck (takeoffNo); seated in a boat, the buddy gets off where dry land lies beside it
+ * (leavesBoat), and a take-off that came down at once leaves the line for another try (usedUp). A line that got going and
+ * saw nothing gives the order up, and the buddy goes home to the bed (giveUp).
  */
 final class FlyLine {
 	private FlyLine() {}
@@ -73,17 +75,28 @@ final class FlyLine {
 	}
 
 	/**
-	 * The line's length out from the take-off (sx, sz) along the unit heading (hx, hz): the longest, in STEP blocks, with
-	 * the way home's rockets (FlyHome.reserve) kept at every point of the out leg and after the side shift, as the look in
-	 * the air checks them all the way (the back leg flies toward the bed, so what holds at its start holds on it), and with
-	 * out, across and back flown by {@code seconds}. 0 where not even STEP fits.
+	 * The rockets the rest of a line {@code out} long takes from {@code u} along the heading (pure, FlyLineTest): the rest of
+	 * the out leg, the side shift and the back leg at the line's own burn (RATE, the cruise at the legs' height), and
+	 * FlyHome.reserve for the way home from the back leg's end, whose 8 on top is the plan's one margin. The length (length),
+	 * the sea's check (restFits) and the look in the air (rocketCheck) all count with this, so a planned line is never cut
+	 * short by its own rule. Before, the way home was counted at the reserve's rate from the out leg's end: the smoke of the
+	 * night of 9 Dec 2026 turned 489 blocks short at a sea and landed with 55 rockets against a reserve of 21.
+	 */
+	static double need(double u, double out, double sx, double sz, double hx, double hz, double bedX, double bedZ) {
+		double nx = -hz, nz = hx, back = backTo(along(bedX, bedZ, sx, sz, hx, hz), out);
+		double gx = sx + hx * back + nx * SIDE, gz = sz + hz * back + nz * SIDE;
+		return RATE * (Math.max(0, out - u) + SIDE + (out - back)) + FlyHome.reserve(Math.hypot(gx - bedX, gz - bedZ));
+	}
+
+	/**
+	 * The line's length out from the take-off (sx, sz) along the unit heading (hx, hz): the longest, in STEP blocks, whose
+	 * legs and way home (need) the rockets cover after the climb, and with out, across and back flown by {@code seconds}.
+	 * 0 where not even STEP fits.
 	 */
 	static double length(int rockets, double sx, double sz, double hx, double hz, double bedX, double bedZ, double seconds) {
-		double nx = -hz, nz = hx, uBed = along(bedX, bedZ, sx, sz, hx, hz), best = 0;
+		double uBed = along(bedX, bedZ, sx, sz, hx, hz), best = 0;
 		for (double u = STEP; u <= MAX_OUT + 1e-9; u += STEP) {
-			double ex = sx + hx * u, ez = sz + hz * u, fx = ex + nx * SIDE, fz = ez + nz * SIDE;
-			if (rockets - CLIMB - RATE * u <= FlyHome.reserve(Math.hypot(ex - bedX, ez - bedZ))) break;
-			if (rockets - CLIMB - RATE * (u + SIDE) <= FlyHome.reserve(Math.hypot(fx - bedX, fz - bedZ))) break;
+			if (rockets - CLIMB <= need(0, u, sx, sz, hx, hz, bedX, bedZ)) break;
 			double flown = u + SIDE + (u - backTo(uBed, u));
 			if (flown / SPEED + OVERHEAD > seconds) break;
 			best = u;
@@ -115,21 +128,33 @@ final class FlyLine {
 
 	/**
 	 * The rest of the line fits from {@code u} along the heading of a line {@code out} long (as length, from where the buddy
-	 * is): with the rockets there are now, the way home's kept at the out leg's end and after the side shift, and the rest of
-	 * the out leg, the side shift and the back leg flown by {@code seconds}. While it fits, a sea under the out leg is
-	 * crossed: a sea can be 1000 blocks across or more, and with about 140 blocks loaded ahead SEA_RUN of ocean came within
-	 * seconds, so the two smokes of 9 Dec 2026 turned 1325 and 710 out with rockets to spare. Where it does not fit (more
-	 * rockets burnt than RATE, or the clock), the sea ends the out leg as before; the look's own checks (the way home's
-	 * rockets, dusk) still end the flight.
+	 * is): the rockets there are now cover its need, and the rest of the out leg, the side shift and the back leg are flown
+	 * by {@code seconds}. While it fits, a sea under the out leg is crossed: a sea can be 1000 blocks across or more, and
+	 * with about 140 blocks loaded ahead SEA_RUN of ocean came within seconds, so the two smokes of 9 Dec 2026 turned 1325
+	 * and 710 out with rockets to spare. Where it does not fit (more rockets burnt than RATE, or the clock), the sea ends the
+	 * out leg as before. A line burnt as length planned it fits all the way out.
 	 */
 	static boolean restFits(int rockets, double u, double out, double sx, double sz, double hx, double hz, double bedX, double bedZ,
 			double seconds) {
-		double nx = -hz, nz = hx, rest = Math.max(0, out - u);
-		double ex = sx + hx * out, ez = sz + hz * out, fx = ex + nx * SIDE, fz = ez + nz * SIDE;
-		if (rockets - RATE * rest <= FlyHome.reserve(Math.hypot(ex - bedX, ez - bedZ))) return false;
-		if (rockets - RATE * (rest + SIDE) <= FlyHome.reserve(Math.hypot(fx - bedX, fz - bedZ))) return false;
-		double flown = rest + SIDE + (out - backTo(along(bedX, bedZ, sx, sz, hx, hz), out));
+		if (rockets <= need(u, out, sx, sz, hx, hz, bedX, bedZ)) return false;
+		double flown = Math.max(0, out - u) + SIDE + (out - backTo(along(bedX, bedZ, sx, sz, hx, hz), out));
 		return flown / SPEED + OVERHEAD <= seconds;
+	}
+
+	/** What the look in the air does about the rockets on the line: fly on, end the out leg here, or come down. */
+	enum Rockets { ON, TURN, DOWN }
+
+	/**
+	 * The look's rocket check on the line (pure, FlyLineTest). On the out leg ({@code leg} 0), with {@code needOut} rockets
+	 * for the rest as planned and {@code needTurn} for the line with its out leg ending here (need of both): the out leg
+	 * ends here once the plan no longer fits, and the flight comes down once not even that does. On the side shift and the
+	 * back leg, which are the way home, it comes down at the reserve for the way home from the back leg's end ({@code keep}).
+	 * Before, the look kept the straight way home's reserve from wherever the buddy was, which the plan's back leg at RATE
+	 * does not, so a planned line was cut by it.
+	 */
+	static Rockets rocketCheck(int rockets, int leg, double needOut, double needTurn, int keep) {
+		if (leg == 0) return rockets > needOut ? Rockets.ON : rockets > needTurn ? Rockets.TURN : Rockets.DOWN;
+		return rockets <= keep ? Rockets.DOWN : Rockets.ON;
 	}
 
 	/**
@@ -149,7 +174,7 @@ final class FlyLine {
 	/** The walk went nowhere: less than STILL_RUN blocks from every place the buddy stood within STILL_MS (order clock). */
 	static final double STILL_RUN = 3;
 	static final long STILL_MS = 5_000;
-	/** A take-off refused where the buddy stands (no open sky, a monster or a creeper near) is said at most once this often (order clock). */
+	/** A take-off refused where the buddy is (not in the open, a monster or a creeper near) is said at most once this often (order clock). */
 	static final long WAITS_MS = 10_000;
 	/**
 	 * A take-off that came down at once: within AT_ONCE_S seconds of the take-off and AT_ONCE_NEAR blocks across of where
@@ -190,6 +215,33 @@ final class FlyLine {
 		return null;
 	}
 
+	/** Why the line does not take off where the buddy is: seated in a boat. */
+	static final String RIDING_BOAT = "riding a boat";
+
+	/**
+	 * Why the buddy is not in the open for a take-off, null where it is (pure, FlyLineTest): seated ({@code riding}, in a
+	 * boat or on anything else), no open sky above, off the ground, or no path to climb toward the line's first point. The
+	 * wait's line in the log says which: in the smoke of the night of 9 Dec 2026 a line waited 110 s as "no open sky" under the open sky, seated in
+	 * the boat the autopilot had made to cross water, and lost about 1400 blocks of its out leg to the clock.
+	 */
+	static String notOpen(boolean riding, boolean boat, boolean sky, boolean ground, boolean climb) {
+		if (riding) return boat ? RIDING_BOAT : "riding";
+		if (!sky) return "no open sky";
+		if (!ground) return "off the ground";
+		if (!climb) return "no climb path";
+		return null;
+	}
+
+	/**
+	 * The buddy gets off the boat for the line's take-off (pure, FlyLineTest): the boat is all that holds it ({@code
+	 * notOpen} is RIDING_BOAT and {@code rest}, the take-off's reason with the buddy taken as in the open, is null), and dry
+	 * ground with open sky lies beside the boat where the game sets a rider down ({@code shore}). Never over open water: there
+	 * the line waits until the boat trip ends (the autopilot breaks the boat up at the far shore).
+	 */
+	static boolean leavesBoat(String notOpen, String rest, boolean shore) {
+		return RIDING_BOAT.equals(notOpen) && rest == null && shore;
+	}
+
 	/** The line's flight came down at once: within AT_ONCE_S seconds and AT_ONCE_NEAR blocks across of its take-off, the block not seen. */
 	static boolean cameDownAtOnce(double seconds, double fromTakeoff, boolean found) {
 		return !found && seconds <= AT_ONCE_S && fromTakeoff < AT_ONCE_NEAR;
@@ -212,16 +264,63 @@ final class FlyLine {
 	 * buddy goes home to the bed. The rings and the line had their go; on the rig a walk that went on from where the line
 	 * came down had no direction (52 minutes to the stall, and the walks after a flight found the block 0 times of 4). A
 	 * block seen is landed by as before, and a flight that ended otherwise (Glide's own end) leaves the walk going on. The
-	 * reason names the block, the heading, how far out was flown and the line's bands, e.g. "no cactus found: flew 3258
-	 * blocks east (bands warm 0, cold 11, mountain 0, ocean 4) and back".
+	 * reason names the block, the heading, how far out was flown and what it flew over (over), e.g. "no cherry log found:
+	 * flew 3307 blocks south-west over mostly cold land and sea, and back". A player reads it: the bands' column counts go
+	 * into the events line only.
 	 */
 	static String giveUp(String nothingWhy, boolean atOnce, boolean found, String block, double hx, double hz, double far,
 			String bands, boolean backLeg) {
 		if (nothingWhy == null || atOnce || found) return null;
 		String what = block == null || block.isBlank() ? "block" : block.replace("minecraft:", "").replace('_', ' ');
-		String seen = bands == null || bands.isBlank() ? "" : " (bands " + bands + ")";
-		String end = LEGS_FLOWN.equals(nothingWhy) ? " and back" : (backLeg ? ", down on the way back: " : ", down on the way out: ") + nothingWhy;
+		String seen = over(bands);
+		String end = LEGS_FLOWN.equals(nothingWhy) ? (seen.isEmpty() ? " and back" : ", and back")
+			: (backLeg ? ", down on the way back: " : ", down on the way out: ") + nothingWhy;
 		return String.format(Locale.ROOT, "no %s found: flew %d blocks %s%s%s", what, Math.round(Math.max(0, far)), compass(hx, hz), seen, end);
+	}
+
+	/**
+	 * The line's bands (Alto.lineBands: "warm 29412, cold 44713, mountain 21747, ocean 16030", columns seen) in words, for
+	 * a player: " over mostly" the biggest band, and the next one too where it has at least half as many columns; warm and
+	 * cold as land, mountain as mountains, ocean as sea ("over mostly cold land and sea", "over mostly cold and warm land").
+	 * No column in any band is temperate land (plains, forests, swamps: the bands cover the rest). "" without bands.
+	 */
+	static String over(String bands) {
+		if (bands == null || bands.isBlank()) return "";
+		String[] names = { "warm", "cold", "mountain", "ocean" };
+		long[] n = new long[names.length];
+		for (String part : bands.split(",")) {
+			String[] w = part.trim().split("\\s+");
+			if (w.length != 2) continue;
+			for (int i = 0; i < names.length; i++) {
+				if (!names[i].equals(w[0])) continue;
+				try {
+					n[i] = Long.parseLong(w[1]);
+				} catch (NumberFormatException e) {
+					return "";
+				}
+			}
+		}
+		int a = -1, b = -1;
+		for (int i = 0; i < n.length; i++) {
+			if (n[i] <= 0) continue;
+			if (a < 0 || n[i] > n[a]) { b = a; a = i; }
+			else if (b < 0 || n[i] > n[b]) b = i;
+		}
+		if (a < 0) return " over temperate land";
+		if (b >= 0 && n[b] * 2 < n[a]) b = -1;
+		if (b < 0) return " over mostly " + bandWords(names[a]);
+		// two of the land's temperatures share the word "land"
+		boolean landA = a <= 1, landB = b <= 1;
+		if (landA && landB) return " over mostly " + names[a] + " and " + names[b] + " land";
+		return " over mostly " + bandWords(names[a]) + " and " + bandWords(names[b]);
+	}
+
+	private static String bandWords(String band) {
+		return switch (band) {
+			case "mountain" -> "mountains";
+			case "ocean" -> "sea";
+			default -> band + " land";
+		};
 	}
 
 	/** The heading (hx, hz) as a point of the compass, of eight: east +x, south +z. */

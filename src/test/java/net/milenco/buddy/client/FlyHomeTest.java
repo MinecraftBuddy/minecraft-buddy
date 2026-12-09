@@ -86,11 +86,13 @@ class FlyHomeTest {
 		assertEquals("scouted already this order", scout(true, true, true, false, 128, 100));
 		assertEquals("not by day", scout(true, false, false, false, 128, 100));
 		assertEquals("thunder", scout(true, false, true, true, 128, 100));
-		// 1000 blocks out the way home keeps 33; a scout needs 16 more
-		assertEquals(33, FlyHome.reserve(1000));
+		// 1000 blocks out the way home keeps 46 (38 a thousand, as a flight home low over hills burnt, and 8); a scout needs
+		// 16 more
+		assertEquals(46, FlyHome.reserve(1000));
 		assertEquals(8, FlyHome.reserve(0));
-		assertNull(scout(true, false, true, false, 49, 1000));
-		assertEquals("too few rockets over the way home's", scout(true, false, true, false, 48, 1000));
+		assertTrue(FlyHome.reserve(861) > 33, "the hilly flight home of the night of 9 Dec 2026: 33 rockets for 861 blocks");
+		assertNull(scout(true, false, true, false, 62, 1000));
+		assertEquals("too few rockets over the way home's", scout(true, false, true, false, 61, 1000));
 		assertEquals("a monster near", FlyHome.scoutNo(true, true, true, false, true, false, true, false, 5, FAR, 400, 128, 8));
 	}
 
