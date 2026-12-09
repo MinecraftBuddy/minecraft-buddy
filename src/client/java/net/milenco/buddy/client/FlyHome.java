@@ -39,7 +39,9 @@ import net.milenco.buddy.version.Game;
  * <p>
  * (fly_line, off) Or, in place of the scout's spiral, the order's line once its rings have had their time (FlyLine): out
  * along the autopilot's heading, to the side, and back toward the base on a parallel line (lineBegins, lineLook); after the
- * landing the autopilot gets the keys back only once the buddy stands (ground).
+ * landing the autopilot gets the keys back only once the buddy stands (ground). A line that got going and saw nothing gives
+ * the order up (FlyLine.giveUp, lineGaveUp): Obtain says why and takes the buddy home to the bed, by air where the rockets
+ * keep the way home's reserve (begins with givenUp), else on foot.
  * <p>
  * Never with the inventory open while hurt or with a monster near: the swap stops, the inventory shuts, and a swap back
  * that cannot be made standing still is left to Stash.wearBest. A flight that cannot start or does not land is not tried
@@ -110,6 +112,8 @@ final class FlyHome {
 
 	/** The scout under way flies the order's line. */
 	private static boolean line;
+	/** Once a second on the line, the loaded chunks within this many of the buddy go into the line's bands (Alto.lineSample). */
+	private static final int LINE_SAMPLE_R = 6;
 	/** The line's take-off and unit heading, and the bed's middle. */
 	private static double lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ;
 	/** Along the heading, where the ocean under the out leg began (NaN over land). */
@@ -124,6 +128,13 @@ final class FlyHome {
 	private static double lineFailX = Double.NaN, lineFailZ = Double.NaN;
 	/** Why the line was last not flown this order: each reason said once. */
 	private static String lineSaid = "";
+	/** When a take-off refused where the buddy stands was last said (order clock; FlyLine.WAITS_MS). */
+	private static long lineWaitsAt = Long.MIN_VALUE;
+	/** The flight under way: how far out along the heading it came, and why its look ended it with nothing seen (null for not). */
+	private static double lineFar;
+	private static String lineStop;
+	/** Why the order is given up after its line (FlyLine.giveUp), for Obtain to take once; null for none. */
+	private static String lineGaveUp;
 
 	private static Phase phase = Phase.IDLE;
 	private static BlockPos bed;
@@ -264,6 +275,18 @@ final class FlyHome {
 		lineTries = 0;
 		lineFailX = Double.NaN;
 		lineFailZ = Double.NaN;
+		lineWaitsAt = Long.MIN_VALUE;
+		lineGaveUp = null;
+	}
+
+	/**
+	 * (fly_line) Why the order is given up after its line's flight (FlyLine.giveUp), once: the next ask gets null. Obtain
+	 * says it, takes the buddy home to the bed and ends the order there.
+	 */
+	static String lineGaveUp() {
+		String why = lineGaveUp;
+		lineGaveUp = null;
+		return why;
 	}
 
 	/**
@@ -322,7 +345,7 @@ final class FlyHome {
 	private static void seen(LocalPlayer p, long now) {
 		FlyLine.Seen last = lineSeen.isEmpty() ? null : lineSeen.get(lineSeen.size() - 1);
 		if (last != null && now >= last.t() && now - last.t() < 1_000) return;
-		lineSeen.add(new FlyLine.Seen(now, p.getX(), p.getZ()));
+		lineSeen.add(new FlyLine.Seen(now, p.getX(), p.getY(), p.getZ()));
 		// older than the check looks back, or from a clock that has since gone back (another order's)
 		lineSeen.removeIf(q -> now - q.t() > FlyLine.STILL_MS + 2_000 || q.t() > now);
 	}
@@ -347,7 +370,7 @@ final class FlyHome {
 		if (scoutNo(true, overworld, true, false, day, thunder, true, wet, inf, inf, elytra, rockets, res) != null) return false;
 		// no take-off where the autopilot is stuck (a wall, a cave mouth) or by a take-off that came down at once
 		double fromFailed = Double.isNaN(lineFailX) ? inf : Math.hypot(p.getX() - lineFailX, p.getZ() - lineFailZ);
-		String held = FlyLine.takeoffNo(Alto.unsticking(), FlyLine.wentNowhere(lineSeen, OrderClock.ms(level), p.getX(), p.getZ()), fromFailed);
+		String held = FlyLine.takeoffNo(Alto.unsticking(), FlyLine.wentNowhere(lineSeen, OrderClock.ms(level), p.getX(), p.getY(), p.getZ()), fromFailed);
 		if (held != null) {
 			if (!held.equals(lineSaid)) {
 				lineSaid = held;
@@ -378,7 +401,18 @@ final class FlyHome {
 		}
 		boolean open = !p.isPassenger() && p.onGround() && level.canSeeSky(p.blockPosition().above()) && Glide.canClimbToward(p, pts.get(0));
 		double[] near = nearest(p);
-		if (scoutNo(true, overworld, true, false, day, thunder, open, wet, near[0], near[1], elytra, rockets, res) != null) return false;
+		String here = scoutNo(true, overworld, true, false, day, thunder, open, wet, near[0], near[1], elytra, rockets, res);
+		if (here != null) {
+			// no take-off here (in a tunnel, under leaves or a roof, a monster near): said at most once every WAITS_MS, for a
+			// walk under cover waits here without a line in the log
+			long now = OrderClock.ms(level);
+			if (lineWaitsAt == Long.MIN_VALUE || now - lineWaitsAt >= FlyLine.WAITS_MS || now < lineWaitsAt) {
+				lineWaitsAt = now;
+				Exchange.emit("flight", "action", "line waits", "why", here, "tries", lineTries, "y", Math.round(p.getY()),
+					"sky", level.canSeeSky(p.blockPosition().above()), "ground", p.onGround());
+			}
+			return false;
+		}
 		mission = Mission.SCOUT;
 		line = true;
 		scoutWhere = w;
@@ -395,6 +429,8 @@ final class FlyHome {
 		lineBedX = bedX;
 		lineBedZ = bedZ;
 		lineOut = out;
+		lineFar = 0;
+		lineStop = null;
 		oceanSince = Double.NaN;
 		seaCrossing = false;
 		to(Phase.STILL_ON);
@@ -418,7 +454,13 @@ final class FlyHome {
 	 * On the walk home in the overworld (Obtain.homeTick), at most once every LOOK_MS: true when the flight home begins here
 	 * (the stand still for the swap first). False with the switch off, and wherever it does not fly (the walk goes on).
 	 */
-	static boolean begins(LocalPlayer p, BlockPos homeBed) {
+	static boolean begins(LocalPlayer p, BlockPos homeBed) { return begins(p, homeBed, false); }
+
+	/**
+	 * As begins(p, homeBed); {@code givenUp}: (fly_line) home after the order was given up on its line (FlyLine.giveUp), with
+	 * no goods in the bag, and by air only where the rockets keep FlyHome.reserve for the bed's distance (FlyLine.homeByAir).
+	 */
+	static boolean begins(LocalPlayer p, BlockPos homeBed, boolean givenUp) {
 		if (phase != Phase.IDLE || homeBed == null || !Alto.flyHomeOn()) return false;
 		long now = OrderClock.ms(p.level());
 		// (a wait longer than the retry is one from another order's clock: none)
@@ -428,9 +470,10 @@ final class FlyHome {
 		double dist = Math.hypot(to.x - p.getX(), to.z - p.getZ());
 		String item = Obtain.item();
 		boolean overworld = p.level().dimension().equals(Level.OVERWORLD);
-		boolean goods = item != null && ObtainSteps.count(p, item) > 0;
+		boolean goods = item != null && (givenUp || ObtainSteps.count(p, item) > 0);
 		boolean wet = p.isInLiquid();
 		int elytra = elytraLeft(p), rockets = Glide.rockets(p);
+		if (givenUp && !FlyLine.homeByAir(rockets, dist)) return false;
 		double min = Alto.flyHomeMin();
 		// the cheap checks first; the sky and the monsters only where the rest would fly
 		if (no(true, overworld, goods, dist, min, true, wet, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, elytra, rockets) != null) return false;
@@ -559,13 +602,25 @@ final class FlyHome {
 				// a take-off that came down at once (a wall, a cave mouth) leaves the line for a try later from elsewhere
 				double fromTakeoff = Math.hypot(p.getX() - lineSx, p.getZ() - lineSz);
 				lineTries++;
-				if (!FlyLine.usedUp(FlyLine.cameDownAtOnce(s, fromTakeoff, found != null), lineTries)) {
+				boolean atOnce = FlyLine.cameDownAtOnce(s, fromTakeoff, found != null);
+				if (!FlyLine.usedUp(atOnce, lineTries)) {
 					scouted = false;
 					lineFailX = lineSx;
 					lineFailZ = lineSz;
 					nextScoutLook = OrderClock.ms(p.level()) + RETRY_MS;
 					Exchange.emit("flight", "action", "line again later", "s", s, "from_takeoff", Math.round(fromTakeoff), "tries", lineTries,
 						"of", FlyLine.TRIES);
+				}
+				// a line that got going and saw nothing gives the order up: home to the bed (Obtain takes the reason)
+				double far = Math.max(lineFar, FlyLine.along(p.getX(), p.getZ(), lineSx, lineSz, lineHx, lineHz));
+				String bands = Alto.lineBands();
+				String gaveUp = FlyLine.giveUp(lineStop, atOnce, found != null, scoutFor, lineHx, lineHz, far, bands, leg >= legs.size() - 1);
+				if (gaveUp != null) {
+					lineGaveUp = gaveUp;
+					double bedAcross = across(p);
+					Exchange.emit("flight", "action", "line gives up", "why", gaveUp, "for", scoutFor, "far", Math.round(far),
+						"heading", FlyLine.compass(lineHx, lineHz), "bands", bands, "bed", Math.round(bedAcross), "rockets", Glide.rockets(p),
+						"reserve", reserve(bedAcross), "home_by_air", FlyLine.homeByAir(Glide.rockets(p), bedAcross));
 				}
 			} else Exchange.emit("flight", "action", "scout landed", "why", why == null ? "the flight ended" : why, "found", found != null,
 				"dist", found == null ? -1 : Math.round(Math.hypot(found.getX() + 0.5 - p.getX(), found.getZ() + 0.5 - p.getZ())),
@@ -626,6 +681,9 @@ final class FlyHome {
 	private static void lineLook(LocalPlayer p) {
 		Level level = p.level();
 		double u = FlyLine.along(p.getX(), p.getZ(), lineSx, lineSz, lineHx, lineHz), ahead = Glide.loadedAhead();
+		lineFar = Math.max(lineFar, u);
+		// the flight's ground into the line's bands, for the reason of a give-up
+		Alto.lineSample(level, p.getX(), p.getZ(), LINE_SAMPLE_R);
 		Exchange.emit("flight", "action", "line look", "leg", leg + 1, "u", Math.round(u), "ahead", Double.isNaN(ahead) ? -1 : Math.round(ahead),
 			"y", Math.round(p.getY()), "held", Glide.rocketHeld());
 		String stop = null;
@@ -653,7 +711,7 @@ final class FlyHome {
 		if (stop == null) {
 			Vec3 pt = legs.get(leg);
 			if (Math.hypot(pt.x - p.getX(), pt.z - p.getZ()) < SCOUT_TURN) {
-				if (++leg >= legs.size()) stop = "the legs flown";
+				if (++leg >= legs.size()) stop = FlyLine.LEGS_FLOWN;
 				else {
 					Glide.retarget(legs.get(leg));
 					if (leg == legs.size() - 1) Exchange.emit("flight", "action", "line back", "u", Math.round(u), "to", where(BlockPos.containing(legs.get(leg))),
@@ -664,6 +722,7 @@ final class FlyHome {
 		if (stop == null) return;
 		Exchange.emit("flight", "action", "line nothing found", "why", stop, "leg", leg + 1, "u", Math.round(u), "bed", Math.round(across(p)),
 			"rockets", Glide.rockets(p));
+		lineStop = stop;
 		scoutStopping = true;
 		Glide.stop("line: " + stop);
 	}

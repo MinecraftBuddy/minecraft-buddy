@@ -143,16 +143,22 @@ class FlyLineTest {
 	void noTakeOffWhileTheAutopilotIsStuck() {
 		long now = 100_000;
 		// walking: a place seen four seconds ago 15 blocks back
-		List<FlyLine.Seen> walk = List.of(new FlyLine.Seen(now - 4_000, 0, 0), new FlyLine.Seen(now - 2_000, 8, 0), new FlyLine.Seen(now - 1_000, 12, 0));
-		assertFalse(FlyLine.wentNowhere(walk, now, 15, 0));
+		List<FlyLine.Seen> walk = List.of(new FlyLine.Seen(now - 4_000, 0, 64, 0), new FlyLine.Seen(now - 2_000, 8, 64, 0),
+			new FlyLine.Seen(now - 1_000, 12, 64, 0));
+		assertFalse(FlyLine.wentNowhere(walk, now, 15, 64, 0));
 		// shimmying by a wall: to and fro within a block and a half for five seconds
-		List<FlyLine.Seen> shimmy = List.of(new FlyLine.Seen(now - 5_000, 0, 0), new FlyLine.Seen(now - 4_000, 1, 0.5), new FlyLine.Seen(now - 3_000, -0.5, 1),
-			new FlyLine.Seen(now - 2_000, 1.2, -0.4), new FlyLine.Seen(now - 1_000, 0.3, 0.2));
-		assertTrue(FlyLine.wentNowhere(shimmy, now, 0.8, 0.6));
+		List<FlyLine.Seen> shimmy = List.of(new FlyLine.Seen(now - 5_000, 0, 64, 0), new FlyLine.Seen(now - 4_000, 1, 64, 0.5),
+			new FlyLine.Seen(now - 3_000, -0.5, 64.5, 1), new FlyLine.Seen(now - 2_000, 1.2, 64, -0.4), new FlyLine.Seen(now - 1_000, 0.3, 64, 0.2));
+		assertTrue(FlyLine.wentNowhere(shimmy, now, 0.8, 64, 0.6));
+		// a climb out of a hole on one column, or a drop of three blocks, is the walk getting somewhere
+		List<FlyLine.Seen> pillar = List.of(new FlyLine.Seen(now - 4_000, 0.5, 60, 0.5), new FlyLine.Seen(now - 2_000, 0.5, 62, 0.5));
+		assertFalse(FlyLine.wentNowhere(pillar, now, 0.5, 64, 0.5));
+		assertFalse(FlyLine.wentNowhere(List.of(new FlyLine.Seen(now - 3_000, 1, 70, 1)), now, 1, 67, 1));
+		assertTrue(FlyLine.wentNowhere(List.of(new FlyLine.Seen(now - 3_000, 1, 70, 1)), now, 1, 68, 1), "two blocks down");
 		// a walk longer ago than STILL_MS does not count; nothing seen counts as nowhere
-		List<FlyLine.Seen> old = List.of(new FlyLine.Seen(now - FlyLine.STILL_MS - 1_000, 30, 0), new FlyLine.Seen(now - 2_000, 0.5, 0));
-		assertTrue(FlyLine.wentNowhere(old, now, 0, 0));
-		assertTrue(FlyLine.wentNowhere(List.of(), now, 0, 0));
+		List<FlyLine.Seen> old = List.of(new FlyLine.Seen(now - FlyLine.STILL_MS - 1_000, 30, 64, 0), new FlyLine.Seen(now - 2_000, 0.5, 64, 0));
+		assertTrue(FlyLine.wentNowhere(old, now, 0, 64, 0));
+		assertTrue(FlyLine.wentNowhere(List.of(), now, 0, 64, 0));
 		// the reasons, in order; none while walking in the open away from a failed take-off
 		assertEquals("the autopilot shimmies loose", FlyLine.takeoffNo(true, false, INF));
 		assertEquals("the walk went nowhere", FlyLine.takeoffNo(false, true, INF));
@@ -173,6 +179,36 @@ class FlyLineTest {
 		assertFalse(FlyLine.cameDownAtOnce(60, 5, false), "a flight of a minute");
 		assertFalse(FlyLine.cameDownAtOnce(15, 300, false), "down far from the take-off");
 		assertTrue(FlyLine.usedUp(false, 1));
+	}
+
+	@Test
+	void aLineThatGotGoingAndSawNothingGivesTheOrderUp() {
+		String bands = "warm 0, cold 11, mountain 0, ocean 4";
+		// out and back, nothing seen: given up, with the block, the heading, how far out and the bands
+		assertEquals("no cactus found: flew 3258 blocks east (bands warm 0, cold 11, mountain 0, ocean 4) and back",
+			FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, false, "cactus", 1, 0, 3258.4, bands, true));
+		// ended by the look on the way out or back: why, and where
+		assertEquals("no red sand found: flew 1325 blocks north-west (bands warm 0, cold 11, mountain 0, ocean 4), down on the way out: dusk",
+			FlyLine.giveUp("dusk", false, false, "minecraft:red_sand", -Math.sqrt(0.5), -Math.sqrt(0.5), 1325, bands, false));
+		assertEquals("no cactus found: flew 2100 blocks south, down on the way back: rockets kept for the way home",
+			FlyLine.giveUp("rockets kept for the way home", false, false, "cactus", 0, 1, 2100, "", true));
+		// the block seen: landed by as before; a take-off that came down at once: another try; a flight not ended by the look
+		// (Glide's own end): the walk goes on
+		assertNull(FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, true, "cactus", 1, 0, 3258, bands, true));
+		assertNull(FlyLine.giveUp("rockets kept for the way home", true, false, "cactus", 1, 0, 20, bands, false));
+		assertNull(FlyLine.giveUp(null, false, false, "cactus", 1, 0, 900, bands, false));
+		// the compass: east +x, south +z
+		assertEquals("east", FlyLine.compass(1, 0));
+		assertEquals("south", FlyLine.compass(0, 1));
+		assertEquals("west", FlyLine.compass(-1, 0));
+		assertEquals("north", FlyLine.compass(0, -1));
+		assertEquals("south-east", FlyLine.compass(0.7, 0.7));
+		assertEquals("north-east", FlyLine.compass(0.9, -0.44));
+		assertEquals("east", FlyLine.compass(0.93, -0.36));
+		// home by air with the way home's reserve for the bed's distance (25 a thousand blocks and 8), else on foot
+		assertTrue(FlyLine.homeByAir(FlyHome.reserve(750), 750));
+		assertFalse(FlyLine.homeByAir(FlyHome.reserve(750) - 1, 750));
+		assertFalse(FlyLine.homeByAir(0, 50));
 	}
 
 	@Test

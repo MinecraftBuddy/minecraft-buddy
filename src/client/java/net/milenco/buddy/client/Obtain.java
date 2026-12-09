@@ -352,6 +352,11 @@ final class Obtain {
 	/** The walk home given up after HOME_TRIES: the order ends as one without a base. */
 	private static boolean homeOff;
 	/**
+	 * (fly_line) The order given up after its line's flight saw nothing (FlyHome.lineGaveUp), its reason: the buddy goes home
+	 * to the base's bed first, and the order ends there as given up (lineHomeTick). Null for none.
+	 */
+	private static String lineHome;
+	/**
 	 * (base_store_home) the store at home is to come or under way: the order's count, back by the bed with nobody to hand it
 	 * to, goes into the base's chests before done (storeTick). storeKeep: the bag's count of the goods (its 36 slots) at which
 	 * the store is through, what the bag held besides the order's count; storeFails: stores that ended short; storeTotal: what
@@ -381,6 +386,7 @@ final class Obtain {
 		safeWayAsked = false;
 		homeTries = 0;
 		homeOff = false;
+		lineHome = null;
 		storePending = false;
 		storeKeep = storeFails = storeTotal = storeSaid = 0;
 		storeWaitWhy = null;
@@ -466,6 +472,7 @@ final class Obtain {
 		item = null;
 		step = null;
 		exec = null;
+		lineHome = null;
 		save();
 		watching = true;
 		HeldKeys.releaseAll();
@@ -676,6 +683,19 @@ final class Obtain {
 				Exchange.emit("obtain", "action", "gives up", "item", item, "why", slime);
 				giveUp("the slime hunt: " + slime);
 				return false;
+			}
+		}
+		// (fly_line, off) the order's line got going and saw nothing: given up with its reason, said now (the rig ends the
+		// attempt on it); the order then only takes the buddy home to the base's bed (lineHomeTick) and ends there
+		if (lineHome == null) {
+			String line = FlyHome.lineGaveUp();
+			if (line != null) {
+				Exchange.emit("obtain", "action", "gives up", "item", item, "why", line);
+				lineHome = line;
+				if (homeBed == null || !Alto.knows(item)) {
+					giveUp("the line: " + line);
+					return false;
+				}
 			}
 		}
 		// Soprano first: an item its catalogue knows is got by it whole, and the buddy's own layer (the kit, the night's
@@ -1089,6 +1109,8 @@ final class Obtain {
 		// (base_store_home) the order's count back by the bed with nobody to hand it to: into the base's chests before done.
 		// After the night's rules above, which may stop it for the hole; it begins again after them
 		if (storePending) return storeTick(mc, p, now);
+		// (fly_line) the order given up on its line: home to the base's bed, then the end
+		if (lineHome != null) return lineHomeTick(mc, p, now);
 		// (steering 212) the count in the bag and the way out of the nether behind it: home to the base's bed before done
 		if (homeHolds(p)) return homeTick(mc, p, now);
 		// a walk home whose goods are gone (none left in the bag, or a death): the order again, and the walk dropped is a try
@@ -1986,6 +2008,41 @@ final class Obtain {
 		else if (hr == ObtainSteps.Result.FAIL || homeRunHere) homeTry(p, why == null ? "the walk ended away from the bed" : why, "home again");
 		if (finished(p)) return finish(p);
 		return true;
+	}
+
+	/**
+	 * (fly_line) Home to the base's bed after the order was given up on its line (FlyHome.lineGaveUp): by elytra where the
+	 * rockets keep the reserve for the bed's distance and the buddy stands in the open (FlyHome.begins, givenUp), else on foot
+	 * as the walk home with the goods. By the bed, or once the walk ends anywhere else, the order ends as given up with the
+	 * line's reason. A walk after the line went on with no direction: 52 minutes to the stall on the rig.
+	 */
+	private static boolean lineHomeTick(Minecraft mc, LocalPlayer p, long now) {
+		if (atHome(p) || !p.level().dimension().equals(Level.OVERWORLD)) {
+			giveUp("the line: " + lineHome);
+			return false;
+		}
+		if (!(exec instanceof Alto.Run r && r.baseHome())) {
+			if (exec != null) exec.stop();
+			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:base", 1, null, 0, List.of(), "home to the base, the order given up");
+			stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+			exec = Alto.baseHome(homeBed, true);
+			double d = homeDist(p);
+			int rockets = Glide.rockets(p);
+			Exchange.emit("obtain", "action", "step", "step", "home to the base, the order given up on its line", "way", "soprano:base",
+				"dist", Math.round(d), "rockets", rockets, "reserve", FlyHome.reserve(d), "by_air", FlyLine.homeByAir(rockets, d));
+			return true;
+		}
+		if (FlyHome.begins(p, homeBed, true)) return true;
+		ObtainSteps.Result hr = exec.tick(mc, p, now);
+		if (hr == ObtainSteps.Result.RUN || hr == ObtainSteps.Result.WAIT) return hr == ObtainSteps.Result.RUN;
+		String why = exec.why();
+		exec.stop();
+		exec = null;
+		step = null;
+		if (!atHome(p)) Exchange.emit("obtain", "action", "line home ended", "item", item, "dist", Math.round(homeDist(p)),
+			"why", why == null ? "the walk ended away from the bed" : why);
+		giveUp("the line: " + lineHome);
+		return false;
 	}
 
 	/**

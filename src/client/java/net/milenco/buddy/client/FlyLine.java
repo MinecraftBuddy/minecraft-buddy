@@ -15,7 +15,8 @@ import java.util.Locale;
  * The cruise keeps to y 160 or more (cruiseFloor), an unloaded column ahead counting as ground UNLOADED_TOP high, and fires
  * no rocket while less than LOADED_MIN ahead is loaded (Glide): a flight faster than the chunks arrive glides until they
  * catch up. A sea under the out leg ends it only where the rest of the line no longer fits (restFits). No take-off while
- * the autopilot is stuck (takeoffNo), and a take-off that came down at once leaves the line for another try (usedUp).
+ * the autopilot is stuck (takeoffNo), and a take-off that came down at once leaves the line for another try (usedUp). A line
+ * that got going and saw nothing gives the order up, and the buddy goes home to the bed (giveUp).
  */
 final class FlyLine {
 	private FlyLine() {}
@@ -145,9 +146,11 @@ final class FlyLine {
 
 	// ---------- the take-off ----------
 
-	/** The walk went nowhere: less than STILL_RUN blocks across from every place the buddy stood within STILL_MS (order clock). */
+	/** The walk went nowhere: less than STILL_RUN blocks from every place the buddy stood within STILL_MS (order clock). */
 	static final double STILL_RUN = 3;
 	static final long STILL_MS = 5_000;
+	/** A take-off refused where the buddy stands (no open sky, a monster or a creeper near) is said at most once this often (order clock). */
+	static final long WAITS_MS = 10_000;
 	/**
 	 * A take-off that came down at once: within AT_ONCE_S seconds of the take-off and AT_ONCE_NEAR blocks across of where
 	 * it began, the block not seen. Such a take-off uses the line up only as the TRIES-th; the next try takes off AWAY or
@@ -157,16 +160,19 @@ final class FlyLine {
 	static final int TRIES = 3;
 
 	/** Where the buddy stood at time t (order clock, ms). */
-	record Seen(long t, double x, double z) {}
+	record Seen(long t, double x, double y, double z) {}
 
 	/**
 	 * The walk went nowhere: none of the places seen (about one a second) within STILL_MS before {@code now} lies STILL_RUN
-	 * or more across from (x, z); none seen counts as nowhere (the take-off waits until the walk shows). Pure, FlyLineTest.
+	 * or more from (x, y, z); none seen counts as nowhere (the take-off waits until the walk shows). The distance is in three
+	 * dimensions: a climb out of a hole or a drop down a slope of STILL_RUN is the walk getting somewhere, though it stays
+	 * on one column. Pure, FlyLineTest.
 	 */
-	static boolean wentNowhere(List<Seen> seen, long now, double x, double z) {
+	static boolean wentNowhere(List<Seen> seen, long now, double x, double y, double z) {
 		for (Seen s : seen) {
 			long age = now - s.t();
-			if (age >= 0 && age <= STILL_MS && Math.hypot(s.x() - x, s.z() - z) >= STILL_RUN) return false;
+			double dx = s.x() - x, dy = s.y() - y, dz = s.z() - z;
+			if (age >= 0 && age <= STILL_MS && Math.sqrt(dx * dx + dy * dy + dz * dz) >= STILL_RUN) return false;
 		}
 		return true;
 	}
@@ -192,6 +198,44 @@ final class FlyLine {
 	/** The line is used up after this flight, the {@code tries}-th: one that got going, or the TRIES-th that came down at once. */
 	static boolean usedUp(boolean atOnce, int tries) {
 		return !atOnce || tries >= TRIES;
+	}
+
+	// ---------- after the flight: the order given up ----------
+
+	/** The look's reason for a line whose legs were all flown (FlyHome.lineLook). */
+	static final String LEGS_FLOWN = "the legs flown";
+
+	/**
+	 * After the line's flight, why the order is given up; null where it goes on (pure, FlyLineTest). A line that got going
+	 * (not one that came down at once, {@code atOnce}) and ended by its own look with the block not seen ({@code nothingWhy},
+	 * the look's "line nothing found": the way home's rockets, dusk, thunder or the legs flown) gives the order up, and the
+	 * buddy goes home to the bed. The rings and the line had their go; on the rig a walk that went on from where the line
+	 * came down had no direction (52 minutes to the stall, and the walks after a flight found the block 0 times of 4). A
+	 * block seen is landed by as before, and a flight that ended otherwise (Glide's own end) leaves the walk going on. The
+	 * reason names the block, the heading, how far out was flown and the line's bands, e.g. "no cactus found: flew 3258
+	 * blocks east (bands warm 0, cold 11, mountain 0, ocean 4) and back".
+	 */
+	static String giveUp(String nothingWhy, boolean atOnce, boolean found, String block, double hx, double hz, double far,
+			String bands, boolean backLeg) {
+		if (nothingWhy == null || atOnce || found) return null;
+		String what = block == null || block.isBlank() ? "block" : block.replace("minecraft:", "").replace('_', ' ');
+		String seen = bands == null || bands.isBlank() ? "" : " (bands " + bands + ")";
+		String end = LEGS_FLOWN.equals(nothingWhy) ? " and back" : (backLeg ? ", down on the way back: " : ", down on the way out: ") + nothingWhy;
+		return String.format(Locale.ROOT, "no %s found: flew %d blocks %s%s%s", what, Math.round(Math.max(0, far)), compass(hx, hz), seen, end);
+	}
+
+	/** The heading (hx, hz) as a point of the compass, of eight: east +x, south +z. */
+	static String compass(double hx, double hz) {
+		String[] names = { "east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east" };
+		return names[Math.floorMod(Math.round(Math.toDegrees(Math.atan2(hz, hx)) / 45), 8)];
+	}
+
+	/**
+	 * Home after an order given up on its line: by air where the rockets there are keep FlyHome.reserve for the bed's
+	 * distance, else on foot (the walk home as with the goods).
+	 */
+	static boolean homeByAir(int rockets, double bedAcross) {
+		return rockets >= FlyHome.reserve(bedAcross);
 	}
 
 	/**

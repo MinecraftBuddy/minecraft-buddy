@@ -195,6 +195,19 @@ public class BiomeLineTest {
     }
 
     @Test
+    public void bandsSaidForTheGiveUp() {
+        BiomeLine.Line line = new BiomeLine.Line();
+        assertEquals("warm 0, cold 0, mountain 0, ocean 0", line.bands());
+        line.see("snowy_taiga", 0, 0);
+        line.see("deep_frozen_ocean", 0, 0);
+        line.see("warm_ocean", 0, 0);
+        line.see("plains", 0, 0);
+        assertEquals("warm 1, cold 2, mountain 0, ocean 2", line.bands());
+        line.reset();
+        assertEquals("warm 0, cold 0, mountain 0, ocean 0", line.bands());
+    }
+
+    @Test
     public void lineFromTheBaseReaimsAndStartsOverForAnotherWant() {
         BiomeWant.Where acacia = BiomeWant.of("acacia_log");
         BiomeLine.Line line = new BiomeLine.Line();

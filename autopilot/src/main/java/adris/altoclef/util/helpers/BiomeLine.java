@@ -301,6 +301,15 @@ public final class BiomeLine {
                     seen.count(Band.WARM), seen.count(Band.COLD), seen.count(Band.MOUNTAIN), seen.count(Band.OCEAN)) + fly;
         }
 
+        /**
+         * (fly_line) The columns seen per band so far, for the reason of an order given up after its flight: the rings' and,
+         * once the buddy's flight samples into the line (sample), what the flight loaded.
+         */
+        public synchronized String bands() {
+            return String.format(Locale.ROOT, "warm %d, cold %d, mountain %d, ocean %d",
+                    seen.count(Band.WARM), seen.count(Band.COLD), seen.count(Band.MOUNTAIN), seen.count(Band.OCEAN));
+        }
+
         /** The game log's line at a re-aim. */
         public synchronized String reaimLog() {
             return String.format(Locale.ROOT, "biome line: re-aim to %d %d", (int) Math.floor(tx), (int) Math.floor(tz));

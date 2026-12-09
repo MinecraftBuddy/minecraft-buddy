@@ -706,6 +706,35 @@ final class Alto {
 		return present() && w != null ? adris.altoclef.util.helpers.BiomeLine.ORDER.flight(w) : null;
 	}
 
+	/**
+	 * (fly_line) The loaded chunks within r chunks of (x, z) go into the order's line's bands (BiomeLine.sample, each chunk
+	 * once): the flight's ground counts beside the rings'. Only chunks the client has: ClientLevel's hasChunk says true for
+	 * any, and an empty chunk would read as plains.
+	 */
+	static void lineSample(net.minecraft.world.level.Level level, double x, double z, int r) {
+		if (!present()) return;
+		try {
+			int cx = (int) Math.floor(x) >> 4, cz = (int) Math.floor(z) >> 4;
+			java.util.List<net.minecraft.world.level.ChunkPos> near = new java.util.ArrayList<>();
+			for (int dx = -r; dx <= r; dx++)
+				for (int dz = -r; dz <= r; dz++)
+					if (level.getChunkSource().hasChunk(cx + dx, cz + dz)) near.add(new net.minecraft.world.level.ChunkPos(cx + dx, cz + dz));
+			adris.altoclef.util.helpers.BiomeLine.sample(level, near, adris.altoclef.util.helpers.BiomeLine.ORDER);
+		} catch (LinkageError e) {
+			// an older autopilot: no bands
+		}
+	}
+
+	/** (fly_line) The order's line's columns per band ("warm 0, cold 11, mountain 0, ocean 4"); "" without the autopilot or an older one. */
+	static String lineBands() {
+		if (!present()) return "";
+		try {
+			return adris.altoclef.util.helpers.BiomeLine.ORDER.bands();
+		} catch (LinkageError e) {
+			return "";
+		}
+	}
+
 	/** (fly_line) The surface biome at column (x, z) is an ocean; false where not loaded, or without the autopilot. */
 	static boolean oceanAt(net.minecraft.world.level.Level level, int x, int z) {
 		return present() && adris.altoclef.util.helpers.BiomeLine.oceanAt(level, x, z);
