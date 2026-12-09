@@ -100,11 +100,11 @@ public final class BiomeWant {
     private static long wantAt = Long.MIN_VALUE;
 
     /**
-     * The want is kept for the scouting flight (fly_scout) and for the wander's line (biome_line, BiomeLine); with both off
-     * nothing is kept and current() stays null.
+     * The want is kept for the scouting flight (fly_scout), for the wander's line (biome_line, BiomeLine) and for the flight
+     * along it (fly_line); with all three off nothing is kept and current() stays null.
      */
     static boolean kept() {
-        return Tuning.get("fly_scout", 0) > 0 || Tuning.get(BiomeLine.SWITCH, 0) > 0;
+        return Tuning.get("fly_scout", 0) > 0 || Tuning.get(BiomeLine.SWITCH, 0) > 0 || Tuning.get(BiomeLine.FLY_SWITCH, 0) > 0;
     }
 
     /** The mine task wanders for these blocks at game tick now (its wander, every tick it wanders); nothing for the rest. */

@@ -22,6 +22,11 @@ import java.util.Set;
  * bands the rings saw. The explore aims at a point AHEAD blocks along it, and AHEAD further once that point is less than REAIM
  * ahead (reaim). The explore's water handling stays as it is: the line only moves the point its frontier scan is measured
  * from. Pure but for the world read in sample (BiomeLineTest).
+ * <p>
+ * (Tuning fly_line, off; the critic's change of 9 Dec 2026) The buddy's flight along the line (FlyHome, FlyLine) takes the
+ * same rings and bands, so with fly_line on they run with biome_line off too (ringsOn); the walk then keeps to the rings.
+ * The flight's heading is the walk's with the warm oceans left out of the warm band (flight): a warm line never aims at the
+ * sea.
  */
 public final class BiomeLine {
     private BiomeLine() {}
@@ -45,9 +50,22 @@ public final class BiomeLine {
         return Tuning.get(SWITCH, 0) > 0;
     }
 
+    /** (fly_line) The buddy flies the order's line after the rings (FlyHome's line). */
+    public static final String FLY_SWITCH = "fly_line";
+
+    public static boolean flyOn() {
+        return Tuning.get(FLY_SWITCH, 0) > 0;
+    }
+
+    /** The rings' clock and the bands run: for the walked line (biome_line) or for the flight along it (fly_line). */
+    public static boolean ringsOn() {
+        return on() || flyOn();
+    }
+
     // ---------- the bands, by biome id: never Biome's temperature floats, which do not follow the generator's bands ----------
 
-    enum Band { WARM, COLD, MOUNTAIN, OCEAN }
+    /** WARM_LAND: the warm band without its oceans, for the flight's heading (flight). */
+    enum Band { WARM, COLD, MOUNTAIN, OCEAN, WARM_LAND }
 
     static boolean in(Band band, String id) {
         return switch (band) {
@@ -60,6 +78,7 @@ public final class BiomeLine {
             case MOUNTAIN -> id.equals("meadow") || id.equals("cherry_grove") || id.equals("grove") || id.equals("snowy_slopes")
                     || id.endsWith("_peaks") || id.startsWith("windswept_");
             case OCEAN -> id.contains("ocean");
+            case WARM_LAND -> in(Band.WARM, id) && !in(Band.OCEAN, id);
         };
     }
 
@@ -109,9 +128,9 @@ public final class BiomeLine {
     }
 
     /** A heading: a unit vector in x and z, and what bent it (warm, cold, mountain, ocean, mountain+ocean or none). */
-    record Heading(double dx, double dz, String bent) {
+    public record Heading(double dx, double dz, String bent) {
         /** As the game's yaw shows it: 0 south (+z), 90 west, 180 north, -90 east. */
-        int yaw() {
+        public int yaw() {
             return (int) Math.round(Math.toDegrees(Math.atan2(-dx, dz)));
         }
     }
@@ -122,12 +141,20 @@ public final class BiomeLine {
      * toward the mountains' middle and away from the ocean's. The middles are taken from the base: which side of it they lie.
      */
     static Heading heading(Aim aim, double baseX, double baseZ, double meX, double meZ, Sums seen) {
+        return heading(aim, baseX, baseZ, meX, meZ, seen, false);
+    }
+
+    /**
+     * The same, for the flight (fly_line) with {@code flight}: the warm side is read from the warm land alone (WARM_LAND), so
+     * the lukewarm, warm and deep lukewarm oceans seen never pull a warm line out to sea.
+     */
+    static Heading heading(Aim aim, double baseX, double baseZ, double meX, double meZ, Sums seen, boolean flight) {
         double ox = meX - baseX, oz = meZ - baseZ, len = Math.hypot(ox, oz);
         // standing on the base there is no outward: east, as a crossing picks then (LandFrontier.crossingTarget)
         Heading out = len < 1 ? new Heading(1, 0, "none") : new Heading(ox / len, oz / len, "none");
         switch (aim) {
             case WARM -> {
-                double[] w = seen.toward(Band.WARM, baseX, baseZ);
+                double[] w = seen.toward(flight ? Band.WARM_LAND : Band.WARM, baseX, baseZ);
                 if (w != null) return new Heading(w[0], w[1], "warm");
                 double[] c = seen.toward(Band.COLD, baseX, baseZ);
                 if (c != null) return new Heading(-c[0], -c[1], "cold");
@@ -178,6 +205,8 @@ public final class BiomeLine {
         private final Sums seen = new Sums();
         private final LongOpenHashSet looked = new LongOpenHashSet();
         private Heading heading;
+        /** (fly_line) The flight's heading, worked out with the walk's (heading with flight). */
+        private Heading flight;
 
         /**
          * One tick of a wander for w at game tick now, the buddy at (x, z). base: the order's base (BaseGuard's box), null
@@ -205,6 +234,7 @@ public final class BiomeLine {
             if (heading == null) {
                 if (ticks < RINGS_TICKS) return Step.RINGS;
                 heading = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen);
+                flight = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen, true);
                 fromX = x;
                 fromZ = z;
                 tx = x + heading.dx() * AHEAD;
@@ -252,14 +282,23 @@ public final class BiomeLine {
             return heading;
         }
 
+        /**
+         * (fly_line) The heading of the order's flight once the rings have had their time, while w is still the line's want;
+         * null before, or for another want. Fixed for the order, as the walk's.
+         */
+        public synchronized Heading flight(BiomeWant.Where w) {
+            return w != null && w.equals(want) ? flight : null;
+        }
+
         /** The game log's line at the line's start. */
         public synchronized String startLog(String forBlock) {
             if (heading == null) return "";
+            String fly = flight != null && flyOn() ? String.format(Locale.ROOT, "; the flight's heading %d deg, bent by %s", flight.yaw(), flight.bent()) : "";
             return String.format(Locale.ROOT, "biome line: rings done after %d s, heading %d deg from %d %d, bent by %s, for %s; aiming at %d %d,"
                             + " outward from %d %d (the %s), columns seen warm %d cold %d mountain %d ocean %d",
                     ticks / 20, heading.yaw(), (int) Math.floor(fromX), (int) Math.floor(fromZ), heading.bent(), forBlock,
                     (int) Math.floor(tx), (int) Math.floor(tz), (int) Math.floor(baseX), (int) Math.floor(baseZ), baseFrom,
-                    seen.count(Band.WARM), seen.count(Band.COLD), seen.count(Band.MOUNTAIN), seen.count(Band.OCEAN));
+                    seen.count(Band.WARM), seen.count(Band.COLD), seen.count(Band.MOUNTAIN), seen.count(Band.OCEAN)) + fly;
         }
 
         /** The game log's line at a re-aim. */
@@ -277,6 +316,7 @@ public final class BiomeLine {
             seen.clear();
             looked.clear();
             heading = null;
+            flight = null;
         }
     }
 
@@ -285,6 +325,13 @@ public final class BiomeLine {
 
     public static void orderStart() {
         ORDER.reset();
+    }
+
+    /** (fly_line) The biome at the top of column (x, z), where a player sees it, is an ocean; false where it is not loaded. */
+    public static boolean oceanAt(Level level, int x, int z) {
+        if (!level.hasChunkAt(x, z)) return false;
+        int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), level.getMinY());
+        return level.getBiome(new BlockPos(x, top, z)).unwrapKey().map(k -> in(Band.OCEAN, k.identifier().getPath())).orElse(false);
     }
 
     /**

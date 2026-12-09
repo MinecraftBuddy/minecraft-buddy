@@ -266,11 +266,14 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     // (Tuning biome_line, off; the critic's change of 9 Dec 2026) an endless wander in the overworld while the mine task (or
     // the cocoa search) wanders for a block that grows in some biomes only (BiomeWant): the order's rings time counts, the
     // loaded chunks' biomes are sampled meanwhile, and once the rings have had their time the explore aims along the order's
-    // line (BiomeLine). Off, or for any other wander, nothing here changes a thing
+    // line (BiomeLine). Off, or for any other wander, nothing here changes a thing. (Tuning fly_line, off) The rings' time
+    // and the bands count for the buddy's flight along the line as well, with biome_line off too: the walk then keeps to
+    // the rings (walk false) and only the flight takes the line
     private void lineTick(AltoClef mod) {
         boolean was = _onLine;
         _onLine = false;
-        if (Float.isInfinite(_distanceToWander) && adris.altoclef.util.helpers.BiomeLine.on()
+        boolean walk = adris.altoclef.util.helpers.BiomeLine.on();
+        if (Float.isInfinite(_distanceToWander) && adris.altoclef.util.helpers.BiomeLine.ringsOn()
                 && WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.OVERWORLD) {
             long now = mod.getWorld().getGameTime();
             adris.altoclef.util.helpers.BiomeWant.Where want = adris.altoclef.util.helpers.BiomeWant.current(now);
@@ -291,16 +294,18 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
                     }
                     case START -> {
                         Debug.logInternal(line.startLog(adris.altoclef.util.helpers.BiomeWant.currentFor()));
-                        _lineMoved = true;
+                        if (walk) _lineMoved = true;
                     }
                     case REAIM -> {
-                        Debug.logInternal(line.reaimLog());
-                        _lineMoved = true;
+                        if (walk) {
+                            Debug.logInternal(line.reaimLog());
+                            _lineMoved = true;
+                        }
                     }
                     case LINE -> {
                     }
                 }
-                _onLine = step != adris.altoclef.util.helpers.BiomeLine.Step.RINGS;
+                _onLine = walk && step != adris.altoclef.util.helpers.BiomeLine.Step.RINGS;
             }
         }
         // off the line (the want went stale): the explore goes back round _exploreFrom

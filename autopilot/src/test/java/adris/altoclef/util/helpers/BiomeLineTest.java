@@ -33,6 +33,7 @@ public class BiomeLineTest {
     public void off() throws Exception {
         Files.writeString(tuning, "");
         Tuning.now(BiomeLine.SWITCH, 0);
+        Tuning.now(BiomeLine.FLY_SWITCH, 0);
         Files.deleteIfExists(tuning);
         if (tuningWas == null) {
             System.clearProperty("buddy.tuning");
@@ -251,5 +252,77 @@ public class BiomeLineTest {
         BiomeWant.clear();
         BiomeWant.wander(new String[]{"oak_log"}, 100);
         assertNull(BiomeWant.current(100));
+    }
+
+    // ---------- (fly_line) the flight along the line ----------
+
+    @Test
+    public void theFlightsWarmBandLeavesTheWarmOceansOut() {
+        assertTrue(BiomeLine.in(BiomeLine.Band.WARM_LAND, "savanna"));
+        assertTrue(BiomeLine.in(BiomeLine.Band.WARM_LAND, "mangrove_swamp"));
+        assertTrue(!BiomeLine.in(BiomeLine.Band.WARM_LAND, "warm_ocean"));
+        assertTrue(!BiomeLine.in(BiomeLine.Band.WARM_LAND, "lukewarm_ocean"));
+        assertTrue(!BiomeLine.in(BiomeLine.Band.WARM_LAND, "deep_lukewarm_ocean"));
+        assertTrue(!BiomeLine.in(BiomeLine.Band.WARM_LAND, "plains"));
+        // only warm sea seen, north of the base: the walk heads for it, the flight straight outward (east, through the buddy)
+        BiomeLine.Sums sea = seen("warm_ocean", 0, -500, 32);
+        BiomeLine.Heading walk = BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 300, 0, sea);
+        assertEquals("warm", walk.bent());
+        assertEquals(180, Math.abs(walk.yaw()));
+        BiomeLine.Heading fly = BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 300, 0, sea, true);
+        assertEquals("none", fly.bent());
+        assertEquals(-90, fly.yaw());
+        // warm sea north and warm land south: the walk heads for the middle of both (north, the sea outweighs), the flight
+        // for the land (south)
+        BiomeLine.Sums both = seen("warm_ocean", 0, -500, 32);
+        for (int i = 0; i < 16; i++) both.add("savanna", 0, 400);
+        assertEquals(180, Math.abs(BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 300, 0, both).yaw()));
+        assertEquals(0, BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 300, 0, both, true).yaw());
+        // the walk's own heading stays as it was (the sea counts there)
+        assertEquals(walk, BiomeLine.heading(BiomeLine.Aim.WARM, 0, 0, 300, 0, sea, false));
+    }
+
+    @Test
+    public void theLineKeepsTheFlightsHeadingForItsWant() {
+        BiomeWant.Where jungle = BiomeWant.of("jungle_log");
+        BiomeLine.Line line = new BiomeLine.Line();
+        long t = 0;
+        while (line.ticks() < BiomeLine.RINGS_TICKS - 1) {
+            line.tick(jungle, t++, 0, 0, null, false);
+            assertNull(line.flight(jungle));
+        }
+        assertEquals(BiomeLine.Step.START, line.tick(jungle, t++, 0, 400, null, false));
+        BiomeLine.Heading h = line.flight(jungle);
+        assertNotNull(h);
+        assertEquals(0, h.yaw());
+        assertNull(line.flight(BiomeWant.of("cherry_log")));
+        assertNull(line.flight(null));
+        // fixed for the order: where the buddy goes after does not turn it
+        line.tick(jungle, t++, 900, 400, null, false);
+        assertEquals(h, line.flight(jungle));
+        line.reset();
+        assertNull(line.flight(jungle));
+    }
+
+    @Test
+    public void ringsRunForTheFlightWithBiomeLineOff() throws Exception {
+        set("biome_line=0\nfly_line=0\n");
+        Tuning.now(BiomeLine.FLY_SWITCH, 0);
+        assertTrue(!BiomeLine.ringsOn());
+        set("biome_line=0\nfly_line=1\n");
+        Tuning.now(BiomeLine.FLY_SWITCH, 0);
+        assertTrue(BiomeLine.ringsOn());
+        assertTrue(BiomeLine.flyOn());
+        assertTrue(!BiomeLine.on());
+        // the want is kept for the flight
+        BiomeWant.wander(new String[]{"cherry_log"}, 100);
+        assertNotNull(BiomeWant.current(100));
+        // the start's log names the flight's heading too
+        BiomeLine.Line line = new BiomeLine.Line();
+        long t = 0;
+        // the first wander's spot at 0 0, the rings' end 300 south of it: outward south
+        line.tick(BiomeWant.of("cherry_log"), t++, 0, 0, null, false);
+        while (line.ticks() < BiomeLine.RINGS_TICKS) line.tick(BiomeWant.of("cherry_log"), t++, 0, 300, null, false);
+        assertTrue(line.startLog("cherry_log").contains("; the flight's heading 0 deg, bent by none"));
     }
 }

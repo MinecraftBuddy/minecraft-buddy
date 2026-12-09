@@ -898,6 +898,18 @@ public final class Tuning {
             // 1057 blocks from the base after 40 game minutes, inside the base's temperature band. The pass takes the scout's
             // rockets for such an order (the buddy's FlyHome)
             java.util.Map.entry("biome_line", 0.0),
+            // (off: the critic's change of 9 Dec 2026) an order from a base for a block that grows in some biomes only
+            // (BiomeWant) flies the order's line once its rings have had their time (BiomeLine's rings and bands run for it
+            // with biome_line off too, the walk then keeping to the rings): out along the line's heading (the warm oceans left
+            // out of the warm band), 200 blocks to the side, and back toward the base on the parallel line; as far out as the
+            // rockets allow with the way home's kept all along, all of it down by 17:30, not flown under 600 out; the out leg
+            // ends at 300 blocks of sea; the cruise at y 160 or more, an unloaded column ahead counted as high ground, no
+            // rocket while less than 64 blocks ahead are loaded; landed by the block seen, the autopilot again only once the
+            // buddy stands; nothing seen, the walk goes on from the back leg's landing (the buddy's FlyHome and FlyLine). The
+            // pass takes the scout's rockets for such an order. The scout's spiral, flown 1000-1150 out, never met a cherry
+            // grove, a desert or badlands (fly_scout, 3 Dec), nor did the rings in 40 game minutes inside the base's
+            // temperature band
+            java.util.Map.entry("fly_line", 0.0),
             // (1 Dec 2026, a fix) a cell of a portal site given up at home that is still obsidian after 30 s of mining is left
             // (ConstructNetherPortalBucketTask.salvageCellStuck): 13 minutes by one block, portallava run 15
             java.util.Map.entry("salvage_cell_cap", 1.0),
