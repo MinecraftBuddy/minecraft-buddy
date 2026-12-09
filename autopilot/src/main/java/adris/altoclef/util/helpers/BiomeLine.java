@@ -329,7 +329,8 @@ public final class BiomeLine {
 
     /** (fly_line) The biome at the top of column (x, z), where a player sees it, is an ocean; false where it is not loaded. */
     public static boolean oceanAt(Level level, int x, int z) {
-        if (!level.hasChunkAt(x, z)) return false;
+        // not level.hasChunkAt: ClientLevel's hasChunk is a flat 'return true' (the empty chunk would read as plains)
+        if (!level.getChunkSource().hasChunk(x >> 4, z >> 4)) return false;
         int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), level.getMinY());
         return level.getBiome(new BlockPos(x, top, z)).unwrapKey().map(k -> in(Band.OCEAN, k.identifier().getPath())).orElse(false);
     }

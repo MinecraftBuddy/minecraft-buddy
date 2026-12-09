@@ -543,10 +543,18 @@ final class Glide {
 		Bari.goTo(walkTo, 2);
 	}
 
+	/**
+	 * Column (x, z) is in a chunk the client holds. Not Level.hasChunkAt: in 26.3 ClientLevel.hasChunk is a flat true, and an
+	 * unloaded column reads as the empty chunk (its top at the world's floor, all air).
+	 */
+	static boolean loaded(Level level, int x, int z) {
+		return level.getChunkSource().hasChunk(x >> 4, z >> 4);
+	}
+
 	/** Where to stand at the point: on top of its column (leaves left out), or null where that is water or not loaded. */
 	private static Vec3 groundAt(Level level, Vec3 at) {
 		int x = Mth.floor(at.x), z = Mth.floor(at.z);
-		if (!level.hasChunkAt(x, z)) return null;
+		if (!loaded(level, x, z)) return null;
 		int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
 		if (!level.getBlockState(new BlockPos(x, y - 1, z)).getFluidState().isEmpty()) return null;
 		return new Vec3(x + 0.5, y, z + 0.5);
@@ -619,8 +627,8 @@ final class Glide {
 	private static double cruiseFloor(LocalPlayer p) {
 		Level level = p.level();
 		int unloaded = lineCruise ? FlyLine.UNLOADED_TOP : Integer.MIN_VALUE;
-		if (lineCruise) loadedAhead = FlyLine.loadedAhead(level::hasChunkAt, p.getX(), p.getZ(), point.x, point.z);
-		int f = Flight.cruiseFloor((x, z) -> level.hasChunkAt(x, z) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) : unloaded,
+		if (lineCruise) loadedAhead = FlyLine.loadedAhead((x, z) -> loaded(level, x, z), p.getX(), p.getZ(), point.x, point.z);
+		int f = Flight.cruiseFloor((x, z) -> loaded(level, x, z) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) : unloaded,
 			p.getX(), p.getZ(), point.x, point.z);
 		return f == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : f;
 	}
@@ -687,7 +695,7 @@ final class Glide {
 	 * like, with the three by three around it free for two blocks up. Integer.MIN_VALUE where that is not so or not loaded.
 	 */
 	private static int standY(Level level, int x, int z) {
-		if (!level.hasChunkAt(x, z)) return Integer.MIN_VALUE;
+		if (!loaded(level, x, z)) return Integer.MIN_VALUE;
 		int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);   // the first air above the highest blocking block
 		BlockState st = level.getBlockState(new BlockPos(x, y - 1, z));
 		if (st.getFluidState().is(FluidTags.LAVA) || st.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || st.is(net.minecraft.world.level.block.Blocks.CACTUS)

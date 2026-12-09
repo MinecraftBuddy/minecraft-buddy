@@ -624,7 +624,7 @@ final class FlyHome {
 		boolean land = false;
 		for (int d = FlyLine.SEA_STEP; d <= FlyLine.SEA_AHEAD; d += FlyLine.SEA_STEP) {
 			int x = (int) Math.floor(p.getX() + lineHx * d), z = (int) Math.floor(p.getZ() + lineHz * d);
-			if (!level.hasChunkAt(x, z)) break;
+			if (!Glide.loaded(level, x, z)) break;
 			if (!Alto.oceanAt(level, x, z)) { land = true; break; }
 			ahead = d;
 		}
