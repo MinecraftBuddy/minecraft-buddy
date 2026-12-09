@@ -691,6 +691,11 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.Tuning.get("fly_scout", 0) > 0;
 	}
 
+	/** The autopilot's biome_line switch (off): a wander for a biome-bound block goes out along a line after its rings (BiomeLine). */
+	static boolean biomeLineOn() {
+		return present() && adris.altoclef.util.helpers.BiomeLine.on();
+	}
+
 	/** (fly_scout) What the autopilot's mine task wanders for now, when it grows in some biomes only; null otherwise. */
 	static adris.altoclef.util.helpers.BiomeWant.Where biomeWant(long gameTime) {
 		return present() ? adris.altoclef.util.helpers.BiomeWant.current(gameTime) : null;
@@ -747,10 +752,12 @@ final class Alto {
 				lines.add(new adris.altoclef.util.helpers.BasePack.Line("spare shield", n.any(), 2));
 		}
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
-		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour)
+		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
+		// whose wander goes out along a line goes as far as a scout: the scout's rockets
 		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item())) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
-			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"), FlyHome.rocketsFor(Obtain.item(), flyScoutOn())));
+			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"),
+				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn())));
 		}
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;

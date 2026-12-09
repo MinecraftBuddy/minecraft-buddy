@@ -137,7 +137,10 @@ final class FlyHome {
 		return (int) Math.ceil(Math.max(0, bedAcross) * 25 / 1000.0) + 8;
 	}
 
-	/** The rockets the pass takes: SCOUT_ROCKETS for an order that may scout (fly_scout on, a biome-bound item), else ROCKETS. */
+	/**
+	 * The rockets the pass takes: SCOUT_ROCKETS for an order that may scout or go out along a line (fly_scout or the autopilot's
+	 * biome_line on, a biome-bound item), else ROCKETS.
+	 */
 	static int rocketsFor(String item, boolean scoutOn) {
 		return scoutOn && scoutItem(item) ? SCOUT_ROCKETS : ROCKETS;
 	}
