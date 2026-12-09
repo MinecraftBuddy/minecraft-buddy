@@ -9,6 +9,7 @@ import baritone.api.utils.Dimension;
 import adris.altoclef.util.helpers.BaseGuard;
 import adris.altoclef.util.helpers.BasePortal;
 import adris.altoclef.util.helpers.HomePortal;
+import adris.altoclef.util.helpers.PortalRelight;
 import adris.altoclef.util.helpers.ScanWait;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.ui.HudText;
@@ -44,6 +45,8 @@ public class DefaultGoToDimensionTask extends Task {
     private long _seaSeen = Long.MIN_VALUE;
     // (base_portal_known) the hold on a build until the tracker's first look for portals has landed
     private final ScanWait _portalLook = new ScanWait(BasePortal.FIRST_LOOK_TICKS);
+    // (portal_relight) the walk to a frame whose portal went out, and its light
+    private final PortalRelight.Way _relight = new PortalRelight.Way();
 
     public DefaultGoToDimensionTask(Dimension target) {
         _target = target;
@@ -130,6 +133,8 @@ public class DefaultGoToDimensionTask extends Task {
     }
 
     private Task goToOverworldFromNetherTask(AltoClef mod) {
+        // (portal_relight) a light under way that made the portal is said once, before the portal is taken as a standing one
+        PortalRelight.watch(mod);
         Optional<BlockPos> standing = closePortal(mod);
         if (standing.isPresent()) {
             noteStanding(mod, standing.get());
@@ -154,6 +159,14 @@ public class DefaultGoToDimensionTask extends Task {
         if (portalLookPending(mod)) {
             setDebugState("Looking for a standing portal before building one");
             return null;
+        }
+        // (Tuning portal_relight, a fix of 9 Dec 2026, on) a portal of this run whose blocks went out with its frame standing (the
+        // portal the buddy came in by, or one the rods' way out kept) is walked back to and lit again before a frame is built:
+        // the frame built instead at another spot came out 1170 blocks from the base, over a river
+        Task relight = _relight.step(mod);
+        if (relight != null) {
+            setDebugState("Lighting a nether portal again");
+            return relight;
         }
         noteBuild(mod, "a frame of obsidian");
         setDebugState("Constructing nether portal with obsidian");

@@ -80,6 +80,9 @@ final class RunMemoryFork {
         RunMemory.register("portals_passed", () -> adris.altoclef.tasks.movement.EnterNetherPortalTask.passedCount(),
                 () -> adris.altoclef.tasks.movement.EnterNetherPortalTask.forgetPassed(),
                 P + "tasks.movement.EnterNetherPortalTask#PASSED", P + "tasks.movement.EnterNetherPortalTask#PASSED_CELLS");
+        // (portal_relight) the portals of this run found out with their frame standing, and the light under way
+        RunMemory.register("portal_relight", () -> PortalRelight.remembered(), () -> PortalRelight.forget(),
+                P + "util.helpers.PortalRelight#DARK", P + "util.helpers.PortalRelight#lighting");
         RunMemory.register("portal_frame", () -> ConstructNetherPortalObsidianTask.remembered(), () -> ConstructNetherPortalObsidianTask.forgetRun(),
                 P + "tasks.construction.compound.ConstructNetherPortalObsidianTask#_lastOrigin",
                 P + "tasks.construction.compound.ConstructNetherPortalObsidianTask#_lastDimension",

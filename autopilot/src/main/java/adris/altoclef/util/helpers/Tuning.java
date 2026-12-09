@@ -826,6 +826,11 @@ public final class Tuning {
             // (8 Dec 2026, a fix, rows E1202-1505.3 and L255) in the last nether portal's blocks the way home stands still until the
             // crossing, instead of the walk to the cell stepping out again (DefaultGoToDimensionTask.lastStandOn): realfort-t1w r14
             java.util.Map.entry("portal_last_stand", 1.0),
+            // (9 Dec 2026, a fix) a portal kept as the way out whose portal blocks went out with its obsidian frame standing (a
+            // ghast's ball) is lit again with flint and steel before a frame is built from the bag, by the rods' way out and by
+            // the way to the overworld (PortalRelight): the new frame's overworld end came out 1170 blocks from the base. 0: the
+            // portal is forgotten and a frame built
+            java.util.Map.entry(PortalRelight.SWITCH, 1.0),
             // (8 Dec 2026, a fix, row L255) under the base's ground a failed search of any kind counts toward the base guard's
             // give-way, so blocks may go into the box's air to climb out (BaseGuard.underOn): realfort-t1v r29
             java.util.Map.entry("base_under_give_way", 1.0),

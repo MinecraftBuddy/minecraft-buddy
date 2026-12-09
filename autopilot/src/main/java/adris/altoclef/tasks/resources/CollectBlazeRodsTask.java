@@ -233,6 +233,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private Task _exitEnter;
     private BlockPos _exitWalkTo;
     private Task _exitWalk;
+    // (Tuning portal_relight) the light of a kept portal whose blocks went out
+    private final adris.altoclef.util.helpers.PortalRelight.Way _exitRelight = new adris.altoclef.util.helpers.PortalRelight.Way();
     private long _exitAt = -1;
     // (Tuning route_exit_first) the exit's own ticks and its last tick, the walk's best distance to its portal and its ticks
     // with no progress, the way to that portal (RouteRules.exitWay), the portals passed over, the potion's line said, and the
@@ -2528,22 +2530,31 @@ public class CollectBlazeRodsTask extends ResourceTask {
         Debug.logInternal("exit: a portal kept for the way out at " + feet.toShortString() + " (" + _portalsSeen.size() + " known)");
     }
 
-    // the nearest portal kept that is still one as far as the loaded world shows (one in an unloaded chunk is trusted)
+    // the nearest portal kept that is still one as far as the loaded world shows (one in an unloaded chunk is trusted); with
+    // none, the nearest kept whose portal went out while its frame stands (Tuning portal_relight), lit again once reached
     private BlockPos nearestPortalSeen(AltoClef mod) {
         Vec3 me = mod.getPlayer().position();
         BlockPos best = null;
+        BlockPos dark = null;
         for (java.util.Iterator<BlockPos> it = _portalsSeen.iterator(); it.hasNext(); ) {
             BlockPos p = it.next();
             // (Tuning route_exit_first: a portal no way led to is passed over, exitStep; exit_tracked_stall: any cell of its frame)
             if (exitPassedFrame(p)) continue;
             if (mod.getChunkTracker().isChunkLoaded(p) && mod.getWorld().getBlockState(p).getBlock() != Blocks.NETHER_PORTAL) {
+                // (Tuning portal_relight, a fix of 9 Dec 2026, on) a ghast's ball put the base's portal out with its frame
+                // standing; dropped as gone, the exit gave up with "no portal known" and the way home built a new frame that came
+                // out 1170 blocks from the base
+                if (adris.altoclef.util.helpers.PortalRelight.relightable(mod, p)) {
+                    if (dark == null || p.distToCenterSqr(me) < dark.distToCenterSqr(me)) dark = p;
+                    continue;
+                }
                 Debug.logInternal("exit: the portal kept at " + p.toShortString() + " is gone");
                 it.remove();
                 continue;
             }
             if (best == null || p.distToCenterSqr(me) < best.distToCenterSqr(me)) best = p;
         }
-        return best;
+        return best != null ? best : dark;
     }
 
     // Tuning route_exit, on by default (the route's phase 7): the rods in the bag, back to the overworld. a portal the tracker
@@ -2560,6 +2571,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
             adris.altoclef.util.helpers.RouteRules.exitBegins();
             notePortals(mod);
         }
+        // (Tuning portal_relight) a light under way that made the portal is said once
+        adris.altoclef.util.helpers.PortalRelight.watch(mod);
         // (Tuning route_exit_first: the cap and the walk's stall count the exit's own ticks; a fight or a shelter in between is
         // not the exit's time)
         boolean first = adris.altoclef.util.helpers.RouteRules.exitFirstOn();
@@ -2626,6 +2639,12 @@ public class CollectBlazeRodsTask extends ResourceTask {
             }
             setDebugState("Out of the nether through the portal");
             return _exitEnter;
+        }
+        // (Tuning portal_relight) the portal kept is out with its frame standing: lit again once within reach, walked to till then
+        Task light = _exitRelight.light(mod, kept);
+        if (light != null) {
+            setDebugState("Lighting the portal kept again");
+            return light;
         }
         if (!kept.equals(_exitWalkTo)) {
             _exitWalkTo = kept;

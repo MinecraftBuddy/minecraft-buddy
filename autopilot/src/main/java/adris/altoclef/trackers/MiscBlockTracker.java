@@ -89,6 +89,8 @@ public class MiscBlockTracker {
             // Check whether our nether portal pos is invalid.
             if (_mod.getChunkTracker().isChunkLoaded(portalPos)) {
                 if (!_mod.getBlockTracker().blockIsValid(portalPos, Blocks.NETHER_PORTAL)) {
+                    // (Tuning portal_relight) kept in mind as a frame that may be lit again before one is built
+                    adris.altoclef.util.helpers.PortalRelight.lost(dimension, portalPos);
                     _lastNetherPortalsUsed.remove(dimension);
                     return Optional.empty();
                 }
