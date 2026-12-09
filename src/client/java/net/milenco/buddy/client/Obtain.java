@@ -1338,7 +1338,8 @@ final class Obtain {
 			Exchange.emit("obtain", "action", "step", "step", "the whole order by Soprano", "way", "soprano:get", "item", item, "count", count);
 		}
 		// (fly_scout, off) the autopilot wanders for a block that grows in some biomes only: from a base, the packed elytra may
-		// take the buddy to look for one (FlyHome's scout); the autopilot is held meanwhile
+		// take the buddy to look for one (FlyHome's scout; with fly_line, off, along the order's line); the autopilot is held
+		// meanwhile
 		if (homeBed != null && FlyHome.scoutBegins(p, homeBed)) return true;
 		ObtainSteps.Result r = exec.tick(mc, p, now);
 		if (r == ObtainSteps.Result.RUN || r == ObtainSteps.Result.WAIT) return r == ObtainSteps.Result.RUN;

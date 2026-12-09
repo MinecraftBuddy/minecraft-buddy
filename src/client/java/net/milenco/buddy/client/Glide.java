@@ -71,6 +71,13 @@ final class Glide {
 	private static boolean quickLanding, repicked;
 	/** A flight to a point (by command, or an escape): after its landing the guard watches for a reason to get away. */
 	private static boolean guardAfter;
+	/**
+	 * (fly_line) The flight flies an order's line (FlyHome, FlyLine): an unloaded column ahead counts as high ground for the
+	 * cruise, and no rocket goes off while too little ahead is loaded (rocketHeld: the last plan's).
+	 */
+	private static boolean lineCruise, rocketHeld;
+	/** (fly_line) How far ahead along the way the chunks are loaded (FlyLine.loadedAhead), NaN while not worked out. */
+	private static double loadedAhead = Double.NaN;
 
 	static boolean active() { return mode != Mode.OFF; }
 
@@ -148,6 +155,18 @@ final class Glide {
 		return true;
 	}
 
+	/** (fly_line) The flight under way flies an order's line: set after the take-off began (flyHome), off at the flight's end. */
+	static void lineCruise(boolean on) {
+		lineCruise = on;
+		loadedAhead = Double.NaN;
+		rocketHeld = false;
+	}
+
+	/** (fly_line) The loaded distance ahead last measured (NaN for none), and whether the last plan held its rocket. */
+	static double loadedAhead() { return loadedAhead; }
+
+	static boolean rocketHeld() { return rocketHeld; }
+
 	/** (fly_home) The take-off here toward {@code to} has room to climb (climb, with roomAbove): the spot is open enough to fly from. */
 	static boolean canClimbToward(LocalPlayer p, Vec3 to) {
 		return !Double.isNaN(climb(p, (float) Flight.yawTo(p.getX(), p.getZ(), to.x, to.z)));
@@ -162,6 +181,7 @@ final class Glide {
 		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0;
 		targetLast = null; targetVel = Vec3.ZERO; targetGroundTicks = 0; targetUnseen = 0; predictedX = Double.NaN; maxErr = 0;
 		cruiseFloor = Double.NaN; walked = false; retried = false; walkIn = false; quickLanding = false; repicked = false; guardAfter = false;
+		lineCruise = false; rocketHeld = false; loadedAhead = Double.NaN;
 		Minecraft mc = Minecraft.getInstance();
 		HeldKeys.set(mc.options.keyJump, false);
 	}
@@ -426,7 +446,16 @@ final class Glide {
 		Flight.State s = state(p);
 		if ((ticks & 1) == 0 || plan == null) {
 			// no rocket while landing: it only adds the speed the landing has to lose
-			plan = Flight.best(world(level), s, goal, rockets(p) > 0 && rocketCooldown == 0 && mode != Mode.LAND, rocketTicks(p));
+			boolean canRocket = rockets(p) > 0 && rocketCooldown == 0 && mode != Mode.LAND;
+			// (fly_line) no rocket while too little ahead is loaded and the air below is deep enough: a glide while the chunks
+			// catch up; a plan that is not safe without the rocket takes it after all
+			boolean hold = canRocket && lineCruise && FlyLine.holdRocket(loadedAhead, Flight.heightAbove(world(level), p.getX(), p.getY(), p.getZ()));
+			plan = Flight.best(world(level), s, goal, canRocket && !hold, rocketTicks(p));
+			if (hold && !plan.safe()) {
+				plan = Flight.best(world(level), s, goal, true, rocketTicks(p));
+				hold = false;
+			}
+			rocketHeld = hold;
 			if (plan.rocket && rocketLeft == 0 && rocketCooldown == 0) fireRocket = true;
 			if (!plan.safe() && ticks % 10 == 0) Exchange.emit("flight", "action", "danger", "left_ticks", plan.result.tick, "what", plan.result.event.name().toLowerCase(java.util.Locale.ROOT),
 				"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
@@ -582,10 +611,16 @@ final class Glide {
 		return new Flight.Goal(t.x + bx, t.y + 3, t.z + bz, v.x, v.y * 0.5, v.z, false);
 	}
 
-	/** Flight.cruiseFloor from the heightmaps of the chunks the buddy has; minus infinity when none ahead is loaded. */
+	/**
+	 * Flight.cruiseFloor from the heightmaps of the chunks the buddy has; minus infinity when none ahead is loaded. (fly_line)
+	 * On an order's line an unloaded column counts as ground FlyLine.UNLOADED_TOP high instead, and the loaded distance
+	 * ahead is measured with it.
+	 */
 	private static double cruiseFloor(LocalPlayer p) {
 		Level level = p.level();
-		int f = Flight.cruiseFloor((x, z) -> level.hasChunkAt(x, z) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) : Integer.MIN_VALUE,
+		int unloaded = lineCruise ? FlyLine.UNLOADED_TOP : Integer.MIN_VALUE;
+		if (lineCruise) loadedAhead = FlyLine.loadedAhead(level::hasChunkAt, p.getX(), p.getZ(), point.x, point.z);
+		int f = Flight.cruiseFloor((x, z) -> level.hasChunkAt(x, z) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) : unloaded,
 			p.getX(), p.getZ(), point.x, point.z);
 		return f == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : f;
 	}

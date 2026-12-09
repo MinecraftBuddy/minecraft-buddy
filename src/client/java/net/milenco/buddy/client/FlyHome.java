@@ -37,6 +37,10 @@ import net.milenco.buddy.version.Game;
  * (fly_scout, off) The same swap and flight serve a scout: out from a wander of the autopilot for a block that grows in some
  * biomes only, to where the block shows, and down by it (scoutBegins, scoutLook).
  * <p>
+ * (fly_line, off) Or, in place of the scout's spiral, the order's line once its rings have had their time (FlyLine): out
+ * along the autopilot's heading, to the side, and back toward the base on a parallel line (lineBegins, lineLook); after the
+ * landing the autopilot gets the keys back only once the buddy stands (ground).
+ * <p>
  * Never with the inventory open while hurt or with a monster near: the swap stops, the inventory shuts, and a swap back
  * that cannot be made standing still is left to Stash.wearBest. A flight that cannot start or does not land is not tried
  * again for a minute; a spot not open enough is looked at again after ten seconds, the walk going on meanwhile.
@@ -56,7 +60,8 @@ final class FlyHome {
 	/** The chest's slot in the inventory's menu (5 head, 6 chest, 7 legs, 8 feet). */
 	private static final int CHEST_SLOT = 6;
 
-	private enum Phase { IDLE, STILL_ON, SWAP_ON, FLY, STILL_BACK, SWAP_BACK }
+	/** GROUND: (fly_line) after the line's flight, waiting to stand before the autopilot gets the keys back. */
+	private enum Phase { IDLE, STILL_ON, SWAP_ON, FLY, STILL_BACK, SWAP_BACK, GROUND }
 
 	/** What the flight is for: home to the bed with the goods, or (fly_scout) out to look for a biome-bound block. */
 	private enum Mission { HOME, SCOUT }
@@ -92,6 +97,19 @@ final class FlyHome {
 	private static boolean scouted;
 	private static String scoutFor = "";
 	private static long nextScoutLook = Long.MIN_VALUE;
+
+	// ---------- (fly_line, off; the critic's change of 9 Dec 2026) ----------
+	// The scout flies the order's line (FlyLine) instead of the spiral: the legs are the out leg's end, the side shift's end
+	// and the back leg's end; the look checks the sea on the out leg and logs the loaded distance ahead.
+
+	/** The scout under way flies the order's line. */
+	private static boolean line;
+	/** The line's take-off and unit heading, and the bed's middle. */
+	private static double lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ;
+	/** Along the heading, where the ocean under the out leg began (NaN over land). */
+	private static double oceanSince = Double.NaN;
+	/** Why the line was last not flown this order: each reason said once. */
+	private static String lineSaid = "";
 
 	private static Phase phase = Phase.IDLE;
 	private static BlockPos bed;
@@ -138,8 +156,8 @@ final class FlyHome {
 	}
 
 	/**
-	 * The rockets the pass takes: SCOUT_ROCKETS for an order that may scout or go out along a line (fly_scout or the autopilot's
-	 * biome_line on, a biome-bound item), else ROCKETS.
+	 * The rockets the pass takes: SCOUT_ROCKETS for an order that may scout or go out along a line (fly_scout, or the autopilot's
+	 * biome_line or fly_line on, a biome-bound item), else ROCKETS.
 	 */
 	static int rocketsFor(String item, boolean scoutOn) {
 		return scoutOn && scoutItem(item) ? SCOUT_ROCKETS : ROCKETS;
@@ -221,19 +239,23 @@ final class FlyHome {
 	static void orderBegins() {
 		scouted = false;
 		nextScoutLook = Long.MIN_VALUE;
+		lineSaid = "";
 	}
 
 	/**
 	 * (fly_scout, off) On an order from a base, while the autopilot does the order (Obtain's whole-order tick), at most once
 	 * every LOOK_MS: true when a scouting flight begins here (the stand still for the swap first). False wherever it does not
 	 * (the autopilot goes on): see scoutNo; and where the block already shows in the loaded chunks nearer than fly_home_min
-	 * (the walk takes it), or a flight home or scout is under way.
+	 * (the walk takes it), or a flight home or scout is under way. (fly_line) With fly_line on, the order's line instead of
+	 * the spiral (lineBegins).
 	 */
 	static boolean scoutBegins(LocalPlayer p, BlockPos homeBed) {
-		if (phase != Phase.IDLE || homeBed == null || scouted || !Alto.flyScoutOn()) return false;
+		boolean lineOn = Alto.flyLineOn();
+		if (phase != Phase.IDLE || homeBed == null || scouted || !(lineOn || Alto.flyScoutOn())) return false;
 		long now = OrderClock.ms(p.level());
 		if (now < nextScoutLook && nextScoutLook - now <= RETRY_MS) return false;
 		nextScoutLook = now + LOOK_MS;
+		if (lineOn) return lineBegins(p, homeBed);
 		Level level = p.level();
 		var w = Alto.biomeWant(level.getGameTime());
 		boolean overworld = level.dimension().equals(Level.OVERWORLD);
@@ -268,6 +290,73 @@ final class FlyHome {
 		lastTickAt = System.currentTimeMillis();
 		Exchange.emit("flight", "action", "scout begins", "for", scoutFor, "seen", sign != null, "to", where(BlockPos.containing(pts.get(0))),
 			"rockets", rockets, "reserve", res, "bed", Math.round(bedAcross));
+		return true;
+	}
+
+	/**
+	 * (fly_line) The line's flight begins here (the stand still for the swap first): the rings had their time (the autopilot's
+	 * BiomeLine has the heading), scoutNo lets it, and the line reaches FlyLine.MIN_OUT with the rockets and the day there
+	 * are (FlyLine.length); the block in sight far off: straight there, as the scout. False wherever it does not.
+	 */
+	private static boolean lineBegins(LocalPlayer p, BlockPos homeBed) {
+		Level level = p.level();
+		var w = Alto.biomeWant(level.getGameTime());
+		var h = w == null ? null : Alto.flyLineHeading(w);
+		if (h == null) return false;
+		boolean overworld = level.dimension().equals(Level.OVERWORLD);
+		double bedX = homeBed.getX() + 0.5, bedZ = homeBed.getZ() + 0.5, bedAcross = Math.hypot(bedX - p.getX(), bedZ - p.getZ());
+		int elytra = elytraLeft(p), rockets = Glide.rockets(p), res = reserve(bedAcross);
+		long dayTime = level.getOverworldClockTime();
+		boolean day = dayToFly(dayTime), thunder = level.isThundering(), wet = p.isInLiquid();
+		double inf = Double.POSITIVE_INFINITY;
+		if (scoutNo(true, overworld, true, false, day, thunder, true, wet, inf, inf, elytra, rockets, res) != null) return false;
+		BlockPos sign = Alto.biomeSign(level, w, p.getX(), p.getZ(), 0);
+		double secs = FlyLine.secondsLeft(dayTime), out = 0;
+		List<Vec3> pts = new ArrayList<>();
+		if (sign != null) {
+			if (Math.hypot(sign.getX() + 0.5 - p.getX(), sign.getZ() + 0.5 - p.getZ()) < Alto.flyHomeMin()) return false;
+			pts.add(Vec3.atBottomCenterOf(sign.above()));
+		} else {
+			out = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, secs);
+			if (out < FlyLine.MIN_OUT) {
+				double byRockets = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, inf);
+				String why = byRockets < FlyLine.MIN_OUT ? "too few rockets" : "too late in the day";
+				if (!why.equals(lineSaid)) {
+					lineSaid = why;
+					Exchange.emit("flight", "action", "line not flown", "why", why, "out", Math.round(out), "by_rockets", Math.round(byRockets),
+						"rockets", rockets, "reserve", res, "clock", FlyLine.clock(dayTime));
+				}
+				return false;
+			}
+			double y = Math.max(FlyLine.Y, p.getY() + 20);
+			for (double[] q : FlyLine.legs(p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, out)) pts.add(new Vec3(q[0], y, q[1]));
+		}
+		boolean open = !p.isPassenger() && p.onGround() && level.canSeeSky(p.blockPosition().above()) && Glide.canClimbToward(p, pts.get(0));
+		double[] near = nearest(p);
+		if (scoutNo(true, overworld, true, false, day, thunder, open, wet, near[0], near[1], elytra, rockets, res) != null) return false;
+		mission = Mission.SCOUT;
+		line = true;
+		scoutWhere = w;
+		legs = pts;
+		leg = 0;
+		found = sign;
+		scoutStopping = false;
+		scoutFor = Alto.biomeWantFor();
+		bed = homeBed.immutable();
+		lineSx = p.getX();
+		lineSz = p.getZ();
+		lineHx = h.dx();
+		lineHz = h.dz();
+		lineBedX = bedX;
+		lineBedZ = bedZ;
+		oceanSince = Double.NaN;
+		to(Phase.STILL_ON);
+		lastTickAt = System.currentTimeMillis();
+		Vec3 end = pts.get(pts.size() - 1);
+		Exchange.emit("flight", "action", "line begins", "for", scoutFor, "seen", sign != null, "heading", h.yaw(), "bent", h.bent(),
+			"out", Math.round(out), "back", sign != null ? 0 : Math.round(out - FlyLine.along(end.x, end.z, lineSx, lineSz, lineHx, lineHz)),
+			"to", where(BlockPos.containing(pts.get(0))), "rockets", rockets, "reserve", res, "clock", FlyLine.clock(dayTime),
+			"s_left", Math.round(secs), "bed", Math.round(bedAcross));
 		return true;
 	}
 
@@ -332,6 +421,7 @@ final class FlyHome {
 			case FLY -> fly(p);
 			case STILL_BACK -> stillBack(mc, p);
 			case SWAP_BACK -> swapBack(mc, p);
+			case GROUND -> ground(mc, p);
 			default -> { }
 		}
 		return true;
@@ -390,12 +480,14 @@ final class FlyHome {
 				double dist = Math.hypot(to.x - p.getX(), to.z - p.getZ());
 				// Glide says why it cannot ("cannot"), and the chestplate goes back on
 				if (!Glide.flyHome(p, to)) { fail(mc, p, "cannot fly"); return; }
+				// (fly_line) the line's cruise: unloaded ground counts as high, no rocket while too little ahead is loaded
+				if (line) Glide.lineCruise(true);
 				flownAt = OrderClock.ms(p.level());
 				to(Phase.FLY);
 				if (mission == Mission.SCOUT) {
 					// one scout an order from the take-off on, whatever it finds
 					scouted = true;
-					Exchange.emit("flight", "action", "scout", "for", scoutFor, "dist", Math.round(dist), "legs", legs.size(),
+					Exchange.emit("flight", "action", line ? "line" : "scout", "for", scoutFor, "dist", Math.round(dist), "legs", legs.size(),
 						"rockets", Glide.rockets(p), "elytra", Glide.elytraLeft(p));
 				} else Exchange.emit("flight", "action", "home", "dist", Math.round(dist), "bed", where(bed), "rockets", Glide.rockets(p),
 					"elytra", Glide.elytraLeft(p));
@@ -412,7 +504,11 @@ final class FlyHome {
 		String why = Glide.lastEnd();
 		long s = (OrderClock.ms(p.level()) - flownAt) / 1000;
 		if (mission == Mission.SCOUT) {
-			Exchange.emit("flight", "action", "scout landed", "why", why == null ? "the flight ended" : why, "found", found != null,
+			if (line) Exchange.emit("flight", "action", "line landed", "why", why == null ? "the flight ended" : why, "found", found != null,
+				"dist", found == null ? -1 : Math.round(Math.hypot(found.getX() + 0.5 - p.getX(), found.getZ() + 0.5 - p.getZ())),
+				"bed", Math.round(across(p)), "s", s, "rockets", Glide.rockets(p), "wet", p.isInLiquid(), "ground", p.onGround(),
+				"leg", leg + 1);
+			else Exchange.emit("flight", "action", "scout landed", "why", why == null ? "the flight ended" : why, "found", found != null,
 				"dist", found == null ? -1 : Math.round(Math.hypot(found.getX() + 0.5 - p.getX(), found.getZ() + 0.5 - p.getZ())),
 				"bed", Math.round(across(p)), "s", s, "rockets", Glide.rockets(p), "wet", p.isInLiquid());
 			to(Phase.STILL_BACK);
@@ -440,10 +536,11 @@ final class FlyHome {
 		if (sign != null) {
 			found = sign;
 			Glide.retarget(Vec3.atBottomCenterOf(sign.above()));
-			Exchange.emit("flight", "action", "scout saw", "for", scoutFor, "block", AfkHelperClient.itemId(new ItemStack(level.getBlockState(sign).getBlock().asItem())),
+			Exchange.emit("flight", "action", line ? "line saw" : "scout saw", "for", scoutFor, "block", AfkHelperClient.itemId(new ItemStack(level.getBlockState(sign).getBlock().asItem())),
 				"at", where(sign), "dist", Math.round(Math.hypot(sign.getX() + 0.5 - p.getX(), sign.getZ() + 0.5 - p.getZ())), "leg", leg + 1);
 			return;
 		}
+		if (line) { lineLook(p); return; }
 		String stop = null;
 		if (Glide.rockets(p) <= reserve(across(p))) stop = "rockets kept for the way home";
 		else if (!dayToStay(level.getOverworldClockTime())) stop = "dusk";
@@ -461,11 +558,91 @@ final class FlyHome {
 		Glide.stop("scout: " + stop);
 	}
 
+	/**
+	 * (fly_line) Once a second in the air on the line, the block not seen: the loaded distance ahead logged; on the out leg,
+	 * SEA_RUN of ocean under and ahead ends it there (the side shift and the back leg from here); the next leg once near this
+	 * one's point; down on the spot when the rockets reach the way home's, at dusk, in thunder, or with the legs flown.
+	 */
+	private static void lineLook(LocalPlayer p) {
+		Level level = p.level();
+		double u = FlyLine.along(p.getX(), p.getZ(), lineSx, lineSz, lineHx, lineHz), ahead = Glide.loadedAhead();
+		Exchange.emit("flight", "action", "line look", "leg", leg + 1, "u", Math.round(u), "ahead", Double.isNaN(ahead) ? -1 : Math.round(ahead),
+			"y", Math.round(p.getY()), "held", Glide.rocketHeld());
+		String stop = null;
+		if (Glide.rockets(p) <= reserve(across(p))) stop = "rockets kept for the way home";
+		else if (!dayToStay(level.getOverworldClockTime())) stop = "dusk";
+		else if (level.isThundering()) stop = "thunder";
+		else if (leg == 0 && seaAhead(level, p, u)) {
+			// the out leg ends here: the side shift from here, and the back leg on the parallel line as planned
+			List<double[]> q = FlyLine.legs(lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, Math.max(0, u));
+			double y = legs.get(0).y;
+			legs = List.of(legs.get(0), new Vec3(q.get(1)[0], y, q.get(1)[1]), new Vec3(q.get(2)[0], y, q.get(2)[1]));
+			leg = 1;
+			Glide.retarget(legs.get(1));
+			Exchange.emit("flight", "action", "line sea", "u", Math.round(u), "to", where(BlockPos.containing(legs.get(1))),
+				"bed", Math.round(across(p)), "rockets", Glide.rockets(p));
+			return;
+		} else {
+			Vec3 pt = legs.get(leg);
+			if (Math.hypot(pt.x - p.getX(), pt.z - p.getZ()) < SCOUT_TURN) {
+				if (++leg >= legs.size()) stop = "the legs flown";
+				else {
+					Glide.retarget(legs.get(leg));
+					if (leg == legs.size() - 1) Exchange.emit("flight", "action", "line back", "u", Math.round(u), "to", where(BlockPos.containing(legs.get(leg))),
+						"bed", Math.round(across(p)), "rockets", Glide.rockets(p));
+				}
+			}
+		}
+		if (stop == null) return;
+		Exchange.emit("flight", "action", "line nothing found", "why", stop, "leg", leg + 1, "u", Math.round(u), "bed", Math.round(across(p)),
+			"rockets", Glide.rockets(p));
+		scoutStopping = true;
+		Glide.stop("line: " + stop);
+	}
+
+	/**
+	 * (fly_line) On the out leg: the ocean under the buddy since oceanSince along the heading, and the loaded columns ahead
+	 * along it every SEA_STEP while they are ocean (the surface biome); FlyLine.sea decides.
+	 */
+	private static boolean seaAhead(Level level, LocalPlayer p, double u) {
+		boolean under = Alto.oceanAt(level, (int) Math.floor(p.getX()), (int) Math.floor(p.getZ()));
+		if (!under) oceanSince = Double.NaN;
+		else if (Double.isNaN(oceanSince)) oceanSince = u;
+		double behind = under ? u - oceanSince : 0, ahead = 0;
+		boolean land = false;
+		for (int d = FlyLine.SEA_STEP; d <= FlyLine.SEA_AHEAD; d += FlyLine.SEA_STEP) {
+			int x = (int) Math.floor(p.getX() + lineHx * d), z = (int) Math.floor(p.getZ() + lineHz * d);
+			if (!level.hasChunkAt(x, z)) break;
+			if (!Alto.oceanAt(level, x, z)) { land = true; break; }
+			ahead = d;
+		}
+		return FlyLine.sea(behind, ahead, land);
+	}
+
+	/**
+	 * (fly_line) After the line's flight, every key let go until the buddy stands or swims (FlyLine.grounded), at most
+	 * FlyLine.GROUND_MAX ticks: only then does the autopilot get the keys back, so nothing is mined in the air.
+	 */
+	private static void ground(Minecraft mc, LocalPlayer p) {
+		var o = mc.options;
+		for (var k : new net.minecraft.client.KeyMapping[] { o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint, o.keyShift, o.keyAttack, o.keyUse })
+			HeldKeys.set(k, false);
+		boolean grounded = FlyLine.grounded(p.onGround(), p.isInLiquid());
+		if (!grounded && phaseTicks <= FlyLine.GROUND_MAX) return;
+		Exchange.emit("flight", "action", "line ground", "ground", grounded, "s", Math.round(phaseTicks / 20.0 * 10) / 10.0);
+		to(Phase.IDLE);
+	}
+
+	/** The flight is over: idle, but after the line's flight first standing on the ground (ground). */
+	private static void idle(LocalPlayer p) {
+		to(line && !FlyLine.grounded(p.onGround(), p.isInLiquid()) ? Phase.GROUND : Phase.IDLE);
+	}
+
 	/** Standing still for the swap back; hurt or with a monster near, the swap is left to Stash.wearBest and the walk goes on. */
 	private static void stillBack(Minecraft mc, LocalPlayer p) {
 		if (!LivingEntity.canGlideUsing(p.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST) || chestplate(p) < 0) {
 			// no elytra worn, or no chestplate to put on: nothing to swap
-			to(Phase.IDLE);
+			idle(p);
 			return;
 		}
 		String d = danger(p);
@@ -505,7 +682,7 @@ final class FlyHome {
 			default -> {
 				closeInventory(mc, p);
 				Exchange.emit("flight", "action", "home swap back", "on", AfkHelperClient.itemId(p.getItemBySlot(EquipmentSlot.CHEST)));
-				to(Phase.IDLE);
+				idle(p);
 			}
 		}
 	}
@@ -518,7 +695,10 @@ final class FlyHome {
 		stillTicks = 0;
 		click = 0;
 		wait = pause();
-		if (next == Phase.IDLE) { from = -1; bed = null; mission = Mission.HOME; scoutWhere = null; legs = List.of(); found = null; scoutStopping = false; }
+		if (next == Phase.IDLE) {
+			from = -1; bed = null; mission = Mission.HOME; scoutWhere = null; legs = List.of(); found = null; scoutStopping = false;
+			line = false; oceanSince = Double.NaN;
+		}
 	}
 
 	/** The flight home ends short of its flight or without the landing: the inventory shut, the elytra off again where it went on. */
@@ -534,7 +714,7 @@ final class FlyHome {
 	private static void backLeft(Minecraft mc, LocalPlayer p, String why) {
 		closeInventory(mc, p);
 		Exchange.emit("flight", "action", "home swap back", "on", AfkHelperClient.itemId(p.getItemBySlot(EquipmentSlot.CHEST)), "why", why);
-		to(Phase.IDLE);
+		idle(p);
 	}
 
 	private static void retryLater(LocalPlayer p) {
@@ -665,8 +845,8 @@ final class FlyHome {
 	/** A player's pause between two clicks, in ticks (150 to 350 ms). */
 	private static int pause() { return ThreadLocalRandom.current().nextInt(3, 8); }
 
-	/** The log's word for a flight that failed: a scout's or the way home's. */
-	private static String failed() { return mission == Mission.SCOUT ? "scout failed" : "home failed"; }
+	/** The log's word for a flight that failed: a line's, a scout's or the way home's. */
+	private static String failed() { return mission == Mission.SCOUT ? line ? "line failed" : "scout failed" : "home failed"; }
 
 	private static String phaseName() { return phase.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '); }
 
