@@ -2,6 +2,7 @@ package net.milenco.buddy.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -10,8 +11,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * (fly_line) The flight along an order's line (FlyLine): the two legs' geometry, the length by the rockets and by the
- * clock, the sea that ends the out leg, the rocket held while too little ahead is loaded, and the ground before the
- * autopilot.
+ * clock, the sea that ends the out leg only where the rest no longer fits, the cruise floor at the legs' height, the rocket
+ * held while too little ahead is loaded, the take-off held while the autopilot is stuck, the try again after a take-off
+ * that came down at once, and the ground before the autopilot.
  */
 class FlyLineTest {
 	private static final double EPS = 1e-9, INF = Double.POSITIVE_INFINITY;
@@ -97,6 +99,80 @@ class FlyLineTest {
 		assertTrue(FlyLine.sea(150, 160, false), "150 flown over it and 160 ahead");
 		assertTrue(FlyLine.sea(0, 320, false));
 		assertFalse(FlyLine.sea(400, 64, true), "land ahead within the loaded chunks: on");
+	}
+
+	@Test
+	void theSeaIsCrossedWhileTheRestOfTheLineFits() {
+		// 192 rockets (the pass's for a line), 500 out east of the bed, all day: 3680 out
+		double out = FlyLine.length(FlyHome.LINE_ROCKETS, 500, 0, 1, 0, 0, 0, INF);
+		assertEquals(3680, out, EPS);
+		// the smokes' cases: 710 and 1325 out with 175 rockets left, the rest fits: across the sea
+		assertTrue(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, INF));
+		assertTrue(FlyLine.restFits(175, 1325, out, 500, 0, 1, 0, 0, 0, INF));
+		// burnt as planned, it fits all the way out
+		for (double u = 0; u <= out; u += FlyLine.STEP) {
+			int left = (int) Math.ceil(FlyHome.LINE_ROCKETS - FlyLine.CLIMB - FlyLine.RATE * u);
+			assertTrue(FlyLine.restFits(left, u, out, 500, 0, 1, 0, 0, 0, INF), "short at " + u);
+		}
+		// more burnt than planned: the way home's would not be kept at the end, so the sea ends the out leg
+		assertFalse(FlyLine.restFits(155, 1325, out, 500, 0, 1, 0, 0, 0, INF), "the way home's after the side shift");
+		assertFalse(FlyLine.restFits(120, 1325, out, 500, 0, 1, 0, 0, 0, INF), "the way home's at the end");
+		// the clock: the rest out, across and back at 25 a second, 30 s for the rest
+		assertFalse(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 300), "too late for the rest");
+		assertTrue(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 304));
+		// at the out leg's end only the side shift is left to burn: 3.8 rockets over the way home's 113 there
+		assertTrue(FlyLine.restFits(117, out, out, 500, 0, 1, 0, 0, 0, INF));
+		assertFalse(FlyLine.restFits(116, out, out, 500, 0, 1, 0, 0, 0, INF));
+	}
+
+	@Test
+	void theLineCruisesAtTheLegsHeightAndComesDownTheGlidePathNearThePoint() {
+		// far from the legs' point: Y over low ground, the ground's floor where it is higher, Y with no ground known
+		assertEquals(FlyLine.Y, FlyLine.cruiseFloor(76, 3000, 160), EPS);
+		assertEquals(200, FlyLine.cruiseFloor(200, 3000, 160), EPS);
+		assertEquals(FlyLine.Y, FlyLine.cruiseFloor(Double.NEGATIVE_INFINITY, 3000, 160), EPS);
+		// toward the block seen at y 70: Y far off, down the glide path near it, never under the ground's floor
+		assertEquals(FlyLine.Y, FlyLine.cruiseFloor(76, 1000, 70), EPS);
+		assertEquals(70 + Flight.ARRIVE_HEIGHT + (200 - Flight.ARRIVE) / Flight.GLIDE_RATIO, FlyLine.cruiseFloor(76, 200, 70), EPS);
+		assertEquals(80, FlyLine.cruiseFloor(80, 10, 70), EPS);
+		// and the goal's height (Flight.cruiseHeight) with it: the cruise aims at the legs' height from low down
+		assertTrue(Flight.cruiseHeight(72, 3000, 160, FlyLine.cruiseFloor(76, 3000, 160)) >= FlyLine.Y);
+	}
+
+	@Test
+	void noTakeOffWhileTheAutopilotIsStuck() {
+		long now = 100_000;
+		// walking: a place seen four seconds ago 15 blocks back
+		List<FlyLine.Seen> walk = List.of(new FlyLine.Seen(now - 4_000, 0, 0), new FlyLine.Seen(now - 2_000, 8, 0), new FlyLine.Seen(now - 1_000, 12, 0));
+		assertFalse(FlyLine.wentNowhere(walk, now, 15, 0));
+		// shimmying by a wall: to and fro within a block and a half for five seconds
+		List<FlyLine.Seen> shimmy = List.of(new FlyLine.Seen(now - 5_000, 0, 0), new FlyLine.Seen(now - 4_000, 1, 0.5), new FlyLine.Seen(now - 3_000, -0.5, 1),
+			new FlyLine.Seen(now - 2_000, 1.2, -0.4), new FlyLine.Seen(now - 1_000, 0.3, 0.2));
+		assertTrue(FlyLine.wentNowhere(shimmy, now, 0.8, 0.6));
+		// a walk longer ago than STILL_MS does not count; nothing seen counts as nowhere
+		List<FlyLine.Seen> old = List.of(new FlyLine.Seen(now - FlyLine.STILL_MS - 1_000, 30, 0), new FlyLine.Seen(now - 2_000, 0.5, 0));
+		assertTrue(FlyLine.wentNowhere(old, now, 0, 0));
+		assertTrue(FlyLine.wentNowhere(List.of(), now, 0, 0));
+		// the reasons, in order; none while walking in the open away from a failed take-off
+		assertEquals("the autopilot shimmies loose", FlyLine.takeoffNo(true, false, INF));
+		assertEquals("the walk went nowhere", FlyLine.takeoffNo(false, true, INF));
+		assertEquals("by a take-off that came down at once", FlyLine.takeoffNo(false, false, 10));
+		assertNull(FlyLine.takeoffNo(false, false, FlyLine.AWAY));
+		assertNull(FlyLine.takeoffNo(false, false, INF));
+	}
+
+	@Test
+	void aTakeOffThatCameDownAtOnceLeavesTheLineForAnotherTry() {
+		// the smoke's case: five hits on a cave mouth's wall, down 3 s after the take-off 5 blocks from it
+		assertTrue(FlyLine.cameDownAtOnce(3, 5, false));
+		assertFalse(FlyLine.usedUp(true, 1), "a second try");
+		assertFalse(FlyLine.usedUp(true, 2), "a third try");
+		assertTrue(FlyLine.usedUp(true, FlyLine.TRIES), "at most TRIES take-offs");
+		// a flight that got going, or found the block, uses the line up
+		assertFalse(FlyLine.cameDownAtOnce(3, 5, true), "the block seen");
+		assertFalse(FlyLine.cameDownAtOnce(60, 5, false), "a flight of a minute");
+		assertFalse(FlyLine.cameDownAtOnce(15, 300, false), "down far from the take-off");
+		assertTrue(FlyLine.usedUp(false, 1));
 	}
 
 	@Test

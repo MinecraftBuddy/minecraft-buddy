@@ -114,6 +114,14 @@ final class FlyHome {
 	private static double lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ;
 	/** Along the heading, where the ocean under the out leg began (NaN over land). */
 	private static double oceanSince = Double.NaN;
+	/** The out leg's planned length (FlyLine.length), and whether the sea under it now is crossed (said once a sea). */
+	private static double lineOut;
+	private static boolean seaCrossing;
+	/** Where the buddy stood, about once a second while the line may take off (FlyLine.wentNowhere). */
+	private static final List<FlyLine.Seen> lineSeen = new ArrayList<>();
+	/** The line's take-offs this order, and where the last one that came down at once began (NaN for none). */
+	private static int lineTries;
+	private static double lineFailX = Double.NaN, lineFailZ = Double.NaN;
 	/** Why the line was last not flown this order: each reason said once. */
 	private static String lineSaid = "";
 
@@ -252,6 +260,10 @@ final class FlyHome {
 		scouted = false;
 		nextScoutLook = Long.MIN_VALUE;
 		lineSaid = "";
+		lineSeen.clear();
+		lineTries = 0;
+		lineFailX = Double.NaN;
+		lineFailZ = Double.NaN;
 	}
 
 	/**
@@ -265,6 +277,7 @@ final class FlyHome {
 		boolean lineOn = Alto.flyLineOn();
 		if (phase != Phase.IDLE || homeBed == null || scouted || !(lineOn || Alto.flyScoutOn())) return false;
 		long now = OrderClock.ms(p.level());
+		if (lineOn) seen(p, now);
 		if (now < nextScoutLook && nextScoutLook - now <= RETRY_MS) return false;
 		nextScoutLook = now + LOOK_MS;
 		if (lineOn) return lineBegins(p, homeBed);
@@ -305,10 +318,20 @@ final class FlyHome {
 		return true;
 	}
 
+	/** (fly_line) Where the buddy stands, kept about once a second for the last few seconds (FlyLine.wentNowhere). */
+	private static void seen(LocalPlayer p, long now) {
+		FlyLine.Seen last = lineSeen.isEmpty() ? null : lineSeen.get(lineSeen.size() - 1);
+		if (last != null && now >= last.t() && now - last.t() < 1_000) return;
+		lineSeen.add(new FlyLine.Seen(now, p.getX(), p.getZ()));
+		// older than the check looks back, or from a clock that has since gone back (another order's)
+		lineSeen.removeIf(q -> now - q.t() > FlyLine.STILL_MS + 2_000 || q.t() > now);
+	}
+
 	/**
 	 * (fly_line) The line's flight begins here (the stand still for the swap first): the rings had their time (the autopilot's
-	 * BiomeLine has the heading), scoutNo lets it, and the line reaches FlyLine.MIN_OUT with the rockets and the day there
-	 * are (FlyLine.length); the block in sight far off: straight there, as the scout. False wherever it does not.
+	 * BiomeLine has the heading), scoutNo lets it, the autopilot is not stuck here (FlyLine.takeoffNo), and the line reaches
+	 * FlyLine.MIN_OUT with the rockets and the day there are (FlyLine.length); the block in sight far off: straight there, as
+	 * the scout. False wherever it does not.
 	 */
 	private static boolean lineBegins(LocalPlayer p, BlockPos homeBed) {
 		Level level = p.level();
@@ -322,6 +345,16 @@ final class FlyHome {
 		boolean day = dayToFly(dayTime), thunder = level.isThundering(), wet = p.isInLiquid();
 		double inf = Double.POSITIVE_INFINITY;
 		if (scoutNo(true, overworld, true, false, day, thunder, true, wet, inf, inf, elytra, rockets, res) != null) return false;
+		// no take-off where the autopilot is stuck (a wall, a cave mouth) or by a take-off that came down at once
+		double fromFailed = Double.isNaN(lineFailX) ? inf : Math.hypot(p.getX() - lineFailX, p.getZ() - lineFailZ);
+		String held = FlyLine.takeoffNo(Alto.unsticking(), FlyLine.wentNowhere(lineSeen, OrderClock.ms(level), p.getX(), p.getZ()), fromFailed);
+		if (held != null) {
+			if (!held.equals(lineSaid)) {
+				lineSaid = held;
+				Exchange.emit("flight", "action", "line waits", "why", held, "tries", lineTries);
+			}
+			return false;
+		}
 		BlockPos sign = Alto.biomeSign(level, w, p.getX(), p.getZ(), 0);
 		double secs = FlyLine.secondsLeft(dayTime), out = 0;
 		List<Vec3> pts = new ArrayList<>();
@@ -361,7 +394,9 @@ final class FlyHome {
 		lineHz = h.dz();
 		lineBedX = bedX;
 		lineBedZ = bedZ;
+		lineOut = out;
 		oceanSince = Double.NaN;
+		seaCrossing = false;
 		to(Phase.STILL_ON);
 		lastTickAt = System.currentTimeMillis();
 		Vec3 end = pts.get(pts.size() - 1);
@@ -516,11 +551,23 @@ final class FlyHome {
 		String why = Glide.lastEnd();
 		long s = (OrderClock.ms(p.level()) - flownAt) / 1000;
 		if (mission == Mission.SCOUT) {
-			if (line) Exchange.emit("flight", "action", "line landed", "why", why == null ? "the flight ended" : why, "found", found != null,
-				"dist", found == null ? -1 : Math.round(Math.hypot(found.getX() + 0.5 - p.getX(), found.getZ() + 0.5 - p.getZ())),
-				"bed", Math.round(across(p)), "s", s, "rockets", Glide.rockets(p), "wet", p.isInLiquid(), "ground", p.onGround(),
-				"leg", leg + 1);
-			else Exchange.emit("flight", "action", "scout landed", "why", why == null ? "the flight ended" : why, "found", found != null,
+			if (line) {
+				Exchange.emit("flight", "action", "line landed", "why", why == null ? "the flight ended" : why, "found", found != null,
+					"dist", found == null ? -1 : Math.round(Math.hypot(found.getX() + 0.5 - p.getX(), found.getZ() + 0.5 - p.getZ())),
+					"bed", Math.round(across(p)), "s", s, "rockets", Glide.rockets(p), "wet", p.isInLiquid(), "ground", p.onGround(),
+					"leg", leg + 1);
+				// a take-off that came down at once (a wall, a cave mouth) leaves the line for a try later from elsewhere
+				double fromTakeoff = Math.hypot(p.getX() - lineSx, p.getZ() - lineSz);
+				lineTries++;
+				if (!FlyLine.usedUp(FlyLine.cameDownAtOnce(s, fromTakeoff, found != null), lineTries)) {
+					scouted = false;
+					lineFailX = lineSx;
+					lineFailZ = lineSz;
+					nextScoutLook = OrderClock.ms(p.level()) + RETRY_MS;
+					Exchange.emit("flight", "action", "line again later", "s", s, "from_takeoff", Math.round(fromTakeoff), "tries", lineTries,
+						"of", FlyLine.TRIES);
+				}
+			} else Exchange.emit("flight", "action", "scout landed", "why", why == null ? "the flight ended" : why, "found", found != null,
 				"dist", found == null ? -1 : Math.round(Math.hypot(found.getX() + 0.5 - p.getX(), found.getZ() + 0.5 - p.getZ())),
 				"bed", Math.round(across(p)), "s", s, "rockets", Glide.rockets(p), "wet", p.isInLiquid());
 			to(Phase.STILL_BACK);
@@ -572,8 +619,9 @@ final class FlyHome {
 
 	/**
 	 * (fly_line) Once a second in the air on the line, the block not seen: the loaded distance ahead logged; on the out leg,
-	 * SEA_RUN of ocean under and ahead ends it there (the side shift and the back leg from here); the next leg once near this
-	 * one's point; down on the spot when the rockets reach the way home's, at dusk, in thunder, or with the legs flown.
+	 * SEA_RUN of ocean under and ahead ends it there where the rest of the line no longer fits (FlyLine.restFits; the side
+	 * shift and the back leg from here), else the sea is crossed; the next leg once near this one's point; down on the spot
+	 * when the rockets reach the way home's, at dusk, in thunder, or with the legs flown.
 	 */
 	private static void lineLook(LocalPlayer p) {
 		Level level = p.level();
@@ -581,20 +629,28 @@ final class FlyHome {
 		Exchange.emit("flight", "action", "line look", "leg", leg + 1, "u", Math.round(u), "ahead", Double.isNaN(ahead) ? -1 : Math.round(ahead),
 			"y", Math.round(p.getY()), "held", Glide.rocketHeld());
 		String stop = null;
+		long dayTime = level.getOverworldClockTime();
 		if (Glide.rockets(p) <= reserve(across(p))) stop = "rockets kept for the way home";
-		else if (!dayToStay(level.getOverworldClockTime())) stop = "dusk";
+		else if (!dayToStay(dayTime)) stop = "dusk";
 		else if (level.isThundering()) stop = "thunder";
 		else if (leg == 0 && seaAhead(level, p, u)) {
-			// the out leg ends here: the side shift from here, and the back leg on the parallel line as planned
-			List<double[]> q = FlyLine.legs(lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, Math.max(0, u));
-			double y = legs.get(0).y;
-			legs = List.of(legs.get(0), new Vec3(q.get(1)[0], y, q.get(1)[1]), new Vec3(q.get(2)[0], y, q.get(2)[1]));
-			leg = 1;
-			Glide.retarget(legs.get(1));
-			Exchange.emit("flight", "action", "line sea", "u", Math.round(u), "to", where(BlockPos.containing(legs.get(1))),
+			if (!FlyLine.restFits(Glide.rockets(p), u, lineOut, lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, FlyLine.secondsLeft(dayTime))) {
+				// the out leg ends here: the side shift from here, and the back leg on the parallel line as planned
+				List<double[]> q = FlyLine.legs(lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, Math.max(0, u));
+				double y = legs.get(0).y;
+				legs = List.of(legs.get(0), new Vec3(q.get(1)[0], y, q.get(1)[1]), new Vec3(q.get(2)[0], y, q.get(2)[1]));
+				leg = 1;
+				Glide.retarget(legs.get(1));
+				Exchange.emit("flight", "action", "line sea", "u", Math.round(u), "to", where(BlockPos.containing(legs.get(1))),
+					"bed", Math.round(across(p)), "rockets", Glide.rockets(p));
+				return;
+			}
+			// the rest of the line fits: across the sea, the out leg as planned
+			if (!seaCrossing) Exchange.emit("flight", "action", "line sea crossing", "u", Math.round(u), "out", Math.round(lineOut),
 				"bed", Math.round(across(p)), "rockets", Glide.rockets(p));
-			return;
-		} else {
+			seaCrossing = true;
+		} else if (leg == 0) seaCrossing = false;
+		if (stop == null) {
 			Vec3 pt = legs.get(leg);
 			if (Math.hypot(pt.x - p.getX(), pt.z - p.getZ()) < SCOUT_TURN) {
 				if (++leg >= legs.size()) stop = "the legs flown";
@@ -709,7 +765,7 @@ final class FlyHome {
 		wait = pause();
 		if (next == Phase.IDLE) {
 			from = -1; bed = null; mission = Mission.HOME; scoutWhere = null; legs = List.of(); found = null; scoutStopping = false;
-			line = false; oceanSince = Double.NaN;
+			line = false; oceanSince = Double.NaN; seaCrossing = false;
 		}
 	}
 

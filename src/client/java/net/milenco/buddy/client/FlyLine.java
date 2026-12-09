@@ -12,8 +12,10 @@ import java.util.Locale;
  * out and never left the base's temperature band (26.3's temperature noise has a wave of about 4096 blocks); the walked
  * line stalled 2483 blocks out after 60 game minutes.
  * <p>
- * The cruise keeps to y 160 or more, an unloaded column ahead counting as ground UNLOADED_TOP high, and fires no rocket
- * while less than LOADED_MIN ahead is loaded (Glide): a flight faster than the chunks arrive glides until they catch up.
+ * The cruise keeps to y 160 or more (cruiseFloor), an unloaded column ahead counting as ground UNLOADED_TOP high, and fires
+ * no rocket while less than LOADED_MIN ahead is loaded (Glide): a flight faster than the chunks arrive glides until they
+ * catch up. A sea under the out leg ends it only where the rest of the line no longer fits (restFits). No take-off while
+ * the autopilot is stuck (takeoffNo), and a take-off that came down at once leaves the line for another try (usedUp).
  */
 final class FlyLine {
 	private FlyLine() {}
@@ -43,7 +45,7 @@ final class FlyLine {
 	static final double LOADED_MIN = 64, HOLD_ABOVE = 24;
 	/** How far ahead the loaded ground is measured, in steps of LOADED_STEP blocks. */
 	static final int AHEAD_MAX = 256, LOADED_STEP = 8;
-	/** This much ocean under and ahead along the heading ends the out leg. */
+	/** This much ocean under and ahead along the heading ends the out leg, where the rest of the line does not fit (restFits). */
 	static final double SEA_RUN = 300;
 	/** The sea ahead is looked at this far, every SEA_STEP blocks. */
 	static final int SEA_AHEAD = 512, SEA_STEP = 16;
@@ -102,11 +104,94 @@ final class FlyLine {
 	}
 
 	/**
-	 * The sea ends the out leg: {@code behind} blocks of ocean flown over up to here along the heading (0 over land) and
-	 * {@code ahead} more loaded ahead with no land met within the loaded chunks, SEA_RUN in all.
+	 * A sea under the out leg: {@code behind} blocks of ocean flown over up to here along the heading (0 over land) and
+	 * {@code ahead} more loaded ahead with no land met within the loaded chunks, SEA_RUN in all. It ends the out leg only
+	 * where restFits says the rest of the line no longer fits.
 	 */
 	static boolean sea(double behind, double ahead, boolean landAhead) {
 		return !landAhead && behind + ahead >= SEA_RUN;
+	}
+
+	/**
+	 * The rest of the line fits from {@code u} along the heading of a line {@code out} long (as length, from where the buddy
+	 * is): with the rockets there are now, the way home's kept at the out leg's end and after the side shift, and the rest of
+	 * the out leg, the side shift and the back leg flown by {@code seconds}. While it fits, a sea under the out leg is
+	 * crossed: a sea can be 1000 blocks across or more, and with about 140 blocks loaded ahead SEA_RUN of ocean came within
+	 * seconds, so the two smokes of 9 Dec 2026 turned 1325 and 710 out with rockets to spare. Where it does not fit (more
+	 * rockets burnt than RATE, or the clock), the sea ends the out leg as before; the look's own checks (the way home's
+	 * rockets, dusk) still end the flight.
+	 */
+	static boolean restFits(int rockets, double u, double out, double sx, double sz, double hx, double hz, double bedX, double bedZ,
+			double seconds) {
+		double nx = -hz, nz = hx, rest = Math.max(0, out - u);
+		double ex = sx + hx * out, ez = sz + hz * out, fx = ex + nx * SIDE, fz = ez + nz * SIDE;
+		if (rockets - RATE * rest <= FlyHome.reserve(Math.hypot(ex - bedX, ez - bedZ))) return false;
+		if (rockets - RATE * (rest + SIDE) <= FlyHome.reserve(Math.hypot(fx - bedX, fz - bedZ))) return false;
+		double flown = rest + SIDE + (out - backTo(along(bedX, bedZ, sx, sz, hx, hz), out));
+		return flown / SPEED + OVERHEAD <= seconds;
+	}
+
+	/**
+	 * The line's cruise floor: at least Y, so the cruise climbs to the legs' height and keeps there. The ground's floor
+	 * ({@code ground}, Flight.cruiseFloor) looks Flight.AHEAD blocks on, which are always loaded, so UNLOADED_TOP never
+	 * counted, and a climb toward a point far off was worth under a point of Flight's score: the two smokes of 9 Dec 2026
+	 * cruised the out leg at a median y of 72 and 104. Never above the glide path into the point (as Flight.cruiseHeight),
+	 * so a flight to the block seen comes down toward it as any flight to a point.
+	 */
+	static double cruiseFloor(double ground, double across, double pointY) {
+		double path = pointY + Flight.ARRIVE_HEIGHT + Math.max(0, across - Flight.ARRIVE) / Flight.GLIDE_RATIO;
+		return Math.max(ground, Math.min(Y, path));
+	}
+
+	// ---------- the take-off ----------
+
+	/** The walk went nowhere: less than STILL_RUN blocks across from every place the buddy stood within STILL_MS (order clock). */
+	static final double STILL_RUN = 3;
+	static final long STILL_MS = 5_000;
+	/**
+	 * A take-off that came down at once: within AT_ONCE_S seconds of the take-off and AT_ONCE_NEAR blocks across of where
+	 * it began, the block not seen. Such a take-off uses the line up only as the TRIES-th; the next try takes off AWAY or
+	 * more from where it began.
+	 */
+	static final double AT_ONCE_S = 20, AT_ONCE_NEAR = 64, AWAY = 24;
+	static final int TRIES = 3;
+
+	/** Where the buddy stood at time t (order clock, ms). */
+	record Seen(long t, double x, double z) {}
+
+	/**
+	 * The walk went nowhere: none of the places seen (about one a second) within STILL_MS before {@code now} lies STILL_RUN
+	 * or more across from (x, z); none seen counts as nowhere (the take-off waits until the walk shows). Pure, FlyLineTest.
+	 */
+	static boolean wentNowhere(List<Seen> seen, long now, double x, double z) {
+		for (Seen s : seen) {
+			long age = now - s.t();
+			if (age >= 0 && age <= STILL_MS && Math.hypot(s.x() - x, s.z() - z) >= STILL_RUN) return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Why the line does not take off here now, null when it may (pure, FlyLineTest): the autopilot shimmies loose (its
+	 * SafeRandomShimmyTask), the walk went nowhere (wentNowhere), or the buddy stands within AWAY of a take-off that came
+	 * down at once ({@code fromFailed}, infinite for none). On 9 Dec 2026 a take-off began beside a cave mouth while the
+	 * autopilot shimmied there: five hits on the wall, 20 to 8.9 hp in 2 s, and the line was used up.
+	 */
+	static String takeoffNo(boolean shimmying, boolean wentNowhere, double fromFailed) {
+		if (shimmying) return "the autopilot shimmies loose";
+		if (wentNowhere) return "the walk went nowhere";
+		if (fromFailed < AWAY) return "by a take-off that came down at once";
+		return null;
+	}
+
+	/** The line's flight came down at once: within AT_ONCE_S seconds and AT_ONCE_NEAR blocks across of its take-off, the block not seen. */
+	static boolean cameDownAtOnce(double seconds, double fromTakeoff, boolean found) {
+		return !found && seconds <= AT_ONCE_S && fromTakeoff < AT_ONCE_NEAR;
+	}
+
+	/** The line is used up after this flight, the {@code tries}-th: one that got going, or the TRIES-th that came down at once. */
+	static boolean usedUp(boolean atOnce, int tries) {
+		return !atOnce || tries >= TRIES;
 	}
 
 	/**

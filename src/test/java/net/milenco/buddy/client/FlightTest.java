@@ -232,6 +232,31 @@ class FlightTest {
 	}
 
 	@Test
+	void theLineCruiseClimbsToTheLegsHeight() {
+		// (fly_line) a line's leg 3000 east at y 160 over flat ground, from y 72: with the ground's floor alone (76) the climb
+		// toward a point that far off is worth under a point and the cruise stays low; the line's floor takes it up
+		double[] low = cruise(76), line = cruise(FlyLine.cruiseFloor(76, 3000, 160));
+		String seen = "the line's cruise " + java.util.Arrays.toString(line) + ", the ground's floor alone " + java.util.Arrays.toString(low);
+		assertTrue(line[line.length - 1] >= FlyLine.Y - 8, seen);
+		assertTrue(low[low.length - 1] < line[line.length - 1] - 30, seen);
+	}
+
+	/** A minute toward a point 3000 east at y 160 with the cruise floor given, as Glide's goal: the height every 10 s. */
+	private static double[] cruise(double floor) {
+		Flight.State s = new Flight.State(0, 72, 0, 1.2, 0, 0, EAST, 0, 0);
+		int left = 64;
+		double[] ys = new double[6];
+		for (int t = 0; t < 1200; t++) {
+			Flight.Goal g = new Flight.Goal(3000, Flight.cruiseHeight(s.y, 3000 - s.x, 160, floor), 0, 0, 0, 0, false, floor);
+			Flight.Plan p = Flight.best(FLAT, s, g, left > 0, 15);
+			if (p.rocket && s.rocket == 0) { s.rocket = 15; left--; }
+			if (Flight.step(FLAT, s, p.yaw, p.pitch) == Flight.Event.HIT) fail("hit at tick " + t + " at y " + Math.round(s.y));
+			if (t % 200 == 199) ys[t / 200] = Math.round(s.y);
+		}
+		return ys;
+	}
+
+	@Test
 	void notIntoWhatIsNotLoaded() {
 		// beyond x 100 nothing is known yet: it counts as solid, so turn or wait in front of it
 		Flight.World w = (x, y, z) -> y <= 63 || x >= 100;

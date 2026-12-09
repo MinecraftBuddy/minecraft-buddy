@@ -621,8 +621,9 @@ final class Glide {
 
 	/**
 	 * Flight.cruiseFloor from the heightmaps of the chunks the buddy has; minus infinity when none ahead is loaded. (fly_line)
-	 * On an order's line an unloaded column counts as ground FlyLine.UNLOADED_TOP high instead, and the loaded distance
-	 * ahead is measured with it.
+	 * On an order's line an unloaded column counts as ground FlyLine.UNLOADED_TOP high instead, the loaded distance ahead is
+	 * measured with it, and the floor is the line's own (FlyLine.cruiseFloor: the legs' height, down the glide path near the
+	 * point).
 	 */
 	private static double cruiseFloor(LocalPlayer p) {
 		Level level = p.level();
@@ -630,7 +631,8 @@ final class Glide {
 		if (lineCruise) loadedAhead = FlyLine.loadedAhead((x, z) -> loaded(level, x, z), p.getX(), p.getZ(), point.x, point.z);
 		int f = Flight.cruiseFloor((x, z) -> loaded(level, x, z) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) : unloaded,
 			p.getX(), p.getZ(), point.x, point.z);
-		return f == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : f;
+		double ground = f == Integer.MIN_VALUE ? Double.NEGATIVE_INFINITY : f;
+		return lineCruise ? FlyLine.cruiseFloor(ground, Math.hypot(point.x - p.getX(), point.z - p.getZ()), point.y) : ground;
 	}
 
 	/**

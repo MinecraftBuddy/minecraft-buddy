@@ -711,6 +711,25 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.BiomeLine.oceanAt(level, x, z);
 	}
 
+	/**
+	 * (fly_line) The autopilot shimmies loose (its SafeRandomShimmyTask, which its wander and walks start when the progress
+	 * check finds the buddy stuck in a block): in the chain at the wheel, or in the order's own chain that waits behind it.
+	 */
+	static boolean unsticking() {
+		if (!up) return false;
+		var mod = instance();
+		if (mod == null || mod.getTaskRunner() == null) return false;
+		var chain = mod.getTaskRunner().getCurrentTaskChain();
+		if (chain != null && shimmies(chain.getTasks())) return true;
+		var user = mod.getUserTaskChain();
+		return user != null && shimmies(user.getTasks());
+	}
+
+	private static boolean shimmies(java.util.List<adris.altoclef.tasksystem.Task> tasks) {
+		for (var t : tasks) if (t instanceof adris.altoclef.tasks.movement.SafeRandomShimmyTask) return true;
+		return false;
+	}
+
 	/** (fly_scout) What the autopilot's mine task wanders for now, when it grows in some biomes only; null otherwise. */
 	static adris.altoclef.util.helpers.BiomeWant.Where biomeWant(long gameTime) {
 		return present() ? adris.altoclef.util.helpers.BiomeWant.current(gameTime) : null;
