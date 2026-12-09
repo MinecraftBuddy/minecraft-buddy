@@ -907,6 +907,8 @@ final class Glide {
 				if (cache.containsKey(key)) return cache.get(key);
 				boolean solid;
 				if (y < level.getMinY()) solid = false;   // the void under the world: falling there is another matter, not a wall
+				// never holds (ClientLevel.hasChunk is a flat true), so an unloaded column reads as air, and is left so: as a wall every way
+				// past the loaded edge within the horizon would hit, and a line flight's held rocket would be fired after all (not safe)
 				else if (!level.hasChunk(x >> 4, z >> 4)) solid = true;
 				else {
 					pos.set(x, y, z);

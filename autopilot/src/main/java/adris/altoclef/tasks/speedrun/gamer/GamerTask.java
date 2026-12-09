@@ -1485,7 +1485,7 @@ public class GamerTask extends Task {
         }
         BlockPos pos = new BlockPos(at.x, at.y, at.z);
         // an unloaded chunk is not news, only a loaded one with no bed in it says the spawn is gone (Respawn.stale)
-        return !Respawn.stale("OVERWORLD", "OVERWORLD", mod.getWorld().hasChunkAt(pos),
+        return !Respawn.stale("OVERWORLD", "OVERWORLD", WorldHelper.chunkLoaded(mod.getWorld(), pos.getX() >> 4, pos.getZ() >> 4),
                 mod.getWorld().getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.BedBlock);
     }
 

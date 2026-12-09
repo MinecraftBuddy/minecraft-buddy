@@ -4,6 +4,7 @@ import adris.altoclef.eventbus.EventBus;
 import adris.altoclef.eventbus.Subscription;
 import adris.altoclef.eventbus.events.SystemChatEvent;
 import adris.altoclef.tasks.speedrun.gamer.tasks.NightSleepTask;
+import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
@@ -103,7 +104,7 @@ public class RespawnWatch {
             return;
         }
         BlockPos pos = new BlockPos(at.x, at.y, at.z);
-        boolean loaded = world.hasChunkAt(pos);
+        boolean loaded = WorldHelper.chunkLoaded(world, pos.getX() >> 4, pos.getZ() >> 4);
         if (Respawn.stale(state.respawnDim, dimension.get(), loaded, loaded && world.getBlockState(pos).getBlock() instanceof BedBlock)) {
             Respawn.lose(state);
             save.run();

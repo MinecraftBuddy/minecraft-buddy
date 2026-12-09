@@ -150,6 +150,12 @@ public interface WorldHelper {
                 || world.dimensionTypeRegistration().is(BuiltinDimensionTypes.OVERWORLD_CAVES);
     }
 
+    // the chunk is in the client's world. not Level.hasChunk or hasChunkAt: ClientLevel's hasChunk is a flat 'return true' in 26.3,
+    // and a chunk that never arrived reads as the empty chunk (every block air, its floor at min Y, the biome plains)
+    static boolean chunkLoaded(Level level, int chunkX, int chunkZ) {
+        return level.getChunkSource().hasChunk(chunkX, chunkZ);
+    }
+
 
     static boolean isSolid(AltoClef mod, BlockPos pos) {
         return mod.getWorld().getBlockState(pos).isRedstoneConductor(mod.getWorld(), pos);

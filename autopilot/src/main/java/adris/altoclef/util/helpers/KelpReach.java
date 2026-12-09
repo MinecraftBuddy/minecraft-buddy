@@ -123,7 +123,7 @@ public final class KelpReach {
     public static boolean surface(Level level, BlockPos pos) {
         if (level == null) return false;
         long now = System.currentTimeMillis();
-        if (!level.hasChunkAt(pos)) return kept(pos.asLong(), now);
+        if (!WorldHelper.chunkLoaded(level, pos.getX() >> 4, pos.getZ() >> 4)) return kept(pos.asLong(), now);
         boolean s = isKelp(level.getBlockState(pos)) && nearTop(column(level, pos.getX(), pos.getZ()), pos.getY());
         note(pos.asLong(), s, now);
         return s;

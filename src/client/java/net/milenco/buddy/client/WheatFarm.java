@@ -521,7 +521,7 @@ public final class WheatFarm {
 	private static int lanes() { return z2 - z1 + 1; }
 	private static int zOf(int lane) { return fromZ2 ? z2 - lane : z1 + lane; }
 	private static boolean inBox(int x, int z) { return x >= x1 && x <= x2 && z >= z1 && z <= z2; }
-	private static boolean loaded(Level l, int x, int z) { return l.hasChunk(x >> 4, z >> 4); }
+	private static boolean loaded(Level l, int x, int z) { return Glide.loaded(l, x, z); }
 
 	/** A cell at floor height you can stand on and walk through. */
 	private static boolean walkable(Level l, int x, int z) {

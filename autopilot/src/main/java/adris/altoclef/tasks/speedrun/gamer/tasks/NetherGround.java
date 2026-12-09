@@ -5,6 +5,7 @@ import adris.altoclef.tasks.speedrun.gamer.tasks.NetherSweepPlanner.Ground;
 import adris.altoclef.tasks.speedrun.gamer.tasks.NetherSweepPlanner.Look;
 import adris.altoclef.tasks.speedrun.gamer.tasks.NetherSweepPlanner.Spot;
 import adris.altoclef.tasks.speedrun.gamer.tasks.StandScan.Block;
+import adris.altoclef.util.helpers.WorldHelper;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,7 +37,7 @@ public final class NetherGround implements Ground {
         int reach = ring.getAsInt() + 1;
         for (int cx = (x - reach) >> 4; cx <= (x + reach) >> 4; cx++) {
             for (int cz = (z - reach) >> 4; cz <= (z + reach) >> 4; cz++) {
-                if (!level.hasChunk(cx, cz)) {
+                if (!WorldHelper.chunkLoaded(level, cx, cz)) {
                     return new Spot(Look.UNLOADED, x, z);
                 }
             }
