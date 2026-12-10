@@ -225,4 +225,73 @@ public class ThrowawayPicksTest {
         assertEquals(ThrowawayPicks.Failure.NOT_ON_HOTBAR, ThrowawayPicks.classify(false, false, true, true, false));
         assertEquals(ThrowawayPicks.Failure.NO_MATCH, ThrowawayPicks.classify(false, false, true, true, true));
     }
+
+    // (nether_bridge_stone) the walk's order with cobblestone protected for its recipe, as in the nether's rods task: dirt and
+    // netherrack first, the stones last
+    private static final List<String> NETHER_ORDER = Arrays.asList("dirt", "netherrack", "basalt", "cobble", "deepslate", "blackstone");
+    private static final List<String> STONES = Arrays.asList("cobble", "deepslate", "blackstone");
+
+    private static ToIntFunction<String> bag(Map<String, Integer> counts) {
+        return x -> counts.getOrDefault(x, 0);
+    }
+
+    @Test
+    public void netherDeepCellTakesStoneFirst() {
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("netherrack", 64);
+        counts.put("cobble", 20);
+        List<String> out = ThrowawayPicks.stoneFirst(NETHER_ORDER, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR);
+        assertEquals(Arrays.asList("cobble", "deepslate", "blackstone", "dirt", "netherrack", "basalt"), out);
+    }
+
+    @Test
+    public void shallowCellOrOverworldKeepsTheOrder() {
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("netherrack", 64);
+        counts.put("cobble", 20);
+        // nether, firm ground under the cell
+        assertSame(NETHER_ORDER, ThrowawayPicks.stoneFirst(NETHER_ORDER, true, false, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+        // the overworld, even over a deep drop
+        assertSame(NETHER_ORDER, ThrowawayPicks.stoneFirst(NETHER_ORDER, false, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+    }
+
+    @Test
+    public void theStandsAndThePicksStoneStayInTheBag() {
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("netherrack", 64);
+        // six of the three stones together: the stand's 3 and the pickaxe's 3, so the bridge stays netherrack
+        counts.put("cobble", 4);
+        counts.put("blackstone", 2);
+        assertSame(NETHER_ORDER, ThrowawayPicks.stoneFirst(NETHER_ORDER, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+        // one more: a block above the floor, the stones go first
+        counts.put("deepslate", 1);
+        assertEquals("cobble", ThrowawayPicks.stoneFirst(NETHER_ORDER, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR).get(0));
+    }
+
+    @Test
+    public void aStoneTheReserveKeepsOutStaysOut() {
+        // cobble held 7 but all of it reserved (order left it out): only the stones order allows move up, none is added
+        List<String> order = Arrays.asList("dirt", "netherrack", "blackstone");
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("cobble", 7);
+        counts.put("blackstone", 3);
+        assertEquals(Arrays.asList("blackstone", "dirt", "netherrack"),
+                ThrowawayPicks.stoneFirst(order, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+        // no stone in the order at all: as it was
+        List<String> none = Arrays.asList("dirt", "netherrack");
+        assertSame(none, ThrowawayPicks.stoneFirst(none, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+    }
+
+    @Test
+    public void theRuleThroughTheRealOrder() {
+        // order first (cobble protected with 3 kept for the stand), then the rule: cobble moves ahead of netherrack
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("netherrack", 30);
+        counts.put("cobble", 12);
+        ToIntFunction<String> spare = x -> ThrowawayPicks.spare(counts.getOrDefault(x, 0), "cobble".equals(x) ? 3 : 0);
+        List<String> order = ThrowawayPicks.order(Arrays.asList("dirt", "cobble", "netherrack"), ANY, "cobble"::equals, spare, true);
+        assertEquals(Arrays.asList("dirt", "netherrack", "cobble"), order);
+        assertEquals(Arrays.asList("cobble", "dirt", "netherrack"),
+                ThrowawayPicks.stoneFirst(order, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+    }
 }

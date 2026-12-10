@@ -22,12 +22,14 @@ import baritone.Baritone;
 import baritone.altoclef.AltoClefSettings;
 import baritone.api.event.events.TickEvent;
 import baritone.api.utils.Helper;
+import baritone.pathing.movement.CliffAvoidance;
 import baritone.process.PlaceRules;
 import baritone.utils.ExperimentalMovement;
 import baritone.utils.ToolSet;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -460,12 +462,51 @@ public final class InventoryBehavior extends Behavior implements Helper {
             // no cobble in a cell the build wants filled: it got kept as scaffolding and broken back out at cleanup
             return false;
         }
-        for (Item item : movementThrowaways(allowProtected)) {
+        List<Item> order = movementThrowaways(allowProtected);
+        List<Item> picks = netherBridgeStone(order, x, y, z);
+        for (Item item : picks) {
             if (throwaway(select, stack -> item.equals(stack.getItem()))) {
+                if (select && picks != order && BLAST_PROOF_STONES.contains(item)) {
+                    noteBridgeStone(order, item);
+                }
                 return true;
             }
         }
         return false;
+    }
+
+    // (Tuning nether_bridge_stone, on) the stones a ghast's ball never breaks, see ThrowawayPicks.stoneFirst
+    private static final List<Item> BLAST_PROOF_STONES = List.of(Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.BLACKSTONE);
+    private long bridgeStoneLoggedAt = Long.MIN_VALUE / 2;
+
+    // (nether_bridge_stone) the order for the cell (x, y, z): in the nether with lava or a deep drop under it, the stones first.
+    // what lies under the cell is read from the loaded chunks only (CliffAvoidance.of reads an unloaded chunk as solid)
+    private List<Item> netherBridgeStone(List<Item> order, int x, int y, int z) {
+        if (adris.altoclef.util.helpers.Tuning.get("nether_bridge_stone", 0) <= 0) {
+            return order;
+        }
+        boolean nether = ExperimentalMovement.inNether(ctx.world());
+        // the cell is the floor of feet one above it: deepUnder counts the open cells from under the cell down
+        boolean deep = nether && CliffAvoidance.deepUnder(CliffAvoidance.of(baritone.bsi), x, y + 1, z, ThrowawayPicks.DEEP_DROP);
+        return ThrowawayPicks.stoneFirst(order, nether, deep, BLAST_PROOF_STONES, this::heldCount, ThrowawayPicks.STONE_FLOOR);
+    }
+
+    // (nether_bridge_stone) said when the stone is not what the plain order would have put there, at most once in ten seconds
+    private void noteBridgeStone(List<Item> order, Item picked) {
+        long now = System.currentTimeMillis();
+        if (now - bridgeStoneLoggedAt < 10_000) {
+            return;
+        }
+        for (Item item : order) {
+            if (throwaway(false, stack -> item.equals(stack.getItem()))) {
+                if (!item.equals(picked)) {
+                    bridgeStoneLoggedAt = now;
+                    logDebug("bridging with " + BuiltInRegistries.ITEM.getKey(picked).getPath() + ", not " + BuiltInRegistries.ITEM.getKey(item).getPath()
+                            + ": lava or a drop of " + ThrowawayPicks.DEEP_DROP + " or more under the cell, a ghast's ball breaks no stone (nether_bridge_stone)");
+                }
+                return;
+            }
+        }
     }
 
     public boolean throwaway(boolean select, Predicate<? super ItemStack> desired) {

@@ -93,6 +93,39 @@ final class ThrowawayPicks {
         return out;
     }
 
+    // (Tuning nether_bridge_stone, a fix of 10 Dec 2026, on) a ghast's ball (blast power 1) breaks netherrack (blast resistance
+    // 0.4) but never cobblestone, blackstone or cobbled deepslate (6): a ray of the blast starts at 0.7 to 1.3 and each block on
+    // it costs (resistance + 0.3) x 0.3, 0.21 for netherrack and 1.89 for those stones (ServerExplosion). a ball on the shield
+    // blew a one-wide netherrack bridge over the lava sea from under the buddy's feet, and the fall of 37 blocks killed it. so
+    // in the nether, with lava or a drop of DEEP_DROP or more under the cell to place, the stones order already allows go to the
+    // front, while the bag holds more than floor of them all together (STONE_FLOOR: a brewing stand's 3 and a stone pickaxe's
+    // 3, any of the three stones for either). each stone's own reserve stays what order made of it. elsewhere: order as it is
+    static final int STONE_FLOOR = 6;
+    static final int DEEP_DROP = 10;
+
+    static <T> List<T> stoneFirst(List<T> order, boolean nether, boolean deepUnder, Collection<? extends T> stones, ToIntFunction<? super T> held, int floor) {
+        if (!nether || !deepUnder) {
+            return order;
+        }
+        long total = 0;
+        for (T stone : stones) {
+            total += held.applyAsInt(stone);
+        }
+        if (total <= floor) {
+            return order;
+        }
+        List<T> out = new ArrayList<>();
+        List<T> rest = new ArrayList<>();
+        for (T item : order) {
+            (stones.contains(item) ? out : rest).add(item);
+        }
+        if (out.isEmpty()) {
+            return order;
+        }
+        out.addAll(rest);
+        return out;
+    }
+
     // slots 1..7 are the temp slots (0 is the pickaxe, 8 the conventional throwaway). a temp swap sends whatever was in
     // the slot to the main inventory, so it can never be the slot in hand, the one holding the block we're about to place,
     // or the one a queued swap is already aimed at. empty slots first because they cost nothing
