@@ -47,6 +47,8 @@ public class DefaultGoToDimensionTask extends Task {
     private final ScanWait _portalLook = new ScanWait(BasePortal.FIRST_LOOK_TICKS);
     // (portal_relight) the walk to a frame whose portal went out, and its light
     private final PortalRelight.Way _relight = new PortalRelight.Way();
+    // the passed-over last used portal said once (portal_passed_skip)
+    private BlockPos _passedSaid;
 
     public DefaultGoToDimensionTask(Dimension target) {
         _target = target;
@@ -143,6 +145,14 @@ public class DefaultGoToDimensionTask extends Task {
         }
 
         Optional<BlockPos> closest = mod.getMiscBlockTracker().getLastUsedNetherPortal(Dimension.NETHER);
+        // (Tuning portal_passed_skip) a last used portal the exit passed over (no way to it) is no way home: on to the build
+        if (closest.isPresent() && !EnterNetherPortalTask.lastUsedTaken(closest.get())) {
+            if (!closest.get().equals(_passedSaid)) {
+                _passedSaid = closest.get();
+                adris.altoclef.Debug.logInternal("portal: the last used portal at " + closest.get().toShortString() + " was passed over (no way to it): not the way home");
+            }
+            closest = Optional.empty();
+        }
         if (closest.isPresent()) {
             // (Tuning portal_last_stand, a fix of 8 Dec 2026, on) in the portal's own blocks the walk stops and the buddy stands
             // until the crossing: the walk to the cell ends inside the portal, where the goal task's step out of a portal fires,

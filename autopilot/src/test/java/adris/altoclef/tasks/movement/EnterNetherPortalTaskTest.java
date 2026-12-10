@@ -212,4 +212,15 @@ public class EnterNetherPortalTaskTest {
         EnterNetherPortalTask.forgetPassed();
         assertFalse(EnterNetherPortalTask.passedOver(new BlockPos(10, 41, 10)));
     }
+
+    @Test
+    public void aPassedOverLastUsedPortalIsNoWayHome() {
+        // realfort-t1z run 115 (10 Dec 2026): the way home walked at the portal the exit had passed over, 97 blocks across the sea
+        EnterNetherPortalTask.forgetPassed();
+        assertTrue(EnterNetherPortalTask.lastUsedTaken(new BlockPos(14186, 56, 912)));
+        EnterNetherPortalTask.passedOverForTest(new BlockPos(14186, 56, 912));
+        assertFalse(EnterNetherPortalTask.lastUsedTaken(new BlockPos(14186, 57, 912)));
+        assertTrue(EnterNetherPortalTask.lastUsedTaken(new BlockPos(14100, 60, 840)));
+        EnterNetherPortalTask.forgetPassed();
+    }
 }

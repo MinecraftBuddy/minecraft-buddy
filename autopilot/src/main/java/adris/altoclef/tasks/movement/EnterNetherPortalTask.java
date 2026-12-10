@@ -180,6 +180,14 @@ public class EnterNetherPortalTask extends Task {
         return PASSED_CELLS.size();
     }
 
+    // (portal_passed_skip, widened 10 Dec 2026) the last used portal is no way home once the exit passed it over: the way home
+    // after the order walked at it again (DefaultGoToDimensionTask's last used portal is no pick of usablePortal), stood 18 game
+    // minutes on a rim of the lava sea 97 blocks short of it with 9 rods, and never built from the bag's obsidian (cascade,
+    // realfort-t1z run 115, fort b6, the way back of row E1202-0305.7)
+    public static boolean lastUsedTaken(BlockPos cell) {
+        return !(passedOn() && passedOver(cell));
+    }
+
     public static void forgetPassed() {
         PASSED.clear();
         PASSED_CELLS.clear();
