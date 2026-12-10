@@ -45,9 +45,9 @@ import net.milenco.buddy.version.Game;
  * (fly_line, off) Or, in place of the scout's spiral, the order's line once its rings have had their time (FlyLine): out
  * along the autopilot's heading, to the side, and back toward the base on a parallel line (lineBegins, lineLook); seated in
  * a boat beside dry land, off the boat first (ashore); after the landing the autopilot gets the keys back only once the
- * buddy stands (ground). A line that got going and saw nothing gives
- * the order up (FlyLine.giveUp, lineGaveUp): Obtain says why and takes the buddy home to the bed, by air where the rockets
- * keep the way home's reserve (begins with givenUp), else on foot.
+ * buddy stands (ground). A line that got going (FlyLine.gotGoing) and saw nothing gives the order up (FlyLine.giveUp,
+ * lineGaveUp): Obtain says why and takes the buddy home to the bed, by air where the rockets keep the way home's reserve
+ * (begins with givenUp), else on foot; a shorter one leaves the walk going and the line for another try.
  * <p>
  * Never with the inventory open while hurt or with a monster near: the swap stops, the inventory shuts, and a swap back
  * that cannot be made standing still is left to Stash.wearBest. A flight that cannot start or does not land is not tried
@@ -88,7 +88,7 @@ final class FlyHome {
 	static final int SCOUT_ROCKETS = 128;
 	/**
 	 * (fly_line) Rockets the pass takes for an order that may fly its line: the generated base's whole stock, for the line's
-	 * length is what the rockets cover (FlyLine.need: 128 give about 2380 blocks out from 500 off the bed, 192 about 4080; the
+	 * length is what the rockets cover (FlyLine.length: 128 give about 2020 blocks out from 500 off the bed, 192 about 3710; the
 	 * temperature wave is about 4096 blocks, so a band of another climate can lie 2000 and more away).
 	 */
 	static final int LINE_ROCKETS = 192;
@@ -145,9 +145,13 @@ final class FlyHome {
 	private static String lineSaid = "";
 	/** When a take-off refused where the buddy stands was last said (order clock; FlyLine.WAITS_MS). */
 	private static long lineWaitsAt = Long.MIN_VALUE;
-	/** The flight under way: how far out along the heading it came, and why its look ended it with nothing seen (null for not). */
+	/**
+	 * The flight under way: how far out along the heading it came, why its look ended it with nothing seen (null for not),
+	 * and why the out leg ended before its planned end (FlyLine.CUT_ROCKETS, CUT_SEA, the look's "dusk" or "thunder"; null
+	 * for not), for FlyLine.gotGoing.
+	 */
 	private static double lineFar;
-	private static String lineStop;
+	private static String lineStop, lineCut;
 	/** Why the order is given up after its line (FlyLine.giveUp), for Obtain to take once; null for none. */
 	private static String lineGaveUp;
 
@@ -469,6 +473,7 @@ final class FlyHome {
 		lineOut = out;
 		lineFar = 0;
 		lineStop = null;
+		lineCut = null;
 		oceanSince = Double.NaN;
 		seaCrossing = false;
 		to(ashore ? Phase.ASHORE : Phase.STILL_ON);
@@ -716,22 +721,25 @@ final class FlyHome {
 					"dist", found == null ? -1 : Math.round(Math.hypot(found.getX() + 0.5 - p.getX(), found.getZ() + 0.5 - p.getZ())),
 					"bed", Math.round(across(p)), "s", s, "rockets", Glide.rockets(p), "wet", p.isInLiquid(), "ground", p.onGround(),
 					"leg", leg + 1);
-				// a take-off that came down at once (a wall, a cave mouth) leaves the line for a try later from elsewhere
+				// a take-off that came down at once (a wall, a cave mouth), or a line whose look ended it before it got going (an
+				// out leg turned or cut short of FlyLine.GOING), leaves the line for a try later from elsewhere, and the walk goes on
 				double fromTakeoff = Math.hypot(p.getX() - lineSx, p.getZ() - lineSz);
+				double far = Math.max(lineFar, FlyLine.along(p.getX(), p.getZ(), lineSx, lineSz, lineHx, lineHz));
 				lineTries++;
 				boolean atOnce = FlyLine.cameDownAtOnce(s, fromTakeoff, found != null);
-				if (!FlyLine.usedUp(atOnce, lineTries)) {
+				boolean going = !atOnce && FlyLine.gotGoing(far, lineOut, lineCut);
+				boolean again = atOnce || (found == null && lineStop != null && !going);
+				if (!FlyLine.usedUp(again, lineTries)) {
 					scouted = false;
 					lineFailX = lineSx;
 					lineFailZ = lineSz;
 					nextScoutLook = OrderClock.ms(p.level()) + RETRY_MS;
-					Exchange.emit("flight", "action", "line again later", "s", s, "from_takeoff", Math.round(fromTakeoff), "tries", lineTries,
-						"of", FlyLine.TRIES);
+					Exchange.emit("flight", "action", "line again later", "s", s, "from_takeoff", Math.round(fromTakeoff), "far", Math.round(far),
+						"out", Math.round(lineOut), "cut", lineCut == null ? "" : lineCut, "tries", lineTries, "of", FlyLine.TRIES);
 				}
 				// a line that got going and saw nothing gives the order up: home to the bed (Obtain takes the reason)
-				double far = Math.max(lineFar, FlyLine.along(p.getX(), p.getZ(), lineSx, lineSz, lineHx, lineHz));
 				String bands = Alto.lineBands();
-				String gaveUp = FlyLine.giveUp(lineStop, atOnce, found != null, scoutFor, lineHx, lineHz, far, bands, leg >= legs.size() - 1);
+				String gaveUp = FlyLine.giveUp(lineStop, going, found != null, scoutFor, lineHx, lineHz, far, bands, leg >= legs.size() - 1);
 				if (gaveUp != null) {
 					lineGaveUp = gaveUp;
 					double bedAcross = across(p);
@@ -812,17 +820,17 @@ final class FlyHome {
 		FlyLine.Rockets r = FlyLine.rocketCheck(rockets, leg, needOut, FlyLine.need(u, Math.max(0, u), lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ),
 			reserve(Math.hypot(last.x - lineBedX, last.z - lineBedZ)));
 		if (r == FlyLine.Rockets.DOWN) stop = "rockets kept for the way home";
-		else if (!dayToStay(dayTime)) stop = "dusk";
+		else if (!dayToStay(dayTime)) stop = FlyLine.CUT_DUSK;
 		else if (level.isThundering()) stop = "thunder";
 		else if (r == FlyLine.Rockets.TURN) {
-			// burnt more than planned: the out leg ends here, and the rest still fits
-			turnHere(u);
+			// burnt more than the plan's margin: the out leg ends here, and the rest still fits
+			turnHere(u, FlyLine.CUT_ROCKETS);
 			Exchange.emit("flight", "action", "line turns", "why", "rockets", "u", Math.round(u), "out", Math.round(lineOut),
 				"to", where(BlockPos.containing(legs.get(1))), "bed", Math.round(across(p)), "rockets", rockets, "need", Math.round(needOut));
 			return;
 		} else if (leg == 0 && seaAhead(level, p, u)) {
 			if (!FlyLine.restFits(rockets, u, lineOut, lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, FlyLine.secondsLeft(dayTime))) {
-				turnHere(u);
+				turnHere(u, FlyLine.CUT_SEA);
 				Exchange.emit("flight", "action", "line sea", "u", Math.round(u), "to", where(BlockPos.containing(legs.get(1))),
 					"bed", Math.round(across(p)), "rockets", rockets);
 				return;
@@ -844,15 +852,21 @@ final class FlyHome {
 			}
 		}
 		if (stop == null) return;
+		// down on the out leg: it ends here, short of its planned end
+		if (leg == 0 && lineCut == null) lineCut = r == FlyLine.Rockets.DOWN ? FlyLine.CUT_ROCKETS : stop;
 		Exchange.emit("flight", "action", "line nothing found", "why", stop, "leg", leg + 1, "u", Math.round(u), "bed", Math.round(across(p)),
-			"rockets", Glide.rockets(p));
+			"rockets", Glide.rockets(p), "far", Math.round(lineFar), "cut", lineCut == null ? "" : lineCut);
 		lineStop = stop;
 		scoutStopping = true;
 		Glide.stop("line: " + stop);
 	}
 
-	/** (fly_line) The out leg ends here, {@code u} along the heading: the side shift from here, and the back leg on the parallel line. */
-	private static void turnHere(double u) {
+	/**
+	 * (fly_line) The out leg ends here, {@code u} along the heading, for {@code cut} (FlyLine.CUT_ROCKETS or CUT_SEA): the
+	 * side shift from here, and the back leg on the parallel line.
+	 */
+	private static void turnHere(double u, String cut) {
+		lineCut = cut;
 		List<double[]> q = FlyLine.legs(lineSx, lineSz, lineHx, lineHz, lineBedX, lineBedZ, Math.max(0, u));
 		double y = legs.get(0).y;
 		legs = List.of(legs.get(0), new Vec3(q.get(1)[0], y, q.get(1)[1]), new Vec3(q.get(2)[0], y, q.get(2)[1]));

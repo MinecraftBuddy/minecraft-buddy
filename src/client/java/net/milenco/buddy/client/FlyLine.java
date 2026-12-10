@@ -17,8 +17,8 @@ import java.util.Locale;
  * catch up. The rockets are planned one way throughout (need): the legs at the line's own burn, the way home from the back
  * leg's end at FlyHome.reserve. A sea under the out leg ends it only where the rest of the line no longer fits (restFits).
  * No take-off while the autopilot is stuck (takeoffNo); seated in a boat, the buddy gets off where dry land lies beside it
- * (leavesBoat), and a take-off that came down at once leaves the line for another try (usedUp). A line that got going and
- * saw nothing gives the order up, and the buddy goes home to the bed (giveUp).
+ * (leavesBoat), and a take-off that came down at once leaves the line for another try (usedUp). A line that got going
+ * (gotGoing: GOING out at least) and saw nothing gives the order up, and the buddy goes home to the bed (giveUp).
  */
 final class FlyLine {
 	private FlyLine() {}
@@ -29,12 +29,16 @@ final class FlyLine {
 	static final double MIN_OUT = 600, MAX_OUT = 6000;
 	/** The line's length is worked out in steps of this many blocks. */
 	static final double STEP = 16;
-	/**
-	 * Rockets a block of flight, as the scout burned them (92 rockets for about 4800 blocks in 165 s), and the rockets the
-	 * climb to the cruise takes on top.
-	 */
+	/** Rockets a block of flight, as the scout burned them (92 rockets for about 4800 blocks in 165 s). */
 	static final double RATE = 19 / 1000.0;
-	static final int CLIMB = 4;
+	/**
+	 * The rockets the plan keeps over the line's need (length): CLIMB for the climb from the take-off to the cruise at Y,
+	 * which the legs' RATE does not count, and MARGIN for a cruise that burns more than RATE. The climb is a fixed allowance:
+	 * nothing measures what a climb costs from a given height (the smoke of 10 Dec 2026 climbed on 6 rockets, against the 4
+	 * then allowed, with no margin besides). The look in the air turns the out leg only once the rest no longer fits
+	 * (rocketCheck), so the climb and the extra burn together may take CLIMB + MARGIN before a planned line ends early.
+	 */
+	static final int CLIMB = 10, MARGIN = 8;
 	/**
 	 * For the clock: blocks a second in the air (the scout made about 29; less here, with the glides while the chunks catch
 	 * up) and seconds for the take-off, the turns and the landing.
@@ -77,8 +81,8 @@ final class FlyLine {
 	/**
 	 * The rockets the rest of a line {@code out} long takes from {@code u} along the heading (pure, FlyLineTest): the rest of
 	 * the out leg, the side shift and the back leg at the line's own burn (RATE, the cruise at the legs' height), and
-	 * FlyHome.reserve for the way home from the back leg's end, whose 8 on top is the plan's one margin. The length (length),
-	 * the sea's check (restFits) and the look in the air (rocketCheck) all count with this, so a planned line is never cut
+	 * FlyHome.reserve for the way home from the back leg's end. The length (length) keeps CLIMB + MARGIN over this, and the
+	 * sea's check (restFits) and the look in the air (rocketCheck) count with it as it is, so a planned line is never cut
 	 * short by its own rule. Before, the way home was counted at the reserve's rate from the out leg's end: the smoke of the
 	 * night of 9 Dec 2026 turned 489 blocks short at a sea and landed with 55 rockets against a reserve of 21.
 	 */
@@ -90,13 +94,14 @@ final class FlyLine {
 
 	/**
 	 * The line's length out from the take-off (sx, sz) along the unit heading (hx, hz): the longest, in STEP blocks, whose
-	 * legs and way home (need) the rockets cover after the climb, and with out, across and back flown by {@code seconds}.
-	 * 0 where not even STEP fits.
+	 * legs and way home (need) the rockets cover with CLIMB and MARGIN still over, and with out, across and back flown by
+	 * {@code seconds}. 0 where not even STEP fits. Before MARGIN, a line planned on all its rockets turned at once where the
+	 * climb cost more than CLIMB: in the smoke of 10 Dec 2026, 84 blocks out of 4848.
 	 */
 	static double length(int rockets, double sx, double sz, double hx, double hz, double bedX, double bedZ, double seconds) {
 		double uBed = along(bedX, bedZ, sx, sz, hx, hz), best = 0;
 		for (double u = STEP; u <= MAX_OUT + 1e-9; u += STEP) {
-			if (rockets - CLIMB <= need(0, u, sx, sz, hx, hz, bedX, bedZ)) break;
+			if (rockets - CLIMB - MARGIN <= need(0, u, sx, sz, hx, hz, bedX, bedZ)) break;
 			double flown = u + SIDE + (u - backTo(uBed, u));
 			if (flown / SPEED + OVERHEAD > seconds) break;
 			best = u;
@@ -149,8 +154,10 @@ final class FlyLine {
 	 * for the rest as planned and {@code needTurn} for the line with its out leg ending here (need of both): the out leg
 	 * ends here once the plan no longer fits, and the flight comes down once not even that does. On the side shift and the
 	 * back leg, which are the way home, it comes down at the reserve for the way home from the back leg's end ({@code keep}).
-	 * Before, the look kept the straight way home's reserve from wherever the buddy was, which the plan's back leg at RATE
-	 * does not, so a planned line was cut by it.
+	 * One rule with length: the plan keeps CLIMB + MARGIN over need, and this check turns at need itself, so the out leg ends
+	 * early only once the climb and any burn over RATE have used up both; no tolerance on top, which would count the margin
+	 * twice. Before, the look kept the straight way home's reserve from wherever the buddy was, which the plan's back leg at
+	 * RATE does not, so a planned line was cut by it.
 	 */
 	static Rockets rocketCheck(int rockets, int leg, double needOut, double needTurn, int keep) {
 		if (leg == 0) return rockets > needOut ? Rockets.ON : rockets > needTurn ? Rockets.TURN : Rockets.DOWN;
@@ -247,9 +254,13 @@ final class FlyLine {
 		return !found && seconds <= AT_ONCE_S && fromTakeoff < AT_ONCE_NEAR;
 	}
 
-	/** The line is used up after this flight, the {@code tries}-th: one that got going, or the TRIES-th that came down at once. */
-	static boolean usedUp(boolean atOnce, int tries) {
-		return !atOnce || tries >= TRIES;
+	/**
+	 * The line is used up after this flight, the {@code tries}-th: one that got going, or the TRIES-th of those that may be
+	 * flown again ({@code again}: a take-off that came down at once, or a line whose look ended it before it got going,
+	 * gotGoing).
+	 */
+	static boolean usedUp(boolean again, int tries) {
+		return !again || tries >= TRIES;
 	}
 
 	// ---------- after the flight: the order given up ----------
@@ -258,19 +269,42 @@ final class FlyLine {
 	static final String LEGS_FLOWN = "the legs flown";
 
 	/**
-	 * After the line's flight, why the order is given up; null where it goes on (pure, FlyLineTest). A line that got going
-	 * (not one that came down at once, {@code atOnce}) and ended by its own look with the block not seen ({@code nothingWhy},
-	 * the look's "line nothing found": the way home's rockets, dusk, thunder or the legs flown) gives the order up, and the
-	 * buddy goes home to the bed. The rings and the line had their go; on the rig a walk that went on from where the line
-	 * came down had no direction (52 minutes to the stall, and the walks after a flight found the block 0 times of 4). A
-	 * block seen is landed by as before, and a flight that ended otherwise (Glide's own end) leaves the walk going on. The
-	 * reason names the block, the heading, how far out was flown and what it flew over (over), e.g. "no cherry log found:
-	 * flew 3307 blocks south-west over mostly cold land and sea, and back". A player reads it: the bands' column counts go
-	 * into the events line only.
+	 * Why the out leg ended before its planned end (FlyHome's lineCut): the rockets no longer covering the plan (the look's
+	 * turn, or down on the out leg at the way home's), a sea where the rest no longer fits, or dusk. Thunder ends it as
+	 * "thunder", which is not one of these.
 	 */
-	static String giveUp(String nothingWhy, boolean atOnce, boolean found, String block, double hx, double hz, double far,
+	static final String CUT_ROCKETS = "rockets", CUT_SEA = "sea", CUT_DUSK = "dusk";
+
+	/** A line got going only once it flew this far out along its heading (gotGoing). */
+	static final double GOING = 800;
+
+	/**
+	 * The line got going (pure, FlyLineTest): {@code far} out along the heading is GOING or more and at least half the
+	 * planned {@code out}, or the out leg was cut ({@code cut}) by the rockets, a sea or dusk after GOING or more. Only such
+	 * a line gives the order up when it saw nothing (giveUp); a shorter one leaves the walk going and the line for another
+	 * try, as a take-off that came down at once. In the smoke of 10 Dec 2026 a line whose out leg turned 84 blocks out
+	 * gave the order up after 94 blocks of flight.
+	 */
+	static boolean gotGoing(double far, double out, String cut) {
+		if (far >= Math.max(GOING, out / 2)) return true;
+		boolean cutShort = CUT_ROCKETS.equals(cut) || CUT_SEA.equals(cut) || CUT_DUSK.equals(cut);
+		return cutShort && far >= GOING;
+	}
+
+	/**
+	 * After the line's flight, why the order is given up; null where it goes on (pure, FlyLineTest). A line that got going
+	 * ({@code going}, gotGoing: never one that came down at once) and ended by its own look with the block not seen
+	 * ({@code nothingWhy}, the look's "line nothing found": the way home's rockets, dusk, thunder or the legs flown) gives
+	 * the order up, and the buddy goes home to the bed. The rings and the line had their go; on the rig a walk that went on
+	 * from where the line came down had no direction (52 minutes to the stall, and the walks after a flight found the block
+	 * 0 times of 4). A block seen is landed by as before, and a flight that ended otherwise (Glide's own end) leaves the
+	 * walk going on. The reason names the block, the heading, how far out was flown and what it flew over (over), e.g. "no
+	 * cherry log found: flew 3307 blocks south-west over mostly cold land and sea, and back". A player reads it: the bands'
+	 * column counts go into the events line only.
+	 */
+	static String giveUp(String nothingWhy, boolean going, boolean found, String block, double hx, double hz, double far,
 			String bands, boolean backLeg) {
-		if (nothingWhy == null || atOnce || found) return null;
+		if (nothingWhy == null || !going || found) return null;
 		String what = block == null || block.isBlank() ? "block" : block.replace("minecraft:", "").replace('_', ' ');
 		String seen = over(bands);
 		String end = LEGS_FLOWN.equals(nothingWhy) ? (seen.isEmpty() ? " and back" : ", and back")

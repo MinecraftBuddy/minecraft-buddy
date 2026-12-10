@@ -10,10 +10,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * (fly_line) The flight along an order's line (FlyLine): the two legs' geometry, the length by the rockets and by the
- * clock, the sea that ends the out leg only where the rest no longer fits, the cruise floor at the legs' height, the rocket
- * held while too little ahead is loaded, the take-off held while the autopilot is stuck, the try again after a take-off
- * that came down at once, and the ground before the autopilot.
+ * (fly_line) The flight along an order's line (FlyLine): the two legs' geometry, the length by the rockets (with the climb's
+ * allowance and a margin kept over) and by the clock, the sea that ends the out leg only where the rest no longer fits, the
+ * cruise floor at the legs' height, the rocket held while too little ahead is loaded, the take-off held while the autopilot
+ * is stuck, the try again after a take-off that came down at once or a line that did not get going, the give-up only after
+ * one that did, and the ground before the autopilot.
  */
 class FlyLineTest {
 	private static final double EPS = 1e-9, INF = Double.POSITIVE_INFINITY;
@@ -53,13 +54,14 @@ class FlyLineTest {
 
 	@Test
 	void theRocketsSetTheLengthWithTheLegsAtTheLinesBurnAndTheReserveForTheWayHome() {
-		// 128 rockets, 500 out east of the bed, all day: 2384 out. The back leg ends abreast of the take-off, 200 to the side:
-		// 4 for the climb, 2384 out, 200 across and 2384 back at 19 a thousand, and the way home's 29 from 539 off the bed
+		// 128 rockets, 500 out east of the bed, all day: 2016 out. The back leg ends abreast of the take-off, 200 to the side:
+		// 10 for the climb and 8 of margin kept over, 2016 out, 200 across and 2016 back at 19 a thousand, and the way home's
+		// 29 from 539 off the bed
 		double out = FlyLine.length(128, 500, 0, 1, 0, 0, 0, INF);
-		assertEquals(2384, out, EPS);
+		assertEquals(2016, out, EPS);
 		assertEquals(FlyLine.RATE * (2 * out + FlyLine.SIDE) + 29, FlyLine.need(0, out, 500, 0, 1, 0, 0, 0), EPS);
-		assertTrue(128 - FlyLine.CLIMB > FlyLine.need(0, out, 500, 0, 1, 0, 0, 0));
-		assertTrue(128 - FlyLine.CLIMB <= FlyLine.need(0, out + FlyLine.STEP, 500, 0, 1, 0, 0, 0), "a step more does not fit");
+		assertTrue(128 - FlyLine.CLIMB - FlyLine.MARGIN > FlyLine.need(0, out, 500, 0, 1, 0, 0, 0));
+		assertTrue(128 - FlyLine.CLIMB - FlyLine.MARGIN <= FlyLine.need(0, out + FlyLine.STEP, 500, 0, 1, 0, 0, 0), "a step more does not fit");
 		assertTrue(FlyLine.length(192, 500, 0, 1, 0, 0, 0, INF) > out, "more rockets, a longer line");
 		// too few rockets: shorter than a useful line
 		assertTrue(FlyLine.length(40, 500, 0, 1, 0, 0, 0, INF) < FlyLine.MIN_OUT);
@@ -67,15 +69,16 @@ class FlyLineTest {
 
 	@Test
 	void aPlannedLineIsNeverCutByItsOwnRule() {
-		// burnt as planned (the climb, then RATE a block), the length, the sea's check and the look in the air agree: the sea
-		// is crossed all the way out, and the look flies on along the out leg, the side shift and the back leg to its end
+		// burnt as planned (the climb at its allowance, then RATE a block, and all but one of the margin on top), the length,
+		// the sea's check and the look in the air agree: the sea is crossed all the way out, and the look flies on along the
+		// out leg, the side shift and the back leg to its end
 		for (int rockets : new int[] { 96, 128, FlyHome.LINE_ROCKETS }) {
 			for (double bedX : new double[] { 0, 400, 900 }) {
 				double out = FlyLine.length(rockets, 500, 0, 1, 0, bedX, 0, INF);
 				assertTrue(out >= FlyLine.MIN_OUT, rockets + " rockets, bed at " + bedX);
 				List<double[]> l = FlyLine.legs(500, 0, 1, 0, bedX, 0, out);
 				int keep = FlyHome.reserve(Math.hypot(l.get(2)[0] - bedX, l.get(2)[1]));
-				double left = rockets - FlyLine.CLIMB, x = 500, z = 0;
+				double left = rockets - FlyLine.CLIMB - (FlyLine.MARGIN - 1), x = 500, z = 0;
 				for (int leg = 0; leg < l.size(); leg++) {
 					double[] q = l.get(leg);
 					double len = Math.hypot(q[0] - x, q[1] - z);
@@ -117,6 +120,31 @@ class FlyLineTest {
 	}
 
 	@Test
+	void aClimbAtItsAllowanceDoesNotTurnThePlannedLineAndARealShortfallDoes() {
+		// the smoke of 10 Dec 2026: a line planned on its 192 rockets climbed on 6 and turned 84 blocks out. Now the plan keeps
+		// CLIMB + MARGIN over its need, and the look turns at the need itself
+		int rockets = FlyHome.LINE_ROCKETS;
+		double out = FlyLine.length(rockets, 500, 0, 1, 0, 0, 0, INF);
+		List<double[]> l = FlyLine.legs(500, 0, 1, 0, 0, 0, out);
+		int keep = FlyHome.reserve(Math.hypot(l.get(2)[0], l.get(2)[1]));
+		for (double u : new double[] { 0, 84, 2000 }) {
+			double needOut = FlyLine.need(u, out, 500, 0, 1, 0, 0, 0), needTurn = FlyLine.need(u, u, 500, 0, 1, 0, 0, 0);
+			// the climb at its allowance, then the legs at RATE: on
+			int climbed = (int) Math.ceil(rockets - FlyLine.CLIMB - FlyLine.RATE * u);
+			assertEquals(FlyLine.Rockets.ON, FlyLine.rocketCheck(climbed, 0, needOut, needTurn, keep), "the climb's allowance, " + u + " out");
+			// the climb and the burn over RATE together within CLIMB + MARGIN: on
+			int over = (int) Math.ceil(rockets - FlyLine.CLIMB - (FlyLine.MARGIN - 1) - FlyLine.RATE * u);
+			assertEquals(FlyLine.Rockets.ON, FlyLine.rocketCheck(over, 0, needOut, needTurn, keep), "within the margin, " + u + " out");
+			// past both: the plan no longer fits, the out leg ends here
+			int shortOf = (int) Math.floor(rockets - FlyLine.CLIMB - FlyLine.MARGIN - 1 - FlyLine.RATE * u);
+			assertEquals(FlyLine.Rockets.TURN, FlyLine.rocketCheck(shortOf, 0, needOut, needTurn, keep), "past the margin, " + u + " out");
+		}
+		// the smoke's own numbers: 186 rockets 84 blocks out
+		assertEquals(FlyLine.Rockets.ON, FlyLine.rocketCheck(186, 0, FlyLine.need(84, out, 500, 0, 1, 0, 0, 0),
+			FlyLine.need(84, 84, 500, 0, 1, 0, 0, 0), keep));
+	}
+
+	@Test
 	void theClockSetsTheLengthDownBy1730() {
 		assertEquals(575, FlyLine.secondsLeft(0), EPS);
 		assertEquals(75, FlyLine.secondsLeft(10_000), EPS);
@@ -144,21 +172,21 @@ class FlyLineTest {
 
 	@Test
 	void theSeaIsCrossedWhileTheRestOfTheLineFits() {
-		// 192 rockets (the pass's for a line), 500 out east of the bed, all day: 4080 out
+		// 192 rockets (the pass's for a line), 500 out east of the bed, all day: 3712 out
 		double out = FlyLine.length(FlyHome.LINE_ROCKETS, 500, 0, 1, 0, 0, 0, INF);
-		assertEquals(4080, out, EPS);
+		assertEquals(3712, out, EPS);
 		// the smokes' cases: 710 and 1325 out with 175 rockets left, the rest fits: across the sea
 		assertTrue(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, INF));
 		assertTrue(FlyLine.restFits(175, 1325, out, 500, 0, 1, 0, 0, 0, INF));
 		// more burnt than planned: the rest out, across and back would not leave the way home's, so the sea ends the out leg
-		assertFalse(FlyLine.restFits(162, 1325, out, 500, 0, 1, 0, 0, 0, INF));
-		assertTrue(FlyLine.restFits(163, 1325, out, 500, 0, 1, 0, 0, 0, INF));
+		assertFalse(FlyLine.restFits(148, 1325, out, 500, 0, 1, 0, 0, 0, INF));
+		assertTrue(FlyLine.restFits(149, 1325, out, 500, 0, 1, 0, 0, 0, INF));
 		// the clock: the rest out, across and back at 25 a second, 30 s for the rest
-		assertFalse(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 335), "too late for the rest");
-		assertTrue(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 336));
-		// at the out leg's end the side shift and the back leg are left: 3.8 + 77.5 at the line's burn and the way home's 29
-		assertTrue(FlyLine.restFits(111, out, out, 500, 0, 1, 0, 0, 0, INF));
-		assertFalse(FlyLine.restFits(110, out, out, 500, 0, 1, 0, 0, 0, INF));
+		assertFalse(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 306), "too late for the rest");
+		assertTrue(FlyLine.restFits(175, 710, out, 500, 0, 1, 0, 0, 0, 307));
+		// at the out leg's end the side shift and the back leg are left: 3.8 + 70.5 at the line's burn and the way home's 29
+		assertTrue(FlyLine.restFits(104, out, out, 500, 0, 1, 0, 0, 0, INF));
+		assertFalse(FlyLine.restFits(103, out, out, 500, 0, 1, 0, 0, 0, INF));
 	}
 
 	@Test
@@ -222,20 +250,20 @@ class FlyLineTest {
 		String bands = "warm 0, cold 11, mountain 0, ocean 4";
 		// out and back, nothing seen: given up, with the block, the heading, how far out and what it flew over, in words
 		assertEquals("no cactus found: flew 3258 blocks east over mostly cold land, and back",
-			FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, false, "cactus", 1, 0, 3258.4, bands, true));
+			FlyLine.giveUp(FlyLine.LEGS_FLOWN, true, false, "cactus", 1, 0, 3258.4, bands, true));
 		assertEquals("no cherry log found: flew 3307 blocks south-west over mostly cold land and sea, and back",
-			FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, false, "minecraft:cherry_log", -Math.sqrt(0.5), Math.sqrt(0.5), 3307,
+			FlyLine.giveUp(FlyLine.LEGS_FLOWN, true, false, "minecraft:cherry_log", -Math.sqrt(0.5), Math.sqrt(0.5), 3307,
 				"warm 9000, cold 44713, mountain 21747, ocean 26030", true));
 		// ended by the look on the way out or back: why, and where
 		assertEquals("no red sand found: flew 1325 blocks north-west over mostly cold land, down on the way out: dusk",
-			FlyLine.giveUp("dusk", false, false, "minecraft:red_sand", -Math.sqrt(0.5), -Math.sqrt(0.5), 1325, bands, false));
+			FlyLine.giveUp("dusk", true, false, "minecraft:red_sand", -Math.sqrt(0.5), -Math.sqrt(0.5), 1325, bands, false));
 		assertEquals("no cactus found: flew 2100 blocks south, down on the way back: rockets kept for the way home",
-			FlyLine.giveUp("rockets kept for the way home", false, false, "cactus", 0, 1, 2100, "", true));
-		// the block seen: landed by as before; a take-off that came down at once: another try; a flight not ended by the look
-		// (Glide's own end): the walk goes on
-		assertNull(FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, true, "cactus", 1, 0, 3258, bands, true));
-		assertNull(FlyLine.giveUp("rockets kept for the way home", true, false, "cactus", 1, 0, 20, bands, false));
-		assertNull(FlyLine.giveUp(null, false, false, "cactus", 1, 0, 900, bands, false));
+			FlyLine.giveUp("rockets kept for the way home", true, false, "cactus", 0, 1, 2100, "", true));
+		// the block seen: landed by as before; a line that did not get going (one that came down at once among them): another
+		// try; a flight not ended by the look (Glide's own end): the walk goes on
+		assertNull(FlyLine.giveUp(FlyLine.LEGS_FLOWN, true, true, "cactus", 1, 0, 3258, bands, true));
+		assertNull(FlyLine.giveUp("rockets kept for the way home", false, false, "cactus", 1, 0, 20, bands, false));
+		assertNull(FlyLine.giveUp(null, true, false, "cactus", 1, 0, 900, bands, false));
 		// the compass: east +x, south +z
 		assertEquals("east", FlyLine.compass(1, 0));
 		assertEquals("south", FlyLine.compass(0, 1));
@@ -248,6 +276,28 @@ class FlyLineTest {
 		assertTrue(FlyLine.homeByAir(FlyHome.reserve(750), 750));
 		assertFalse(FlyLine.homeByAir(FlyHome.reserve(750) - 1, 750));
 		assertFalse(FlyLine.homeByAir(0, 50));
+	}
+
+	@Test
+	void aLineThatDidNotGetGoingLeavesTheWalkGoing() {
+		// the smoke of 10 Dec 2026: the out leg turned 84 blocks out of 4848 by the rockets, and the legs counted flown 94 out
+		assertFalse(FlyLine.gotGoing(94, 4848, FlyLine.CUT_ROCKETS));
+		assertNull(FlyLine.giveUp(FlyLine.LEGS_FLOWN, FlyLine.gotGoing(94, 4848, FlyLine.CUT_ROCKETS), false, "cocoa_beans", -1, 0, 94, "", true));
+		// such a line may be flown again, as a take-off that came down at once
+		assertFalse(FlyLine.usedUp(true, 1));
+		assertTrue(FlyLine.usedUp(true, FlyLine.TRIES));
+		// GOING out and half the planned out: got going, cut or not
+		assertTrue(FlyLine.gotGoing(3700, 3712, null));
+		assertTrue(FlyLine.gotGoing(2000, 4000, null));
+		assertFalse(FlyLine.gotGoing(1999, 4000, null), "under half the planned out");
+		assertFalse(FlyLine.gotGoing(700, 700, null), "a short line flown whole");
+		assertTrue(FlyLine.gotGoing(800, 800, null));
+		// the out leg cut by the rockets, a sea or dusk after GOING: got going
+		assertTrue(FlyLine.gotGoing(800, 4000, FlyLine.CUT_ROCKETS));
+		assertTrue(FlyLine.gotGoing(1325, 4000, FlyLine.CUT_SEA));
+		assertTrue(FlyLine.gotGoing(1000, 4000, FlyLine.CUT_DUSK));
+		assertFalse(FlyLine.gotGoing(799, 4000, FlyLine.CUT_DUSK), "short of GOING");
+		assertFalse(FlyLine.gotGoing(1500, 4000, "thunder"), "thunder is no cut that counts");
 	}
 
 	@Test
@@ -265,7 +315,7 @@ class FlyLineTest {
 		assertEquals("", FlyLine.over(""));
 		assertEquals("", FlyLine.over(null));
 		assertEquals("", FlyLine.over("warm x, cold 3"));
-		assertEquals("no cactus found: flew 900 blocks east and back", FlyLine.giveUp(FlyLine.LEGS_FLOWN, false, false, "cactus", 1, 0, 900, "", true));
+		assertEquals("no cactus found: flew 900 blocks east and back", FlyLine.giveUp(FlyLine.LEGS_FLOWN, true, false, "cactus", 1, 0, 900, "", true));
 	}
 
 	@Test
