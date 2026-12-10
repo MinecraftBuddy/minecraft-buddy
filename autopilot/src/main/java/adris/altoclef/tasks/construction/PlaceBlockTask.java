@@ -65,8 +65,21 @@ public class PlaceBlockTask extends Task implements ITaskRequiresGrounded {
     }
 
     public static Task getMaterialTask(int count) {
+        // (Tuning nether_scaffold_netherrack, a fix of 10 Dec 2026, on) in the nether the scaffold is netherrack, which lies
+        // everywhere: the squashed task went for dirt first and wandered the nether for it. With 9 rods and the bag's obsidian
+        // the frame home stood 9 game minutes with its bottom cell unplaced (the bridge had used the netherrack up), until the
+        // stall (cascade, realfort-dag1211-proef run 3, fort a2)
+        if (netherScaffold(adris.altoclef.util.helpers.Tuning.get("nether_scaffold_netherrack", 0) > 0,
+                WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.NETHER)) {
+            return TaskCatalogue.getSquashedItemTask(new ItemTarget(Items.NETHERRACK, count));
+        }
         return TaskCatalogue.getSquashedItemTask(new ItemTarget(Items.DIRT, count), new ItemTarget(Items.COBBLESTONE,
                 count), new ItemTarget(Items.NETHERRACK, count), new ItemTarget(Items.COBBLED_DEEPSLATE, count));
+    }
+
+    // (nether_scaffold_netherrack) the scaffold asked for is netherrack alone, in the nether
+    static boolean netherScaffold(boolean on, boolean nether) {
+        return on && nether;
     }
 
     @Override
