@@ -281,6 +281,15 @@ final class FlyLine {
 		return !again || tries >= TRIES;
 	}
 
+	/**
+	 * The last try of a line that never got going is spent (pure, FlyLineTest): the order is given up as after a line that
+	 * saw nothing. Before, the walk went on with no direction: 36 game minutes to the stall after three lines (the smoke of
+	 * 10 Dec 2026), and the walks after a flight found the block 0 times of 4.
+	 */
+	static boolean spent(boolean again, int tries) {
+		return again && tries >= TRIES;
+	}
+
 	// ---------- after the flight: the order given up ----------
 
 	/** The look's reason for a line whose legs were all flown (FlyHome.lineLook). */

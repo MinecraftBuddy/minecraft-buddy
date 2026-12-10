@@ -740,7 +740,7 @@ final class FlyHome {
 				}
 				// a line that got going and saw nothing gives the order up: home to the bed (Obtain takes the reason)
 				String bands = Alto.lineBands();
-				String gaveUp = FlyLine.giveUp(lineStop, going, found != null, scoutFor, lineHx, lineHz, far, bands, leg >= legs.size() - 1);
+				String gaveUp = FlyLine.giveUp(lineStop, going || FlyLine.spent(again, lineTries), found != null, scoutFor, lineHx, lineHz, far, bands, leg >= legs.size() - 1);
 				if (gaveUp != null) {
 					lineGaveUp = gaveUp;
 					double bedAcross = across(p);

@@ -49,7 +49,9 @@ final class Glide {
 	/** Fly to this point and land there, or (null) follow Follow's player. */
 	private static Vec3 point;
 	private static Vec3 landAt;
-	private static int ticks, jumpPhase, jumpTries, rocketLeft, rocketCooldown, restoreSlot = -1, fireAt;
+	private static int ticks, jumpPhase, jumpTries, rocketLeft, rocketCooldown, restoreSlot = -1, fireAt, rocketFull;
+	/** The last shot's rocket was seen at the buddy (rocketSeen): its pull began then. */
+	private static boolean rocketShotSeen;
 	private static boolean fireRocket;
 	private static Flight.Plan plan;
 	private static Vec3 targetLast, targetVel = Vec3.ZERO;
@@ -178,7 +180,7 @@ final class Glide {
 		Exchange.emit("flight", "action", "done", "reason", why, "sec", ticks / 20, "hp", p == null ? 0 : Math.round(p.getHealth()),
 			"hp_lost", p == null ? 0 : Math.round(hpAtStart - p.getHealth()));
 		mode = Mode.OFF;
-		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0;
+		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0; rocketShotSeen = false;
 		targetLast = null; targetVel = Vec3.ZERO; targetGroundTicks = 0; targetUnseen = 0; predictedX = Double.NaN; maxErr = 0;
 		cruiseFloor = Double.NaN; walked = false; retried = false; walkIn = false; quickLanding = false; repicked = false; guardAfter = false;
 		lineCruise = false; rocketHeld = false; loadedAhead = Double.NaN;
@@ -313,7 +315,8 @@ final class Glide {
 		if (r.consumesAction()) {
 			Game.swingUse(p, InteractionHand.MAIN_HAND);
 			Fireworks f = p.getInventory().getItem(slot).get(DataComponents.FIREWORKS);
-			rocketLeft = 10 * Math.max(1, f == null ? 1 : f.flightDuration()) + 5;
+			rocketLeft = rocketFull = 10 * Math.max(1, f == null ? 1 : f.flightDuration()) + 5;
+			rocketShotSeen = false;
 			rocketCooldown = 10;
 			Exchange.emit("flight", "action", "rocket", "left", rockets(p) - 1, "x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
 		}
@@ -955,9 +958,24 @@ final class Glide {
 	 * the buddy means a pull, none means none, and the guess only fills in how long.
 	 */
 	private static void rocketSeen(LocalPlayer p) {
-		boolean pulling = !p.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.FireworkRocketEntity.class, p.getBoundingBox().inflate(2.0)).isEmpty();
-		if (pulling && rocketLeft == 0) rocketLeft = 3;
-		else if (!pulling && rocketLeft > 0 && rocketCooldown < 7) rocketLeft = 0;   // three ticks after the shot it should be there
+		boolean pulling = !p.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.FireworkRocketEntity.class, p.getBoundingBox().inflate(3.0)).isEmpty();
+		// the pull begins when the client has the rocket (its tick on the client gives the boost), so the guess counts from then
+		if (pulling && !rocketShotSeen && rocketLeft > 0) {
+			rocketShotSeen = true;
+			rocketLeft = rocketFull;
+		} else if (pulling && rocketLeft == 0) rocketLeft = 3;
+		else if (pullOver(pulling, rocketShotSeen, rocketLeft, rocketCooldown)) rocketLeft = 0;
+	}
+
+	/**
+	 * The guessed pull is over (pure, FlightTest): the rocket was seen and is gone (it burst), or none came in the cooldown's
+	 * half second after the shot (the shot failed). Before, a rocket not seen three ticks after the shot ended the guess: on a
+	 * busy server the rocket came later than that, every shot read as failed, and the buddy fired at the cooldown's pace, a
+	 * rocket every half second, 0.046 a block against the plan's 0.019 (three fly lines turned home by the rockets at 700 to
+	 * 800 blocks, 10 Dec 2026).
+	 */
+	static boolean pullOver(boolean pulling, boolean seenSinceShot, int left, int cooldown) {
+		return !pulling && left > 0 && (seenSinceShot || cooldown == 0);
 	}
 
 	// ---------- what the buddy carries ----------

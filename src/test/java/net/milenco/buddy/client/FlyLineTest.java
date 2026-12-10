@@ -392,4 +392,12 @@ class FlyLineTest {
 		assertTrue(FlyLine.grounded(false, true));
 		assertFalse(FlyLine.grounded(false, false));
 	}
+
+	@Test
+	void theLastTryOfALineThatNeverGotGoingGivesUp() {
+		assertFalse(FlyLine.spent(true, 1));
+		assertFalse(FlyLine.spent(true, FlyLine.TRIES - 1));
+		assertTrue(FlyLine.spent(true, FlyLine.TRIES));
+		assertFalse(FlyLine.spent(false, FlyLine.TRIES), "a line that got going gives up by itself");
+	}
 }
