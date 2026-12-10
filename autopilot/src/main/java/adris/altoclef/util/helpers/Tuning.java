@@ -690,6 +690,10 @@ public final class Tuning {
             // (30 Nov 2026, a fix) a camp reached and then left more than 16 blocks behind starts its walk's best again, and a
             // chase that far runs the same give-up (CampStallRules.leftAgain): 15 minutes at rod 5 below the camp, look 244
             java.util.Map.entry("camp_left", 1.0),
+            // (10 Dec 2026, a fix) camp_stall's clock stays at nought for 90 s after a rod or a blaze killed within 24 blocks of the
+            // spawner, then runs (CampStallRules.rodsClock): a chase taking the spawner's blazes had it dropped 90 s after its
+            // last rod, and the fortress sweep led away for 20 minutes at 6 rods, twice in a day
+            java.util.Map.entry("camp_stall_rods", 1.0),
             // (30 Nov 2026, a fix) a bow, crossbow or trident in the main hand is swapped for a sword, pickaxe or empty slot
             // before the shield's held key, which drew the bow instead: every creeper blast that hurt in the bow hunt
             // (ShieldRaise.handClear)

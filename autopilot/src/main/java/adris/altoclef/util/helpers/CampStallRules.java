@@ -82,4 +82,26 @@ public final class CampStallRules {
     public static boolean chaseCounts(boolean on, boolean walking, double d) {
         return on && walking && d > LEFT;
     }
+
+    // (Tuning camp_stall_rods, a fix of 10 Dec 2026, on) a chase that yields rods is progress. A rod already started the
+    // give-up's clock again (camp_stall_gaps), but the clock then ran out STALL_S after the last rod while the chases away from
+    // the camp went on with the spawner's blazes: rods 2-6 at one spawner in about 90 s, the spawner dropped for the run 90 s
+    // after the sixth, and the fortress sweep led into caves for 20 minutes, a stall at 6 rods; at another fortress the spawner
+    // dropped mid-chase gave three more rods to the buddy that went back to its blazes anyway (10 Dec, two runs). Now the clock
+    // stays at nought for STALL_S after a rod picked up or a blaze killed within PROGRESS_REACH of the spawner, and runs from
+    // there: the spawner goes only after STALL_S more with neither, and still no step nearer
+    public static final double PROGRESS_REACH = 24;
+
+    public static boolean rodsOn() {
+        return Tuning.get("camp_stall_rods", 0) > 0;
+    }
+
+    // the give-up's clock after a step of step ticks ending at now, the last rod or kill near the spawner at progressAt (game
+    // ticks, below 0 none): nought up to STALL_S after progressAt, then only the step's ticks past that point
+    public static long rodsClock(long clock, long step, long progressAt, long now) {
+        if (progressAt < 0 || now < progressAt) return clock + step;
+        long quietFrom = progressAt + Math.round(STALL_S * 20);
+        if (now <= quietFrom) return 0;
+        return clock + Math.min(step, now - quietFrom);
+    }
 }

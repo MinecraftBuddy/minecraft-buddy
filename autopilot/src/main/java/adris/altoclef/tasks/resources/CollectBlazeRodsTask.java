@@ -496,6 +496,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         // (route_base_fire: the bag's fire resistance read once, at the order's first tick, before any drink)
         if (_baseFire < 0 && mod.getPlayer() != null) _baseFire = FireResTrade.fireTicks(mod);
         _rodWatch.tick(mod);
+        if (adris.altoclef.util.helpers.CampStallRules.rodsOn()) noteBlazeKills(mod);
         rushTick(mod);
         reserveStandStone(mod);
         if (_brewBox != null) _brewBox.noteHits(mod);
@@ -2843,6 +2844,10 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private long _campWalkStall;
     // (camp_stall_gaps) the give-up's own clock, with the chases between the walk's ticks, and the rods at the walk's last tick
     private long _campWalkStallAll;
+    // (camp_stall_rods) the give-up's clock held at nought for STALL_S after a rod or a kill near the spawner, and whether the
+    // line for a spawner it kept that the plain clock would have dropped is said (once until the plain clock starts again)
+    private long _campWalkStallRods;
+    private boolean _campRodsKeptSaid;
     private int _campWalkRods = -1;
     private long _campWalkAt = -1;
     private boolean _campWalkNear;
@@ -2918,22 +2923,38 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkBest = d;
             _campWalkStall = 0;
             _campWalkStallAll = 0;
+            _campWalkStallRods = 0;
         } else if (adris.altoclef.util.helpers.RouteRules.campCloser(_campWalkBest, d)) {
             _campWalkBest = d;
             _campWalkStall = 0;
             _campWalkStallAll = 0;
+            _campWalkStallRods = 0;
         } else {
             _campWalkStall += step;
             _campWalkStallAll = rodGained ? 0 : _campWalkStallAll + stepAll;
+            _campWalkStallRods = rodGained ? 0 : adris.altoclef.util.helpers.CampStallRules.rodsClock(_campWalkStallRods, stepAll, campProgressAt(), now);
         }
     }
 
     // (camp_stall) the give-up: no closer for STALL_S while beyond NEAR, the spawner dropped (for the run when near enough or
     // dropped so before) and the search for another. by: the walk or a chase (camp_left), for the log
     private boolean campStallDrop(AltoClef mod, BlockPos camp, String by) {
-        if (_foundBlazeSpawner == null || !adris.altoclef.util.helpers.CampStallRules.giveUp(adris.altoclef.util.helpers.CampStallRules.on(), _campWalkStallAll, _campWalkBest)) {
-            return false;
+        if (_foundBlazeSpawner == null) return false;
+        boolean on = adris.altoclef.util.helpers.CampStallRules.on();
+        boolean plain = adris.altoclef.util.helpers.CampStallRules.giveUp(on, _campWalkStallAll, _campWalkBest);
+        // (camp_stall_rods) the clock held after a rod or a kill near the spawner, never ahead of the plain one
+        boolean gives = adris.altoclef.util.helpers.CampStallRules.rodsOn() ? adris.altoclef.util.helpers.CampStallRules.giveUp(on, _campWalkStallRods, _campWalkBest) : plain;
+        if (!plain) _campRodsKeptSaid = false;
+        if (plain && !gives && !_campRodsKeptSaid) {
+            _campRodsKeptSaid = true;
+            long ago = Math.max(0, mod.getWorld().getGameTime() - campProgressAt()) / 20;
+            Debug.logInternal("blaze camp: the walk to the camp at " + camp.toShortString() + " came no closer than " + Math.round(_campWalkBest)
+                    + " blocks in " + Math.round(adris.altoclef.util.helpers.CampStallRules.STALL_S) + " s (" + by + "), the spawner at "
+                    + _foundBlazeSpawner.toShortString() + " kept: the last rod, or a blaze killed within "
+                    + Math.round(adris.altoclef.util.helpers.CampStallRules.PROGRESS_REACH) + " of it, " + ago + " s ago; the give-up waits for "
+                    + Math.round(adris.altoclef.util.helpers.CampStallRules.STALL_S) + " s with neither (camp_stall_rods)");
         }
+        if (!gives) return false;
         BlockPos spawner = _foundBlazeSpawner.immutable();
         boolean forRun = adris.altoclef.util.helpers.CampStallRules.forRun(_campWalkBest, _campFarDropped.contains(spawner));
         Debug.logInternal("blaze camp: the walk to the camp at " + camp.toShortString() + (_campFireproof ? " (fire-proof)" : "") + " came no closer than "
@@ -3094,6 +3115,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkBest = null;
             _campWalkStall = 0;
             _campWalkStallAll = 0;
+            _campWalkStallRods = 0;
             _campWalkAt = -1;
             _campWalkNear = false;
             return null;
@@ -3142,6 +3164,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkBest = null;
             _campWalkStall = 0;
             _campWalkStallAll = 0;
+            _campWalkStallRods = 0;
             _campWalkRods = -1;
             _campWalkAt = -1;
             _campWalkNear = false;
@@ -4377,6 +4400,49 @@ public class CollectBlazeRodsTask extends ResourceTask {
         int n = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
         if (n > _lastRodCount) _lastRodAt = mod.getWorld().getGameTime();
         _lastRodCount = n;
+    }
+
+    // (Tuning camp_stall_rods) the blazes within CampStallRules.PROGRESS_REACH of the spawner, watched by reference (the entity
+    // tracker lists the living only), and the last tick one of them was seen dying within that reach. every tick of the task,
+    // a pickup's too
+    private final java.util.Map<Integer, Blaze> _nearWatched = new java.util.HashMap<>();
+    private BlockPos _nearWatchedFor;
+    private long _blazeKillNearAt = -1;
+
+    private void noteBlazeKills(AltoClef mod) {
+        if (_foundBlazeSpawner == null || mod.getWorld() == null) {
+            _nearWatched.clear();
+            _nearWatchedFor = null;
+            return;
+        }
+        if (!_foundBlazeSpawner.equals(_nearWatchedFor)) {
+            _nearWatched.clear();
+            _nearWatchedFor = _foundBlazeSpawner.immutable();
+            _blazeKillNearAt = -1;
+        }
+        Vec3 c = Vec3.atCenterOf(_nearWatchedFor);
+        double reach = adris.altoclef.util.helpers.CampStallRules.PROGRESS_REACH;
+        try {
+            for (Blaze b : mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
+                if (b.isAlive() && b.position().distanceTo(c) <= reach) _nearWatched.putIfAbsent(b.getId(), b);
+            }
+        } catch (java.util.ConcurrentModificationException ignored) {
+            // the tracker rebuilds on another thread sometimes, the next tick sees them
+        }
+        for (java.util.Iterator<Blaze> it = _nearWatched.values().iterator(); it.hasNext(); ) {
+            Blaze b = it.next();
+            if (b.isDeadOrDying()) {
+                if (b.position().distanceTo(c) <= reach) _blazeKillNearAt = mod.getWorld().getGameTime();
+                it.remove();
+            } else if (b.isRemoved() || b.position().distanceTo(c) > reach + 4) {
+                it.remove();
+            }
+        }
+    }
+
+    // (camp_stall_rods) the last rod picked up or blaze killed near the spawner, game ticks (below 0: none yet)
+    private long campProgressAt() {
+        return Math.max(_lastRodAt, _blazeKillNearAt);
     }
 
     private void campDry(AltoClef mod) {

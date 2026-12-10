@@ -71,4 +71,44 @@ public class CampStallRulesTest {
         assertFalse("no walk under way", CampStallRules.chaseCounts(true, false, 25));
         assertFalse("the switch off", CampStallRules.chaseCounts(false, true, 25));
     }
+
+    // (camp_stall_rods) a rod picked up or a blaze killed near the spawner holds the give-up's clock at nought for STALL_S,
+    // then it runs
+    @Test
+    public void aRodOrAKillHoldsTheClockForAWhileThenItRuns() {
+        assertEquals("no rod nor kill yet: the clock runs as before", STALL, CampStallRules.rodsClock(STALL - 20, 20, -1, 5000));
+        assertEquals("a rod just now: nought, whatever the clock stood at", 0, CampStallRules.rodsClock(STALL - 20, 20, 1000, 1020));
+        assertEquals("a minute's gap still inside the window", 0, CampStallRules.rodsClock(0, CampStallRules.GAP_MAX, 1000, 1000 + STALL));
+        assertEquals("a gap over the window's end: only its part past the end", 400,
+                CampStallRules.rodsClock(0, CampStallRules.GAP_MAX, 1000, 1000 + STALL + 400));
+        assertEquals("past the window: the whole step", 500, CampStallRules.rodsClock(480, 20, 1000, 1000 + STALL + 500));
+        assertEquals("a game clock gone back (another world): as with none", 30, CampStallRules.rodsClock(10, 20, 9000, 100));
+    }
+
+    // the second fortress of 10 Dec: the sixth rod at t during the chase, 16 blocks from the camp it had left, then no rod:
+    // the plain clock gives the spawner up at t + STALL_S, the held one at t + 2 x STALL_S; a kill near the spawner on the
+    // way holds it again from there
+    @Test
+    public void aChaseThatTookARodKeepsItsSpawnerAWindowLonger() {
+        long rod = 10_000;
+        assertEquals(rod + STALL, giveUpAt(rod, -1));
+        assertEquals(rod + 2 * STALL, giveUpAt(rod, rod));
+        long kill = rod + STALL + 200;
+        assertEquals(kill + 2 * STALL, giveUpAt(rod, kill));
+    }
+
+    // the tick the chase's give-up fires, in steps of 20 ticks from the rod on with the best 16 blocks off: the plain clock
+    // (camp_stall_gaps, started again by the rod) with held < 0, else the held one with its last rod or kill at held
+    private static long giveUpAt(long rod, long held) {
+        long clock = 0;
+        long at = rod;
+        for (long now = rod + 20; now <= rod + 10 * STALL; now += 20) {
+            long step = CampStallRules.clockTicks(true, at, now);
+            at = now;
+            long progress = held < 0 ? -1 : (held <= now ? held : rod);
+            clock = held < 0 ? clock + step : CampStallRules.rodsClock(clock, step, progress, now);
+            if (CampStallRules.giveUp(true, clock, 16.0)) return now;
+        }
+        return -1;
+    }
 }
