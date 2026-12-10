@@ -1145,6 +1145,10 @@ public class AfkHelperClient implements ClientModInitializer {
 		// Starving (food 0) a bite comes before a jump: at food 0 by the pen's fence the buddy went on jumping and lost ten hearts
 		// (the scenarios of 23 Oct 2026)
 		if (Follow.inJumps() && health > 6 && food > 0) return;
+		// Not in flight: the bite takes the hotbar slot from the rockets, the glide fires again on the next pull, and the bite
+		// itself never lands. On a fly line a bite every 4 s at food 16 doubled the rockets a block (27 blocks a rocket against
+		// 47 on the line before) and turned the line home after 794 of 4528 blocks (the smoke of 10 Dec 2026). Eat on the ground
+		if (p.isFallFlying()) return;
 		// Not with an enemy at hand: a bite takes 1.6 s without a blow back, in which a zombie hits twice (17 Oct 2026:
 		// the alt ate bread at 15.5 hearts with a zombie a block off, and died). Fight first, eat when it is over.
 		Entity foe = Guard.enemy();

@@ -298,16 +298,16 @@ final class FlyLine {
 
 	/**
 	 * The line got going (pure, FlyLineTest): {@code far} out along the heading is GOING or more and at least half the
-	 * planned {@code out}, or the out leg was cut ({@code cut}) by the rockets or a sea after GOING or more. Only such a
-	 * line gives the order up when it saw nothing (giveUp); a shorter one leaves the walk going and the line for another
-	 * try, as a take-off that came down at once. In the smoke of 10 Dec 2026 a line whose out leg turned 84 blocks out
-	 * gave the order up after 94 blocks of flight. Dusk is no such cut: the day ended the look, not the land (the line
-	 * waits for another day, as one the day cuts short before the take-off, notFlown).
+	 * planned {@code out}, or the out leg was cut ({@code cut}) by a sea after GOING or more. Only such a line gives the
+	 * order up when it saw nothing (giveUp); a shorter one leaves the walk going and the line for another try, as a take-off
+	 * that came down at once. In the smoke of 10 Dec 2026 a line whose out leg turned 84 blocks out gave the order up after
+	 * 94 blocks of flight. Dusk is no such cut: the day ended the look, not the land (the line waits for another day, as one
+	 * the day cuts short before the take-off, notFlown). Nor are the rockets before half the plan: the plan's burn was
+	 * wrong, not the land (a line turned by them at 794 of 4528 gave the order up; the next try plans on the rockets left).
 	 */
 	static boolean gotGoing(double far, double out, String cut) {
 		if (far >= Math.max(GOING, out / 2)) return true;
-		boolean cutShort = CUT_ROCKETS.equals(cut) || CUT_SEA.equals(cut);
-		return cutShort && far >= GOING;
+		return CUT_SEA.equals(cut) && far >= GOING;
 	}
 
 	/**

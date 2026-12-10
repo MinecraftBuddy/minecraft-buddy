@@ -292,9 +292,11 @@ class FlyLineTest {
 		assertFalse(FlyLine.gotGoing(1999, 4000, null), "under half the planned out");
 		assertFalse(FlyLine.gotGoing(700, 700, null), "a short line flown whole");
 		assertTrue(FlyLine.gotGoing(800, 800, null));
-		// the out leg cut by the rockets or a sea after GOING: got going
-		assertTrue(FlyLine.gotGoing(800, 4000, FlyLine.CUT_ROCKETS));
+		// the out leg cut by a sea after GOING: got going
 		assertTrue(FlyLine.gotGoing(1325, 4000, FlyLine.CUT_SEA));
+		// the rockets before half the plan: the burn was wrong, not the land (the smoke of 10 Dec 2026: 809 of 4528)
+		assertFalse(FlyLine.gotGoing(809, 4528, FlyLine.CUT_ROCKETS));
+		assertTrue(FlyLine.gotGoing(2264, 4528, FlyLine.CUT_ROCKETS));
 		assertFalse(FlyLine.gotGoing(799, 4000, FlyLine.CUT_SEA), "short of GOING");
 		// dusk ended the look, not the land: the line waits for another day
 		assertFalse(FlyLine.gotGoing(1000, 4000, FlyLine.CUT_DUSK));
