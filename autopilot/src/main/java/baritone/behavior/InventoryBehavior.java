@@ -466,7 +466,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
         List<Item> picks = netherBridgeStone(order, x, y, z);
         for (Item item : picks) {
             if (throwaway(select, stack -> item.equals(stack.getItem()))) {
-                if (select && picks != order && BLAST_PROOF_STONES.contains(item)) {
+                if (select && picks != order) {
                     noteBridgeStone(order, item);
                 }
                 return true;
@@ -479,7 +479,8 @@ public final class InventoryBehavior extends Behavior implements Helper {
     private static final List<Item> BLAST_PROOF_STONES = List.of(Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.BLACKSTONE);
     private long bridgeStoneLoggedAt = Long.MIN_VALUE / 2;
 
-    // (nether_bridge_stone) the order for the cell (x, y, z): in the nether with lava or a deep drop under it, the stones first.
+    // (nether_bridge_stone) the order for the cell (x, y, z): in the nether with lava or a deep drop under it, the stones ahead of
+    // every block a ghast's ball breaks, a blast-proof block ahead of them staying there (the resistance is the block's own).
     // what lies under the cell is read from the loaded chunks only (CliffAvoidance.of reads an unloaded chunk as solid)
     private List<Item> netherBridgeStone(List<Item> order, int x, int y, int z) {
         if (adris.altoclef.util.helpers.Tuning.get("nether_bridge_stone", 0) <= 0) {
@@ -488,10 +489,12 @@ public final class InventoryBehavior extends Behavior implements Helper {
         boolean nether = ExperimentalMovement.inNether(ctx.world());
         // the cell is the floor of feet one above it: deepUnder counts the open cells from under the cell down
         boolean deep = nether && CliffAvoidance.deepUnder(CliffAvoidance.of(baritone.bsi), x, y + 1, z, ThrowawayPicks.DEEP_DROP);
-        return ThrowawayPicks.stoneFirst(order, nether, deep, BLAST_PROOF_STONES, this::heldCount, ThrowawayPicks.STONE_FLOOR);
+        return ThrowawayPicks.stoneFirst(order, nether, deep, BLAST_PROOF_STONES,
+                item -> item instanceof BlockItem block && ThrowawayPicks.blastProof(block.getBlock().getExplosionResistance()),
+                this::heldCount, ThrowawayPicks.STONE_FLOOR);
     }
 
-    // (nether_bridge_stone) said when the stone is not what the plain order would have put there, at most once in ten seconds
+    // (nether_bridge_stone) said when the pick is not what the plain order would have put there, at most once in ten seconds
     private void noteBridgeStone(List<Item> order, Item picked) {
         long now = System.currentTimeMillis();
         if (now - bridgeStoneLoggedAt < 10_000) {
@@ -502,7 +505,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
                 if (!item.equals(picked)) {
                     bridgeStoneLoggedAt = now;
                     logDebug("bridging with " + BuiltInRegistries.ITEM.getKey(picked).getPath() + ", not " + BuiltInRegistries.ITEM.getKey(item).getPath()
-                            + ": lava or a drop of " + ThrowawayPicks.DEEP_DROP + " or more under the cell, a ghast's ball breaks no stone (nether_bridge_stone)");
+                            + ": lava or a drop of " + ThrowawayPicks.DEEP_DROP + " or more under the cell, a ghast's ball cannot break it (nether_bridge_stone)");
                 }
                 return;
             }

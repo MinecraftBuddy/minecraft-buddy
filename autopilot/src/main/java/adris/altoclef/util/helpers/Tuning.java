@@ -1496,7 +1496,8 @@ public final class Tuning {
             java.util.Map.entry("nether_scaffold_netherrack", 1.0),
             // in the nether a block placed over lava or a drop of 10 or more is cobblestone, blackstone or cobbled deepslate before
             // netherrack while the bag keeps more than 6 of them: a ghast's ball breaks netherrack, never those, and blew a bridge
-            // over the lava sea from under the buddy's feet, a fall of 37 blocks, ThrowawayPicks.stoneFirst (10 Dec 2026)
+            // over the lava sea from under the buddy's feet, a fall of 37 blocks, ThrowawayPicks.stoneFirst (10 Dec 2026). the stones
+            // go ahead only of blocks a ball breaks (resistance under about 4): nether bricks or basalt stay ahead of them (10 Dec 2026)
             java.util.Map.entry("nether_bridge_stone", 1.0),
             // a dug-in cover holds only with the feet in its column: knocked 7 blocks off, the cave roof over the new cell read as the
             // hole's top and the cover stood without a swing under two zombies, CornerWallTask (19 Nov 2026)

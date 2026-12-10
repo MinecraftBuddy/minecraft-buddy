@@ -97,13 +97,25 @@ final class ThrowawayPicks {
     // 0.4) but never cobblestone, blackstone or cobbled deepslate (6): a ray of the blast starts at 0.7 to 1.3 and each block on
     // it costs (resistance + 0.3) x 0.3, 0.21 for netherrack and 1.89 for those stones (ServerExplosion). a ball on the shield
     // blew a one-wide netherrack bridge over the lava sea from under the buddy's feet, and the fall of 37 blocks killed it. so
-    // in the nether, with lava or a drop of DEEP_DROP or more under the cell to place, the stones order already allows go to the
-    // front, while the bag holds more than floor of them all together (STONE_FLOOR: a brewing stand's 3 and a stone pickaxe's
-    // 3, any of the three stones for either). each stone's own reserve stays what order made of it. elsewhere: order as it is
+    // in the nether, with lava or a drop of DEEP_DROP or more under the cell to place, the stones order already allows go ahead
+    // of every block a ball can break (blastProof false: netherrack, dirt, soul sand), while the bag holds more than floor of
+    // them all together (STONE_FLOOR: a brewing stand's 3 and a stone pickaxe's 3, any of the three stones for either). a block
+    // a ball cannot break either (nether bricks, basalt) stays ahead of the stones: bridging with cobblestone where nether
+    // bricks hold just as well spent the stone the bag keeps for the stand and the pickaxe. so the order splits in two, the
+    // stones and every other blast-proof block first, each half in the order's own sequence. each stone's own reserve stays
+    // what order made of it. elsewhere, or with no stone in the order: order as it is
     static final int STONE_FLOOR = 6;
     static final int DEEP_DROP = 10;
+    // the strongest ray of a ghast's ball: power 1 times the most a ray starts with (0.7 + 0.6 x random)
+    static final float GHAST_RAY_MAX = 1.3f;
 
-    static <T> List<T> stoneFirst(List<T> order, boolean nether, boolean deepUnder, Collection<? extends T> stones, ToIntFunction<? super T> held, int floor) {
+    // a block a ghast's ball cannot break: the first block on a ray costs it (resistance + 0.3) x 0.3, and the block only goes
+    // if the ray has some left after that (ServerExplosion). so a resistance of about 4.03 or more holds (basalt 4.2 does)
+    static boolean blastProof(float resistance) {
+        return (resistance + 0.3f) * 0.3f >= GHAST_RAY_MAX;
+    }
+
+    static <T> List<T> stoneFirst(List<T> order, boolean nether, boolean deepUnder, Collection<? extends T> stones, Predicate<? super T> blastProof, ToIntFunction<? super T> held, int floor) {
         if (!nether || !deepUnder) {
             return order;
         }
@@ -114,16 +126,19 @@ final class ThrowawayPicks {
         if (total <= floor) {
             return order;
         }
+        boolean anyStone = false;
         List<T> out = new ArrayList<>();
         List<T> rest = new ArrayList<>();
         for (T item : order) {
-            (stones.contains(item) ? out : rest).add(item);
+            boolean stone = stones.contains(item);
+            anyStone |= stone;
+            (stone || blastProof.test(item) ? out : rest).add(item);
         }
-        if (out.isEmpty()) {
+        if (!anyStone) {
             return order;
         }
         out.addAll(rest);
-        return out;
+        return out.equals(order) ? order : out;
     }
 
     // slots 1..7 are the temp slots (0 is the pickaxe, 8 the conventional throwaway). a temp swap sends whatever was in

@@ -231,8 +231,39 @@ public class ThrowawayPicksTest {
     private static final List<String> NETHER_ORDER = Arrays.asList("dirt", "netherrack", "basalt", "cobble", "deepslate", "blackstone");
     private static final List<String> STONES = Arrays.asList("cobble", "deepslate", "blackstone");
 
+    // the blocks' own blast resistance, as the game gives it
+    private static final Map<String, Float> RESISTANCE = new HashMap<>();
+
+    static {
+        RESISTANCE.put("dirt", 0.5f);
+        RESISTANCE.put("netherrack", 0.4f);
+        RESISTANCE.put("soul_sand", 0.5f);
+        RESISTANCE.put("basalt", 4.2f);
+        RESISTANCE.put("nether_bricks", 6.0f);
+        RESISTANCE.put("cobble", 6.0f);
+        RESISTANCE.put("deepslate", 6.0f);
+        RESISTANCE.put("blackstone", 6.0f);
+    }
+
+    private static final Predicate<String> PROOF = x -> ThrowawayPicks.blastProof(RESISTANCE.getOrDefault(x, 0f));
+
     private static ToIntFunction<String> bag(Map<String, Integer> counts) {
         return x -> counts.getOrDefault(x, 0);
+    }
+
+    private static List<String> stoneFirst(List<String> order, boolean nether, boolean deep, Map<String, Integer> counts) {
+        return ThrowawayPicks.stoneFirst(order, nether, deep, STONES, PROOF, bag(counts), ThrowawayPicks.STONE_FLOOR);
+    }
+
+    @Test
+    public void whatAGhastsBallBreaks() {
+        // the strongest ray (1.3) gets through a block costing (resistance + 0.3) x 0.3 under it
+        assertFalse(ThrowawayPicks.blastProof(0.4f));  // netherrack
+        assertFalse(ThrowawayPicks.blastProof(0.5f));  // dirt, soul sand
+        assertFalse(ThrowawayPicks.blastProof(4.0f));  // 1.29: one hundredth short of the ray
+        assertTrue(ThrowawayPicks.blastProof(4.2f));   // basalt: 1.35
+        assertTrue(ThrowawayPicks.blastProof(6.0f));   // cobblestone, nether bricks: 1.89
+        assertTrue(ThrowawayPicks.blastProof(1200f));  // obsidian
     }
 
     @Test
@@ -240,8 +271,25 @@ public class ThrowawayPicksTest {
         Map<String, Integer> counts = new HashMap<>();
         counts.put("netherrack", 64);
         counts.put("cobble", 20);
-        List<String> out = ThrowawayPicks.stoneFirst(NETHER_ORDER, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR);
-        assertEquals(Arrays.asList("cobble", "deepslate", "blackstone", "dirt", "netherrack", "basalt"), out);
+        // basalt holds against a ball as well as the stones do: it moves ahead with them, in its own place among them
+        assertEquals(Arrays.asList("basalt", "cobble", "deepslate", "blackstone", "dirt", "netherrack"), stoneFirst(NETHER_ORDER, true, true, counts));
+    }
+
+    @Test
+    public void netherBricksKeepTheirPlaceAheadOfTheStones() {
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("netherrack", 64);
+        counts.put("nether_bricks", 20);
+        counts.put("cobble", 20);
+        // nether bricks ahead of cobble in the order: they stay ahead, netherrack and dirt still give way to both
+        List<String> order = Arrays.asList("dirt", "netherrack", "nether_bricks", "cobble");
+        assertEquals(Arrays.asList("nether_bricks", "cobble", "dirt", "netherrack"), stoneFirst(order, true, true, counts));
+        // already the order the rule wants: as it was
+        List<String> settled = Arrays.asList("nether_bricks", "cobble", "netherrack");
+        assertSame(settled, stoneFirst(settled, true, true, counts));
+        // the stones ahead of the bricks in the order stay ahead of them, nothing pulls the bricks past a stone
+        List<String> stoneAhead = Arrays.asList("netherrack", "cobble", "soul_sand", "nether_bricks");
+        assertEquals(Arrays.asList("cobble", "nether_bricks", "netherrack", "soul_sand"), stoneFirst(stoneAhead, true, true, counts));
     }
 
     @Test
@@ -250,9 +298,9 @@ public class ThrowawayPicksTest {
         counts.put("netherrack", 64);
         counts.put("cobble", 20);
         // nether, firm ground under the cell
-        assertSame(NETHER_ORDER, ThrowawayPicks.stoneFirst(NETHER_ORDER, true, false, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+        assertSame(NETHER_ORDER, stoneFirst(NETHER_ORDER, true, false, counts));
         // the overworld, even over a deep drop
-        assertSame(NETHER_ORDER, ThrowawayPicks.stoneFirst(NETHER_ORDER, false, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+        assertSame(NETHER_ORDER, stoneFirst(NETHER_ORDER, false, true, counts));
     }
 
     @Test
@@ -262,10 +310,11 @@ public class ThrowawayPicksTest {
         // six of the three stones together: the stand's 3 and the pickaxe's 3, so the bridge stays netherrack
         counts.put("cobble", 4);
         counts.put("blackstone", 2);
-        assertSame(NETHER_ORDER, ThrowawayPicks.stoneFirst(NETHER_ORDER, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
-        // one more: a block above the floor, the stones go first
+        assertSame(NETHER_ORDER, stoneFirst(NETHER_ORDER, true, true, counts));
+        // one more: a block above the floor, the stones go ahead of dirt and netherrack (basalt stays ahead of them)
         counts.put("deepslate", 1);
-        assertEquals("cobble", ThrowawayPicks.stoneFirst(NETHER_ORDER, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR).get(0));
+        assertEquals("cobble", stoneFirst(NETHER_ORDER, true, true, counts).get(1));
+        assertEquals("basalt", stoneFirst(NETHER_ORDER, true, true, counts).get(0));
     }
 
     @Test
@@ -275,11 +324,10 @@ public class ThrowawayPicksTest {
         Map<String, Integer> counts = new HashMap<>();
         counts.put("cobble", 7);
         counts.put("blackstone", 3);
-        assertEquals(Arrays.asList("blackstone", "dirt", "netherrack"),
-                ThrowawayPicks.stoneFirst(order, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
-        // no stone in the order at all: as it was
-        List<String> none = Arrays.asList("dirt", "netherrack");
-        assertSame(none, ThrowawayPicks.stoneFirst(none, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+        assertEquals(Arrays.asList("blackstone", "dirt", "netherrack"), stoneFirst(order, true, true, counts));
+        // no stone in the order at all: as it was, nether bricks included
+        List<String> none = Arrays.asList("dirt", "netherrack", "nether_bricks");
+        assertSame(none, stoneFirst(none, true, true, counts));
     }
 
     @Test
@@ -291,7 +339,11 @@ public class ThrowawayPicksTest {
         ToIntFunction<String> spare = x -> ThrowawayPicks.spare(counts.getOrDefault(x, 0), "cobble".equals(x) ? 3 : 0);
         List<String> order = ThrowawayPicks.order(Arrays.asList("dirt", "cobble", "netherrack"), ANY, "cobble"::equals, spare, true);
         assertEquals(Arrays.asList("dirt", "netherrack", "cobble"), order);
-        assertEquals(Arrays.asList("cobble", "dirt", "netherrack"),
-                ThrowawayPicks.stoneFirst(order, true, true, STONES, bag(counts), ThrowawayPicks.STONE_FLOOR));
+        assertEquals(Arrays.asList("cobble", "dirt", "netherrack"), stoneFirst(order, true, true, counts));
+        // the bag from the rods run: unprotected nether bricks ahead of the protected cobble, and they stay the bridge
+        counts.put("nether_bricks", 16);
+        List<String> withBricks = ThrowawayPicks.order(Arrays.asList("dirt", "cobble", "netherrack", "nether_bricks"), ANY, "cobble"::equals, spare, true);
+        assertEquals(Arrays.asList("dirt", "netherrack", "nether_bricks", "cobble"), withBricks);
+        assertEquals(Arrays.asList("nether_bricks", "cobble", "dirt", "netherrack"), stoneFirst(withBricks, true, true, counts));
     }
 }
