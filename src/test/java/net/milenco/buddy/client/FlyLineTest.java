@@ -292,12 +292,30 @@ class FlyLineTest {
 		assertFalse(FlyLine.gotGoing(1999, 4000, null), "under half the planned out");
 		assertFalse(FlyLine.gotGoing(700, 700, null), "a short line flown whole");
 		assertTrue(FlyLine.gotGoing(800, 800, null));
-		// the out leg cut by the rockets, a sea or dusk after GOING: got going
+		// the out leg cut by the rockets or a sea after GOING: got going
 		assertTrue(FlyLine.gotGoing(800, 4000, FlyLine.CUT_ROCKETS));
 		assertTrue(FlyLine.gotGoing(1325, 4000, FlyLine.CUT_SEA));
-		assertTrue(FlyLine.gotGoing(1000, 4000, FlyLine.CUT_DUSK));
-		assertFalse(FlyLine.gotGoing(799, 4000, FlyLine.CUT_DUSK), "short of GOING");
+		assertFalse(FlyLine.gotGoing(799, 4000, FlyLine.CUT_SEA), "short of GOING");
+		// dusk ended the look, not the land: the line waits for another day
+		assertFalse(FlyLine.gotGoing(1000, 4000, FlyLine.CUT_DUSK));
+		assertTrue(FlyLine.gotGoing(2000, 4000, FlyLine.CUT_DUSK), "half the planned out flown");
 		assertFalse(FlyLine.gotGoing(1500, 4000, "thunder"), "thunder is no cut that counts");
+	}
+
+	@Test
+	void aLineTheDayCutsShortWaitsForALongerDay() {
+		// the smoke of 10 Dec 2026: 2261, 1278 and 947 out by the clock against about 3700 by the rockets
+		assertEquals("too late in the day", FlyLine.notFlown(2261, 3710));
+		assertEquals("too late in the day", FlyLine.notFlown(1278, 3710));
+		assertEquals("too late in the day", FlyLine.notFlown(947, 3710));
+		assertEquals("too late in the day", FlyLine.notFlown(500, 3710));
+		// a morning take-off: the rockets set it
+		assertNull(FlyLine.notFlown(3710, 3710));
+		assertNull(FlyLine.notFlown(2800, 3710));
+		// few rockets: a short line by the rockets is flown whole when the day lets it
+		assertNull(FlyLine.notFlown(700, 700));
+		assertEquals("too few rockets", FlyLine.notFlown(500, 500));
+		assertEquals("too few rockets", FlyLine.notFlown(0, 0));
 	}
 
 	@Test

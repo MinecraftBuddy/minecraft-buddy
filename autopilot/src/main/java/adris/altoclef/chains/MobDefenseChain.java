@@ -500,7 +500,14 @@ public class MobDefenseChain extends SingleTaskChain {
                 // (Tuning run_shield_no_pause, a fix of 19 Nov 2026, on) a run's shield never pauses the path: the pause held the
                 // run still, the still run kept the drowned's raised trident a reason to shield, and the run stood "stuck 0
                 // blocks" for two minutes while two tridents of 7.7 came through (heel-51, read of heel's zombie deaths)
-                startShielding(mod, !fighting && !(mode == CombatCommit.Mode.RUN && runShieldNoPause()));
+                // (Tuning water_shield_no_pause, a fix of 10 Dec 2026, on) in the water the shield never stands still either: the
+                // stand holds sneak, which sinks a swimmer, and pauses the path, so a drowned's raised trident (up for as long as
+                // it has a target) held the buddy afloat with the shield up for 45 s, 6 blocks, until the shield broke at 12 hp
+                // and three drowned killed it (t1z run 65, 9 Dec 2026)
+                boolean stand = !fighting && !(mode == CombatCommit.Mode.RUN && runShieldNoPause());
+                boolean wet = waterShieldNoPause() && player.isInWater();
+                if (!_shielding && stand && wet) Debug.logInternal("combat: shield in the water, no stand (water_shield_no_pause)");
+                startShielding(mod, adris.altoclef.util.helpers.WaterShield.standsStill(stand, wet));
             }
         } else {
             stopShielding(mod);
@@ -971,6 +978,10 @@ public class MobDefenseChain extends SingleTaskChain {
         return adris.altoclef.util.helpers.Tuning.get("run_shield_no_pause", 0) > 0;
     }
 
+    static boolean waterShieldNoPause() {
+        return adris.altoclef.util.helpers.Tuning.get("water_shield_no_pause", 0) > 0;
+    }
+
     // a skeleton kind with its bow drawn (the using item flag is synced to the client); also the committed run's "under fire"
     // (CombatBrain.underFire, run_break_line)
     static boolean drawsBow(Mob mob) {
@@ -996,6 +1007,7 @@ public class MobDefenseChain extends SingleTaskChain {
             boolean bow = e instanceof Mob m && drawsBow(m);
             boolean trident = e instanceof Drowned && ((Mob) e).getUseItem().is(Items.TRIDENT);
             if (!bow && !trident) continue;
+            if (adris.altoclef.util.helpers.WaterShield.tridentSkipped(waterShieldNoPause(), trident, player.isInWater(), mod.getClientBaritone().getPathingBehavior().isPathing())) continue;
             Mob shooter = (Mob) e;
             if (!shooter.isAlive() || !shooter.isUsingItem()) continue;
             int drawn = trident ? BOW_RELEASE_TICKS : shooter.getTicksUsingItem();

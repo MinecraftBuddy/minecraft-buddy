@@ -1480,6 +1480,9 @@ public final class Tuning {
             // a run's shield (a drawn bow or a raised trident while the run stands) never pauses the path, and none goes up while a
             // path is under way: the pause held the run still for two minutes under a drowned's tridents, MobDefenseChain (19 Nov 2026)
             java.util.Map.entry("run_shield_no_pause", 1.0),
+            // in the water a shield never holds sneak nor pauses the path, and a drowned's raised trident raises none while a path is
+            // under way: the stand sank the buddy and held it afloat 45 s under three drowned, MobDefenseChain (10 Dec 2026)
+            java.util.Map.entry("water_shield_no_pause", 1.0),
             // a dug-in cover holds only with the feet in its column: knocked 7 blocks off, the cave roof over the new cell read as the
             // hole's top and the cover stood without a swing under two zombies, CornerWallTask (19 Nov 2026)
             java.util.Map.entry("cover_in_column", 1.0),

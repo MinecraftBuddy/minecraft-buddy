@@ -27,6 +27,13 @@ final class FlyLine {
 	static final double SIDE = 200;
 	/** A line shorter than MIN_OUT out is not flown (the walk goes on); none longer than MAX_OUT. */
 	static final double MIN_OUT = 600, MAX_OUT = 6000;
+	/**
+	 * A line the day cuts below this share of what its rockets would fly is not flown either: it waits for a longer day (the
+	 * walk goes on meanwhile). The rings take 12 minutes, so most lines began in the afternoon: in the smoke of 10 Dec 2026
+	 * three lines took off at 13:45, 14:50 and 15:46, flew 2261, 1278 and 947 out of the rockets' 3700, and each gave the
+	 * order up for a block it had no time to look for.
+	 */
+	static final double FULL_SHARE = 0.75;
 	/** The line's length is worked out in steps of this many blocks. */
 	static final double STEP = 16;
 	/** Rockets a block of flight, as the scout burned them (92 rockets for about 4800 blocks in 165 s). */
@@ -98,6 +105,17 @@ final class FlyLine {
 	 * {@code seconds}. 0 where not even STEP fits. Before MARGIN, a line planned on all its rockets turned at once where the
 	 * climb cost more than CLIMB: in the smoke of 10 Dec 2026, 84 blocks out of 4848.
 	 */
+	/**
+	 * Why a line is not flown, or null where it is (pure, FlyLineTest): {@code byClock} the out the day lets (length with
+	 * the seconds left), {@code byRockets} the out the rockets alone let. Too few rockets where they do not reach MIN_OUT;
+	 * too late in the day where the clock leaves under MIN_OUT or under FULL_SHARE of the rockets' line.
+	 */
+	static String notFlown(double byClock, double byRockets) {
+		if (byRockets < MIN_OUT) return "too few rockets";
+		if (byClock < MIN_OUT || byClock < FULL_SHARE * byRockets) return "too late in the day";
+		return null;
+	}
+
 	static double length(int rockets, double sx, double sz, double hx, double hz, double bedX, double bedZ, double seconds) {
 		double uBed = along(bedX, bedZ, sx, sz, hx, hz), best = 0;
 		for (double u = STEP; u <= MAX_OUT + 1e-9; u += STEP) {
@@ -280,14 +298,15 @@ final class FlyLine {
 
 	/**
 	 * The line got going (pure, FlyLineTest): {@code far} out along the heading is GOING or more and at least half the
-	 * planned {@code out}, or the out leg was cut ({@code cut}) by the rockets, a sea or dusk after GOING or more. Only such
-	 * a line gives the order up when it saw nothing (giveUp); a shorter one leaves the walk going and the line for another
+	 * planned {@code out}, or the out leg was cut ({@code cut}) by the rockets or a sea after GOING or more. Only such a
+	 * line gives the order up when it saw nothing (giveUp); a shorter one leaves the walk going and the line for another
 	 * try, as a take-off that came down at once. In the smoke of 10 Dec 2026 a line whose out leg turned 84 blocks out
-	 * gave the order up after 94 blocks of flight.
+	 * gave the order up after 94 blocks of flight. Dusk is no such cut: the day ended the look, not the land (the line
+	 * waits for another day, as one the day cuts short before the take-off, notFlown).
 	 */
 	static boolean gotGoing(double far, double out, String cut) {
 		if (far >= Math.max(GOING, out / 2)) return true;
-		boolean cutShort = CUT_ROCKETS.equals(cut) || CUT_SEA.equals(cut) || CUT_DUSK.equals(cut);
+		boolean cutShort = CUT_ROCKETS.equals(cut) || CUT_SEA.equals(cut);
 		return cutShort && far >= GOING;
 	}
 

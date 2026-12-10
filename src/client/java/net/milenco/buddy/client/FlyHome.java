@@ -385,7 +385,8 @@ final class FlyHome {
 	/**
 	 * (fly_line) The line's flight begins here (the stand still for the swap first): the rings had their time (the autopilot's
 	 * BiomeLine has the heading), scoutNo lets it, the autopilot is not stuck here (FlyLine.takeoffNo), and the line reaches
-	 * FlyLine.MIN_OUT with the rockets and the day there are (FlyLine.length); the block in sight far off: straight there, as
+	 * FlyLine.MIN_OUT with the rockets and the day there are, and the day lets FlyLine.FULL_SHARE of the rockets' line
+	 * (FlyLine.notFlown); the block in sight far off: straight there, as
 	 * the scout. Seated in a boat with dry land beside it, off the boat first (ASHORE, FlyLine.leavesBoat). False wherever
 	 * it does not.
 	 */
@@ -422,9 +423,9 @@ final class FlyHome {
 			pts.add(Vec3.atBottomCenterOf(sign.above()));
 		} else {
 			out = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, secs);
-			if (out < FlyLine.MIN_OUT) {
-				double byRockets = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, inf);
-				String why = byRockets < FlyLine.MIN_OUT ? "too few rockets" : "too late in the day";
+			double byRockets = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, inf);
+			String why = FlyLine.notFlown(out, byRockets);
+			if (why != null) {
 				if (!why.equals(lineSaid)) {
 					lineSaid = why;
 					Exchange.emit("flight", "action", "line not flown", "why", why, "out", Math.round(out), "by_rockets", Math.round(byRockets),
