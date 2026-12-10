@@ -526,6 +526,16 @@ public class FoodChain extends SingleTaskChain {
                 BuiltInRegistries.ITEM.getKey(item).getPath(), when, player.getHealth(), player.getFoodData().getFoodLevel()));
     }
 
+    // (Tuning drink_shield_rising, a fix of 10 Dec 2026, on) the shield counts from the tick it is raised, not from the fifth,
+    // when it blocks (Player.isBlocking: blockDelaySeconds 0.25). On a rim with a blaze in contact (the anchor's fall deaths of
+    // 10 Dec, t1z r146 and dag1212 r3) the edge drink pressed through the four rising ticks and on the blocking tick the meal's
+    // stop let go of the right click for every hand, so the aura's shield came down and went up again, 3 to 4 times a second,
+    // never blocking: the blaze's third blow threw the buddy off the ledge with no potion drunk. Off: blocking only, as before
+    private static boolean shieldUp(LocalPlayer player) {
+        if (Tuning.get(FireResRules.SHIELD_RISING_SWITCH, 0) <= 0) return player.isBlocking();
+        return FireResRules.shieldHoldsMeal(player.isBlocking(), player.isUsingItem() && player.getUseItem().is(Items.SHIELD));
+    }
+
     private void stopEat(AltoClef mod) {
         // whatever the meal was, the next one starts from scratch (a back off in progress is not part of the meal)
         _waiting.reset();
@@ -636,18 +646,19 @@ public class FoodChain extends SingleTaskChain {
         // mid fight we do not start a meal, and one already going gets spat out. you cannot swing a sword while chewing
         // and the thing hitting us does not wait for the bar. once the fight is over _requestFillup picks it back up
         CombatRules.Stance stance = stance(mod);
-        if (wantsFireRes(mod) && !mod.getPlayer().isBlocking()) {
+        boolean shieldUp = shieldUp(mod.getPlayer());
+        if (wantsFireRes(mod) && !shieldUp) {
             // a potion of fire resistance with fire about (FireResRules): on the move and whatever the fight is doing, the drink
             // is the point of it like the gapple, and a fireball would put any bite's rules on NOT_NOW for good
             tryDrink(mod);
-        } else if ((stance == CombatRules.Stance.EAT_GAPPLE || burnGapple(mod, stance)) && !mod.getPlayer().isBlocking()) {
+        } else if ((stance == CombatRules.Stance.EAT_GAPPLE || burnGapple(mod, stance)) && !shieldUp) {
             // not in the food list on purpose, this is the one fight where the gapple is the point
             Item gapple = mod.getItemStorage().hasItem(Items.GOLDEN_APPLE) ? Items.GOLDEN_APPLE : Items.ENCHANTED_GOLDEN_APPLE;
             // (a gapple meal tops up like an ordinary one afterwards, not to the last heal meal's line)
             _fillTo = 20;
             tryEat(mod, gapple, true);
         } else if (stance.mayEat() && _hasFood && (wantsToEat() || _requestFillup) && _cachedPerfectFood.isPresent() &&
-                !mod.getMLGBucketChain().isChorusFruiting() && !mod.getPlayer().isBlocking()) {
+                !mod.getMLGBucketChain().isChorusFruiting() && !shieldUp) {
             Item toUse = _cachedPerfectFood.get();
             // (healing up fills the bar: saturation regen only runs at 20, and that is the fast one)
             if (!_requestFillup) _fillTo = rawNeedsToEat(false) || recoverMeal() ? RecoverHold.FILL_TO : CombatRules.REGEN_HUNGER;

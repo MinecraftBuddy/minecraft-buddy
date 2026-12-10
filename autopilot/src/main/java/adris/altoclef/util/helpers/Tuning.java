@@ -891,6 +891,10 @@ public final class Tuning {
             // down as before. In an anchor death the drink went down with a wither skeleton at 0.9: 1.6 s at a fifth of the
             // speed with no shield. Off: the drink whatever the fight is doing
             java.util.Map.entry("drink_hold_contact", 1.0),
+            // (10 Dec 2026, a fix) a drink or a meal waits while the shield is in use, from the tick it is raised: the edge drink
+            // pressed through the shield's four rising ticks and its stop dropped the shield on the fifth, 3 to 4 times a second,
+            // so the shield never blocked a blaze in contact on a rim (FoodChain.shieldUp). Off: only while blocking, as before
+            java.util.Map.entry("drink_shield_rising", 1.0),
             // (off: steering 215's long legs, the critic's change of 2 Dec 2026) a wander of the mine task for a block that grows
             // in some biomes only (BiomeWant: red sand, cactus, acacia, cherry, jungle wood, cocoa, bamboo, melon, mangrove, dark
             // and pale oak) lets the buddy fly to look for it with the packed elytra (the buddy's FlyHome, scout): over the

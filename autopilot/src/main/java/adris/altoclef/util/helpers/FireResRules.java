@@ -19,6 +19,7 @@ public final class FireResRules {
     public static final double CONTACT_HOLD = 6;
     public static final double RUN_HOLD = 12;
     public static final String CONTACT_SWITCH = "drink_hold_contact";
+    public static final String SHIELD_RISING_SWITCH = "drink_shield_rising";
 
     private FireResRules() {
     }
@@ -45,6 +46,12 @@ public final class FireResRules {
     public static boolean wantsToDrink(boolean hasPotion, int effectTicks, boolean onFire, double blazeDistance) {
         if (!hasPotion || effectTicks > REDRINK_TICKS) return false;
         return onFire || blazeDistance <= BLAZE_RANGE;
+    }
+
+    // (Tuning drink_shield_rising) a drink or a meal waits while the shield is in use, rising or blocking: a press in the rising
+    // ticks takes the right click the shield holds, and the meal's stop then lets the shield go (FoodChain.shieldUp)
+    public static boolean shieldHoldsMeal(boolean blocking, boolean shieldInUse) {
+        return blocking || shieldInUse;
     }
 
     // a stop asked of the food chain (the lava escape asks one for as long as it runs) holds every bite, but not a wanted fire
