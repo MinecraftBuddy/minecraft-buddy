@@ -49,6 +49,12 @@ import static adris.altoclef.util.helpers.BiomeHeadingDryCheck.RING_STEP;
  * <li>P3a, P3b: a triangle on the same budget: out on the heading, 90 degrees to the warmer side, home straight; P3a out
  * OUT, P3b with two equal legs.</li>
  * <li>P4, P5: P0 and P2 on twice the budget.</li>
+ * <li>P6: steered in flight on what the flight sees: out OUT from the heading, every STEER_STEP blocks a bend toward the
+ * temperature gradient (BiomeHeadingDryCheck's fixed-level columns, land only) of the strip's last GRADIENT_TAIL blocks
+ * and the rings, at most 30 degrees a 500 blocks and never toward the base; then straight home. For a cherry order the
+ * gradient of mountains (1) against ocean (-1).</li>
+ * <li>P6b: the same, but bent first toward the side where the order's own biomes or their neighbours (sign) showed in
+ * the strip's last SIGN_TAIL blocks; the gradient only where none did. P6c: P6 at 60 degrees a 500 blocks.</li>
  * </ul>
  * The warmer side is read from the first out leg's strip, VIEW to each side: warm land less cold columns (for a cherry
  * order mountains less ocean), the right on a tie. A flight that reaches a target is counted as flown to that point and
@@ -99,7 +105,19 @@ public class BiomeSearchPatternDryCheck {
         List<double[]> path(double hx, double hz, Sider side);
     }
 
-    record Pattern(String name, String what, double budget, Build build) {}
+    /** A pattern steered in flight: at most {@code per500} degrees a 500 blocks; {@code signs}: P6b's neighbours first. */
+    record Steer(double per500, boolean signs) {}
+
+    record Pattern(String name, String what, double budget, Build build, Steer steer) {
+        Pattern(String name, String what, double budget, Build build) {
+            this(name, what, budget, build, null);
+        }
+    }
+
+    /** Steered patterns: a bend every STEER_STEP blocks, read from the strip's last GRADIENT_TAIL (temperature) or SIGN_TAIL (signs). */
+    static final double STEER_STEP = 250, GRADIENT_TAIL = 1000, SIGN_TAIL = 500;
+    /** P6b: signs this near the line across count as on it (no bend). */
+    static final double SIGN_ON_LINE = 32;
 
     static final List<Pattern> PATTERNS = List.of(
             new Pattern("P0", "one line (now)", BUDGET, (hx, hz, s) -> lines(hx, hz, OUT)),
@@ -114,7 +132,10 @@ public class BiomeSearchPatternDryCheck {
             new Pattern("P3a", "triangle, P0's out leg", BUDGET, (hx, hz, s) -> triangle(hx, hz, s, OUT, BUDGET)),
             new Pattern("P3b", "triangle, equal legs", BUDGET, (hx, hz, s) -> triangle(hx, hz, s, BUDGET / (2 + Math.sqrt(2)), BUDGET)),
             new Pattern("P4", "P0 on twice the budget", 2 * BUDGET, (hx, hz, s) -> lines(hx, hz, (2 * BUDGET - 2 * SIDE) / 2)),
-            new Pattern("P5", "P2 on twice the budget", 2 * BUDGET, (hx, hz, s) -> fan(hx, hz, s, (2 * BUDGET - 6 * SIDE) / 6)));
+            new Pattern("P5", "P2 on twice the budget", 2 * BUDGET, (hx, hz, s) -> fan(hx, hz, s, (2 * BUDGET - 6 * SIDE) / 6)),
+            new Pattern("P6", "steered by temperature, 30/500", BUDGET, null, new Steer(30, false)),
+            new Pattern("P6b", "steered by signs, else temperature, 30/500", BUDGET, null, new Steer(30, true)),
+            new Pattern("P6c", "steered by temperature, 60/500", BUDGET, null, new Steer(60, false)));
 
     record Base(String name, int x, int z, String set) {}
 
@@ -136,6 +157,10 @@ public class BiomeSearchPatternDryCheck {
     private RandomState random;
     private DensityFunction surface;
     private final Map<Long, String> cache = new HashMap<>();
+    /** The temperature level (0-4, OverworldBiomeBuilder's bands) of a grid point, beside its biome. */
+    private final Map<Long, Integer> levels = new HashMap<>();
+    /** Per aim, the rings' columns that feed the steered patterns' gradient (x, z, value). */
+    private final Map<BiomeLine.Aim, List<double[]>> ringValues = new HashMap<>();
     private int bx, bz;
 
     @Test
@@ -178,7 +203,8 @@ public class BiomeSearchPatternDryCheck {
 
         Map<String, Stats> sets = new LinkedHashMap<>();
         StringBuilder details = new StringBuilder("set\tbase\tx\tz\tgroup\trings\tnearest\theading");
-        for (Pattern p : PATTERNS) details.append('\t').append(p.name()).append("@").append((int) NEAR[MAIN]);
+        for (Pattern p : PATTERNS)
+            details.append('\t').append(p.name()).append("@").append((int) NEAR[0]).append('\t').append(p.name()).append("@").append((int) NEAR[MAIN]);
         details.append('\n');
         long t0 = System.currentTimeMillis();
         for (Base b : bases) {
@@ -208,6 +234,8 @@ public class BiomeSearchPatternDryCheck {
         bx = b.x();
         bz = b.z();
         cache.clear();
+        levels.clear();
+        ringValues.clear();
         st.bases++;
         double cx = bx + 0.5, cz = bz + 0.5;
         BiomeLine.Sums seen = new BiomeLine.Sums();
@@ -253,7 +281,7 @@ public class BiomeSearchPatternDryCheck {
                     nearest[g] == Double.MAX_VALUE ? "none" : String.valueOf(Math.round(nearest[g])), h.yaw(), h.bent()));
             if (rings[g]) {
                 st.ring[g]++;
-                details.append("\trings".repeat(PATTERNS.size())).append('\n');
+                details.append("\trings".repeat(2 * PATTERNS.size())).append('\n');
                 continue;
             }
             st.need[g]++;
@@ -265,19 +293,24 @@ public class BiomeSearchPatternDryCheck {
             for (int p = 0; p < PATTERNS.size(); p++) {
                 String key = p + " " + group.aim();
                 Pattern pattern = PATTERNS.get(p);
-                List<double[]> path = paths.computeIfAbsent(key, k -> pattern.build().path(h.dx(), h.dz(), sider));
-                List<int[]> near = nearPath.computeIfAbsent(key, k -> near(path, NEAR[NEAR.length - 1]));
+                // a steered path differs per group (P6b's signs): laid out each time; the others once per aim
+                List<double[]> path = pattern.steer() != null ? steered(group, h.dx(), h.dz(), pattern.steer())
+                        : paths.computeIfAbsent(key, k -> pattern.build().path(h.dx(), h.dz(), sider));
+                List<int[]> near = pattern.steer() != null ? near(path, NEAR[NEAR.length - 1])
+                        : nearPath.computeIfAbsent(key, k -> near(path, NEAR[NEAR.length - 1]));
                 List<double[]> targets = new ArrayList<>();
                 for (int[] c : near) if (group.in().test(at(c[0], c[1]))) targets.add(new double[]{c[0] * GRID, c[1] * GRID});
-                double main = -1;
+                double main = -1, view = -1;
                 for (int r = 0; r < NEAR.length; r++) {
                     double s = first(path, targets, NEAR[r]);
                     if (s >= 0) st.hit[p][g][r]++;
                     if (r == MAIN) main = s;
+                    if (r == 0) view = s;
                 }
                 double[] there = main >= 0 ? pointAt(path, main) : null;
                 st.flown[p] += there != null ? main + Math.hypot(there[0], there[1]) : length(path);
-                details.append('\t').append(main >= 0 ? String.valueOf(Math.round(main)) : "no");
+                details.append('\t').append(view >= 0 ? String.valueOf(Math.round(view)) : "no")
+                        .append('\t').append(main >= 0 ? String.valueOf(Math.round(main)) : "no");
             }
             boolean[] any = new boolean[NEAR.length];
             for (int k = 0; k < EVEN; k++) {
@@ -364,10 +397,124 @@ public class BiomeSearchPatternDryCheck {
         long key = ((long) i << 32) ^ (j & 0xffffffffL);
         String id = cache.get(key);
         if (id == null) {
-            id = biomeAt(bx + i * GRID, bz + j * GRID);
+            int x = bx + i * GRID, z = bz + j * GRID;
+            int y = Math.max((int) Math.floor(random.sampleBlockValueUncached(surface, x, 0, z)), 63);
+            Climate.TargetPoint t = sampler.sample(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z));
+            id = biomes.findValue(t).identifier().getPath();
+            long c = t.temperature();
             cache.put(key, id);
+            levels.put(key, c < -4500 ? 0 : c < -1500 ? 1 : c < 2000 ? 2 : c < 5500 ? 3 : 4);
         }
         return id;
+    }
+
+    int level(int i, int j) {
+        at(i, j);
+        return levels.get(((long) i << 32) ^ (j & 0xffffffffL));
+    }
+
+    /** What a column adds to the steered gradient: its fixed temperature level (warm), or mountain 1 / ocean -1 (cherry). */
+    static Double value(BiomeLine.Aim aim, String id) {
+        if (aim == BiomeLine.Aim.MOUNTAIN)
+            return BiomeLine.in(BiomeLine.Band.MOUNTAIN, id) ? 1.0 : BiomeLine.in(BiomeLine.Band.OCEAN, id) ? -1.0 : 0.0;
+        Integer l = BiomeHeadingDryCheck.LEVEL.get(id);
+        return l == null ? null : l.doubleValue();
+    }
+
+    /** P6b's signs: the order's own biomes, and the neighbours they lie beside. */
+    boolean sign(Group g, int i, int j) {
+        String id = at(i, j);
+        if (g.in().test(id)) return true;
+        return switch (g.name()) {
+            case "dry" -> id.equals("savanna") || id.equals("windswept_savanna") || id.equals("plains") && level(i, j) == 3;
+            case "mangrove" -> id.equals("swamp");
+            case "cherry" -> id.equals("meadow");
+            default -> false;
+        };
+    }
+
+    /**
+     * A steered pattern's path: out OUT from the base in STEER_STEP pieces, from (hx, hz); after each piece the heading
+     * turns toward what the strip saw, by at most the steer's rate, and never toward the base; then straight home.
+     */
+    List<double[]> steered(Group group, double hx, double hz, Steer steer) {
+        List<double[]> p = new ArrayList<>();
+        p.add(new double[]{0, 0});
+        double x = 0, z = 0, flown = 0, max = Math.toRadians(steer.per500() * STEER_STEP / 500);
+        List<double[]> rings = ringValues.computeIfAbsent(group.aim(), a -> {
+            List<double[]> out = new ArrayList<>();
+            int n = RING_OUT / GRID + 1;
+            for (int i = -n; i <= n; i++) {
+                for (int j = -n; j <= n; j++) {
+                    double r = GRID * Math.hypot(i, j);
+                    if (r < RING_IN || r > RING_OUT) continue;
+                    Double v = value(a, at(i, j));
+                    if (v != null) out.add(new double[]{i * GRID, j * GRID, v});
+                }
+            }
+            return out;
+        });
+        while (flown < OUT - 1e-9) {
+            double step = Math.min(STEER_STEP, OUT - flown);
+            x += hx * step;
+            z += hz * step;
+            flown += step;
+            p.add(new double[]{x, z});
+            if (flown >= OUT - 1e-9) break;
+            double want = Double.NaN;
+            if (steer.signs()) {
+                // the signs' middle across the line through where the flight is: a side, or on the line
+                double nx = -hz, nz = hx, across = 0;
+                int n = 0;
+                for (int[] c : near(tail(p, SIGN_TAIL), VIEW)) {
+                    if (!sign(group, c[0], c[1])) continue;
+                    across += (c[0] * GRID - x) * nx + (c[1] * GRID - z) * nz;
+                    n++;
+                }
+                if (n > 0) want = Math.abs(across / n) < SIGN_ON_LINE ? 0 : Math.copySign(Math.PI / 2, across);
+            }
+            if (Double.isNaN(want)) {
+                List<double[]> pts = new ArrayList<>(rings);
+                for (int[] c : near(tail(p, GRADIENT_TAIL), VIEW)) {
+                    Double v = value(group.aim(), at(c[0], c[1]));
+                    if (v != null) pts.add(new double[]{c[0] * GRID, c[1] * GRID, v});
+                }
+                BiomeHeadingDryCheck.Gradient g = BiomeHeadingDryCheck.gradient(pts);
+                if (g.n >= 3 && (g.hx != 0 || g.hz != 0) && g.change >= BiomeHeadingDryCheck.CHANGE_MIN) {
+                    double d = Math.atan2(-g.hx, g.hz) - Math.atan2(-hx, hz);
+                    want = Math.atan2(Math.sin(d), Math.cos(d));
+                }
+            }
+            if (Double.isNaN(want) || want == 0) continue;
+            double[] h = turn(hx, hz, Math.toDegrees(Math.max(-max, Math.min(max, want))));
+            // never toward the base: at most square to the line from it
+            double len = Math.hypot(x, z), rx = x / len, rz = z / len;
+            if (h[0] * rx + h[1] * rz < 0) {
+                double sx = -rz, sz = rx, k = h[0] * sx + h[1] * sz >= 0 ? 1 : -1;
+                h = new double[]{sx * k, sz * k};
+            }
+            hx = h[0];
+            hz = h[1];
+        }
+        p.add(new double[]{0, 0});
+        return p;
+    }
+
+    /** The path's last {@code len} blocks. */
+    static List<double[]> tail(List<double[]> path, double len) {
+        List<double[]> out = new ArrayList<>();
+        out.add(path.get(path.size() - 1));
+        for (int k = path.size() - 1; k > 0 && len > 0; k--) {
+            double[] a = path.get(k - 1), b = path.get(k);
+            double l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (l >= len) {
+                out.add(0, new double[]{b[0] + (a[0] - b[0]) * len / l, b[1] + (a[1] - b[1]) * len / l});
+                break;
+            }
+            out.add(0, a);
+            len -= l;
+        }
+        return out;
     }
 
     /** The warmer side of the out leg's strip: 1 right, -1 left (ties right). */
