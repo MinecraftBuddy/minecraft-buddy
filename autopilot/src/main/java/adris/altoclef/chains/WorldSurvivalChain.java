@@ -861,11 +861,16 @@ public class WorldSurvivalChain extends SingleTaskChain {
             _toAir = null;
             _toAirCell = null;
             _toAirBanned.clear();
+            _lidBoatId = -1;
             return null;
         }
         var level = mod.getWorld();
         BlockPos feet = player.blockPosition();
         long now = level.getGameTime();
+        Task lidBoat = lidBoatBreak(mod, now);
+        if (lidBoat != null) {
+            return lidBoat;
+        }
         if (_toAirCell != null) {
             double d = player.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(_toAirCell));
             if (d < _toAirBest - 0.5) {
@@ -928,6 +933,70 @@ public class WorldSurvivalChain extends SingleTaskChain {
 
     // (drown_escape_keep) a new pick takes over from the cell under way only this much nearer (the pick's measure)
     private static final double TO_AIR_KEEP = 2;
+
+    // ---- (Tuning boat_board_sink, a fix of 10 Dec 2026, on) a boat over the columns of the feet with the eyes under water is
+    // broken before any walk to air: the walk's cells left out the 3x3 under the hull (underLid), yet each path to a cell two
+    // blocks off began up the buddy's own column into the hull (baritone does not see entities), the buddy did not move one
+    // block in 17 s and drowned at full health under the boat a given-up board left (10 Dec 2026). no walk to it: the jump
+    // the drowning holds swims up to the hull, and the hit goes only with the look on its box in reach and no block between
+    // (onTarget), at full charge, through the controller's attack as every swing of the fights
+    private static final double LID_BOAT_UP = 8; // over the head: the height the walk to air looks up to
+    private static final long LID_BOAT_MAX = 80; // ticks on one boat at most, then the walk to air as before
+    private int _lidBoatId = -1;
+    private long _lidBoatSince;
+    private boolean _lidBoatGaveUp;
+    private final Task _lidBoatHold = new IdleTask();
+
+    private Task lidBoatBreak(AltoClef mod, long now) {
+        var player = mod.getPlayer();
+        if (adris.altoclef.util.helpers.Tuning.get("boat_board_sink", 0) <= 0 || !player.isUnderWater()) {
+            return null;
+        }
+        var body = player.getBoundingBox();
+        Vec3 eye = player.getEyePosition();
+        net.minecraft.world.entity.vehicle.boat.AbstractBoat lid = null;
+        double best = Double.MAX_VALUE;
+        for (var b : mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.vehicle.boat.AbstractBoat.class,
+                body.inflate(2, LID_BOAT_UP, 2))) {
+            // one somebody sits in is theirs, not a lid to break
+            if (b.isRemoved() || !b.getPassengers().isEmpty()) continue;
+            if (!adris.altoclef.util.helpers.BoatSink.overFeet(body, b.getBoundingBox(), LID_BOAT_UP)) continue;
+            // a block between (ice over the water) is the lid, not the boat: the block break and the walk deal with that
+            Vec3 mid = b.getBoundingBox().getCenter();
+            if (mod.getWorld().clip(new net.minecraft.world.level.ClipContext(eye, mid, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, player)).getType() != HitResult.Type.MISS) continue;
+            double d = mid.distanceToSqr(eye);
+            if (d < best) {
+                best = d;
+                lid = b;
+            }
+        }
+        if (lid == null) {
+            return null;
+        }
+        if (lid.getId() != _lidBoatId) {
+            _lidBoatId = lid.getId();
+            _lidBoatSince = now;
+            _lidBoatGaveUp = false;
+            Debug.logInternal("drowning under a boat " + String.format("%.1f", lid.getBoundingBox().minY - body.maxY)
+                    + " over the head: breaking it before the walk to air (boat_board_sink)");
+        } else if (_lidBoatGaveUp) {
+            return null;
+        } else if (now - _lidBoatSince > LID_BOAT_MAX) {
+            _lidBoatGaveUp = true;
+            Debug.logInternal("the boat over the head did not break in " + LID_BOAT_MAX + " ticks, the walk to air instead (boat_board_sink)");
+            return null;
+        }
+        // the walk begins afresh once the hull is gone: the cells under it are open then
+        _toAir = null;
+        _toAirCell = null;
+        var extras = mod.getControllerExtras();
+        extras.aimAtOverPath(lid);
+        if (extras.attackReady() && extras.onTarget(lid)) {
+            extras.attack(lid);
+        }
+        return _lidBoatHold;
+    }
 
     static boolean drownEscapeKeepOn() {
         return adris.altoclef.util.helpers.Tuning.get("drown_escape_keep", 0) > 0;

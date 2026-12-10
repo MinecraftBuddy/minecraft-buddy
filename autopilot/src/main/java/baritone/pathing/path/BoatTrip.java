@@ -34,6 +34,7 @@ import baritone.pathing.movement.movements.MovementParkour;
 import baritone.pathing.movement.movements.MovementPillar;
 import baritone.pathing.movement.movements.MovementTraverse;
 import baritone.utils.BlockStateInterface;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -43,6 +44,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.BoatItem;
 import baritone.behavior.LegacyCombat;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -72,7 +74,9 @@ public final class BoatTrip implements Helper {
         RIDE,
         SCUTTLE,
         PICKUP,
-        EXIT
+        EXIT,
+        // (boat_board_sink) the board gave up: the boat is hit back into its item from where we are
+        RETRIEVE
     }
 
     // vanilla boat physics, from AbstractBoat.controlBoat and floatBoat: left/right add a degree a tick to
@@ -134,6 +138,10 @@ public final class BoatTrip implements Helper {
     private static final long GAP_NANOS = 2_000_000_000L;
     private static final long STEADY_NANOS = 3_000_000_000L;
     private static final int BOARD_STEADY_MAX = 100;
+    // (Tuning boat_board_sink, on) a board given up hits its boat this long at most (a bare hand takes 8 hits at full charge,
+    // 35 ticks, BoatSink.HIT_GAP), then waits this long at most for the item that drops
+    private static final int RETRIEVE_TIMEOUT = 60;
+    private static final int RETRIEVE_PICKUP = 30;
 
     private final Baritone baritone;
     private final IPlayerContext ctx;
@@ -146,6 +154,12 @@ public final class BoatTrip implements Helper {
     private int steadyWaited;
     private long lastTickNanos, hitchNanos;
     private boolean hitched;
+    // (boat_board_sink) said once a board: swimming up in the water, boarding at once with the eyes under. the retrieve's hits,
+    // the tick of its last hit and of the break
+    private boolean swimSaid, underSaid;
+    private int retrieveHits;
+    private int retrieveHitAt = Integer.MIN_VALUE / 2;
+    private int retrieveBrokeAt = -1;
     private int waypoint;
     private double bestWaypointDist;
     private Lane lane;
@@ -602,6 +616,8 @@ public final class BoatTrip implements Helper {
                 return pickup();
             case EXIT:
                 return exit();
+            case RETRIEVE:
+                return retrieve();
             default:
                 throw new IllegalStateException();
         }
@@ -627,7 +643,71 @@ public final class BoatTrip implements Helper {
             enter(Phase.EXIT);
             return Result.CONTINUE;
         }
+        // (Tuning boat_board_sink, on) a board given up takes its boat back when it is in reach and in sight: left floating,
+        // it is a lid over the water the buddy swims on in (it drowned under one at full health, 10 Dec 2026)
+        if (phase == Phase.BOARD && boatSinkOn() && takeBackable()) {
+            logDebug("taking the boat back so it can't lid the water over us (boat_board_sink)");
+            enter(Phase.RETRIEVE);
+            return Result.CONTINUE;
+        }
         return Result.ABORT;
+    }
+
+    static boolean boatSinkOn() {
+        return adris.altoclef.util.helpers.Tuning.get("boat_board_sink", 1) > 0;
+    }
+
+    // (boat_board_sink) our boat still floats empty, its box within the entity reach of the eye, with no block on the line to
+    // its middle
+    private boolean takeBackable() {
+        if (boat == null || boat.isRemoved() || !boat.getPassengers().isEmpty()) {
+            return false;
+        }
+        Vec3 eye = ctx.player().getEyePosition();
+        AABB box = boat.getBoundingBox();
+        double reach = ctx.player().entityInteractionRange();
+        if (adris.altoclef.util.helpers.ReachRules.gap(eye.x, eye.y, eye.z, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ) > reach) {
+            return false;
+        }
+        return ctx.world().clip(new ClipContext(eye, box.getCenter(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, ctx.player()))
+                .getType() == HitResult.Type.MISS;
+    }
+
+    // (boat_board_sink) the board gave up: hit the boat into its item from where we are, no walk to it. a hit only at full
+    // charge, BoatSink.HIT_GAP ticks apart, with the look the server has on its box within reach and no block between
+    // (CombatAim.onTarget, as the fights swing); the swing through LegacyCombat as scuttle's. swimming up all along in the
+    // water, then a short wait for the item, which drops where the hull was
+    private Result retrieve() {
+        LocalPlayer player = ctx.player();
+        if (player.isInWater()) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+        }
+        if (boat == null || boat.isRemoved()) {
+            if (retrieveBrokeAt < 0) {
+                retrieveBrokeAt = ticksInPhase;
+            }
+            boolean back = countBoats(player.getInventory()) >= boatsHeld;
+            int since = ticksInPhase - retrieveBrokeAt;
+            if (back || since > RETRIEVE_PICKUP || (since > 12 && findBoatItem(player.position(), 3.0) == null)) {
+                logDebug(back ? "boat's back in the bag after " + retrieveHits + " hits" : "the boat broke after " + retrieveHits + " hits, its item drifted off");
+                return Result.ABORT;
+            }
+            return Result.CONTINUE;
+        }
+        if (ticksInPhase > RETRIEVE_TIMEOUT || !boat.getPassengers().isEmpty()) {
+            logDebug("couldn't take the boat back in " + retrieveHits + " hits, leaving it");
+            return Result.ABORT;
+        }
+        Rotation rot = RotationUtils.calcRotationFromVec3d(ctx.playerHead(), boat.getBoundingBox().getCenter(), ctx.playerRotations());
+        baritone.getLookBehavior().updateTarget(rot, true);
+        if (!player.isHandsBusy() && !AltoClefSettings.getInstance().isInteractionPaused()
+                && adris.altoclef.util.helpers.BoatSink.hitDue(player.getAttackStrengthScale(0.5f), ticksInPhase - retrieveHitAt)
+                && baritone.getLookBehavior().combat().onTarget(boat, player.entityInteractionRange())) {
+            LegacyCombat.hit(ctx.minecraft().gameMode, player, boat, InteractionHand.MAIN_HAND);
+            retrieveHitAt = ticksInPhase;
+            retrieveHits++;
+        }
+        return Result.CONTINUE;
     }
 
     private Vec3 placementAim(int attempt) {
@@ -737,6 +817,22 @@ public final class BoatTrip implements Helper {
         if (boat == null || boat.isRemoved()) {
             return abort("the boat vanished before we got in. suspicious");
         }
+        // (Tuning boat_board_sink, on) in the water the jump is held, so the walk toward the hull off a bank or a wait never
+        // sinks the buddy; with the eyes under the click goes without the wait for steady ticks, and with half the air gone
+        // the board ends (abort takes the boat back)
+        LocalPlayer player = ctx.player();
+        adris.altoclef.util.helpers.BoatSink.Board wet = adris.altoclef.util.helpers.BoatSink.board(boatSinkOn(), player.isInWater(),
+                player.isUnderWater(), player.getAirSupply(), player.getMaxAirSupply());
+        if (wet == adris.altoclef.util.helpers.BoatSink.Board.ABORT) {
+            return abort("under the water by the boat with half the air gone, swimming instead (boat_board_sink)");
+        }
+        if (wet != adris.altoclef.util.helpers.BoatSink.Board.DRY) {
+            baritone.getInputOverrideHandler().setInputForceState(Input.JUMP, true);
+            if (!swimSaid) {
+                swimSaid = true;
+                logDebug("in the water while boarding, swimming up meanwhile (boat_board_sink)");
+            }
+        }
         if (ticksInPhase - steadyWaited > BOARD_TIMEOUT) {
             return abort("it won't let us in the boat, swimming instead");
         }
@@ -760,7 +856,12 @@ public final class BoatTrip implements Helper {
         Vec3 reachEnd = eye.add(ctx.player().getViewVector(1.0F).scale(ctx.player().entityInteractionRange()));
         Vec3 hullHit = boat.getBoundingBox().inflate(boat.getPickRadius()).clip(eye, reachEnd).orElse(null);
         boolean onBoat = hullHit != null && (over == null || over.getType() == HitResult.Type.MISS || over.getLocation().distanceToSqr(eye) > hullHit.distanceToSqr(eye));
-        if (onBoat && steadyWaited < BOARD_STEADY_MAX && adris.altoclef.util.helpers.Tuning.get("boat_board_steady", 1) > 0
+        boolean under = wet == adris.altoclef.util.helpers.BoatSink.Board.SWIM_NOW;
+        if (onBoat && under && hitched && !steadySince(System.nanoTime(), hitchNanos) && !underSaid) {
+            underSaid = true;
+            logDebug("the eyes are under water, boarding now without waiting for steady ticks (boat_board_sink)");
+        }
+        if (onBoat && !under && steadyWaited < BOARD_STEADY_MAX && adris.altoclef.util.helpers.Tuning.get("boat_board_steady", 1) > 0
                 && hitched && !steadySince(System.nanoTime(), hitchNanos)) {
             // aimed and ready, but the client froze a moment ago: wait for steady ticks (the timeout does not count it)
             if (steadyWaited++ == 0) logDebug("a client freeze just now, boarding once the ticks are steady");
