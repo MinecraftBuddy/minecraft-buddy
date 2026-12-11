@@ -24,6 +24,11 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 - **Telegram**: `!obtain diamond_block 4` fetches four diamond blocks for you, `!obtain iron block 9` works too (the
   name in words), `for Name` at the end brings them to another player. `!obtain` alone shows the current order,
   `!obtain stop` ends it. A line comes when the order is done or given up.
+- **How likely it is**: at the order the buddy says how many in ten such orders came home with the goods in practice,
+  with a range: "about 9 in 10 come home (80-90%, 292 tries)". An order tried fewer than ten times takes the figure of
+  its kind (gathered, crafted, mob drops, nether, far biomes) and says it is a guess. Deaths are named when more than 1
+  in 20 died. The Telegram reply says it, and the panel shows it under the order's progress. The figures come with the
+  mod, from its practice runs from a stocked base, and change with each version.
 - **The exchange file**: `{"cmd":"obtain","item":"diamond_block","count":4,"by":"Steve"}` fetches for Steve (without
   `by` the buddy keeps the items), `{"cmd":"obtain","stop":true}` stops, `{"cmd":"obtain"}` asks for the current
   order (an `obtain` event, `status`), and `"plan":true` only works the steps out (an `obtain` event, `plan`, with the

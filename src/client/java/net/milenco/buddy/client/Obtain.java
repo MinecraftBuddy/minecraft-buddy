@@ -261,6 +261,7 @@ final class Obtain {
 		o.put("have", Math.max(0, ObtainSteps.count(p, item) - startHad));
 		o.put("by", by == null ? "" : by);
 		o.put("since", since);
+		if (chanceLine != null) o.put("chance", chanceLine);
 		o.put("steps", steps);
 		o.put("step", step == null ? "" : step.toString());
 		o.put("step_s", step == null ? 0 : (System.currentTimeMillis() - stepSince) / 1000);
@@ -451,8 +452,18 @@ final class Obtain {
 		ObtainSafe.forget();
 		Jobs.switchedOn(Jobs.Job.OBTAIN, "obtain");
 		save();
-		Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad);
+		// (steering 229) the estimated success rate, said once at the order: the bridge and the panel read it from this event
+		ObtainChance.Est chance = ObtainChance.of(it, n, p != null && (ObtainSteps.count(p, "elytra") > 0
+			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra")));
+		chanceLine = chance == null ? null : chance.line();
+		if (chance == null) Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad);
+		else Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad,
+			"chance", chance.pct(), "chance_said", chanceLine, "chance_runs", chance.runs(), "chance_died", chance.died(),
+			"chance_from", chance.from(), "chance_kit", chance.kit());
 	}
+
+	/** (steering 229) The order's estimated success rate in words, as said at its start; null with no table in the jar. */
+	private static String chanceLine;
 
 	static void stop(String why) { stop(why, false); }
 

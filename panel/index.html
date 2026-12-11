@@ -1492,7 +1492,9 @@ function obtainProgress(s) {
   if (!o) { el.innerHTML = ''; return; }
   if (o.on) {
     const pct = Math.min(100, Math.round(100 * o.have / Math.max(1, o.count)));
+    // (steering 229) the estimated success rate said at the order, from the practice rig's table in the mod
     el.innerHTML = '<div class="obbar"><i style="width:' + pct + '%"></i></div><span>' + esc(o.have + ' of ' + o.count + ' ' + obName(o.item) + ' · ' + o.steps + ' steps done') + '</span>' +
+      (o.chance ? '<span>' + esc(o.chance.charAt(0).toUpperCase() + o.chance.slice(1)) + '</span>' : '') +
       '<div class="oblog">' + obLogHtml(o) + '</div>';
   } else el.innerHTML = '<span>' + esc('Last order: ' + o.count + ' ' + obName(o.item) + ', ' + o.end + (o.why ? ' (' + o.why + ')' : '') + ', after ' + obAgo(o.s)) + '</span>';
 }

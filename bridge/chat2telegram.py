@@ -657,7 +657,9 @@ def obtain(rest, mc, usage):
             return f"📦 The order for {escape(item)} ended: {escape(str(e.get('why')))}"
         return None
     later(since, ("obtain",), lambda e: e.get("action") in ("done", "stop") and e.get("item") == item, 6 * 3600, finished)
-    return f"📦 {escape(me())} fetches {count} {escape(item)}" + (f" for {escape(to)}" if to else "")
+    # (steering 229) the estimated success rate, as the mod worked it out from the practice rig's table in the jar
+    chance = f": {escape(str(ev.get('chance_said')))}" if ev.get("chance_said") else ""
+    return f"📦 {escape(me())} fetches {count} {escape(item)}" + (f" for {escape(to)}" if to else "") + chance
 
 
 def later(since_ms, kinds, want, wait, tell):
