@@ -702,6 +702,10 @@ public final class Tuning {
             // (11 Dec 2026, a fix) a spawner dropped for the run is taken back when a rod is picked up or a blaze killed within
             // 24 blocks of it (CampStallRules.takeBack): rods 1-7 came at a dropped spawner while the sweep walked away, a stall
             java.util.Map.entry("camp_takeback", 1.0),
+            // (11 Dec 2026, a fix of portal_passed_skip) the way home walks at a last used portal the exit passed over before it
+            // builds a frame, given up after 2 minutes with no gain or 10 in all (PassedPortalTry): 7 frames built in 9 exit
+            // give-ups with the base's portal standing, where the walk had got home in 3.5 and 7.5 minutes before
+            java.util.Map.entry("portal_passed_try", 1.0),
             // (30 Nov 2026, a fix) a bow, crossbow or trident in the main hand is swapped for a sword, pickaxe or empty slot
             // before the shield's held key, which drew the bow instead: every creeper blast that hurt in the bow hunt
             // (ShieldRaise.handClear)

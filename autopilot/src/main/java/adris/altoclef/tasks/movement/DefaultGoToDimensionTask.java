@@ -146,6 +146,17 @@ public class DefaultGoToDimensionTask extends Task {
 
         Optional<BlockPos> closest = mod.getMiscBlockTracker().getLastUsedNetherPortal(Dimension.NETHER);
         // (Tuning portal_passed_skip) a last used portal the exit passed over (no way to it) is no way home: on to the build
+        // (Tuning portal_passed_try, a fix of 11 Dec 2026, on) a bounded walk at it first, the frame only when that walk stalls
+        if (closest.isPresent() && !EnterNetherPortalTask.lastUsedTaken(closest.get()) && adris.altoclef.util.helpers.PassedPortalTry.on()
+                && adris.altoclef.util.helpers.PassedPortalTry.walk(closest.get(), mod.getPlayer().position().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(closest.get())),
+                mod.getWorld().getGameTime(), adris.altoclef.Debug::logInternal)) {
+            if (lastStandOn() && inPortal(mod)) {
+                setDebugState("Standing in the last nether portal");
+                return null;
+            }
+            setDebugState("Going to the last nether portal, passed over by the exit");
+            return new GetToBlockTask(closest.get());
+        }
         if (closest.isPresent() && !EnterNetherPortalTask.lastUsedTaken(closest.get())) {
             if (!closest.get().equals(_passedSaid)) {
                 _passedSaid = closest.get();
