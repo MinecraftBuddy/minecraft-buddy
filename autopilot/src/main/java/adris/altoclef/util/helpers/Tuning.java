@@ -699,6 +699,9 @@ public final class Tuning {
             // spawner, then runs (CampStallRules.rodsClock): a chase taking the spawner's blazes had it dropped 90 s after its
             // last rod, and the fortress sweep led away for 20 minutes at 6 rods, twice in a day
             java.util.Map.entry("camp_stall_rods", 1.0),
+            // (11 Dec 2026, a fix) a spawner dropped for the run is taken back when a rod is picked up or a blaze killed within
+            // 24 blocks of it (CampStallRules.takeBack): rods 1-7 came at a dropped spawner while the sweep walked away, a stall
+            java.util.Map.entry("camp_takeback", 1.0),
             // (30 Nov 2026, a fix) a bow, crossbow or trident in the main hand is swapped for a sword, pickaxe or empty slot
             // before the shield's held key, which drew the bow instead: every creeper blast that hurt in the bow hunt
             // (ShieldRaise.handClear)

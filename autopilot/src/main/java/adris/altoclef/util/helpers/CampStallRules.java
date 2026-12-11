@@ -104,4 +104,21 @@ public final class CampStallRules {
         if (now <= quietFrom) return 0;
         return clock + Math.min(step, now - quietFrom);
     }
+
+    // (Tuning camp_takeback, a fix of 11 Dec 2026, on) a spawner dropped for the run ("no way to its blaze camp") is taken back
+    // when a rod is picked up or a blaze killed within PROGRESS_REACH of it: the drop's premise, no way there, is shown wrong.
+    // Twice in a day the ban stood while the buddy took rods 1-7 standing on the dropped spawner, or rods 1-2 just under it,
+    // and the fortress sweep then walked away to fortresses it never reached: two stalls (cascade realfort-t2b r18 and r21,
+    // 11 Dec). TAKEBACK_MAX take-backs of one spawner a run, so a camp that is dropped again and again stays dropped
+    public static final int TAKEBACK_MAX = 2;
+
+    public static boolean takeBackOn() {
+        return Tuning.get("camp_takeback", 0) > 0;
+    }
+
+    // whether a spawner dropped for the run is taken back: the switch on, a rod picked up or a blaze killed d blocks from it
+    // (within PROGRESS_REACH), and fewer than TAKEBACK_MAX take-backs of it before
+    public static boolean takeBack(boolean on, double d, int takenBefore) {
+        return on && d <= PROGRESS_REACH && takenBefore < TAKEBACK_MAX;
+    }
 }

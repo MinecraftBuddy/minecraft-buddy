@@ -497,6 +497,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         if (_baseFire < 0 && mod.getPlayer() != null) _baseFire = FireResTrade.fireTicks(mod);
         _rodWatch.tick(mod);
         if (adris.altoclef.util.helpers.CampStallRules.rodsOn()) noteBlazeKills(mod);
+        campTakeBackWatch(mod);
         rushTick(mod);
         reserveStandStone(mod);
         if (_brewBox != null) _brewBox.noteHits(mod);
@@ -2901,6 +2902,89 @@ public class CollectBlazeRodsTask extends ResourceTask {
         _campFarDropped.clear();
     }
 
+    // (Tuning camp_takeback) the spawners a camp give-up dropped for the run, and how often each was taken back, this run
+    // (RunMemory camp_run_dropped)
+    private static final java.util.Set<BlockPos> _campRunDropped = new java.util.HashSet<>();
+    private static final java.util.Map<BlockPos, Integer> _campTakenBack = new java.util.HashMap<>();
+
+    public static int campRunDropped() {
+        return _campRunDropped.size() + _campTakenBack.size();
+    }
+
+    public static void forgetCampRunDropped() {
+        _campRunDropped.clear();
+        _campTakenBack.clear();
+    }
+
+    // (camp_takeback) the blazes within CampStallRules.PROGRESS_REACH of a spawner dropped for the run, watched by reference as
+    // noteBlazeKills watches the camp's, and the rod count: a rod picked up or a blaze seen dying within that reach of one takes
+    // it back (CampStallRules.takeBack). every tick of the task, in the nether
+    private final java.util.Map<Integer, Blaze> _droppedWatched = new java.util.HashMap<>();
+    private int _droppedRods = -1;
+
+    private void campTakeBackWatch(AltoClef mod) {
+        if (!adris.altoclef.util.helpers.CampStallRules.takeBackOn() || _campRunDropped.isEmpty() || mod.getWorld() == null
+                || mod.getPlayer() == null || WorldHelper.getCurrentDimension() != Dimension.NETHER) {
+            _droppedWatched.clear();
+            _droppedRods = -1;
+            return;
+        }
+        double reach = adris.altoclef.util.helpers.CampStallRules.PROGRESS_REACH;
+        int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
+        boolean rodIn = _droppedRods >= 0 && rods > _droppedRods;
+        _droppedRods = rods;
+        if (rodIn && campTakeBackNear(mod, mod.getPlayer().position(), "a rod picked up")) return;
+        try {
+            for (Blaze b : mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
+                if (!b.isAlive() || _droppedWatched.containsKey(b.getId())) continue;
+                for (BlockPos s : _campRunDropped) {
+                    if (b.position().distanceTo(Vec3.atCenterOf(s)) <= reach) {
+                        _droppedWatched.put(b.getId(), b);
+                        break;
+                    }
+                }
+            }
+        } catch (java.util.ConcurrentModificationException ignored) {
+            // the tracker rebuilds on another thread sometimes, the next tick sees them
+        }
+        for (java.util.Iterator<Blaze> it = _droppedWatched.values().iterator(); it.hasNext(); ) {
+            Blaze b = it.next();
+            if (b.isDeadOrDying()) {
+                it.remove();
+                if (campTakeBackNear(mod, b.position(), "a blaze killed")) return;
+            } else if (b.isRemoved()) {
+                it.remove();
+            }
+        }
+    }
+
+    // the first spawner dropped for the run that the rule takes back for progress at `at`: its bans lifted (the run's and the
+    // drop's block strike), the camp walk to start again, the spawner kept as the one the rods come from. true when one was
+    private boolean campTakeBackNear(AltoClef mod, Vec3 at, String what) {
+        for (BlockPos s : List.copyOf(_campRunDropped)) {
+            double d = at.distanceTo(Vec3.atCenterOf(s));
+            int before = _campTakenBack.getOrDefault(s, 0);
+            if (!adris.altoclef.util.helpers.CampStallRules.takeBack(true, d, before)) continue;
+            _campRunDropped.remove(s);
+            _campTakenBack.put(s, before + 1);
+            adris.altoclef.trackers.Bans.Key key = adris.altoclef.trackers.Bans.Key.block(WorldHelper.getCurrentDimension(), s.getX(), s.getY(), s.getZ());
+            int lifted = mod.getBans().lift("no way to its blaze camp", key::equals) + mod.getBans().lift("no way to the blaze spawner", key::equals);
+            Debug.logInternal("blaze camp: the spawner at " + s.toShortString() + " dropped for the run taken back: " + what + " "
+                    + Math.round(d) + " blocks from it (" + (before + 1) + " of " + adris.altoclef.util.helpers.CampStallRules.TAKEBACK_MAX
+                    + ", " + lifted + " bans lifted; camp_takeback)");
+            if (adris.altoclef.util.helpers.SpawnerKeepRules.on()) _rodSpawner = s.immutable();
+            // another spawner picked since the drop gives way: the pick takes the one the rods come from first
+            if (_foundBlazeSpawner != null && !_foundBlazeSpawner.equals(s)) {
+                _foundBlazeSpawner = null;
+                _campWalkFor = null;
+                _campSpotFor = null;
+                _campSpot = null;
+            }
+            return true;
+        }
+        return false;
+    }
+
     private static boolean fireproofDoorGiveUpOn() {
         return adris.altoclef.util.helpers.Tuning.get("fireproof_door_giveup", 0) > 0;
     }
@@ -2979,6 +3063,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
         if (forRun) {
             mod.getBans().ban(adris.altoclef.trackers.Bans.Key.block(WorldHelper.getCurrentDimension(), spawner.getX(), spawner.getY(), spawner.getZ()),
                     "no way to its blaze camp", adris.altoclef.trackers.Bans.RUN);
+            // (camp_takeback) watched from here: a rod or a blaze kill near it takes it back
+            _campRunDropped.add(spawner);
             if (spawner.equals(_rodSpawner)) _rodSpawner = null;
             // (fortress_sweep) the sweep hears it: the fortress round this spawner is given up there too, so the sweep walks on to
             // its next cell rather than handing the same fortress back to the old search, which walked back to it

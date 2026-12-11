@@ -97,6 +97,18 @@ public class CampStallRulesTest {
         assertEquals(kill + 2 * STALL, giveUpAt(rod, kill));
     }
 
+    // (camp_takeback) t2b r21 of 11 Dec: rods 1-7 picked up standing on the spawner dropped for the run (d about 1); r18: rods
+    // 1-2 just under it. A rod far from it takes nothing back, nor anything with the switch off, nor a third time
+    @Test
+    public void aRodOrAKillNearADroppedSpawnerTakesItBack() {
+        assertTrue("a rod on the dropped spawner", CampStallRules.takeBack(true, 1, 0));
+        assertTrue("a kill at the reach's edge", CampStallRules.takeBack(true, CampStallRules.PROGRESS_REACH, 0));
+        assertFalse("beyond the reach", CampStallRules.takeBack(true, CampStallRules.PROGRESS_REACH + 0.5, 0));
+        assertFalse("the switch off", CampStallRules.takeBack(false, 1, 0));
+        assertTrue("taken back once before", CampStallRules.takeBack(true, 1, CampStallRules.TAKEBACK_MAX - 1));
+        assertFalse("taken back twice before: it stays dropped", CampStallRules.takeBack(true, 1, CampStallRules.TAKEBACK_MAX));
+    }
+
     // the tick the chase's give-up fires, in steps of 20 ticks from the rod on with the best 16 blocks off: the plain clock
     // (camp_stall_gaps, started again by the rod) with held < 0, else the held one with its last rod or kill at held
     private static long giveUpAt(long rod, long held) {
