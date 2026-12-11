@@ -163,6 +163,9 @@ public final class Tuning {
             // (a fix of 21 Nov 2026, heel-150-mc1 r4: the ghast shelter gives up a walk to cover that gets no half block closer in
             // 5 s; one with no path held the buddy 20 s in a blaze spawner's fire, GhastShelterChain)
             java.util.Map.entry("ghast_walk_stuck", 1.0),
+            // (11 Dec 2026, a fix of ghast_walk_stuck) a movement of the cover walk's path done counts as getting closer
+            // (GhastShelterChain.pathStep): a path that first led away was given up after 5 s, back onto the rim (look 256)
+            java.util.Map.entry("ghast_walk_path", 1.0),
             // (fixes of 13 Nov 2026, route-58's phase 2: no punch of a ghast's ball with a zombified piglin by its way back; the
             // trade's search rings start on the side away from the start, and wastes are looked for 16 and 32 above and below too)
             java.util.Map.entry("ghast_punch_zp_guard", 1.0),

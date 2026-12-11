@@ -116,6 +116,23 @@ public class GhastShelterChain extends SingleTaskChain {
     private long _walkBestAt = Long.MIN_VALUE;
     static final int WALK_STUCK_TICKS = 100;
     static final double WALK_GAIN = 0.5;
+    // (Tuning ghast_walk_path, a fix of 11 Dec 2026, on) the walk's path and the movement it was at, last tick: a movement done
+    // on the same path counts as getting closer. by the straight line alone the walk was given up after 5 s while its path
+    // first led away from the cover, and the blaze fight walked back onto the fortress rim, where a blocked fireball pushed
+    // the buddy off, 24 blocks, dead from full health (look 256, fortress a2). a walk with no path, or one planned anew each
+    // tick with no movement done, still gives up after WALK_STUCK_TICKS
+    private Object _walkPath;
+    private int _walkPos = -1;
+    private boolean _walkLedAway;
+
+    static boolean walkPathOn() {
+        return adris.altoclef.util.helpers.Tuning.get("ghast_walk_path", 0) > 0;
+    }
+
+    // a movement done: the same path as last tick, further along it
+    static boolean pathStep(boolean on, Object path, Object lastPath, int pos, int lastPos) {
+        return on && path != null && path == lastPath && pos > lastPos;
+    }
     private long _restUntil = Long.MIN_VALUE;
     private long _clearSince = Long.MIN_VALUE;
     // waiting before a crossing (any ghast near) rather than hiding from one that sees us
@@ -182,7 +199,20 @@ public class GhastShelterChain extends SingleTaskChain {
             // (Tuning ghast_walk_stuck) a walk getting no closer is given up at once, not at the end of WALK_TICKS
             if (!there && adris.altoclef.util.helpers.Tuning.get("ghast_walk_stuck", 0) > 0) {
                 double d = Math.sqrt(player.blockPosition().distSqr(_cover));
-                if (_walkBestAt == Long.MIN_VALUE || now < _walkBestAt || d <= _walkBest - WALK_GAIN) {
+                // (Tuning ghast_walk_path) a movement of the walk's path done counts as getting closer: a path round a gap or
+                // up from a rim first leads away from its cover
+                IPathExecutor cur = mod.getClientBaritone().getPathingBehavior().getCurrent();
+                Object path = cur == null ? null : cur.getPath();
+                int pos = cur == null ? -1 : cur.getPosition();
+                boolean step = pathStep(walkPathOn(), path, _walkPath, pos, _walkPos);
+                _walkPath = path;
+                _walkPos = pos;
+                if (step && d > _walkBest - WALK_GAIN && !_walkLedAway) {
+                    _walkLedAway = true;
+                    Debug.logInternal(String.format(java.util.Locale.ROOT, "ghast shelter: the path to the cover at %s leads away first (%.1f off, the nearest %.1f), counted by its movements (ghast_walk_path)",
+                            _cover.toShortString(), d, _walkBest));
+                }
+                if (_walkBestAt == Long.MIN_VALUE || now < _walkBestAt || d <= _walkBest - WALK_GAIN || step) {
                     _walkBest = Math.min(_walkBest, d);
                     _walkBestAt = now;
                 } else if (now - _walkBestAt > WALK_STUCK_TICKS) {
@@ -389,6 +419,9 @@ public class GhastShelterChain extends SingleTaskChain {
         _walkSince = now;
         _walkBest = Double.MAX_VALUE;
         _walkBestAt = Long.MIN_VALUE;
+        _walkPath = null;
+        _walkPos = -1;
+        _walkLedAway = false;
         _clearSince = Long.MIN_VALUE;
     }
 
