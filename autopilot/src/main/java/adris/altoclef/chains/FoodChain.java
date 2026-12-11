@@ -522,8 +522,9 @@ public class FoodChain extends SingleTaskChain {
     private void logBiteStart(AltoClef mod, LocalPlayer player) {
         Item item = _bite != null ? _bite : player.getUseItem().getItem();
         String when = _standing ? "stopped " + _useWatch.ticksToStart() + "t ago" : "on the move";
-        Debug.logInternal(String.format("food: bite started %s (%s, hp %.1f, hunger %d)",
-                BuiltInRegistries.ITEM.getKey(item).getPath(), when, player.getHealth(), player.getFoodData().getFoodLevel()));
+        Debug.logInternal(String.format("food: bite started %s (%s, hp %.1f, hunger %d)%s",
+                BuiltInRegistries.ITEM.getKey(item).getPath(), when, player.getHealth(), player.getFoodData().getFoodLevel(),
+                _topup ? ", a top-up under the ground (cave_topup)" : ""));
     }
 
     // (Tuning drink_shield_rising, a fix of 10 Dec 2026, on) the shield counts from the tick it is raised, not from the fifth,
@@ -661,7 +662,9 @@ public class FoodChain extends SingleTaskChain {
                 !mod.getMLGBucketChain().isChorusFruiting() && !shieldUp) {
             Item toUse = _cachedPerfectFood.get();
             // (healing up fills the bar: saturation regen only runs at 20, and that is the fast one)
-            if (!_requestFillup) _fillTo = rawNeedsToEat(false) || recoverMeal() ? RecoverHold.FILL_TO : CombatRules.REGEN_HUNGER;
+            // (cave_topup: a top-up under the ground fills the bar too; _topup says so in the bite's log line)
+            _topup = !rawNeedsToEat(true) && !recoverMeal() && !_requestFillup && caveTopupMeal();
+            if (!_requestFillup) _fillTo = rawNeedsToEat(false) || recoverMeal() || _topup ? RecoverHold.FILL_TO : CombatRules.REGEN_HUNGER;
             // (tryEat makes sure we're not facing a container, once it is actually time to chew: looking around while a
             // path is still walking is not ours to do)
             tryEat(mod, toUse, true);
@@ -777,8 +780,23 @@ public class FoodChain extends SingleTaskChain {
         CombatRules.Stance stance = stance(_mod);
         if (stance == CombatRules.Stance.EAT_GAPPLE || burnGapple(_mod, stance)) return true;
         if (!stance.mayEat()) return false;
-        return rawNeedsToEat(true) || recoverMeal();
+        return rawNeedsToEat(true) || recoverMeal() || caveTopupMeal();
     }
+
+    // (Tuning cave_topup) under the ground of the overworld, nothing near and nobody shooting, a heal food in the bag above the
+    // reserve: the bar is topped up to full (CombatRules.caveTopup), so a witch's poison meets a full bar with saturation in it
+    private boolean caveTopupMeal() {
+        if (_mod == null || !CombatRules.caveTopupOn()) return false;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return false;
+        boolean calm = stance(_mod) == CombatRules.Stance.CALM && hasHealFood() && healsWithoutHarm();
+        return CombatRules.caveTopup(true, WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.OVERWORLD,
+                player.level().getBrightness(net.minecraft.world.level.LightLayer.SKY, player.blockPosition()),
+                player.getFoodData().getFoodLevel(), _cachedFoodScore, calm);
+    }
+
+    // (cave_topup) the meal under way is a top-up under the ground and nothing else
+    private boolean _topup;
 
     // the heal-up hold is on and the bar is not full: eat, the bar being full is what makes the hold short. the stance has
     // already said whether anything is close enough to stop us (the hold eats by the run's bite lines)

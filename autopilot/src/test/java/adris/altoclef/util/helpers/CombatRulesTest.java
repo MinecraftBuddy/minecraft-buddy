@@ -337,6 +337,20 @@ public class CombatRulesTest {
         assertTrue(CombatRules.fightHungry(17, false, false, false));
     }
 
+    // (cave_topup) mobs9 r22 and r37, 11 Dec: a bar of 18-19 and saturation 0 in a cave when the witch's splash came; topped up
+    // there with nothing near, above the reserve, in the overworld only
+    @Test
+    public void aCaveTopsTheBarUpWhenCalmAboveTheReserve() {
+        assertTrue(CombatRules.caveTopup(true, true, 0, 19, 128, true));
+        assertTrue(CombatRules.caveTopup(true, true, 0, 12, CombatRules.CAVE_TOPUP_RESERVE, true));
+        assertFalse("full", CombatRules.caveTopup(true, true, 0, 20, 128, true));
+        assertFalse("the key off", CombatRules.caveTopup(false, true, 0, 19, 128, true));
+        assertFalse("the nether", CombatRules.caveTopup(true, false, 0, 19, 128, true));
+        assertFalse("under the sky", CombatRules.caveTopup(true, true, 4, 19, 128, true));
+        assertFalse("the reserve", CombatRules.caveTopup(true, true, 0, 19, CombatRules.CAVE_TOPUP_RESERVE - 1, true));
+        assertFalse("a foe near", CombatRules.caveTopup(true, true, 0, 19, 128, false));
+    }
+
     // magma cube width is 0.52 per size
     @Test
     public void aBigCubeIsAFoeFromFurtherOutThanItBites() {

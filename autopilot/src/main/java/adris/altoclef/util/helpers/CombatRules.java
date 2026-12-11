@@ -130,6 +130,22 @@ public final class CombatRules {
         return fightHungry(hunger, burning || (poisonKey && poisoned));
     }
 
+    // (Tuning cave_topup, 11 Dec 2026, on) under the ground of the overworld the bar is kept full while nothing is near: a witch
+    // in a cave splashes from 10 blocks, and its poison is outhealed only at a full bar with saturation in it. the cave deaths
+    // came at a bar of 16 to 20 with saturation 0 to 1 (the rig's realfort-mobs9 r2, r22, r37 and wide2 r48,
+    // 11 Dec); saturation is spent before the bar drops, so a bar under 20 means none is left. the bag keeps a reserve: the
+    // buddy goes looking for food on no order, so a top-up never eats into the last CAVE_TOPUP_RESERVE points
+    public static final int CAVE_TOPUP_RESERVE = 48;
+
+    public static boolean caveTopupOn() {
+        return Tuning.get("cave_topup", 0) > 0;
+    }
+
+    // overworld: the nether has no sky light anywhere. sky light 0 at the feet: under the ground, or under a full roof
+    public static boolean caveTopup(boolean on, boolean overworld, int skyLight, int hunger, int foodScore, boolean calm) {
+        return on && overworld && skyLight == 0 && hunger < 20 && foodScore >= CAVE_TOPUP_RESERVE && calm;
+    }
+
     // the chain asked for the wheel at this priority. a priority is a promise that something is running, so with no task
     // (or one that was born finished, a run we are already outside of) it is a zero. the live bug was eleven seconds of
     // "Mob Defense holds the wheel at 70.0 with nothing running"

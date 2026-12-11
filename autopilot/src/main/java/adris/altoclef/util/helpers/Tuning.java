@@ -712,6 +712,9 @@ public final class Tuning {
             // (11 Dec 2026, a fix of poison_eat) poison counts as fire for a meal: eaten at any bar short of full, a fight's bite
             // too (CombatRules.poisonHungryOn): three witch deaths in a day, each a poison splash taking 17-20 hp with no meal
             java.util.Map.entry("poison_hungry", 1.0),
+            // (11 Dec 2026, the witch's prevention) under the ground of the overworld the bar is topped up to full while nothing
+            // is near, above a reserve of 48 points (CombatRules.caveTopup): the witch deaths in caves came at saturation 0 to 1
+            java.util.Map.entry("cave_topup", 1.0),
             // (30 Nov 2026, a fix) a bow, crossbow or trident in the main hand is swapped for a sword, pickaxe or empty slot
             // before the shield's held key, which drew the bow instead: every creeper blast that hurt in the bow hunt
             // (ShieldRaise.handClear)
