@@ -52,6 +52,9 @@ public class BrewFireResistanceTask extends ResourceTask {
     private boolean _done;
     // a potion of the batch taken out of the stand (Tuning brew_once)
     private boolean _takenOut;
+    // (brew_take_room) a slot made free for a potion's take-out, said once a task
+    private final adris.altoclef.tasks.slot.EnsureFreeInventorySlotTask _room = new adris.altoclef.tasks.slot.EnsureFreeInventorySlotTask();
+    private boolean _roomSaid;
     // (Tuning base_brew_home, BrewAtHomeTask) the base's stand this brew is held to, from the bag alone: no stand made or
     // placed, no drop or chest taken from, nothing fetched. what is short ends the brew with why (_short), and the brew at
     // home gives up. null: the route's brew, as before
@@ -520,6 +523,18 @@ public class BrewFireResistanceTask extends ResourceTask {
             for (Slot s : new Slot[]{BrewingStandSlot.LEFT_POTION, BrewingStandSlot.MIDDLE_POTION, BrewingStandSlot.RIGHT_POTION}) {
                 ItemStack b = StorageHelper.getItemStackInSlot(s);
                 if (PotionHelper.is(b, Potions.FIRE_RESISTANCE) || PotionHelper.is(b, Potions.LONG_FIRE_RESISTANCE)) {
+                    // (Tuning brew_take_room, a fix of 11 Dec 2026, on) a potion does not stack, so with the bag's 36 slots full
+                    // the take-out's click moves nothing: a slot is made free first (the bag's garbage thrown). The buddy
+                    // stood 6.5 minutes 'Taking the potions' with the bag 36/36 and gave the brew up with a potion left in the
+                    // stand (cascade realfort-t2b r19, 11 Dec)
+                    if (adris.altoclef.util.helpers.Tuning.get("brew_take_room", 0) > 0 && !mod.getItemStorage().hasEmptyInventorySlot()) {
+                        if (!_roomSaid) {
+                            _roomSaid = true;
+                            Debug.logInternal("brew: the bag is full, a slot made free before the potions are taken (brew_take_room)");
+                        }
+                        setDebugState("Making room for the potions");
+                        return _room;
+                    }
                     setDebugState("Taking the potions");
                     _takenOut = true;
                     click(mod, s, ContainerInput.QUICK_MOVE);

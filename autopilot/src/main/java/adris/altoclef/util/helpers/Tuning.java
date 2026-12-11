@@ -706,6 +706,9 @@ public final class Tuning {
             // builds a frame, given up after 2 minutes with no gain or 10 in all (PassedPortalTry): 7 frames built in 9 exit
             // give-ups with the base's portal standing, where the walk had got home in 3.5 and 7.5 minutes before
             java.util.Map.entry("portal_passed_try", 1.0),
+            // (11 Dec 2026, a fix) a potion's take-out from the brewing stand with the bag full makes a slot free first
+            // (BrewFireResistanceTask): 6.5 minutes 'Taking the potions' with the bag 36/36, a potion left in the stand
+            java.util.Map.entry("brew_take_room", 1.0),
             // (30 Nov 2026, a fix) a bow, crossbow or trident in the main hand is swapped for a sword, pickaxe or empty slot
             // before the shield's held key, which drew the bow instead: every creeper blast that hurt in the bow hunt
             // (ShieldRaise.handClear)
