@@ -709,6 +709,9 @@ public final class Tuning {
             // (11 Dec 2026, a fix) a potion's take-out from the brewing stand with the bag full makes a slot free first
             // (BrewFireResistanceTask): 6.5 minutes 'Taking the potions' with the bag 36/36, a potion left in the stand
             java.util.Map.entry("brew_take_room", 1.0),
+            // (11 Dec 2026, a fix of poison_eat) poison counts as fire for a meal: eaten at any bar short of full, a fight's bite
+            // too (CombatRules.poisonHungryOn): three witch deaths in a day, each a poison splash taking 17-20 hp with no meal
+            java.util.Map.entry("poison_hungry", 1.0),
             // (30 Nov 2026, a fix) a bow, crossbow or trident in the main hand is swapped for a sword, pickaxe or empty slot
             // before the shield's held key, which drew the bow instead: every creeper blast that hurt in the bow hunt
             // (ShieldRaise.handClear)

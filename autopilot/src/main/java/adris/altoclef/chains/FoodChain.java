@@ -855,7 +855,9 @@ public class FoodChain extends SingleTaskChain {
             return false;
         } else {
             // Eat if we're desperate/need to heal ASAP
-            if (player.isOnFire() || player.hasEffect(MobEffects.WITHER) || health < _config.alwaysEatWhenWitherOrFireAndHealthBelow) {
+            // (Tuning poison_hungry) poison as fire and wither: a meal at any bar short of full (CombatRules.poisonHungryOn)
+            if (player.isOnFire() || player.hasEffect(MobEffects.WITHER) || health < _config.alwaysEatWhenWitherOrFireAndHealthBelow
+                    || (CombatRules.poisonHungryOn() && player.hasEffect(MobEffects.POISON))) {
                 return true;
             } else if (foodLevel > _config.alwaysEatWhenBelowHunger) {
                 if (health < _config.alwaysEatWhenBelowHealth) {

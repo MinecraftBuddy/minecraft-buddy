@@ -325,6 +325,18 @@ public class CombatRulesTest {
         assertFalse(CombatRules.fightHungry(20, true));
     }
 
+    // (poison_hungry) mobs9 r37, 11 Dec: poisoned at a bar of 20 then 18-19 in a witch's cave, no bite: with the key, poison
+    // counts as burning; without it, as before
+    @Test
+    public void poisonIsHungryUntilTheBarIsFullWithTheKey() {
+        assertTrue(CombatRules.fightHungry(18, false, true, true));
+        assertTrue(CombatRules.fightHungry(19, false, true, true));
+        assertFalse(CombatRules.fightHungry(20, false, true, true));
+        assertFalse("the key off: the regen line", CombatRules.fightHungry(18, false, true, false));
+        assertFalse("not poisoned", CombatRules.fightHungry(18, false, false, true));
+        assertTrue(CombatRules.fightHungry(17, false, false, false));
+    }
+
     // magma cube width is 0.52 per size
     @Test
     public void aBigCubeIsAFoeFromFurtherOutThanItBites() {

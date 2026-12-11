@@ -1581,7 +1581,8 @@ final class CombatBrain {
         // (in lava a bite is the wrong thing to be doing, the escape has the wheel)
         boolean burning = mod.getPlayer().isOnFire() && !mod.getPlayer().isInLava();
         CombatCommit.Bite bite = new CombatCommit.Bite(biteShot, nearestFast, mod.getFoodChain().isTryingToEat(),
-                nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning), nearestWither(player));
+                nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning,
+                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), nearestWither(player));
         _stance = stance(mod, nearest, creeperClose, bite);
         logStance(mod, dimension, now, nearest, creeperClose, bite);
         logHurt(mod, dimension, foes);

@@ -117,6 +117,19 @@ public final class CombatRules {
         return hunger < REGEN_HUNGER || (burning && hunger < 20);
     }
 
+    // (Tuning poison_hungry, a fix of poison_eat of 11 Dec 2026, on) poison counts as burning does: 1 hp every 1.25 s, and only
+    // a full bar with saturation in it heals faster (up to 2 a second); at 18 or 19 the slow regen loses. poison_eat let a
+    // poisoned buddy bite near a witch, but no meal rule wanted one above 17: three witch deaths in a cave on one day, each
+    // a single poison splash taking 17-20 hp at saturation 0 with no meal (cascade realfort-mobs9 r2, r22, r37, 11 Dec)
+    public static boolean poisonHungryOn() {
+        return Tuning.get("poison_hungry", 0) > 0;
+    }
+
+    // the bar's condition for a bite in a fight: burning, or poisoned with poison_hungry, counts at any bar short of full
+    public static boolean fightHungry(int hunger, boolean burning, boolean poisoned, boolean poisonKey) {
+        return fightHungry(hunger, burning || (poisonKey && poisoned));
+    }
+
     // the chain asked for the wheel at this priority. a priority is a promise that something is running, so with no task
     // (or one that was born finished, a run we are already outside of) it is a zero. the live bug was eleven seconds of
     // "Mob Defense holds the wheel at 70.0 with nothing running"
