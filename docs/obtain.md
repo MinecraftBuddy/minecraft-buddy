@@ -34,6 +34,12 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
   order (an `obtain` event, `status`), and `"plan":true` only works the steps out (an `obtain` event, `plan`, with the
   steps). `"base":[x,y,z]` names the bed of a stocked base (see below).
 
+**Far biomes**: an order for something that grows only in a far biome (acacia, cherry, jungle, mangrove, dark oak or pale
+oak wood, cactus, red sand) is looked for on foot round the base first, for about 12 game minutes. With an elytra and
+rockets in the base's chests, the buddy then flies out in a line, lands by the block it sees and flies home with the goods;
+nothing seen, it comes home and gives the order up with the reason. Without an elytra and rockets it walks on (the switch
+`fly_line`, on by default).
+
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
 chest and barrel within 16 blocks of the bed (a double chest once), the nearest first, and takes from each one as it
 goes what the order's deepest leg needs (a better piece found later is taken then, the worse one may stay in the bag): the

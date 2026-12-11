@@ -254,10 +254,11 @@ public class BiomeLineTest {
 
     @Test
     public void wantKeptWithBiomeLineOnAndFlyScoutOff() throws Exception {
-        set("fly_scout=0\nbiome_line=0\n");
+        // (fly_line is on by default since 11 Dec 2026: off here, so that biome_line alone is what keeps the want)
+        set("fly_scout=0\nbiome_line=0\nfly_line=0\n");
         BiomeWant.wander(new String[]{"jungle_log"}, 100);
         assertNull(BiomeWant.current(100));
-        set("fly_scout=0\nbiome_line=1\n");
+        set("fly_scout=0\nbiome_line=1\nfly_line=0\n");
         BiomeWant.wander(new String[]{"jungle_log"}, 100);
         assertNotNull(BiomeWant.current(100));
         assertEquals("jungle_log", BiomeWant.currentFor());

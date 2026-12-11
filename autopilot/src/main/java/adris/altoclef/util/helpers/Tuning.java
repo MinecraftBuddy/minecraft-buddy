@@ -951,8 +951,10 @@ public final class Tuning {
             // buddy stands; nothing seen, the walk goes on from the back leg's landing (the buddy's FlyHome and FlyLine). The
             // pass takes the scout's rockets for such an order. The scout's spiral, flown 1000-1150 out, never met a cherry
             // grove, a desert or badlands (fly_scout, 3 Dec), nor did the rings in 40 game minutes inside the base's
-            // temperature band
-            java.util.Map.entry("fly_line", 0.0),
+            // temperature band. On since 11 Dec 2026 by his word (the block vlieglijn ended inconclusive by a hair: 41 of 88
+            // far-biome orders home flying against 31 walking, z 1.96 of 2.00, no harm): with an elytra and rockets at hand the
+            // buddy flies out to a far biome; without them (FlyHome.scoutNo: elytra and rockets above the reserve) it walks
+            java.util.Map.entry("fly_line", 1.0),
             // (1 Dec 2026, a fix) a cell of a portal site given up at home that is still obsidian after 30 s of mining is left
             // (ConstructNetherPortalBucketTask.salvageCellStuck): 13 minutes by one block, portallava run 15
             java.util.Map.entry("salvage_cell_cap", 1.0),
