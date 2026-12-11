@@ -1006,6 +1006,11 @@ final class Alto {
 	record BrewPlan(net.minecraft.core.BlockPos stand, int count, String why) {}
 
 	static BrewPlan brewPlan(net.minecraft.client.player.LocalPlayer p, net.minecraft.core.BlockPos bed) {
+		return brewPlan(p, bed, false);
+	}
+
+	/** topUp: a turn home in the middle of an order (brew_home_topup), where less than one round of fire resistance counts as none. */
+	static BrewPlan brewPlan(net.minecraft.client.player.LocalPlayer p, net.minecraft.core.BlockPos bed, boolean topUp) {
 		if (!present()) return new BrewPlan(null, 0, "base_brew_home is off");
 		int r = adris.altoclef.util.helpers.HomeBrew.STAND_NEAR;
 		var stand = adris.altoclef.tasks.container.BrewAtHomeTask.standNear(p.level(), bed, r);
@@ -1018,7 +1023,8 @@ final class Alto {
 		int creams = adris.altoclef.util.helpers.HomeBrew.creams(ObtainSteps.count(p, "magma_cream"), ObtainSteps.count(p, "slime_ball"),
 			ObtainSteps.count(p, "blaze_powder"), adris.altoclef.util.helpers.HomeBrew.creamOn());
 		var batch = adris.altoclef.util.helpers.HomeBrew.batch(wa[0], wa[1], glass, waterAt, ObtainSteps.count(p, "nether_wart"), creams);
-		String why = adris.altoclef.util.helpers.HomeBrew.skip(adris.altoclef.util.helpers.HomeBrew.on(), true, fireResPotions(p), stand != null, batch);
+		int fire = adris.altoclef.util.helpers.HomeBrew.topUpFireRes(topUp, adris.altoclef.util.helpers.HomeBrew.topUpOn(), fireResPotions(p));
+		String why = adris.altoclef.util.helpers.HomeBrew.skip(adris.altoclef.util.helpers.HomeBrew.on(), true, fire, stand != null, batch);
 		return new BrewPlan(stand, batch.count(), why);
 	}
 

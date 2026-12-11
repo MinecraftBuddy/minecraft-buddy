@@ -344,6 +344,8 @@ final class Obtain {
 	private static boolean safeWayAsked;
 	/** The brew at home is still to come (or under way): after the pass, before the order sets out (brewTick). */
 	private static boolean brewPending;
+	// (brew_home_topup) the brew asked by a turn home for gold in the middle of an order, not at its start
+	private static boolean brewTopUp;
 	/** The portal at home is still to come (or under way): after the brew, before the order sets out (portalTick). */
 	private static boolean portalPending;
 	private static int homeTries;
@@ -379,6 +381,7 @@ final class Obtain {
 		FlyHome.orderBegins();
 		packPending = base != null && Alto.packOn();
 		brewPending = base != null;
+		brewTopUp = false;
 		portalPending = base != null;
 		// the last order's base portal is not this one's (an order resumed takes its own up again from the file)
 		Alto.homePortal(null);
@@ -1846,6 +1849,14 @@ final class Obtain {
 	private static boolean goldEnd(LocalPlayer p) {
 		if (ObtainKit.goldGivesUp(goldTurns, !Alto.wantsGold(p)))
 			return goldGiveUp(p, "nothing golden worn after " + goldTurns + " turns home for gold, and none in the base's chests");
+		// (brew_home_topup, the maintainer's rule: all preparation at home) at the base anyway: the fire resistance topped up at
+		// its stand before the order goes back (brewTick). The gold turn took the gold, the food and the kit and brewed nothing,
+		// and the route then brewed walled in by the portal in the nether, six minutes with a full bag (realfort-t2b r19)
+		if (!brewPending && Alto.brewHomeOn() && adris.altoclef.util.helpers.HomeBrew.topUpOn()) {
+			brewPending = true;
+			brewTopUp = true;
+			save();
+		}
 		return true;
 	}
 
@@ -1876,26 +1887,31 @@ final class Obtain {
 			exec = null;
 			step = null;
 			brewPending = false;
+			boolean topUp = brewTopUp;
+			brewTopUp = false;
 			save();
-			// the route's first phase and the order's kit from the bag with the potions in it: deepOrder asked afresh
-			deep = null;
+			// the route's first phase and the order's kit from the bag with the potions in it: deepOrder asked afresh. Not on a
+			// turn home in the middle of the order: that would begin the route's phases again
+			if (!topUp) deep = null;
 			Map<String, Object> res = Alto.brewResult(p);
 			Exchange.emit("obtain", "action", "brew home", "phase", "end", "brewed", res.get("brewed"), "long", res.get("long"),
 				"short", res.get("short"), "water", res.get("water"), "water left", res.get("water left"), "s", (now - brewSince) / 1000,
-				"why", why != null ? why : res.get("why"));
+				"why", why != null ? why : res.get("why"), "topup", topUp);
 			return true;
 		}
 		// (brewPending stays up while the brew's run is under way: whole() asks this tick only while it is, and the kit and the
 		// order's own run took the wheel from a brew begun a tick before, which never ran; box 2's smoke, 29 Nov 2026)
 		if (!intoNether(orderMost(p))) return brewOver();
 		double d = homeDist(p);
-		if (d < 0 || d > PACK_NEAR) {
-			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", "the order began away from the base", "dist", Math.round(d));
+		// (a turn home for gold takes the chests' gold within GOLD_NEAR of the bed, so its brew walks to the stand from there)
+		if (d < 0 || d > (brewTopUp ? GOLD_NEAR : PACK_NEAR)) {
+			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", brewTopUp ? "away from the base" : "the order began away from the base",
+				"dist", Math.round(d), "topup", brewTopUp);
 			return brewOver();
 		}
-		Alto.BrewPlan plan = Alto.brewPlan(p, homeBed);
+		Alto.BrewPlan plan = Alto.brewPlan(p, homeBed, brewTopUp);
 		if (plan.why() != null) {
-			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", plan.why(), "makings", Alto.brewMakings(p));
+			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", plan.why(), "makings", Alto.brewMakings(p), "topup", brewTopUp);
 			return brewOver();
 		}
 		if (exec != null) exec.stop();
@@ -1905,7 +1921,7 @@ final class Obtain {
 		exec = Alto.brewHome(homeBed, plan.stand(), plan.count());
 		BlockPos st = plan.stand();
 		Exchange.emit("obtain", "action", "brew home", "phase", "begin", "count", plan.count(), "stand", List.of(st.getX(), st.getY(), st.getZ()),
-			"makings", Alto.brewMakings(p));
+			"makings", Alto.brewMakings(p), "topup", brewTopUp);
 		return true;
 	}
 
@@ -1917,6 +1933,7 @@ final class Obtain {
 	/** No brew at home for this order: not asked again, and the order goes on this tick. */
 	private static Boolean brewOver() {
 		brewPending = false;
+		brewTopUp = false;
 		save();
 		return null;
 	}

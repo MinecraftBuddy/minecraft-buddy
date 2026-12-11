@@ -658,6 +658,11 @@ public final class Tuning {
             // the nether, with no fire resistance in the bag after the pass, takes the brew's makings from the base and brews one
             // round at the base's stand before it sets out (HomeBrew, BrewAtHomeTask); a brew that fails leaves the route's own
             java.util.Map.entry("base_brew_home", 1.0),
+            // (a fix of 11 Dec 2026, the maintainer's rule: all preparation at home) a turn home for gold in the middle of an order
+            // brews at the base's stand too when the bag holds less than one round of fire resistance (HomeBrew.topUpFireRes). the
+            // gold turn took the gold, the food and the kit but brewed nothing, and the route then brewed walled in by the portal
+            // in the nether, six minutes with a full bag (realfort-t2b r19)
+            java.util.Map.entry("brew_home_topup", 1.0),
             // (the maintainer's rule, 29 Nov 2026: all preparation at home) the brew at home with no magma cream in the base but a
             // slime ball: the pass takes the ball and a second blaze powder, and the cream is crafted at the base when the stand
             // asks for it (HomeBrew.creams, BrewFireResistanceTask); with fire resistance enough for route_base_fire in the bag,

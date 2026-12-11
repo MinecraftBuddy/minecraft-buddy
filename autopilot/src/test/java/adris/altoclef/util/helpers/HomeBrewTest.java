@@ -285,4 +285,21 @@ public class HomeBrewTest {
     public void waterIsPassedThrough() {
         assertEquals(113, HomeBrew.flow(flat(Map.of("2,0,0", HomeBrew.Cell.WATER)), 0, 0, 0));
     }
+
+    // ---- a turn home in the middle of an order (brew_home_topup)
+
+    @Test
+    public void topUpBrewsBelowOneRound() {
+        assertTrue(HomeBrew.topUpOn());
+        HomeBrew.Batch three = new HomeBrew.Batch(3, null);
+        // one potion left after the gold turn: brewed at home
+        assertEquals(0, HomeBrew.topUpFireRes(true, true, 1));
+        assertNull(HomeBrew.skip(true, true, HomeBrew.topUpFireRes(true, true, 2), true, three));
+        // a round in the bag: no brew
+        assertEquals(3, HomeBrew.topUpFireRes(true, true, 3));
+        assertEquals("fire resistance in the bag", HomeBrew.skip(true, true, HomeBrew.topUpFireRes(true, true, 3), true, three));
+        // at the order's start, or with the switch off: any potion skips it, as before
+        assertEquals(1, HomeBrew.topUpFireRes(false, true, 1));
+        assertEquals(1, HomeBrew.topUpFireRes(true, false, 1));
+    }
 }

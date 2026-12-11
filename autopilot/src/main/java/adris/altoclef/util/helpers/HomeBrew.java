@@ -95,6 +95,17 @@ public final class HomeBrew {
         return new Batch(0, "no nether wart");
     }
 
+    // (Tuning brew_home_topup, on) a turn home in the middle of an order brews too when the bag holds less than one round
+    public static boolean topUpOn() {
+        return Tuning.get("brew_home_topup", 1) > 0;
+    }
+
+    // the fire resistance the skip below counts: on a turn home in the middle of an order (topUp) less than one round counts
+    // as none, so the round is brewed at home and not on the way; at the order's start any potion skips the brew, as before
+    public static int topUpFireRes(boolean topUp, boolean on, int fireRes) {
+        return topUp && on && fireRes < BrewRules.BATCH ? 0 : fireRes;
+    }
+
     // why an order from a stocked base does not brew at home, null when it does: the switch off, a way that stays out of the
     // nether, fire resistance in the bag already, no stand near the bed, a round the bag's makings cannot fill
     public static String skip(boolean on, boolean nether, int fireRes, boolean stand, Batch batch) {
