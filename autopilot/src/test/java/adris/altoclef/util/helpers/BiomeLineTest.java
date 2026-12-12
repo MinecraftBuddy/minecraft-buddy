@@ -339,4 +339,33 @@ public class BiomeLineTest {
         while (line.ticks() < BiomeLine.RINGS_TICKS) line.tick(BiomeWant.of("cherry_log"), t++, 0, 300, null, false);
         assertTrue(line.startLog("cherry_log").contains("; the flight's heading 0 deg, bent by none"));
     }
+
+    // (fly_second_line) the second line's side: the half of the first line's strip whose columns scored higher for the aim
+    // (13 Dec 2026, the offline check's P7b)
+    @Test
+    public void columnsScoreByTheAimsLandMinusItsOpposite() {
+        assertEquals(1, BiomeLine.score(BiomeLine.Aim.WARM, "desert"));
+        assertEquals(-1, BiomeLine.score(BiomeLine.Aim.WARM, "snowy_plains"));
+        assertEquals(0, BiomeLine.score(BiomeLine.Aim.WARM, "warm_ocean"));
+        assertEquals(0, BiomeLine.score(BiomeLine.Aim.WARM, "plains"));
+        assertEquals(1, BiomeLine.score(BiomeLine.Aim.MOUNTAIN, "cherry_grove"));
+        assertEquals(-1, BiomeLine.score(BiomeLine.Aim.MOUNTAIN, "deep_ocean"));
+    }
+
+    @Test
+    public void theStripsHalvesAreScoredPerSideOfTheLine() {
+        BiomeLine.Line line = new BiomeLine.Line();
+        BiomeWant.Where cactus = BiomeWant.of("cactus");
+        line.tick(cactus, 1, 0, 0, null, false);
+        // facing south (+z) the right hand is west (-x)
+        line.see("desert", -40, 300);
+        line.see("desert", -40, 302);
+        line.see("snowy_plains", 40, 300);
+        line.see("desert", -40, -300);   // behind the base: not in the strip
+        line.see("desert", -400, 300);   // beyond the strip's 128
+        long[] lr = line.halves(0, 1);
+        assertEquals(-1, lr[0]);
+        assertEquals(2, lr[1]);
+        assertNull("no flight heading yet", line.second(cactus));
+    }
 }

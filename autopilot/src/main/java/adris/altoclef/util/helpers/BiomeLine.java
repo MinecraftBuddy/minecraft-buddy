@@ -1,5 +1,6 @@
 package adris.altoclef.util.helpers;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
@@ -41,6 +42,9 @@ public final class BiomeLine {
     static final double REAIM = 64;
     /** While the rings run, the loaded chunks are looked over once this often (game ticks), each chunk once. */
     static final long SAMPLE_TICKS = 200;
+    /** (fly_second_line) The half-width of the strip along the first flight's line whose halves choose the second line's
+     * side: the 128 blocks a flight loads (the rig's view-distance 8), as the dry check's VIEW. */
+    static final double STRIP = 128;
     /** A band counts with this many columns seen (a chunk's worth at BiomeWant.STEP)... */
     static final int MIN_COLUMNS = 16;
     /** ...and its columns' middle this far or more from the base: a band all round the base shows no side. */
@@ -207,6 +211,9 @@ public final class BiomeLine {
         private Heading heading;
         /** (fly_line) The flight's heading, worked out with the walk's (heading with flight). */
         private Heading flight;
+        /** The want's aim (aim), and per chunk seen the sum of its columns' scores for that aim (score): the second line's side. */
+        private Aim aim = Aim.OUTWARD;
+        private final Long2IntOpenHashMap chunkScore = new Long2IntOpenHashMap();
 
         /**
          * One tick of a wander for w at game tick now, the buddy at (x, z). base: the order's base (BaseGuard's box), null
@@ -217,6 +224,7 @@ public final class BiomeLine {
             if (!w.equals(want)) {
                 reset();
                 want = w;
+                aim = aim(w.biomes());
                 if (base != null) {
                     baseX = base.x() + 0.5;
                     baseZ = base.z() + 0.5;
@@ -272,6 +280,39 @@ public final class BiomeLine {
 
         synchronized void see(String biome, double x, double z) {
             seen.add(biome, x, z);
+            int sc = score(aim, biome);
+            if (sc != 0) chunkScore.addTo(ChunkPos.pack((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4), sc);
+        }
+
+        /**
+         * (fly_second_line) The second line's heading after a first flight that saw nothing: the flight's heading turned 90
+         * toward the half of its strip (STRIP across, ahead of the base) whose columns scored higher for the want's aim, the
+         * rings' and the flight's alike; right on a tie. In the offline check on the rig's seed (13 Dec 2026, P7b) a second
+         * whole line so turned reached the target biome in 45% of 421 cases against one line's 35%, at 180 43%. Null before
+         * the flight's heading, or for another want.
+         */
+        public synchronized Heading second(BiomeWant.Where w) {
+            if (flight == null || w == null || !w.equals(want)) return null;
+            long[] lr = halves(flight.dx(), flight.dz());
+            int side = lr[0] > lr[1] ? -1 : 1;
+            double y = Math.atan2(-flight.dx(), flight.dz()) + Math.toRadians(90 * side);
+            return new Heading(-Math.sin(y), Math.cos(y), String.format(Locale.ROOT, "second line, %s (left %d, right %d)",
+                    side > 0 ? "right" : "left", lr[0], lr[1]));
+        }
+
+        /** The strip's two halves along (hx, hz) from the base: {left, right}, each the sum of its chunks' scores. */
+        long[] halves(double hx, double hz) {
+            double nx = -hz, nz = hx;
+            long left = 0, right = 0;
+            for (Long2IntOpenHashMap.Entry e : chunkScore.long2IntEntrySet()) {
+                long k = e.getLongKey();
+                double x = ChunkPos.getX(k) * 16 + 8 - baseX, z = ChunkPos.getZ(k) * 16 + 8 - baseZ;
+                double u = x * hx + z * hz, v = x * nx + z * nz;
+                if (u < 0 || Math.abs(v) > STRIP || Math.abs(v) < 1e-6) continue;
+                if (v > 0) right += e.getIntValue();
+                else left += e.getIntValue();
+            }
+            return new long[]{left, right};
         }
 
         synchronized long ticks() {
@@ -326,7 +367,16 @@ public final class BiomeLine {
             looked.clear();
             heading = null;
             flight = null;
+            aim = Aim.OUTWARD;
+            chunkScore.clear();
         }
+    }
+
+    /** (fly_second_line) A column's score for the aim: its land minus its opposite (mountain minus ocean for a mountain aim,
+     * warm land minus cold for the rest), as the offline check's side choice. */
+    static int score(Aim aim, String id) {
+        return aim == Aim.MOUNTAIN ? (in(Band.MOUNTAIN, id) ? 1 : 0) - (in(Band.OCEAN, id) ? 1 : 0)
+                : (in(Band.WARM_LAND, id) ? 1 : 0) - (in(Band.COLD, id) ? 1 : 0);
     }
 
     /** The line of the order under way, begun anew at every order's start (RunMemory.orderStart). */
