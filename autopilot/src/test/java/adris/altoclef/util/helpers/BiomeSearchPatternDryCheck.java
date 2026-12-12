@@ -99,6 +99,12 @@ public class BiomeSearchPatternDryCheck {
     /** The warmer side of a line out {@code len} along (hx, hz): 1 right, -1 left. */
     interface Sider {
         int side(double hx, double hz, double len);
+
+        /** P7c: 1 right, -1 left, the side of the strip that held more of the aim's land than none and than the other; 0
+         * neither did (a line over cold land or sea). */
+        default int lean(double hx, double hz, double len) {
+            return 0;
+        }
     }
 
     interface Build {
@@ -133,6 +139,27 @@ public class BiomeSearchPatternDryCheck {
             new Pattern("P3b", "triangle, equal legs", BUDGET, (hx, hz, s) -> triangle(hx, hz, s, BUDGET / (2 + Math.sqrt(2)), BUDGET)),
             new Pattern("P4", "P0 on twice the budget", 2 * BUDGET, (hx, hz, s) -> lines(hx, hz, (2 * BUDGET - 2 * SIDE) / 2)),
             new Pattern("P5", "P2 on twice the budget", 2 * BUDGET, (hx, hz, s) -> fan(hx, hz, s, (2 * BUDGET - 6 * SIDE) / 6)),
+            // P7 (13 Dec 2026, E1212-2105.2): a second whole P0 line from the base after the first saw nothing, on the next
+            // day's rockets: the second at 180, at 90 to the warmer side, or (the critic's) at 90 to a side that held the aim's
+            // land, else 180
+            new Pattern("P7a", "P0, then a second P0 at 180", 2 * BUDGET, (hx, hz, s) -> {
+                List<double[]> p = lines(hx, hz, OUT);
+                outAndBack(p, -hx, -hz, OUT);
+                return p;
+            }),
+            new Pattern("P7b", "P0, then a second P0 at 90 to the warmer side", 2 * BUDGET, (hx, hz, s) -> {
+                List<double[]> p = lines(hx, hz, OUT);
+                double[] h = turn(hx, hz, 90 * s.side(hx, hz, OUT));
+                outAndBack(p, h[0], h[1], OUT);
+                return p;
+            }),
+            new Pattern("P7c", "P0, then a second P0: 90 to a side with the aim's land, else 180", 2 * BUDGET, (hx, hz, s) -> {
+                List<double[]> p = lines(hx, hz, OUT);
+                int l = s.lean(hx, hz, OUT);
+                double[] h = l == 0 ? new double[] {-hx, -hz} : turn(hx, hz, 90 * l);
+                outAndBack(p, h[0], h[1], OUT);
+                return p;
+            }),
             new Pattern("P6", "steered by temperature, 30/500", BUDGET, null, new Steer(30, false)),
             new Pattern("P6b", "steered by signs, else temperature, 30/500", BUDGET, null, new Steer(30, true)),
             new Pattern("P6c", "steered by temperature, 60/500", BUDGET, null, new Steer(60, false)));
@@ -289,7 +316,17 @@ public class BiomeSearchPatternDryCheck {
                 if (nearest[g] <= OUT + NEAR[r]) st.ceil1[g][r]++;
                 if (nearest[g] <= (2 * BUDGET - 2 * SIDE) / 2 + NEAR[r]) st.ceil2[g][r]++;
             }
-            Sider sider = (hx, hz, len) -> side(group.aim(), hx, hz, len);
+            Sider sider = new Sider() {
+                @Override
+                public int side(double hx, double hz, double len) {
+                    return BiomeSearchPatternDryCheck.this.side(group.aim(), hx, hz, len);
+                }
+
+                @Override
+                public int lean(double hx, double hz, double len) {
+                    return BiomeSearchPatternDryCheck.this.lean(group.aim(), hx, hz, len);
+                }
+            };
             for (int p = 0; p < PATTERNS.size(); p++) {
                 String key = p + " " + group.aim();
                 Pattern pattern = PATTERNS.get(p);
@@ -519,6 +556,19 @@ public class BiomeSearchPatternDryCheck {
 
     /** The warmer side of the out leg's strip: 1 right, -1 left (ties right). */
     int side(BiomeLine.Aim aim, double hx, double hz, double len) {
+        long[] lr = strip(aim, hx, hz, len);
+        return lr[0] > lr[1] ? -1 : 1;
+    }
+
+    /** P7c's side (Sider.lean): the side whose half of the strip scored above zero and above the other, else 0. */
+    int lean(BiomeLine.Aim aim, double hx, double hz, double len) {
+        long[] lr = strip(aim, hx, hz, len);
+        if (Math.max(lr[0], lr[1]) <= 0) return 0;
+        return lr[0] > lr[1] ? -1 : 1;
+    }
+
+    /** The two halves of a line's strip ({left, right}), each scored by the aim's land minus its opposite (side). */
+    long[] strip(BiomeLine.Aim aim, double hx, double hz, double len) {
         double nx = -hz, nz = hx;
         long left = 0, right = 0;
         double[] xs = {nx * VIEW, -nx * VIEW, hx * len + nx * VIEW, hx * len - nx * VIEW};
@@ -537,7 +587,7 @@ public class BiomeSearchPatternDryCheck {
                 else left += w;
             }
         }
-        return left > right ? -1 : 1;
+        return new long[] {left, right};
     }
 
     /** The grid points within r of the path. */
