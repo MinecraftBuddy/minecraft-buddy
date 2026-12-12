@@ -66,6 +66,11 @@ public final class ObtainSweep {
     // of its own ticks (60 s). it was uncapped: a fortress across a lava sea or behind a wall was walked at for ever
     static final int WALK_GAIN = 8;
     static final long WALK_STALL_TICKS = 1200;
+    // (sweep_walk_detour) a window of 20 s in which the buddy got this many blocks from where it began is a detour, not a
+    // stall; WALK_CAP_TICKS (4 min) of walking with no new best end the walk all the same
+    static final long DETOUR_WINDOW = 400;
+    static final double DETOUR_MOVE = 12;
+    static final long WALK_CAP_TICKS = 4800;
     // a gap this long between two ticks of the walk (a fight, a meal, a spawner's camp on the way) is no walking time (ticks)
     static final long WALK_GAP_TICKS = 100;
     // (Tuning sweep_walk_gaps) the walk is given up at this many gaps in a row with no new closest distance between them
@@ -238,9 +243,13 @@ public final class ObtainSweep {
                         + Math.round(d) + " blocks off (" + hand.takeBacks() + " of " + HandOver.MAX_TAKE_BACKS + ")");
             }
             handed = null;
-            if (!walk.stalled(f, d, now)) return new GetToXZTask(f.x, f.z);
+            boolean stalled = adris.altoclef.util.helpers.Tuning.get("sweep_walk_detour", 1) > 0
+                    ? walk.stalled(f, d, mod.getPlayer().getX(), mod.getPlayer().getZ(), now) : walk.stalled(f, d, now);
+            if (!stalled) return new GetToXZTask(f.x, f.z);
             giveUp(mod, f, "the walk to it came no closer than " + Math.round(walk.best()) + " blocks "
-                    + (walk.gaps() >= WALK_MAX_GAPS ? "between " + walk.gaps() + " breaks in a row (sweep_walk_gaps)" : "in " + WALK_STALL_TICKS / 20 + " s")
+                    + (walk.gaps() >= WALK_MAX_GAPS ? "between " + walk.gaps() + " breaks in a row (sweep_walk_gaps)"
+                    : walk.capped() ? "in " + WALK_CAP_TICKS / 20 / 60 + " minutes of walking (sweep_walk_detour)"
+                    : "in " + WALK_STALL_TICKS / 20 + " s")
                     + ", " + Math.round(d) + " blocks off");
         }
         walk.reset();
@@ -324,6 +333,14 @@ public final class ObtainSweep {
         private long stall;
         private long at;
         private int gaps;
+        // (sweep_walk_detour) the window the detour is judged over: where and when it began, the stall ticks inside it, and the
+        // walking ticks since the last new best (the cap)
+        private double wx = Double.NaN;
+        private double wz = Double.NaN;
+        private long wAt;
+        private long windowStall;
+        private long sinceBest;
+        private boolean capped;
 
         WalkClock() {
             this(false);
@@ -335,17 +352,32 @@ public final class ObtainSweep {
 
         // one tick of the walk to target, d blocks off at game tick now. true once it has stalled
         boolean stalled(Object target, double d, long now) {
+            return stalled(target, d, Double.NaN, Double.NaN, now);
+        }
+
+        // (Tuning sweep_walk_detour, a fix of 12 Dec 2026, on) the same with the buddy's x and z: stall time counts only in a
+        // window of DETOUR_WINDOW ticks in which the buddy got less than DETOUR_MOVE blocks from where the window began, so
+        // pacing on a rim still counts and a detour round a sea does not; WALK_CAP_TICKS of walking with no new best end the
+        // walk whatever it does. the 60 s clock alone gave up fortress a1, sighted 161 blocks off across the lava sea, while
+        // the walk went round the sea, and the sweep never came back to the only fortress near (realfort-t2c r31). with no
+        // position (NaN) the clock is as before
+        boolean stalled(Object target, double d, double x, double z, long now) {
+            boolean detour = !Double.isNaN(x) && !Double.isNaN(z);
             if (!target.equals(this.target)) {
                 this.target = target;
                 best = d;
                 stall = 0;
                 at = now;
                 gaps = 0;
+                window(x, z, now);
+                sinceBest = 0;
+                capped = false;
                 return false;
             }
             long step = now - at;
             at = now;
             if (step < 0 || step > WALK_GAP_TICKS) {
+                window(x, z, now);
                 if (!gapsKept) {
                     best = d;
                     return false;
@@ -357,10 +389,39 @@ public final class ObtainSweep {
                 best = d;
                 stall = 0;
                 gaps = 0;
+                window(x, z, now);
+                sinceBest = 0;
                 return false;
             }
-            stall += step;
-            return stall >= WALK_STALL_TICKS;
+            if (!detour) {
+                stall += step;
+                return stall >= WALK_STALL_TICKS;
+            }
+            sinceBest += step;
+            if (sinceBest >= WALK_CAP_TICKS) {
+                capped = true;
+                return true;
+            }
+            windowStall += step;
+            boolean moved = Math.hypot(x - wx, z - wz) >= DETOUR_MOVE;
+            if (now - wAt >= DETOUR_WINDOW) {
+                if (!moved) stall += windowStall;
+                window(x, z, now);
+                return stall >= WALK_STALL_TICKS;
+            }
+            return stall + (moved ? 0 : windowStall) >= WALK_STALL_TICKS;
+        }
+
+        private void window(double x, double z, long now) {
+            wx = x;
+            wz = z;
+            wAt = now;
+            windowStall = 0;
+        }
+
+        // whether the last stall was the cap (WALK_CAP_TICKS with no new best), not the stall clock
+        boolean capped() {
+            return capped;
         }
 
         double best() {

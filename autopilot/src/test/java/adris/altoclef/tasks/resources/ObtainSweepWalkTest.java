@@ -157,4 +157,68 @@ public class ObtainSweepWalkTest {
             assertEquals(ObtainSweep.HandOver.Verdict.WALK, h.decide(FORT, 140, false));
         }
     }
+
+    // (sweep_walk_detour) pacing back and forth on a rim, 7 blocks each way, is still a stall at 60 s
+    @Test
+    public void pacingOnARimStillStalls() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        w.stalled(FORT, 150, 0, 0, 0);
+        long t = 1;
+        for (; t < ObtainSweep.WALK_STALL_TICKS; t++) {
+            double x = (t / 20) % 2 == 0 ? 0 : 7;
+            assertFalse("tick " + t, w.stalled(FORT, 150, x, x, t));
+        }
+        boolean end = false;
+        for (; t < ObtainSweep.WALK_STALL_TICKS + ObtainSweep.DETOUR_WINDOW && !end; t++) {
+            double x = (t / 20) % 2 == 0 ? 0 : 7;
+            end = w.stalled(FORT, 150, x, x, t);
+        }
+        assertTrue("stalled within a window of the 60 s", end);
+        assertFalse(w.capped());
+    }
+
+    // a detour round a lava sea, 4 blocks a second, the fortress first further off and then nearer: never a stall
+    @Test
+    public void aDetourRoundTheSeaDoesNotCount() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        w.stalled(FORT, 142, 0, 0, 0);
+        for (long t = 1; t <= 2400; t++) {
+            double d = 142 + 20 * Math.sin(Math.PI * t / 2400.0);
+            assertFalse("tick " + t, w.stalled(FORT, d, 0, t * 0.2, t));
+        }
+        assertFalse("nearer at last", w.stalled(FORT, 120, 0, 480.2, 2401));
+    }
+
+    // round and round at the same distance, a circle of 60 blocks: the cap ends it at 4 minutes of walking
+    @Test
+    public void theCapEndsAWalkThatNeverGetsCloser() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        w.stalled(FORT, 150, 60, 0, 0);
+        long t = 1;
+        boolean end = false;
+        for (; t <= ObtainSweep.WALK_CAP_TICKS && !end; t++) {
+            double a = t * 0.2 / 60;
+            end = w.stalled(FORT, 150, 60 * Math.cos(a), 60 * Math.sin(a), t);
+        }
+        assertTrue(end);
+        assertEquals(ObtainSweep.WALK_CAP_TICKS + 1, t);
+        assertTrue(w.capped());
+    }
+
+    // a break in the walk (a fight) starts a fresh window where the walk goes on, so the move of the break is no detour
+    @Test
+    public void aBreakStartsAFreshWindow() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        w.stalled(FORT, 150, 0, 0, 0);
+        for (long t = 1; t <= 300; t++) assertFalse(w.stalled(FORT, 150, 0, 0, t));
+        // a fight carried the buddy 30 blocks off in 10 s
+        assertFalse(w.stalled(FORT, 150, 30, 0, 500));
+        long t = 501;
+        boolean end = false;
+        for (; t < 500 + ObtainSweep.WALK_STALL_TICKS + ObtainSweep.DETOUR_WINDOW && !end; t++) {
+            end = w.stalled(FORT, 150, 30, 0, t);
+        }
+        assertTrue("standing still after the break stalls", end);
+    }
 }
+
