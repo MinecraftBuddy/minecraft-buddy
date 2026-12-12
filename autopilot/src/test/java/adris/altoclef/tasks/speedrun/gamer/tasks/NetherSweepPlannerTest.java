@@ -367,6 +367,59 @@ public class NetherSweepPlannerTest {
         assertEquals(List.of(pos(150, 40)), state.fortressExhausted);
     }
 
+    // walks to every waypoint the planner names, standing on it, until it says something other than GOTO
+    private static Action walkOn(NetherSweepPlanner p, int from) {
+        int x = 0;
+        int z = 0;
+        Action a;
+        int t = from;
+        do {
+            a = p.step(Goal.FORTRESS, x, z, t);
+            if (a.kind() == Kind.GOTO) {
+                x = a.x();
+                z = a.z();
+            }
+            t++;
+        } while (a.kind() == Kind.GOTO && t < from + 2000);
+        return a;
+    }
+
+    // (sweep_walk_park) a fortress the walk gave up is offered again once a whole cell is swept with no other fortress, once
+    @Test
+    public void aParkedFortressComesBackAfterOneEmptyCellOnce() {
+        RunState.Pos far = pos(5150, 40);
+        planner.report(Sight.FORTRESS, far);
+        assertTrue(planner.canPark(far));
+        planner.parkFortress(far);
+        assertTrue(state.fortress.isEmpty());
+        assertEquals(List.of(far), planner.parked());
+        // while parked a sighting of it is no new fortress
+        assertFalse(planner.report(Sight.FORTRESS, far));
+        // the first step starts a cell rather than bringing it straight back
+        assertEquals(Kind.GOTO, planner.step(Goal.FORTRESS, 0, 0, 0).kind());
+        Action back = walkOn(planner, 1);
+        assertEquals(Kind.FOUND, back.kind());
+        assertEquals(List.of(far), state.fortress);
+        assertTrue(state.fortressExhausted.isEmpty());
+        assertTrue(planner.parked().isEmpty());
+        // a second give-up is for good
+        assertFalse(planner.canPark(far));
+    }
+
+    // (sweep_walk_park) a fortress seen while another is parked is the one walked; the parked one waits
+    @Test
+    public void aNewSightingIsWalkedBeforeTheParkedOne() {
+        RunState.Pos far = pos(5150, 40);
+        planner.report(Sight.FORTRESS, far);
+        planner.parkFortress(far);
+        planner.step(Goal.FORTRESS, 0, 0, 0);
+        RunState.Pos other = pos(9150, 40);
+        assertTrue(planner.report(Sight.FORTRESS, other));
+        assertEquals(Kind.FOUND, planner.step(Goal.FORTRESS, 0, 0, 1).kind());
+        assertEquals(List.of(other), state.fortress);
+        assertEquals(List.of(far), planner.parked());
+    }
+
     @Test
     public void givingUpWithNoSpawnerPositionForgetsEveryFortress() {
         planner.report(Sight.FORTRESS, pos(150, 40));

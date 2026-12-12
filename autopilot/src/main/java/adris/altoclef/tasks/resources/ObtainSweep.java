@@ -246,11 +246,23 @@ public final class ObtainSweep {
             boolean stalled = adris.altoclef.util.helpers.Tuning.get("sweep_walk_detour", 1) > 0
                     ? walk.stalled(f, d, mod.getPlayer().getX(), mod.getPlayer().getZ(), now) : walk.stalled(f, d, now);
             if (!stalled) return new GetToXZTask(f.x, f.z);
-            giveUp(mod, f, "the walk to it came no closer than " + Math.round(walk.best()) + " blocks "
+            String why = "the walk to it came no closer than " + Math.round(walk.best()) + " blocks "
                     + (walk.gaps() >= WALK_MAX_GAPS ? "between " + walk.gaps() + " breaks in a row (sweep_walk_gaps)"
                     : walk.capped() ? "in " + WALK_CAP_TICKS / 20 / 60 + " minutes of walking (sweep_walk_detour)"
                     : "in " + WALK_STALL_TICKS / 20 + " s")
-                    + ", " + Math.round(d) + " blocks off");
+                    + ", " + Math.round(d) + " blocks off";
+            // (Tuning sweep_walk_park, on) the first time: parked, offered again once a cell is swept with no other fortress
+            // (NetherSweepPlanner.parkFortress)
+            if (adris.altoclef.util.helpers.Tuning.get("sweep_walk_park", 1) > 0 && planner.canPark(f)) {
+                Debug.logInternal("fortress sweep: the fortress at " + f.x + " " + f.y + " " + f.z + " parked, " + why
+                        + "; offered again once a cell is swept with no other fortress (sweep_walk_park)");
+                planner.parkFortress(f);
+                walk.reset();
+                if (f.equals(handed)) handed = null;
+                save(mod, true);
+            } else {
+                giveUp(mod, f, why);
+            }
         }
         walk.reset();
         handed = null;

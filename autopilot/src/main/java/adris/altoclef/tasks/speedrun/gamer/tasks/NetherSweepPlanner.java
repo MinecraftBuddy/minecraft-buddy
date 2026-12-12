@@ -385,6 +385,52 @@ public final class NetherSweepPlanner {
         giveUpFortress(null);
     }
 
+    // (the obtain path's sweep, Tuning sweep_walk_park, a fix of 12 Dec 2026, on) a fortress the walk to it gave up, not its
+    // spawner: parked, given up as giveUpFortress does, and offered once more as a fallback once a whole cell is swept with no
+    // other fortress known, or when no cell is left. the walk's give-up was for the run: fortress a1 was sighted 132 blocks off
+    // across the lava sea, a ghast's cover took the walk 56 blocks back, three breaks ended it (sweep_walk_gaps), and the sweep
+    // walked three empty cells for 14 minutes to the stall without coming back (realfort-omweg-proef r3). once only: a fortress
+    // parked and given up again stays given up (canPark). a fortress seen while one is parked is walked first; the planner's
+    // own, not RunState's, so a relog or a new portal forgets the parking and the fortress stays given up as before
+    private final List<RunState.Pos> parked = new ArrayList<>();
+    private final List<RunState.Pos> unparked = new ArrayList<>();
+    private int cellsSinceParked;
+
+    public boolean canPark(RunState.Pos near) {
+        return near != null && !nearAny(unparked, near, SAME_STRUCTURE_BLOCKS);
+    }
+
+    public void parkFortress(RunState.Pos near) {
+        int before = state.fortressExhausted.size();
+        giveUpFortress(near);
+        parked.addAll(state.fortressExhausted.subList(before, state.fortressExhausted.size()));
+        cellsSinceParked = 0;
+    }
+
+    public List<RunState.Pos> parked() {
+        return List.copyOf(parked);
+    }
+
+    // the parked sightings back in state.fortress: the walk starts again with a fresh clock
+    private void unpark() {
+        state.fortressExhausted.removeAll(parked);
+        for (RunState.Pos p : parked) {
+            if (!nearAny(state.fortress, p, SAME_STRUCTURE_BLOCKS)) state.fortress.add(p);
+        }
+        unparked.addAll(parked);
+        if (log != null && !parked.isEmpty()) {
+            RunState.Pos p = parked.get(0);
+            log.accept("fortress sweep: the fortress at " + p.x + " " + p.y + " " + p.z + " offered again after " + cellsSinceParked
+                    + " cell(s) swept with no other fortress (sweep_walk_park)");
+        }
+        parked.clear();
+        cellsSinceParked = 0;
+    }
+
+    private boolean unparkDue(Goal goal) {
+        return goal == Goal.FORTRESS && !parked.isEmpty() && state.fortress.isEmpty();
+    }
+
     // (the obtain path's sweep, ObtainSweep) a fortress the old search dropped by one of its spawners: the sightings within the
     // exhausted radius of the spot go, and the spot itself counts as given up, so bricks seen near it later are not taken for a
     // new fortress. unlike giveUpFortress a spot far from every sighting costs none of them (the old search may drop a fortress
@@ -480,8 +526,16 @@ public final class NetherSweepPlanner {
         // fresh pick and its revisit ends visited, so it ends
         while (true) {
             if (cell == null) {
+                if (unparkDue(goal) && cellsSinceParked >= 1) {
+                    unpark();
+                    return new Action(Kind.FOUND, px, pz, "found again (parked)");
+                }
                 Action fail = startNextCell(goal, px, pz, now);
                 if (fail != null) {
+                    if (unparkDue(goal)) {
+                        unpark();
+                        return new Action(Kind.FOUND, px, pz, "found again (parked)");
+                    }
                     return fail;
                 }
             }
@@ -496,6 +550,7 @@ public final class NetherSweepPlanner {
     // a cell is done. walked out = visited. dropped by a pocket = deferred for one revisit, and a pocket on the revisit too is
     // visited for good (the cell is nothing but a dead end pocket)
     private void finishCell() {
+        if (!parked.isEmpty()) cellsSinceParked++;
         String key = cell.key();
         Integer used = state.deferredCells.get(key);
         if (pocketDropped && used == null) {
