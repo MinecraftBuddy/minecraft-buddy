@@ -444,6 +444,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             return null;
         }
         _seaBackOn = true;
+        adris.altoclef.util.helpers.PassedPortalTry.retreated(now);
         Debug.logInternal("sea stuck: " + adris.altoclef.util.helpers.SeaStuck.FAILS + " searches with no way on in "
                 + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + over + player.blockPosition().toShortString()
                 + ": " + _seaRim.what() + " (sea_stuck_retreat)");
@@ -504,6 +505,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         BlockPos feet = mod.getPlayer().blockPosition();
         _wayOutWalk = new adris.altoclef.tasks.movement.TrailBackTask(way, "way_out_trail");
         _wayOutSince = now;
+        adris.altoclef.util.helpers.PassedPortalTry.trailed(now);
         Debug.logInternal(why + " on the way to the portal at " + feet.toShortString() + ": back the way came in, " + way.size()
                 + " points to " + end[0] + ", " + end[1] + ", " + end[2] + " (" + Math.round(Math.sqrt(feet.distSqr(new BlockPos(end[0], end[1], end[2]))))
                 + " blocks straight) (way_out_trail)");

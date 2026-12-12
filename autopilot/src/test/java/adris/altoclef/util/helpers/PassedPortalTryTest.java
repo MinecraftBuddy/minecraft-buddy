@@ -96,6 +96,45 @@ public class PassedPortalTryTest {
         PassedPortalTry.forget();
     }
 
+    // realfort-a2-proef3 r2 (12 Dec): best 88 on the rim, then seven times a sea-stuck retreat of 8 to 15 s to firm ground 115
+    // to 131 off and back to the rim at 88: the walk's own retreats are no fresh start, so the stall clock ends the try
+    @Test
+    public void theWalksOwnRetreatsFromTheRimAreNoFreshStart() {
+        PassedPortalTry.forget();
+        List<String> said = new ArrayList<>();
+        long t = 1000;
+        long stall = Math.round(PassedPortalTry.STALL_S * 20);
+        assertTrue(PassedPortalTry.walk(PORTAL, 88, t, said::add));
+        long now = t;
+        boolean gaveUp = false;
+        for (int loop = 0; loop < 7 && !gaveUp; loop++) {
+            long back = now + 600;
+            PassedPortalTry.retreated(now + 20);
+            // 15 s away on the retreat, then the walk ticks again from firm ground and goes back out to the rim
+            now += 300;
+            for (double d = 125; d >= 88 && !gaveUp; d -= 2.5, now += 20) gaveUp = !PassedPortalTry.walk(PORTAL, d, now, said::add);
+            for (; now < back && !gaveUp; now += 20) gaveUp = !PassedPortalTry.walk(PORTAL, 88, now, said::add);
+        }
+        assertTrue("given up by the stall clock", gaveUp);
+        assertTrue("within the stall clock and a loop, not the cap", now - t <= stall + 700);
+        PassedPortalTry.forget();
+    }
+
+    @Test
+    public void aGapIsAFreshStartUnlessTheWalksOwnRetreatMadeIt() {
+        long g = PassedPortalTry.GAP_TICKS;
+        // short: no gap at all
+        assertFalse(PassedPortalTry.freshAfterGap(100, 100 + g, -1, -1));
+        // a fight or a shelter took the wheel
+        assertTrue(PassedPortalTry.freshAfterGap(100, 100 + g + 1, -1, -1));
+        // the walk's own retreat from the rim
+        assertFalse(PassedPortalTry.freshAfterGap(100, 400, 150, -1));
+        // the way-out trail began in it (a2-proef2 r4): a fresh start, a retreat or not
+        assertTrue(PassedPortalTry.freshAfterGap(100, 2500, 150, 160));
+        // a retreat before the last tick is not this gap's
+        assertTrue(PassedPortalTry.freshAfterGap(100, 400, 90, -1));
+    }
+
     @Test
     public void theCapEndsEvenAGainingWalk() {
         long max = Math.round(PassedPortalTry.MAX_S * 20);

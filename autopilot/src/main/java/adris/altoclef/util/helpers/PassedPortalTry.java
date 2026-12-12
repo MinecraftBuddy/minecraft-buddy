@@ -26,6 +26,32 @@ public final class PassedPortalTry {
     // minutes, still judged against 93, and a frame was built while the base's portal stood: realfort-a2-proef2 r4)
     public static final long GAP_TICKS = 200;
 
+    // a gap the walk's own retreat from the sea rim made (sea_stuck_retreat) is no fresh start: the walk went back to the same
+    // rim seven times in 210 s, each retreat 8 to 15 s to firm ground 115 to 131 off, and each return to the rim's 88 counted
+    // as a gain from the reset best, so the stall clock never ran and only the cap ended the try (realfort-a2-proef3 r2, 12
+    // Dec 2026). A gap in which the way-out trail began, or that a fight, a meal or a shelter took, still starts afresh
+    private static long _retreatAt = -1;
+    private static long _trailAt = -1;
+
+    // the sea-stuck retreat began at game tick now (WorldSurvivalChain)
+    public static synchronized void retreated(long now) {
+        _retreatAt = now;
+    }
+
+    // the way-out trail began at game tick now (WorldSurvivalChain)
+    public static synchronized void trailed(long now) {
+        _trailAt = now;
+    }
+
+    // a gap from tick last to tick now starts the try's measure afresh: not when the walk's own retreat began in it and no
+    // trail did. pure
+    public static boolean freshAfterGap(long last, long now, long retreatAt, long trailAt) {
+        if (now - last <= GAP_TICKS) return false;
+        boolean retreat = retreatAt > last && retreatAt <= now;
+        boolean trail = trailAt > last && trailAt <= now;
+        return trail || !retreat;
+    }
+
     private static BlockPos _for;
     private static long _startedAt = -1;
     private static long _lastTick = -1;
@@ -60,7 +86,7 @@ public final class PassedPortalTry {
                     + Math.round(d) + " blocks off (portal_passed_try)");
             return true;
         }
-        if (now - _lastTick > GAP_TICKS) {
+        if (freshAfterGap(_lastTick, now, _retreatAt, _trailAt)) {
             _best = d;
             _bestAt = now;
         }
@@ -85,6 +111,8 @@ public final class PassedPortalTry {
         _for = null;
         _startedAt = -1;
         _lastTick = -1;
+        _retreatAt = -1;
+        _trailAt = -1;
         _givenUp.clear();
     }
 }
