@@ -23,6 +23,26 @@ public final class DeepDarkRules {
         return deepDark && wool;
     }
 
+    // (the buddy's fork, Tuning city_wool_hard, a fix of 12 Dec 2026, on) the ban book alone did not keep the mine task off a
+    // city's wool: a light blue wool order had 36 city cells banned at y -48 and still mined 15 of them, woke the shriekers
+    // and met the warden (realfort-wide-dag1218-proef r2). so the rule is asked where every pick and every held pursuit is
+    // checked too, from the world as it stands, whatever the ban book or the scan's timing says. pure
+    public static boolean cityWool(boolean wool, int y, boolean deepDark) {
+        return wool && (y < LOWEST_WOOL_Y || deepDark);
+    }
+
+    // the same, read from the world. the biome is asked only for wool above LOWEST_WOOL_Y
+    public static boolean cityWool(net.minecraft.world.level.Level level, BlockPos pos) {
+        if (level == null || adris.altoclef.util.helpers.Tuning.get("city_wool_hard", 1) <= 0) {
+            return false;
+        }
+        if (!level.getBlockState(pos).is(net.minecraft.tags.BlockTags.WOOL)) {
+            return false;
+        }
+        return cityWool(true, pos.getY(), pos.getY() >= LOWEST_WOOL_Y
+                && level.getBiome(pos).is(net.minecraft.world.level.biome.Biomes.DEEP_DARK));
+    }
+
     // low down an unloaded chunk counts as wool too, that's the one that gets walked at from far away. higher up it has no biome
     // worth asking about (and no block either), so the next pass gets it once it loads
     static boolean bans(BlockPos pos, Predicate<BlockPos> loaded, Predicate<BlockPos> wool, Predicate<BlockPos> deepDark) {

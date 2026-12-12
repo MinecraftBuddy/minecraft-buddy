@@ -816,6 +816,8 @@ public class MineAndCollectTask extends ResourceTask {
 
         private boolean usable(AltoClef mod, BlockPos check, boolean sparing) {
             if (mod.getBlockTracker().unreachable(check)) return false;
+            // (Tuning city_wool_hard) an ancient city's wool is never mined, banned yet or not (DeepDarkRules.cityWool)
+            if (DeepDarkRules.cityWool(mod.getWorld(), check)) return false;
             // (Tuning exposed_targets_only) a kind the anti-xray hides counts only with an open face: the local pick reads the
             // world, not the tracker, and the world is full of fakes in the rock
             if (!AntiXray.countsHere(mod.getWorld(), check)) return false;
@@ -2474,6 +2476,7 @@ public class MineAndCollectTask extends ResourceTask {
                 // a block we gave up on is not valid anymore, or the "new target must be twice as close" rule would
                 // keep us on it (it used to be swapped out for any other nearest block, which is how it got away with this)
                 return !mod.getBlockTracker().unreachable(b) && !hangsInTheNether(mod, b) && !buriedLog(mod, b)
+                        && !DeepDarkRules.cityWool(mod.getWorld(), b)
                         && mod.getBlockTracker().blockIsValid(b, _blocks) && WorldHelper.canBreak(mod, b);
             }
             if (obj instanceof ItemEntity drop) {

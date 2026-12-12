@@ -23,6 +23,17 @@ public class DeepDarkRulesTest {
         assertFalse(DeepDarkRules.bansWool(false, false));
     }
 
+    // (city_wool_hard) the rule every pick asks: wool low down or in the deep dark, nothing else
+    @Test
+    public void cityWoolIsWoolLowDownOrInTheDeepDark() {
+        assertTrue("the city's carpet at y -48", DeepDarkRules.cityWool(true, -48, false));
+        assertTrue("just under the line", DeepDarkRules.cityWool(true, 29, false));
+        assertTrue("deep dark wool higher up", DeepDarkRules.cityWool(true, 40, true));
+        assertFalse("a village's wool up top", DeepDarkRules.cityWool(true, 64, false));
+        assertFalse("at the line itself", DeepDarkRules.cityWool(true, 30, false));
+        assertFalse("deep dark stone is not wool", DeepDarkRules.cityWool(false, -48, true));
+    }
+
     // the city sits at x < 0, everything at x >= 0 is plain overworld
     private static final Predicate<BlockPos> CITY = pos -> pos.getX() < 0;
     private static final Predicate<BlockPos> ALL_LOADED = pos -> true;
