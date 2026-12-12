@@ -3262,7 +3262,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         _campCeiling = adris.altoclef.util.helpers.CampCeiling.applies(on, _campStartY, campY);
         Debug.logInternal("camp walk begins at " + feet.toShortString() + ", " + (_campStartY - campY) + " from the spawner's level at "
                 + _foundBlazeSpawner.toShortString() + (_campCeiling ? ", nodes above y " + adris.altoclef.util.helpers.CampCeiling.ceiling(campY)
-                + " dear" : on ? ", no ceiling (begun more than " + adris.altoclef.util.helpers.CampCeiling.START_NEAR + " off its level)" : "")
+                + " dear" : on ? ", no ceiling (begun more than " + adris.altoclef.util.helpers.CampCeiling.START_NEAR + " above its level)" : "")
                 + " (camp_ceiling" + (on ? "" : " off") + ")");
     }
 

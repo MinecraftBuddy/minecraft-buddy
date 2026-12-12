@@ -13,8 +13,9 @@ public final class CampCeiling {
     // nodes with the feet more than this above the spawner's y are dear: the fortress deck and its bridges, a block or two
     // over the spawner, stay plain
     public static final int ABOVE = 5;
-    // the rule holds for a walk that begins within this many blocks of the spawner's level; from higher (a portal on a
-    // ridge) a ceiling would only block the way down
+    // the rule holds for a walk that begins at most this many blocks above the spawner's level, or anywhere below it; from
+    // higher (a portal on a ridge) a ceiling would only block the way down. a walk begun below the level needs no climb over
+    // it either: at b4 the first camp walk of a run began 11 under the spawner and climbed to the tip as before
     public static final int START_NEAR = 6;
     // the holder lapses this long after the walk's last tick (as CampRouteLevel's)
     public static final long HOLD_TICKS = CampRouteLevel.HOLD_TICKS;
@@ -33,7 +34,7 @@ public final class CampCeiling {
 
     // whether a camp walk that began with the feet at startY keeps under the ceiling of a spawner at campY
     public static boolean applies(boolean on, int startY, int campY) {
-        return on && Math.abs(startY - campY) <= START_NEAR;
+        return on && startY - campY <= START_NEAR;
     }
 
     // the highest feet y that is not dear, for a spawner at campY

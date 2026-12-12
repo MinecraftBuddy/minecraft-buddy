@@ -803,7 +803,7 @@ public final class Tuning {
             // three fortresses in the sea, ended on a tip high above the spawner, and waited two 90 s loops of camp_stall: 13
             // of 28 runs there home with 9 rods. Off: every sea node at one price, camp_stall alone gives the spawner up
             java.util.Map.entry("camp_route_level", 0.0),
-            // (12 Dec 2026, a switched rule) a blaze camp walk that begins within 6 of its spawner's level keeps near that
+            // (12 Dec 2026, a switched rule) a blaze camp walk that begins at most 6 above its spawner's level keeps near that
             // level: every nether node of its searches with the feet more than 5 above the spawner, land as well as sea, costs
             // the sea's twenty steps more (CampCeiling, CliffAvoidance.CEILING_NODE_COST). At fortress b4 the walk from a
             // portal at the spawner's own level climbed the rock mass between them to y 90-96 (land, no sea price), bridged

@@ -285,11 +285,15 @@ public class CliffAvoidanceTest {
         assertEquals(CliffAvoidance.CEILING_NODE_COST, CliffAvoidance.ceilingCost(66, 65), 0);
     }
 
-    // (camp_ceiling) the rule holds for a walk that began within START_NEAR of the camp's level, and its hold lapses
+    // (camp_ceiling) the rule holds for a walk that began at most START_NEAR above the camp's level or below it, and its
+    // hold lapses
     @Test
     public void theCampCeilingHoldsForAWalkBegunNearTheCampsLevel() {
         assertTrue(adris.altoclef.util.helpers.CampCeiling.applies(true, 60, 62));
         assertTrue(adris.altoclef.util.helpers.CampCeiling.applies(true, 56, 62));
+        assertTrue(adris.altoclef.util.helpers.CampCeiling.applies(true, 51, 62));
+        assertTrue(adris.altoclef.util.helpers.CampCeiling.applies(true, 68, 62));
+        assertFalse(adris.altoclef.util.helpers.CampCeiling.applies(true, 69, 62));
         assertFalse(adris.altoclef.util.helpers.CampCeiling.applies(true, 83, 62));
         assertFalse(adris.altoclef.util.helpers.CampCeiling.applies(false, 60, 62));
         adris.altoclef.util.helpers.CampCeiling.clear();
