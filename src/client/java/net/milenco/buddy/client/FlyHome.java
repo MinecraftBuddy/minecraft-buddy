@@ -167,6 +167,12 @@ final class FlyHome {
 	 */
 	private static String secondDue, firstLine = "";
 	private static boolean secondHere;
+	/**
+	 * (fly_second_line) The first line's want and block, kept for the second: the autopilot's want is fresh only while its
+	 * wander runs (BiomeWant.FRESH_TICKS), and by the bed it does not.
+	 */
+	private static adris.altoclef.util.helpers.BiomeWant.Where firstWant;
+	private static String firstFor = "";
 
 	private static Phase phase = Phase.IDLE;
 	private static BlockPos bed;
@@ -325,6 +331,17 @@ final class FlyHome {
 		secondDue = null;
 		firstLine = "";
 		secondHere = false;
+		firstWant = null;
+		firstFor = "";
+	}
+
+	/**
+	 * The want the order's line is for: the autopilot's wander's while fresh; (fly_second_line) the first line's by the bed,
+	 * where no wander runs. Null for none.
+	 */
+	private static adris.altoclef.util.helpers.BiomeWant.Where lineWant(Level level, boolean byTheBed) {
+		var w = Alto.biomeWant(level.getGameTime());
+		return w == null && byTheBed && !firstLine.isEmpty() ? firstWant : w;
 	}
 
 	/**
@@ -358,7 +375,7 @@ final class FlyHome {
 	 * (an older autopilot, or the want gone), or too few rockets for FlyLine.MIN_OUT out and the way back; null when it can.
 	 */
 	static String secondNo(LocalPlayer p, BlockPos homeBed) {
-		var w = Alto.biomeWant(p.level().getGameTime());
+		var w = lineWant(p.level(), true);
 		var h = w == null ? null : Alto.flySecondHeading(w);
 		if (h == null) return "no second heading";
 		int rockets = Glide.rockets(p);
@@ -454,7 +471,7 @@ final class FlyHome {
 	 */
 	private static boolean lineBegins(LocalPlayer p, BlockPos homeBed) {
 		Level level = p.level();
-		var w = Alto.biomeWant(level.getGameTime());
+		var w = lineWant(level, secondHere);
 		// (fly_second_line) the order's second line flies the second heading
 		var h = w == null ? null : firstLine.isEmpty() ? Alto.flyLineHeading(w) : Alto.flySecondHeading(w);
 		if (h == null) return false;
@@ -527,7 +544,8 @@ final class FlyHome {
 		leg = 0;
 		found = sign;
 		scoutStopping = false;
-		scoutFor = Alto.biomeWantFor();
+		String wantFor = Alto.biomeWantFor();
+		scoutFor = wantFor.isEmpty() && !firstLine.isEmpty() ? firstFor : wantFor;
 		bed = homeBed.immutable();
 		lineSx = p.getX();
 		lineSz = p.getZ();
@@ -812,6 +830,8 @@ final class FlyHome {
 				if (second) {
 					firstLine = gaveUp;
 					secondDue = gaveUp;
+					firstWant = scoutWhere;
+					firstFor = scoutFor;
 					double bedAcross = across(p);
 					Exchange.emit("flight", "action", "line turns home", "why", gaveUp, "for", scoutFor, "far", Math.round(far),
 						"heading", FlyLine.compass(lineHx, lineHz), "bands", bands, "bed", Math.round(bedAcross), "rockets", Glide.rockets(p),
