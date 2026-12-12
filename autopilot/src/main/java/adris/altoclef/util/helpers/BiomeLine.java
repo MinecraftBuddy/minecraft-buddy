@@ -61,6 +61,13 @@ public final class BiomeLine {
         return Tuning.get(FLY_SWITCH, 0) > 0;
     }
 
+    /** (fly_second_line) After a flown line that saw nothing, a second whole line from the base (Line.second) before the order is given up. */
+    public static final String SECOND_SWITCH = "fly_second_line";
+
+    public static boolean secondOn() {
+        return flyOn() && Tuning.get(SECOND_SWITCH, 0) > 0;
+    }
+
     /** The rings' clock and the bands run: for the walked line (biome_line) or for the flight along it (fly_line). */
     public static boolean ringsOn() {
         return on() || flyOn();

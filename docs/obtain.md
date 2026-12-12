@@ -38,7 +38,10 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 oak wood, cactus, red sand) is looked for on foot round the base first, for about 12 game minutes. With an elytra and
 rockets in the base's chests, the buddy then flies out in a line, lands by the block it sees and flies home with the goods;
 nothing seen, it comes home and gives the order up with the reason. Without an elytra and rockets it walks on (the switch
-`fly_line`, on by default).
+`fly_line`, on by default). With `fly_second_line` (off by default), nothing seen on the first line sends the buddy home
+for more rockets from the base's chests. The buddy waits by the bed (asleep at night) for a day long enough for a whole
+line, then flies a second line at a right angle to the first, toward the side that showed more of the biome's kind of land.
+Only when that line sees nothing too is the order given up, with both reasons.
 
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
 chest and barrel within 16 blocks of the bed (a double chest once), the nearest first, and takes from each one as it

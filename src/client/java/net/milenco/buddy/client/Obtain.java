@@ -360,6 +360,13 @@ final class Obtain {
 	 */
 	private static String lineHome;
 	/**
+	 * (fly_second_line, off) The order's first line got going and saw nothing (FlyHome.secondDue), its reason: home to the
+	 * base's bed, the rockets restocked from its chests, and the wait there until the second line takes off (secondTick).
+	 * Null for none, and again once the second line is in the air. secondWaitFrom: when the wait began (order clock).
+	 */
+	private static String secondHome;
+	private static long secondWaitFrom;
+	/**
 	 * (base_store_home) the store at home is to come or under way: the order's count, back by the bed with nobody to hand it
 	 * to, goes into the base's chests before done (storeTick). storeKeep: the bag's count of the goods (its 36 slots) at which
 	 * the store is through, what the bag held besides the order's count; storeFails: stores that ended short; storeTotal: what
@@ -391,6 +398,7 @@ final class Obtain {
 		homeTries = 0;
 		homeOff = false;
 		lineHome = null;
+		secondHome = null;
 		storePending = false;
 		storeKeep = storeFails = storeTotal = storeSaid = 0;
 		storeWaitWhy = null;
@@ -487,6 +495,7 @@ final class Obtain {
 		step = null;
 		exec = null;
 		lineHome = null;
+		secondHome = null;
 		save();
 		watching = true;
 		HeldKeys.releaseAll();
@@ -701,6 +710,21 @@ final class Obtain {
 		}
 		// (fly_line, off) the order's line got going and saw nothing: given up with its reason, said now (the rig ends the
 		// attempt on it); the order then only takes the buddy home to the base's bed (lineHomeTick) and ends there
+		// (fly_second_line, off) the order's first line got going and saw nothing: not given up yet; home, the rockets and the
+		// second line first (secondTick)
+		if (lineHome == null && secondHome == null) {
+			String first = FlyHome.secondDue();
+			if (first != null) {
+				if (homeBed == null || !Alto.knows(item)) {
+					Exchange.emit("obtain", "action", "gives up", "item", item, "why", first);
+					giveUp("the line: " + first);
+					return false;
+				}
+				secondHome = first;
+				Exchange.emit("obtain", "action", "second line due", "item", item, "first", first, "dist", Math.round(homeDist(p)),
+					"rockets", Glide.rockets(p));
+			}
+		}
 		if (lineHome == null) {
 			String line = FlyHome.lineGaveUp();
 			if (line != null) {
@@ -1125,6 +1149,8 @@ final class Obtain {
 		if (storePending) return storeTick(mc, p, now);
 		// (fly_line) the order given up on its line: home to the base's bed, then the end
 		if (lineHome != null) return lineHomeTick(mc, p, now);
+		// (fly_second_line) the first line saw nothing: home, the rockets, the wait for the second line
+		if (secondHome != null) return secondTick(mc, p, now);
 		// (steering 212) the count in the bag and the way out of the nether behind it: home to the base's bed before done
 		if (homeHolds(p)) return homeTick(mc, p, now);
 		// a walk home whose goods are gone (none left in the bag, or a death): the order again, and the walk dropped is a try
@@ -2070,6 +2096,101 @@ final class Obtain {
 		if (!atHome(p)) Exchange.emit("obtain", "action", "line home ended", "item", item, "dist", Math.round(homeDist(p)),
 			"why", why == null ? "the walk ended away from the bed" : why);
 		giveUp("the line: " + lineHome);
+		return false;
+	}
+
+	/** (fly_second_line) How long the wait by the bed may take for the second line's take-off: a game day and a half (order clock, ms). */
+	private static final long SECOND_WAIT_MS = 30 * 60_000L;
+
+	/**
+	 * (fly_second_line) After a first line that saw nothing (secondHome): home to the base's bed as after a line's give-up (by
+	 * elytra where the rockets keep the reserve, else on foot), the rockets restocked there to FlyHome.LINE_ROCKETS
+	 * (Alto.packRockets), then by the bed (Alto.secondWait: standing, at night asleep in it) until the second line takes off
+	 * (FlyHome.scoutBegins on the second heading, from the next window with enough day for a whole line). Given up with the
+	 * first line's reason when the walk home ends away from the bed, the base has no chest, the rockets or the heading are
+	 * not there, or no take-off came in SECOND_WAIT_MS.
+	 */
+	private static boolean secondTick(Minecraft mc, LocalPlayer p, long now) {
+		if (!p.level().dimension().equals(Level.OVERWORLD)) return secondOff(p, "out of the overworld");
+		long clock = OrderClock.ms(p.level());
+		if (exec instanceof Alto.Run w && w.secondWait()) {
+			if (FlyHome.scoutBegins(p, homeBed)) {
+				exec.stop();
+				exec = null;
+				step = null;
+				Exchange.emit("obtain", "action", "second line takes off", "item", item, "waited_s", (clock - secondWaitFrom) / 1000);
+				secondHome = null;
+				return true;
+			}
+			ObtainSteps.Result wr = exec.tick(mc, p, now);
+			if (clock - secondWaitFrom <= SECOND_WAIT_MS && (wr == ObtainSteps.Result.RUN || wr == ObtainSteps.Result.WAIT)) return true;
+			String said = FlyHome.lineWhy();
+			return secondOff(p, "no take-off in " + (clock - secondWaitFrom) / 60_000 + " minutes by the bed" + (said.isEmpty() ? "" : " (" + said + ")"));
+		}
+		if (exec instanceof Alto.Run r && r.secondRockets()) {
+			ObtainSteps.Result pr = exec.tick(mc, p, now);
+			if (pr == ObtainSteps.Result.RUN || pr == ObtainSteps.Result.WAIT) return pr == ObtainSteps.Result.RUN;
+			Map<String, Object> res = Alto.packResult(p);
+			exec.stop();
+			exec = null;
+			step = null;
+			int rockets = Glide.rockets(p);
+			String no = FlyHome.secondNo(p, homeBed);
+			Exchange.emit("obtain", "action", "rockets from the base", "took", res.get("took"), "missing", res.get("missing"), "rockets", rockets,
+				"no", no == null ? "" : no);
+			if (no != null) return secondOff(p, no);
+			FlyHome.secondBegins();
+			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:second-wait", 1, null, 0, List.of(), "by the bed until the second line");
+			stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+			exec = Alto.secondWait();
+			secondWaitFrom = clock;
+			Exchange.emit("obtain", "action", "step", "step", "by the base's bed until the second line takes off", "way", "soprano:second",
+				"clock", FlyLine.clock(p.level().getOverworldClockTime()), "rockets", rockets);
+			return true;
+		}
+		if (atHome(p)) {
+			if (exec != null) exec.stop();
+			List<BlockPos> chests = Base.containers(p.level(), homeBed, PACK_NEAR);
+			if (chests.isEmpty()) return secondOff(p, "no chest in the base for the rockets");
+			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:second-rockets", 1, null, 0, List.of(), "rockets for the second line");
+			stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+			exec = Alto.packRockets(chests, FlyHome.LINE_ROCKETS);
+			Exchange.emit("obtain", "action", "step", "step", "rockets from the base's chests for the second line", "way", "soprano:second",
+				"chests", chests.size(), "rockets", Glide.rockets(p));
+			return true;
+		}
+		if (!(exec instanceof Alto.Run h && h.baseHome())) {
+			if (exec != null) exec.stop();
+			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:base", 1, null, 0, List.of(), "home to the base, for the second line");
+			stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+			exec = Alto.baseHome(homeBed, true);
+			double d = homeDist(p);
+			int rockets = Glide.rockets(p);
+			Exchange.emit("obtain", "action", "step", "step", "home to the base, for the second line", "way", "soprano:base",
+				"dist", Math.round(d), "rockets", rockets, "reserve", FlyHome.reserve(d), "by_air", FlyLine.homeByAir(rockets, d));
+			return true;
+		}
+		if (FlyHome.begins(p, homeBed, true)) return true;
+		ObtainSteps.Result hr = exec.tick(mc, p, now);
+		if (hr == ObtainSteps.Result.RUN || hr == ObtainSteps.Result.WAIT) return hr == ObtainSteps.Result.RUN;
+		String why = exec.why();
+		exec.stop();
+		exec = null;
+		step = null;
+		// by the bed: the rockets next tick
+		if (atHome(p)) return true;
+		return secondOff(p, "the walk home ended away from the bed" + (why == null ? "" : ": " + why));
+	}
+
+	/** (fly_second_line) No second line after all: the order is given up with the first line's reason and why not. */
+	private static boolean secondOff(LocalPlayer p, String why) {
+		if (exec != null) exec.stop();
+		exec = null;
+		step = null;
+		String first = secondHome;
+		secondHome = null;
+		Exchange.emit("obtain", "action", "gives up", "item", item, "why", first + "; no second line: " + why);
+		giveUp("the line: " + first + "; no second line: " + why);
 		return false;
 	}
 

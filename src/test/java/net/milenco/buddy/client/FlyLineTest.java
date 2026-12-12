@@ -400,4 +400,12 @@ class FlyLineTest {
 		assertTrue(FlyLine.spent(true, FlyLine.TRIES));
 		assertFalse(FlyLine.spent(false, FlyLine.TRIES), "a line that got going gives up by itself");
 	}
+
+	// (fly_second_line) the order's reason after one line, and after two
+	@Test
+	void theGiveUpNamesBothLinesAfterTheSecond() {
+		assertEquals("saw nothing", FlyLine.bothLines("", "saw nothing"));
+		assertEquals("saw nothing", FlyLine.bothLines(null, "saw nothing"));
+		assertEquals("the second line: cold land; the first line: sea", FlyLine.bothLines("sea", "cold land"));
+	}
 }

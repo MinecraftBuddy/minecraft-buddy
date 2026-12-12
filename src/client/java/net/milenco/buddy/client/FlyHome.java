@@ -49,6 +49,12 @@ import net.milenco.buddy.version.Game;
  * lineGaveUp): Obtain says why and takes the buddy home to the bed, by air where the rockets keep the way home's reserve
  * (begins with givenUp), else on foot; a shorter one leaves the walk going and the line for another try.
  * <p>
+ * (fly_second_line, off) Where the autopilot's switch is on, the first such line gives nothing up yet (secondDue): Obtain
+ * takes the buddy home, restocks the rockets from the base's chests and waits by the bed until the next take-off window
+ * (secondBegins), and the order's second line flies from there on the heading BiomeLine.Line.second gives (90 degrees
+ * toward the side the first line's strip held more of the target's land). Only that line's give-up gives the order up,
+ * with both lines' reasons.
+ * <p>
  * Never with the inventory open while hurt or with a monster near: the swap stops, the inventory shuts, and a swap back
  * that cannot be made standing still is left to Stash.wearBest. A flight that cannot start or does not land is not tried
  * again for a minute; a spot not open enough is looked at again after ten seconds, the walk going on meanwhile.
@@ -154,6 +160,13 @@ final class FlyHome {
 	private static String lineStop, lineCut;
 	/** Why the order is given up after its line (FlyLine.giveUp), for Obtain to take once; null for none. */
 	private static String lineGaveUp;
+	/**
+	 * (fly_second_line) The first line's give-up once it turns the order to its second line: secondDue for Obtain to take once,
+	 * firstLine kept for the order's reason ("" while the order is on its first line); secondHere: the second line may take
+	 * off where the buddy stands still (by the base's bed, secondBegins).
+	 */
+	private static String secondDue, firstLine = "";
+	private static boolean secondHere;
 
 	private static Phase phase = Phase.IDLE;
 	private static BlockPos bed;
@@ -309,7 +322,56 @@ final class FlyHome {
 		lineFailZ = Double.NaN;
 		lineWaitsAt = Long.MIN_VALUE;
 		lineGaveUp = null;
+		secondDue = null;
+		firstLine = "";
+		secondHere = false;
 	}
+
+	/**
+	 * (fly_second_line) The first line's reason, once, when it saw nothing and the order's second line is to come: Obtain
+	 * takes the buddy home, restocks the rockets and waits there for secondBegins. Null for none.
+	 */
+	static String secondDue() {
+		String why = secondDue;
+		secondDue = null;
+		return why;
+	}
+
+	/**
+	 * (fly_second_line) The buddy is home with the rockets: the order's line may begin again (scoutBegins), on the second
+	 * heading, from where the buddy stands still by the bed.
+	 */
+	static void secondBegins() {
+		scouted = false;
+		secondHere = true;
+		nextScoutLook = Long.MIN_VALUE;
+		lineSaid = "";
+		lineSeen.clear();
+		lineTries = 0;
+		lineFailX = Double.NaN;
+		lineFailZ = Double.NaN;
+		lineWaitsAt = Long.MIN_VALUE;
+	}
+
+	/**
+	 * (fly_second_line) Why the second line cannot fly from where the buddy stands, the rockets restocked: no second heading
+	 * (an older autopilot, or the want gone), or too few rockets for FlyLine.MIN_OUT out and the way back; null when it can.
+	 */
+	static String secondNo(LocalPlayer p, BlockPos homeBed) {
+		var w = Alto.biomeWant(p.level().getGameTime());
+		var h = w == null ? null : Alto.flySecondHeading(w);
+		if (h == null) return "no second heading";
+		int rockets = Glide.rockets(p);
+		double byRockets = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), homeBed.getX() + 0.5, homeBed.getZ() + 0.5,
+			Double.POSITIVE_INFINITY);
+		return byRockets < FlyLine.MIN_OUT ? "too few rockets for a second line (" + rockets + ")" : null;
+	}
+
+	/** (fly_second_line) The order is on its second line (due, waiting or flown). */
+	static boolean onSecond() { return !firstLine.isEmpty(); }
+
+	/** (fly_second_line) Why the line was last not flown ("" for none said): the second line's wait says it at its end. */
+	static String lineWhy() { return lineSaid; }
 
 	/**
 	 * (fly_line) Why the order is given up after its line's flight (FlyLine.giveUp), once: the next ask gets null. Obtain
@@ -393,7 +455,8 @@ final class FlyHome {
 	private static boolean lineBegins(LocalPlayer p, BlockPos homeBed) {
 		Level level = p.level();
 		var w = Alto.biomeWant(level.getGameTime());
-		var h = w == null ? null : Alto.flyLineHeading(w);
+		// (fly_second_line) the order's second line flies the second heading
+		var h = w == null ? null : firstLine.isEmpty() ? Alto.flyLineHeading(w) : Alto.flySecondHeading(w);
 		if (h == null) return false;
 		boolean overworld = level.dimension().equals(Level.OVERWORLD);
 		double bedX = homeBed.getX() + 0.5, bedZ = homeBed.getZ() + 0.5, bedAcross = Math.hypot(bedX - p.getX(), bedZ - p.getZ());
@@ -406,8 +469,9 @@ final class FlyHome {
 		// lies still is no walk stuck (the boat is the reason below)
 		double fromFailed = Double.isNaN(lineFailX) ? inf : Math.hypot(p.getX() - lineFailX, p.getZ() - lineFailZ);
 		boolean boat = p.getVehicle() instanceof AbstractBoat;
+		// (fly_second_line) the second line's wait stands still by the bed on purpose: no walk to have gone nowhere
 		String held = FlyLine.takeoffNo(Alto.unsticking(),
-			!boat && FlyLine.wentNowhere(lineSeen, OrderClock.ms(level), p.getX(), p.getY(), p.getZ()), fromFailed);
+			!boat && !secondHere && FlyLine.wentNowhere(lineSeen, OrderClock.ms(level), p.getX(), p.getY(), p.getZ()), fromFailed);
 		if (held != null) {
 			if (!held.equals(lineSaid)) {
 				lineSaid = held;
@@ -480,7 +544,9 @@ final class FlyHome {
 		to(ashore ? Phase.ASHORE : Phase.STILL_ON);
 		lastTickAt = System.currentTimeMillis();
 		Vec3 end = pts.get(pts.size() - 1);
+		secondHere = false;
 		Exchange.emit("flight", "action", "line begins", "for", scoutFor, "seen", sign != null, "heading", h.yaw(), "bent", h.bent(),
+			"line", firstLine.isEmpty() ? 1 : 2,
 			"out", Math.round(out), "back", sign != null ? 0 : Math.round(out - FlyLine.along(end.x, end.z, lineSx, lineSz, lineHx, lineHz)),
 			"to", where(BlockPos.containing(pts.get(0))), "rockets", rockets, "reserve", res, "clock", FlyLine.clock(dayTime),
 			"s_left", Math.round(secs), "bed", Math.round(bedAcross), "ashore", ashore);
@@ -741,10 +807,19 @@ final class FlyHome {
 				// a line that got going and saw nothing gives the order up: home to the bed (Obtain takes the reason)
 				String bands = Alto.lineBands();
 				String gaveUp = FlyLine.giveUp(lineStop, going || FlyLine.spent(again, lineTries), found != null, scoutFor, lineHx, lineHz, far, bands, leg >= legs.size() - 1);
-				if (gaveUp != null) {
-					lineGaveUp = gaveUp;
+				// (fly_second_line) the first such line turns the order home for its second line instead
+				boolean second = gaveUp != null && firstLine.isEmpty() && Alto.flySecondLineOn();
+				if (second) {
+					firstLine = gaveUp;
+					secondDue = gaveUp;
 					double bedAcross = across(p);
-					Exchange.emit("flight", "action", "line gives up", "why", gaveUp, "for", scoutFor, "far", Math.round(far),
+					Exchange.emit("flight", "action", "line turns home", "why", gaveUp, "for", scoutFor, "far", Math.round(far),
+						"heading", FlyLine.compass(lineHx, lineHz), "bands", bands, "bed", Math.round(bedAcross), "rockets", Glide.rockets(p),
+						"reserve", reserve(bedAcross), "home_by_air", FlyLine.homeByAir(Glide.rockets(p), bedAcross), "then", "the second line");
+				} else if (gaveUp != null) {
+					lineGaveUp = FlyLine.bothLines(firstLine, gaveUp);
+					double bedAcross = across(p);
+					Exchange.emit("flight", "action", "line gives up", "why", lineGaveUp, "line", firstLine.isEmpty() ? 1 : 2, "for", scoutFor, "far", Math.round(far),
 						"heading", FlyLine.compass(lineHx, lineHz), "bands", bands, "bed", Math.round(bedAcross), "rockets", Glide.rockets(p),
 						"reserve", reserve(bedAcross), "home_by_air", FlyLine.homeByAir(Glide.rockets(p), bedAcross));
 				}

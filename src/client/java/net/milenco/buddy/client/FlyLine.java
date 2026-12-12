@@ -435,6 +435,14 @@ final class FlyLine {
 	}
 
 	/** The game's time of day as on a clock (0 is 06:00), for the log. */
+	/**
+	 * (fly_second_line) The order's give-up after its lines (pure, FlyLineTest): the line's own reason after a first line,
+	 * both after a second.
+	 */
+	static String bothLines(String first, String second) {
+		return first == null || first.isEmpty() ? second : "the second line: " + second + "; the first line: " + first;
+	}
+
 	static String clock(long dayTime) {
 		long t = Math.floorMod(dayTime + 6_000L, 24_000L);
 		return String.format(Locale.ROOT, "%02d:%02d", t / 1000, t % 1000 * 60 / 1000);

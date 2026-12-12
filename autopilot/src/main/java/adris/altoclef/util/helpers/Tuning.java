@@ -971,6 +971,13 @@ public final class Tuning {
             // far-biome orders home flying against 31 walking, z 1.96 of 2.00, no harm): with an elytra and rockets at hand the
             // buddy flies out to a far biome; without them (FlyHome.scoutNo: elytra and rockets above the reserve) it walks
             java.util.Map.entry("fly_line", 1.0),
+            // (13 Dec 2026, off: the critic's change of 13 Dec) with fly_line, a line that got going and saw nothing gives the
+            // order up only after a second whole line: home to the base's bed, the rockets restocked there from its chests,
+            // by the bed (asleep at night) until a take-off window with day for a whole line, then out at 90 degrees to the first
+            // line, toward the side whose strip held more of the target's land (BiomeLine.Line.second; the buddy's FlyHome and
+            // Obtain). Offline on the rig's seed a second line so turned reached the biome in 45% of 421 cases against one
+            // line's 35% (P7b, BiomeSearchPatternDryCheck); it needs a base with rockets for both lines (192 each)
+            java.util.Map.entry("fly_second_line", 0.0),
             // (1 Dec 2026, a fix) a cell of a portal site given up at home that is still obsidian after 30 s of mining is left
             // (ConstructNetherPortalBucketTask.salvageCellStuck): 13 minutes by one block, portallava run 15
             java.util.Map.entry("salvage_cell_cap", 1.0),

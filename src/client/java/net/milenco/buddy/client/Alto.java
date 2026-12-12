@@ -674,7 +674,8 @@ final class Alto {
 	}
 
 	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home",
-		GOLD_HOME = "gold from the base", GOLD_WALK = "to the base for gold", BASE_PORTAL = "portal at home";
+		GOLD_HOME = "gold from the base", GOLD_WALK = "to the base for gold", BASE_PORTAL = "portal at home",
+		SECOND_ROCKETS = "rockets for the second line", SECOND_WAIT = "the second line's wait";
 
 	/** The autopilot's base_pack switch (steering 212, on): an order that carries its base packs from it first; off without the autopilot. */
 	static boolean packOn() {
@@ -699,6 +700,30 @@ final class Alto {
 	/** The autopilot's fly_line switch (off): after the rings, the order's line is flown instead of walked (FlyHome's line, FlyLine). */
 	static boolean flyLineOn() {
 		return present() && adris.altoclef.util.helpers.BiomeLine.flyOn();
+	}
+
+	/**
+	 * The autopilot's fly_second_line switch (off, with fly_line): a flown line that saw nothing is followed by a second whole
+	 * line from the base, after the rockets are restocked there (FlyHome's second line), before the order is given up.
+	 * False with an older autopilot.
+	 */
+	static boolean flySecondLineOn() {
+		if (!present()) return false;
+		try {
+			return adris.altoclef.util.helpers.BiomeLine.secondOn();
+		} catch (LinkageError e) {
+			return false;
+		}
+	}
+
+	/** (fly_second_line) The second line's heading for w (BiomeLine.Line.second); null before the first line's, or with an older autopilot. */
+	static adris.altoclef.util.helpers.BiomeLine.Heading flySecondHeading(adris.altoclef.util.helpers.BiomeWant.Where w) {
+		if (!present() || w == null) return null;
+		try {
+			return adris.altoclef.util.helpers.BiomeLine.ORDER.second(w);
+		} catch (LinkageError e) {
+			return null;
+		}
 	}
 
 	/** (fly_line) The heading of the order's flight for w once its rings have had their time (BiomeLine); null before. */
@@ -1360,6 +1385,31 @@ final class Alto {
 		var task = new adris.altoclef.tasks.container.PackFromBaseTask(chests, lines, bag);
 		packTask = task;
 		return new Run(GOLD_HOME, 3 * 60_000L, () -> task);
+	}
+
+	/**
+	 * (fly_second_line) The rockets for the order's second line from the base's chests, the way the stocking pass takes its
+	 * lines (PackFromBaseTask): up to {@code count} in the bag.
+	 */
+	static Run packRockets(java.util.List<net.minecraft.core.BlockPos> chests, int count) {
+		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = java.util.List.of(
+			new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"), count));
+		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
+			var p = net.minecraft.client.Minecraft.getInstance().player;
+			if (p == null) return id -> 0;
+			return packBag(p);
+		};
+		var task = new adris.altoclef.tasks.container.PackFromBaseTask(chests, lines, bag);
+		packTask = task;
+		return new Run(SECOND_ROCKETS, 3 * 60_000L, () -> task);
+	}
+
+	/**
+	 * (fly_second_line) By the base's bed until the second line takes off (FlyHome.scoutBegins, asked by Obtain each tick): the
+	 * buddy stands, and at night sleeps in the bed (the night round every side step, SleepThroughNightsTask). Never done by itself.
+	 */
+	static Run secondWait() {
+		return new Run(SECOND_WAIT, 40 * 60_000L, () -> night(new adris.altoclef.tasks.movement.IdleTask()));
 	}
 
 	/** The walk to the base's bed for its chests' gold, when the turn home came out of the nether far from it. */
@@ -2582,6 +2632,11 @@ final class Alto {
 		boolean goldWalk() { return what.equals(GOLD_WALK); }
 
 		boolean goldHome() { return what.equals(GOLD_HOME); }
+
+		/** (fly_second_line) The second line's rockets from the base's chests (packRockets) or its wait by the bed (secondWait). */
+		boolean secondRockets() { return what.equals(SECOND_ROCKETS); }
+
+		boolean secondWait() { return what.equals(SECOND_WAIT); }
 
 		boolean kit() { return what.startsWith("equip ") || what.startsWith("kit "); }
 
