@@ -27,15 +27,24 @@ class GlideRocketTest {
 		assertFalse(Glide.pullOver(false, true, 0, 0));
 	}
 
-	// (Glide.shotPending) a rocket that shows a second or more after the shot is waited for at cruise height: a shot every
-	// half second burnt two and a half times the line's rate, and two fly lines turned home at about 750 blocks (12 Dec 2026)
+	// (Glide.shotPending) at cruise height the next shot waits for the last rocket's shortest life, and up to two seconds for
+	// one not seen yet: rockets went from sight within half a second and the buddy fired every half second at full speed,
+	// twice the line's rate, so fly lines turned home at 500 to 1000 blocks (12 Dec 2026)
 	@Test
-	void anUnseenRocketIsWaitedForLongerAtCruiseHeight() {
-		assertTrue(Glide.shotPending(100, 100 + 39, 60), "1.95 s at height 60: still on its way");
-		assertFalse(Glide.shotPending(100, 100 + 40, 60), "two seconds and no rocket: the next shot may go");
-		assertTrue(Glide.shotPending(100, 100 + 9, 10), "low: the cooldown only");
-		assertFalse(Glide.shotPending(100, 100 + 10, 10), "low: the next shot after half a second, as a climb needs it");
-		assertFalse(Glide.shotPending(-1, 500, 60), "no shot on its way");
-		assertFalse(Glide.shotPending(100, 120, Double.NaN), "no height known: the cooldown only");
+	void atCruiseHeightTheNextShotWaitsForTheLastRocketsShortestLife() {
+		assertTrue(Glide.shotPending(10, true, 20, 60), "seen and gone after half a second: it cannot have burnt out yet");
+		assertTrue(Glide.shotPending(19, true, 20, 60));
+		assertFalse(Glide.shotPending(20, true, 20, 60), "its shortest life is over");
+		assertTrue(Glide.shotPending(39, false, 20, 60), "not seen: up to two seconds");
+		assertFalse(Glide.shotPending(40, false, 20, 60));
+		assertTrue(Glide.shotPending(39, true, 40, 60), "a rocket of flight 3 lives at least 40 ticks");
+	}
+
+	@Test
+	void lowOrWithNoHeightKnownOnlyTheCooldown() {
+		assertTrue(Glide.shotPending(9, true, 20, 10));
+		assertFalse(Glide.shotPending(10, true, 20, 10), "low: the next shot after half a second, as a climb needs it");
+		assertFalse(Glide.shotPending(10, false, 20, 10));
+		assertFalse(Glide.shotPending(10, true, 20, Double.NaN));
 	}
 }

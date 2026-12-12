@@ -52,9 +52,10 @@ final class Glide {
 	private static int ticks, jumpPhase, jumpTries, rocketLeft, rocketCooldown, restoreSlot = -1, fireAt, rocketFull;
 	/** The last shot's rocket was seen at the buddy (rocketSeen): its pull began then. */
 	private static boolean rocketShotSeen;
-	/** The tick of the last shot while its rocket has not shown at the buddy yet, else -1; and how many ticks the last shown
-	 * rocket took to show (-1: the shot before the last never showed), for the next shot's event. */
-	private static int shotAt = -1, lastLate = -1;
+	/** The tick of the last shot (-1: none this flight), its rocket's shortest life in ticks (the game draws 10 a flight
+	 * duration plus 10, and up to 11 more), the ticks the rocket took to show at the buddy (-1: not yet) and the ticks it was
+	 * seen pulling; the next shot's event carries the last two. */
+	private static int shotAt = -1, shotMinLife, shotLate = -1, shotPull;
 	private static boolean fireRocket;
 	private static Flight.Plan plan;
 	private static Vec3 targetLast, targetVel = Vec3.ZERO;
@@ -183,7 +184,7 @@ final class Glide {
 		Exchange.emit("flight", "action", "done", "reason", why, "sec", ticks / 20, "hp", p == null ? 0 : Math.round(p.getHealth()),
 			"hp_lost", p == null ? 0 : Math.round(hpAtStart - p.getHealth()));
 		mode = Mode.OFF;
-		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0; rocketShotSeen = false; shotAt = -1; lastLate = -1;
+		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0; rocketShotSeen = false; shotAt = -1; shotLate = -1; shotPull = 0;
 		targetLast = null; targetVel = Vec3.ZERO; targetGroundTicks = 0; targetUnseen = 0; predictedX = Double.NaN; maxErr = 0;
 		cruiseFloor = Double.NaN; walked = false; retried = false; walkIn = false; quickLanding = false; repicked = false; guardAfter = false;
 		lineCruise = false; rocketHeld = false; loadedAhead = Double.NaN;
@@ -318,12 +319,16 @@ final class Glide {
 		if (r.consumesAction()) {
 			Game.swingUse(p, InteractionHand.MAIN_HAND);
 			Fireworks f = p.getInventory().getItem(slot).get(DataComponents.FIREWORKS);
-			rocketLeft = rocketFull = 10 * Math.max(1, f == null ? 1 : f.flightDuration()) + 5;
+			int duration = Math.max(1, f == null ? 1 : f.flightDuration());
+			rocketLeft = rocketFull = 10 * duration + 5;
 			rocketShotSeen = false;
 			rocketCooldown = 10;
-			Exchange.emit("flight", "action", "rocket", "left", rockets(p) - 1, "late", shotAt >= 0 ? -1 : lastLate,
+			Exchange.emit("flight", "action", "rocket", "left", rockets(p) - 1, "late", shotAt < 0 ? -1 : shotLate, "pull", shotAt < 0 ? -1 : shotPull,
 				"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
 			shotAt = ticks;
+			shotMinLife = 10 * (1 + duration);
+			shotLate = -1;
+			shotPull = 0;
 		}
 		if (slot != was) restoreSlot = was;
 	}
@@ -456,8 +461,9 @@ final class Glide {
 			// no rocket while landing: it only adds the speed the landing has to lose
 			boolean canRocket = rockets(p) > 0 && rocketCooldown == 0 && mode != Mode.LAND;
 			double height = canRocket ? Flight.heightAbove(world(level), p.getX(), p.getY(), p.getZ()) : Double.NaN;
-			// nor while the last shot's rocket may still be on its way (shotPending): a glide till it shows
-			boolean pending = canRocket && shotPending(shotAt, ticks, height);
+			// nor, at cruise height, before the last shot's rocket can have burnt out or while it may still be on its way
+			// (shotPending): a glide
+			boolean pending = canRocket && shotAt >= 0 && shotPending(ticks - shotAt, rocketShotSeen, shotMinLife, height);
 			// (fly_line) no rocket while too little ahead is loaded and the air below is deep enough: a glide while the chunks
 			// catch up; a plan that is not safe without the rocket takes it after all, in both cases
 			boolean hold = canRocket && !pending && lineCruise && FlyLine.holdRocket(loadedAhead, height);
@@ -972,10 +978,10 @@ final class Glide {
 		if (pulling && !rocketShotSeen && (rocketLeft > 0 || shotAt >= 0)) {
 			rocketShotSeen = true;
 			rocketLeft = rocketFull;
-			if (shotAt >= 0) lastLate = ticks - shotAt;
-			shotAt = -1;
+			if (shotAt >= 0) shotLate = ticks - shotAt;
 		} else if (pulling && rocketLeft == 0) rocketLeft = 3;
 		else if (pullOver(pulling, rocketShotSeen, rocketLeft, rocketCooldown)) rocketLeft = 0;
+		if (pulling && rocketShotSeen) shotPull++;
 	}
 
 	/**
@@ -989,19 +995,21 @@ final class Glide {
 		return !pulling && left > 0 && (seenSinceShot || cooldown == 0);
 	}
 
-	/** Height above the ground from which an unseen rocket is waited for SHOT_WAIT_HIGH ticks before the next shot; below it
-	 * SHOT_WAIT_LOW, the cooldown, as a climb or a low glide needs its push now. */
+	/** Height above the ground from which the next shot waits for the last one (shotPending); below it only the cooldown, as a
+	 * climb or a low glide needs its push now. */
 	static final int SHOT_HIGH = 24, SHOT_WAIT_LOW = 10, SHOT_WAIT_HIGH = 40;
 
 	/**
-	 * Is the last shot's rocket still on its way (pure, FlightTest)? The guess of its pull ends after half a second without
-	 * it (pullOver), but the next shot waits up to two seconds at cruise height: when the server is slow the rocket shows a
-	 * second or more after the shot, and a shot every half second burnt the rockets at two and a half times the line's rate,
-	 * so a fly line turned home at 500 to 780 blocks (12 Dec 2026, two of the far-biome orders with an elytra). Both rockets
-	 * pull at once when they come, so the second shot buys nothing.
+	 * Is it too soon for the next shot (pure, GlideRocketTest)? At cruise height the next rocket waits for the last one's
+	 * shortest life ({@code minLife}, 20 ticks for a rocket of flight 1), and for one not seen yet up to two seconds: the
+	 * guessed pull ends once the rocket is gone from the buddy (pullOver), and on 12 Dec 2026 rockets went from sight within
+	 * half a second while the speed stayed at the most a rocket gives, so the buddy fired every half second, burnt rockets
+	 * at twice the line's rate and turned home at 500 to 1000 blocks. A glide plan that is not safe takes the rocket after all
+	 * (Glide's fly). Below SHOT_HIGH the cooldown alone.
 	 */
-	static boolean shotPending(int shotAt, int ticks, double heightAbove) {
-		return shotAt >= 0 && ticks - shotAt < (heightAbove >= SHOT_HIGH ? SHOT_WAIT_HIGH : SHOT_WAIT_LOW);
+	static boolean shotPending(int sinceShot, boolean seen, int minLife, double heightAbove) {
+		if (!(heightAbove >= SHOT_HIGH)) return sinceShot < SHOT_WAIT_LOW;
+		return sinceShot < (seen ? minLife : Math.max(minLife, SHOT_WAIT_HIGH));
 	}
 
 	// ---------- what the buddy carries ----------
