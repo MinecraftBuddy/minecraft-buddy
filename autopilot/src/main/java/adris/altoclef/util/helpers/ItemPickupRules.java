@@ -154,8 +154,12 @@ public final class ItemPickupRules {
     // (Tuning swim_gunpowder, a fix of 8 Dec 2026, on) gunpowder too: a creeper shot on a shore drops it into the water, and the
     // pickup and the creeper hunt's fetch skipped it there ("in water"), on a gunpowder order whose every drop counts (cascade,
     // mobs3 runs 55 and 86: 3 of 8 drops left in the water; 16 such drops over the lanes of 5 to 8 Dec)
+    // (Tuning swim_ink, a fix of 12 Dec 2026, on) and ink sacs: a squid lives in water, so every drop of one lands there, and
+    // the pickup skipped them all but the few that drifted to a wadeable edge (cascade, wide3 run 52, glow_ink_sac 16: 16 drops
+    // seen in 77 minutes, 10 left in the water, 11 sacs picked up)
     public static boolean worthSwimming(String itemPath) {
-        return SWIM_FOR.contains(itemPath) || itemPath.equals("gunpowder") && Tuning.get("swim_gunpowder", 0) > 0;
+        return SWIM_FOR.contains(itemPath) || itemPath.equals("gunpowder") && Tuning.get("swim_gunpowder", 0) > 0
+                || (itemPath.equals("ink_sac") || itemPath.equals("glow_ink_sac")) && Tuning.get("swim_ink", 0) > 0;
     }
 
     // (Tuning kelp_surface, on) and kelp floating at the water's top, where its break from the surface leaves it (KelpReach)

@@ -861,6 +861,9 @@ public final class Tuning {
             // (8 Dec 2026, a fix, row E1207-0905.3) gunpowder in water is swum for like the kit's pieces (ItemPickupRules.worthSwimming):
             // mobs3 runs 55 and 86 left 3 of 8 drops in the water, skipped by the pickup and the hunt's fetch alike
             java.util.Map.entry("swim_gunpowder", 1.0),
+            // (12 Dec 2026, a fix) ink sacs in water are swum for too: a squid's drop always lands in water, and the wide draw's
+            // glow_ink_sac 16 (wide3 r52) left 10 of 16 drops there, ItemPickupRules.worthSwimming
+            java.util.Map.entry("swim_ink", 1.0),
             // (8 Dec 2026, a fix, row E1208-0305.1) the creeper the bow is on stays the bow's out to 18 blocks, so a creeper about
             // 16 off no longer flips the plan between the bow and the walk every tick (CreeperBowHunt.kept)
             java.util.Map.entry("creeper_bow_keep", 1.0),

@@ -209,6 +209,15 @@ public class ItemPickupRulesTest {
     }
 
     @Test
+    public void squidDropsAreWorthAWetPickup() {
+        // a squid's drop always lands in water (swim_ink, on), and gunpowder on a shore (swim_gunpowder, on)
+        assertTrue(ItemPickupRules.worthSwimming("glow_ink_sac"));
+        assertTrue(ItemPickupRules.worthSwimming("ink_sac"));
+        assertTrue(ItemPickupRules.worthSwimming("gunpowder"));
+        assertFalse(ItemPickupRules.worthSwimming("glow_berries"));
+    }
+
+    @Test
     public void wearableArmorGetsASlotFromTheLastResort() {
         // the golden helmet on the death pile, a bag of things we keep and nothing garbage
         assertTrue(ItemPickupRules.canMakeRoom(false, true, true));

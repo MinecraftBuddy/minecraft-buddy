@@ -188,6 +188,9 @@ public class KillAndLootTask extends ResourceTask {
                 return null;
             }
         }
+        // the hunt says so itself: without it the label of the last pickup or loot wait stood through the chases after it, and
+        // the live watch read a run chasing squids as one waiting for loot (wide3 r52)
+        setDebugState("Hunting " + _toKill.getSimpleName());
         return _killTask;
     }
 
