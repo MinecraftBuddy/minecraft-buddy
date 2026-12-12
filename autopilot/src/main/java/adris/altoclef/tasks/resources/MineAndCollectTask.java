@@ -505,6 +505,8 @@ public class MineAndCollectTask extends ResourceTask {
         private final MineStick _stick = new MineStick();
         private final DropPatience _patience = new DropPatience();
         private final boolean _logsOnly;
+        // (city_wool_hard) a task of wool alone: its cells are asked DeepDarkRules.cityWoolCell, read or not
+        private final boolean _woolOnly;
         private BlockPos _miningPos;
         // the last block we broke, while there is more around it (see MineAnchor)
         private BlockPos _anchor;
@@ -540,6 +542,7 @@ public class MineAndCollectTask extends ResourceTask {
             _blocks = blocks;
             _stoneOnly = StoneDigRank.stoneOnly(blocks);
             _logsOnly = MineAnchor.logsOnly(blocks);
+            _woolOnly = DeepDarkRules.woolOnly(blocks);
             _targets = targets;
             _pickupTask = new PickupDroppedItemTask(_targets, true);
             _pickupFor = _targets;
@@ -817,7 +820,7 @@ public class MineAndCollectTask extends ResourceTask {
         private boolean usable(AltoClef mod, BlockPos check, boolean sparing) {
             if (mod.getBlockTracker().unreachable(check)) return false;
             // (Tuning city_wool_hard) an ancient city's wool is never mined, banned yet or not (DeepDarkRules.cityWool)
-            if (DeepDarkRules.cityWool(mod.getWorld(), check)) return false;
+            if (cityWool(mod, check)) return false;
             // (Tuning exposed_targets_only) a kind the anti-xray hides counts only with an open face: the local pick reads the
             // world, not the tracker, and the world is full of fakes in the rock
             if (!AntiXray.countsHere(mod.getWorld(), check)) return false;
@@ -826,6 +829,11 @@ public class MineAndCollectTask extends ResourceTask {
             if (buriedLog(mod, check)) return false;
             if (builtLog(mod, check)) return false;
             return WorldHelper.canBreak(mod, check) && _only.test(check) && (!sparing || worthTheTrip(mod, check));
+        }
+
+        // (city_wool_hard) a city's wool: for a task of wool alone any cell low down or in the deep dark, its chunk loaded or not
+        private boolean cityWool(AltoClef mod, BlockPos pos) {
+            return _woolOnly ? DeepDarkRules.cityWoolCell(mod.getWorld(), pos) : DeepDarkRules.cityWool(mod.getWorld(), pos);
         }
 
         // (Tuning built_log_skip) a log of something built (BuiltLog) is no tree; once caught it stays caught, as a buried one
@@ -2476,7 +2484,7 @@ public class MineAndCollectTask extends ResourceTask {
                 // a block we gave up on is not valid anymore, or the "new target must be twice as close" rule would
                 // keep us on it (it used to be swapped out for any other nearest block, which is how it got away with this)
                 return !mod.getBlockTracker().unreachable(b) && !hangsInTheNether(mod, b) && !buriedLog(mod, b)
-                        && !DeepDarkRules.cityWool(mod.getWorld(), b)
+                        && !cityWool(mod, b)
                         && mod.getBlockTracker().blockIsValid(b, _blocks) && WorldHelper.canBreak(mod, b);
             }
             if (obj instanceof ItemEntity drop) {

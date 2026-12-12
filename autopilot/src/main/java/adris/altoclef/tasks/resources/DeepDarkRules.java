@@ -31,6 +31,38 @@ public final class DeepDarkRules {
         return wool && (y < LOWEST_WOOL_Y || deepDark);
     }
 
+    // (city_wool_hard) a wool target's cell, read or not: below LOWEST_WOOL_Y a city's whatever the world shows, and in the
+    // deep dark once its chunk is loaded. the tracker keeps a cell from when it was seen and an unloaded chunk reads as air,
+    // so the block check of cityWool(level, pos) let a city cell 150 blocks off at y -50 through: realfort-wol-proef r2
+    // walked at it, the run after it stood 20 blocks above the city. pure
+    public static boolean cityWoolCell(int y, boolean loaded, boolean deepDark) {
+        return y < LOWEST_WOOL_Y || (loaded && deepDark);
+    }
+
+    public static boolean cityWoolCell(net.minecraft.world.level.Level level, BlockPos pos) {
+        if (level == null || adris.altoclef.util.helpers.Tuning.get("city_wool_hard", 1) <= 0) {
+            return false;
+        }
+        if (pos.getY() < LOWEST_WOOL_Y) {
+            return true;
+        }
+        boolean loaded = level.hasChunkAt(pos);
+        return cityWoolCell(pos.getY(), loaded, loaded && level.getBiome(pos).is(net.minecraft.world.level.biome.Biomes.DEEP_DARK));
+    }
+
+    // whether every one of these blocks is wool: a mine task of wool asks cityWoolCell of its cells, read or not
+    public static boolean woolOnly(net.minecraft.world.level.block.Block[] blocks) {
+        if (blocks == null || blocks.length == 0) {
+            return false;
+        }
+        for (net.minecraft.world.level.block.Block b : blocks) {
+            if (!b.defaultBlockState().is(net.minecraft.tags.BlockTags.WOOL)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // the same, read from the world. the biome is asked only for wool above LOWEST_WOOL_Y
     public static boolean cityWool(net.minecraft.world.level.Level level, BlockPos pos) {
         if (level == null || adris.altoclef.util.helpers.Tuning.get("city_wool_hard", 1) <= 0) {

@@ -34,6 +34,16 @@ public class DeepDarkRulesTest {
         assertFalse("deep dark stone is not wool", DeepDarkRules.cityWool(false, -48, true));
     }
 
+    // (city_wool_hard) a wool target's cell: low down a city's even unread (its chunk unloaded reads as air)
+    @Test
+    public void aWoolCellLowDownIsTheCitysReadOrNot() {
+        assertTrue("unloaded at y -50", DeepDarkRules.cityWoolCell(-50, false, false));
+        assertTrue("loaded at y -50", DeepDarkRules.cityWoolCell(-50, true, false));
+        assertTrue("deep dark above the line, loaded", DeepDarkRules.cityWoolCell(40, true, true));
+        assertFalse("above the line, unloaded: asked again once it loads", DeepDarkRules.cityWoolCell(40, false, false));
+        assertFalse("a village's wool up top", DeepDarkRules.cityWoolCell(70, true, false));
+    }
+
     // the city sits at x < 0, everything at x >= 0 is plain overworld
     private static final Predicate<BlockPos> CITY = pos -> pos.getX() < 0;
     private static final Predicate<BlockPos> ALL_LOADED = pos -> true;
