@@ -70,6 +70,14 @@ public class InteractWithBlockTask extends Task {
     // scooping a liquid with a bucket. set by scoop(), see the notes there
     private boolean _scoop;
     private final TimerGame _clickTimer = new TimerGame(5);
+    // (the buddy's fork, Tuning left_click_pace, a fix of 12 Dec 2026, on) a left click on a block went out every tick for as
+    // long as the block asked for one: a fire by a blaze spawner that the blazes kept lighting again was clicked at 20 a
+    // second for 12 s, and the anti-cheat called it an auto clicker four times (realfort-t2c r2). a player's clicks are a few
+    // a second and never even: one at most every LEFT_GAP_MIN to LEFT_GAP_MAX ticks, the gap drawn anew each click
+    static final int LEFT_GAP_MIN = 4;
+    static final int LEFT_GAP_MAX = 6;
+    private long _leftClickedAt = Long.MIN_VALUE;
+    private int _leftGap = LEFT_GAP_MIN;
     private final TimeoutWanderTask _wanderTask = new TimeoutWanderTask(5, true);
     private Task _unstuckTask = null;
     static final double UNSTUCK_SECONDS = 10;
@@ -167,6 +175,12 @@ public class InteractWithBlockTask extends Task {
     }
 
     // the sneak after a click is for plain interactions only (see scoop)
+    // (left_click_pace) whether the next left click may go: the first always, then once gap ticks have passed. a clock that
+    // went back (another world) lets it go too. pure
+    static boolean leftClickDue(long now, long last, int gap) {
+        return last == Long.MIN_VALUE || now < last || now - last >= gap;
+    }
+
     static boolean sneaksAfterClick(boolean shiftClick, boolean scoop) {
         return shiftClick && !scoop;
     }
@@ -609,6 +623,15 @@ public class InteractWithBlockTask extends Task {
                     }
                 } else {
                     mod.getSlotHandler().forceDeequipRightClickableItem();
+                }
+                // (left_click_pace) between two left clicks the click counts as under way, so its timeout runs on as before
+                long now = mod.getWorld().getGameTime();
+                if (_interactInput == Input.CLICK_LEFT && adris.altoclef.util.helpers.Tuning.get("left_click_pace", 1) > 0) {
+                    if (!leftClickDue(now, _leftClickedAt, _leftGap)) {
+                        return ClickResponse.CLICK_ATTEMPTED;
+                    }
+                    _leftClickedAt = now;
+                    _leftGap = java.util.concurrent.ThreadLocalRandom.current().nextInt(LEFT_GAP_MIN, LEFT_GAP_MAX + 1);
                 }
                 mod.getInputControls().hold(_interactInput);
                 if (mod.getInputControls().isHeldDown(_interactInput)) {
