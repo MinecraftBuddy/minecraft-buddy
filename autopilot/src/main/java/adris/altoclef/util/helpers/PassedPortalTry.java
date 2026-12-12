@@ -19,8 +19,11 @@ public final class PassedPortalTry {
     public static final double GAIN = 4;
     // the try's seconds in all
     public static final double MAX_S = 600;
-    // a gap between two ticks of the try longer than this (a fight, a meal, a flee took the wheel) starts the stall clock
-    // again from where the try goes on; the try's whole time still counts
+    // a gap between two ticks of the try longer than this (a fight, a meal, a flee or the way-out trail took the wheel)
+    // starts the stall clock again from where the try goes on, and its best distance too: the gain is counted from the
+    // place the walk resumes at. The try's whole time still counts. (12 Dec 2026: with the best kept, a2's sea rim set it
+    // at 93 blocks over the lava; after the trail failed the walk resumed 170 off on the way round and came to 117 in two
+    // minutes, still judged against 93, and a frame was built while the base's portal stood: realfort-a2-proef2 r4)
     public static final long GAP_TICKS = 200;
 
     private static BlockPos _for;
@@ -57,7 +60,10 @@ public final class PassedPortalTry {
                     + Math.round(d) + " blocks off (portal_passed_try)");
             return true;
         }
-        if (now - _lastTick > GAP_TICKS) _bestAt = now;
+        if (now - _lastTick > GAP_TICKS) {
+            _best = d;
+            _bestAt = now;
+        }
         _lastTick = now;
         if (d <= _best - GAIN) {
             _best = d;
