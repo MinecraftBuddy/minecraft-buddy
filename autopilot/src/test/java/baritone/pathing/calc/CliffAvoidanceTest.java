@@ -257,6 +257,50 @@ public class CliffAvoidanceTest {
         assertEquals(CliffAvoidance.FORTRESS_NODE_COST, CliffAvoidance.penalty(on, new CliffAvoidance.Memo(), 4, 64, 0), 0);
     }
 
+    // (camp_ceiling) a blaze camp at y 60: on its walk every node with the feet above y 65 costs the ceiling's price on top of
+    // its own, land as well as sea; the fortress deck at the camp's level and land under the ceiling keep their price
+    @Test
+    public void nodesAboveTheCampCeilingAreDearLandToo() {
+        MapWorld w = new MapWorld();
+        for (int x = -3; x <= 11; x++) {
+            for (int z = -3; z <= 3; z++) {
+                w.set(x, 30, z, Blocks.LAVA.defaultBlockState());
+                for (int y = 31; y <= 69; y++) w.set(x + 20, y, z, Blocks.NETHERRACK.defaultBlockState());
+            }
+        }
+        w.set(0, 80, 0, Blocks.COBBLESTONE.defaultBlockState());
+        w.set(4, 61, 0, Blocks.NETHER_BRICKS.defaultBlockState());
+        Ctx off = new Ctx(w, true);
+        assertEquals(Integer.MAX_VALUE, off.campCeiling);
+        double landHigh = CliffAvoidance.penalty(off, new CliffAvoidance.Memo(), 25, 70, 0);
+        Ctx on = new Ctx(w, true);
+        on.campCeiling = adris.altoclef.util.helpers.CampCeiling.ceiling(60);
+        // land high above the camp: dear with the ceiling, its plain price without
+        assertEquals(landHigh + CliffAvoidance.CEILING_NODE_COST, CliffAvoidance.penalty(on, new CliffAvoidance.Memo(), 25, 70, 0), 0);
+        // a bridge node high over the sea: the sea's price and the ceiling's
+        assertEquals(CliffAvoidance.SEA_NODE_COST + CliffAvoidance.CEILING_NODE_COST, CliffAvoidance.penalty(on, new CliffAvoidance.Memo(), 0, 81, 0), 0);
+        // the fortress deck a block over the spawner's level: its own price only
+        assertEquals(CliffAvoidance.FORTRESS_NODE_COST, CliffAvoidance.penalty(on, new CliffAvoidance.Memo(), 4, 62, 0), 0);
+        assertEquals(0, CliffAvoidance.ceilingCost(65, 65), 0);
+        assertEquals(CliffAvoidance.CEILING_NODE_COST, CliffAvoidance.ceilingCost(66, 65), 0);
+    }
+
+    // (camp_ceiling) the rule holds for a walk that began within START_NEAR of the camp's level, and its hold lapses
+    @Test
+    public void theCampCeilingHoldsForAWalkBegunNearTheCampsLevel() {
+        assertTrue(adris.altoclef.util.helpers.CampCeiling.applies(true, 60, 62));
+        assertTrue(adris.altoclef.util.helpers.CampCeiling.applies(true, 56, 62));
+        assertFalse(adris.altoclef.util.helpers.CampCeiling.applies(true, 83, 62));
+        assertFalse(adris.altoclef.util.helpers.CampCeiling.applies(false, 60, 62));
+        adris.altoclef.util.helpers.CampCeiling.clear();
+        assertEquals(Integer.MAX_VALUE, adris.altoclef.util.helpers.CampCeiling.ceilingAt(1000));
+        adris.altoclef.util.helpers.CampCeiling.walking(67, 1000);
+        assertEquals(67, adris.altoclef.util.helpers.CampCeiling.ceilingAt(1000 + adris.altoclef.util.helpers.CampCeiling.HOLD_TICKS));
+        assertEquals(Integer.MAX_VALUE, adris.altoclef.util.helpers.CampCeiling.ceilingAt(1001 + adris.altoclef.util.helpers.CampCeiling.HOLD_TICKS));
+        assertEquals(Integer.MAX_VALUE, adris.altoclef.util.helpers.CampCeiling.ceilingAt(999));
+        adris.altoclef.util.helpers.CampCeiling.clear();
+    }
+
     @Test
     public void nothingOutsideTheNether() {
         MapWorld w = shelf();

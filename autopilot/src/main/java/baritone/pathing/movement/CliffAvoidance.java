@@ -51,6 +51,10 @@ public final class CliffAvoidance {
     // a node, so a long level fortress bridge beats a short high gap from a rim, and the gap still goes when it is the only
     // way. see CalculationContext.seaDearAbove, adris.altoclef.util.helpers.CampRouteLevel
     public static final double HIGH_SEA_NODE_COST = SEA_NODE_COST * 10;
+    // (Tuning camp_ceiling, off) a node above a blaze camp walk's ceiling, land or sea, on top of its other price: the sea's
+    // twenty steps, so a climb of a hundred nodes over a rock mass costs far more than a short gap at the camp's level, and
+    // the climb still goes when it is the only way. see CalculationContext.campCeiling, adris.altoclef.util.helpers.CampCeiling
+    public static final double CEILING_NODE_COST = SEA_NODE_COST;
     static final int SEA_DEPTH = 64;
 
     private CliffAvoidance() {}
@@ -75,6 +79,16 @@ public final class CliffAvoidance {
     // the extra cost of ending a movement with our feet at (x, y, z). the nether's cliffs, see CalculationContext.cliffEdges,
     // and elsewhere only the lava ones, see lavaEdges
     public static double penalty(CalculationContext context, Memo memo, int x, int y, int z) {
+        return edgePenalty(context, memo, x, y, z) + (context.cliffEdges ? ceilingCost(y, context.campCeiling) : 0);
+    }
+
+    // the extra cost of a node with the feet at y above a camp walk's ceiling (Tuning camp_ceiling; Integer.MAX_VALUE when
+    // no camp walk asks for it, so never)
+    public static double ceilingCost(int y, int ceiling) {
+        return y > ceiling ? CEILING_NODE_COST : 0;
+    }
+
+    private static double edgePenalty(CalculationContext context, Memo memo, int x, int y, int z) {
         if (!context.cliffEdges) {
             return context.lavaEdges && lavaNear(context.bsi, memo, x, y, z) ? NODE_COST : 0;
         }

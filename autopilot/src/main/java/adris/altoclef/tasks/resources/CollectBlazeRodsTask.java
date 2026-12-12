@@ -2864,6 +2864,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
     // (Tuning camp_route_level, CampRouteLevel) whether this camp walk's feet stood CampRouteLevel.DROP or more above its
     // spawner: from then on its searches price the sea high above the spawner dear, and a sea-stuck repeat drops the spawner
     private boolean _campHigh;
+    // (camp_ceiling) the feet's y where the walk to this camp began, and whether its ceiling holds
+    private int _campStartY;
+    private boolean _campCeiling;
 
     // (a fix of 11 Nov 2026) a pillbox made anew at the cell of the one still running as this task's child is the same box to the
     // task runner, which keeps the old child (BlazePillboxTask.isEqual compares the cell): the old one, built, said so 20
@@ -3054,7 +3057,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private void campDrop(AltoClef mod, BlockPos spawner, boolean forRun, String why) {
         _campWalkFor = null;
         _campHigh = false;
+        _campCeiling = false;
         adris.altoclef.util.helpers.CampRouteLevel.clear();
+        adris.altoclef.util.helpers.CampCeiling.clear();
         _campLureWatch.reset();
         _lure = null;
         _fight.corner(null);
@@ -3244,6 +3249,23 @@ public class CollectBlazeRodsTask extends ResourceTask {
         adris.altoclef.util.helpers.CampRouteLevel.walking(dearAbove, mod.getWorld().getGameTime());
     }
 
+    // (Tuning camp_ceiling, CampCeiling) a walk to a new camp begins: where the feet stand against the spawner's level, logged
+    // with the switch off too, and whether the ceiling holds for this walk
+    private void campCeilingBegin(AltoClef mod) {
+        _campCeiling = false;
+        adris.altoclef.util.helpers.CampCeiling.clear();
+        if (_foundBlazeSpawner == null) return;
+        BlockPos feet = mod.getPlayer().blockPosition();
+        int campY = _foundBlazeSpawner.getY();
+        _campStartY = feet.getY();
+        boolean on = adris.altoclef.util.helpers.CampCeiling.on();
+        _campCeiling = adris.altoclef.util.helpers.CampCeiling.applies(on, _campStartY, campY);
+        Debug.logInternal("camp walk begins at " + feet.toShortString() + ", " + (_campStartY - campY) + " from the spawner's level at "
+                + _foundBlazeSpawner.toShortString() + (_campCeiling ? ", nodes above y " + adris.altoclef.util.helpers.CampCeiling.ceiling(campY)
+                + " dear" : on ? ", no ceiling (begun more than " + adris.altoclef.util.helpers.CampCeiling.START_NEAR + " off its level)" : "")
+                + " (camp_ceiling" + (on ? "" : " off") + ")");
+    }
+
     private Task campWalk(AltoClef mod, BlockPos camp) {
         if (!camp.equals(_campWalkFor)) {
             _campWalkFor = camp;
@@ -3255,9 +3277,14 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkAt = -1;
             _campWalkNear = false;
             _campHigh = false;
+            campCeilingBegin(mod);
         }
         _campWalkTick = mod.getWorld().getGameTime();
         campRouteLevel(mod);
+        if (_campCeiling && _foundBlazeSpawner != null) {
+            adris.altoclef.util.helpers.CampCeiling.walking(adris.altoclef.util.helpers.CampCeiling.ceiling(_foundBlazeSpawner.getY()),
+                    mod.getWorld().getGameTime());
+        }
         // (Tuning camp_level_first) down to the spawner's level first; the camp walk's clocks and give-ups wait meanwhile
         Task level = levelFirstWalk(mod);
         if (level != null) return level;
@@ -4368,8 +4395,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
 
     @Override
     protected void onResourceStop(AltoClef mod, Task interruptTask) {
-        // (Tuning camp_route_level) the dear high sea is the camp walk's alone
+        // (Tuning camp_route_level) the dear high sea is the camp walk's alone; (camp_ceiling) so is the ceiling
         adris.altoclef.util.helpers.CampRouteLevel.clear();
+        adris.altoclef.util.helpers.CampCeiling.clear();
         // (Tuning fireproof_rush: no fire walk outside the rods task; it runs out by itself in a second and a half anyway)
         baritone.altoclef.AltoClefSettings.getInstance().walkThroughFire(false);
         mod.getBlockTracker().stopTracking(Blocks.SPAWNER);
