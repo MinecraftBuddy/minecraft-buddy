@@ -26,4 +26,16 @@ class GlideRocketTest {
 		assertFalse(Glide.pullOver(true, false, 8, 0));
 		assertFalse(Glide.pullOver(false, true, 0, 0));
 	}
+
+	// (Glide.shotPending) a rocket that shows a second or more after the shot is waited for at cruise height: a shot every
+	// half second burnt two and a half times the line's rate, and two fly lines turned home at about 750 blocks (12 Dec 2026)
+	@Test
+	void anUnseenRocketIsWaitedForLongerAtCruiseHeight() {
+		assertTrue(Glide.shotPending(100, 100 + 39, 60), "1.95 s at height 60: still on its way");
+		assertFalse(Glide.shotPending(100, 100 + 40, 60), "two seconds and no rocket: the next shot may go");
+		assertTrue(Glide.shotPending(100, 100 + 9, 10), "low: the cooldown only");
+		assertFalse(Glide.shotPending(100, 100 + 10, 10), "low: the next shot after half a second, as a climb needs it");
+		assertFalse(Glide.shotPending(-1, 500, 60), "no shot on its way");
+		assertFalse(Glide.shotPending(100, 120, Double.NaN), "no height known: the cooldown only");
+	}
 }
