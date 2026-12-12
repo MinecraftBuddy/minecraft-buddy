@@ -106,10 +106,12 @@ public class CollectWoolTask extends ResourceTask {
         // (the buddy's fork: and only wool within WOOL_REACH. one 430 blocks off at y -22 had the bed's wool go after it and
         // after the sheep and a wander in turn, 186 times in five minutes, and no wool came, the runner, 2 Nov 2026, attempt 60)
         var me = mod.getPlayer().position();
-        // (city_wool_hard) and never a city's wool, whether the ban pass has got to it yet or not, its chunk loaded or not
+        // (city_wool_hard) and never a city's wool, whether the ban pass has got to it yet or not, its chunk loaded or not; and only a
+        // cell whose chunk is loaded: a remembered cell the world cannot show started a mine task with nothing it could take, and
+        // that task's wander went underground into the deep dark beside the city and met the warden (realfort-wol-proef2 r1)
         ClientLevel level = mod.getWorld();
         if (tracker.anyFound(p -> !tracker.unreachable(p) && p.closerToCenterThan(me, WOOL_REACH)
-                && !DeepDarkRules.cityWoolCell(level, p), woolBlocks)) {
+                && !DeepDarkRules.cityWoolCell(level, p) && mod.getChunkTracker().isChunkLoaded(p), woolBlocks)) {
             return new MineAndCollectTask(new ItemTarget(_wools), woolBlocks, MiningRequirement.HAND);
         }
 
