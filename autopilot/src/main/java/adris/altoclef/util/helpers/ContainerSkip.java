@@ -18,6 +18,22 @@ public final class ContainerSkip {
         return Tuning.get("container_given_up_skip", 0) > 0;
     }
 
+    // (Tuning craft_held_over_chest, a fix of 12 Dec 2026, on) a known container farther than this is no source for an item the
+    // bag can make on the spot: the craft takes seconds, the walk back minutes. Within it the chest is as quick as the craft
+    public static final double CRAFT_NEAR = 24;
+
+    public static boolean craftHeldOn() {
+        return Tuning.get("craft_held_over_chest", 0) > 0;
+    }
+
+    // the container distSq (squared blocks) away is too far for an item the bag can make on the spot (craftableFromHeld). Two
+    // wide-draw orders lost their hunt this way: a boat's 5 planks came from the base's chest 351 and 462 blocks back with 6
+    // logs and a table in the bag (the container branch of ResourceTask runs before the craft and its range is 500), and the
+    // order began again from home. pure
+    public static boolean farForCraft(double distSq, boolean craftableFromHeld) {
+        return craftableFromHeld && distSq > CRAFT_NEAR * CRAFT_NEAR;
+    }
+
     // gives up on one container's open before it is skipped
     static final int GIVE_UPS = 2;
     // how long a skip holds from the last give-up: ten game minutes, longer than the tracker's ban of five

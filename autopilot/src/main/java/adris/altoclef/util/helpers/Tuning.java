@@ -864,6 +864,10 @@ public final class Tuning {
             // (12 Dec 2026, a fix) ink sacs in water are swum for too: a squid's drop always lands in water, and the wide draw's
             // glow_ink_sac 16 (wide3 r52) left 10 of 16 drops there, ItemPickupRules.worthSwimming
             java.util.Map.entry("swim_ink", 1.0),
+            // (12 Dec 2026, a fix, row E1212-0905.1) a resource task the bag can make on the spot takes from a known container
+            // only within ContainerSkip.CRAFT_NEAR: a boat's 5 planks were fetched from the base's chest 351 and 462 blocks back
+            // with 6 logs and a table in the bag, and the order began again from home (wide3 r24, r25; ContainerSkip.farForCraft)
+            java.util.Map.entry("craft_held_over_chest", 1.0),
             // (8 Dec 2026, a fix, row E1208-0305.1) the creeper the bow is on stays the bow's out to 18 blocks, so a creeper about
             // 16 off no longer flips the plan between the bow and the walk every tick (CreeperBowHunt.kept)
             java.util.Map.entry("creeper_bow_keep", 1.0),

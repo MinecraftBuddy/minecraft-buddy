@@ -259,9 +259,13 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
         // no containers known is the common case, and the lookup walks every cached one, so ask once a second at most
         if (_currentContainer == null && --_containerLookupCooldown <= 0 && mod.getItemStorage().hasAnyContainers()) {
             _containerLookupCooldown = CONTAINER_LOOKUP_TICKS;
+            // (Tuning craft_held_over_chest, a fix of 12 Dec 2026, on) what the bag makes on the spot is made, not walked home for
+            boolean craftHeld = ContainerSkip.craftHeldOn() && craftableFromHeld(mod);
             List<ContainerCache> containersWithItem = mod.getItemStorage().getContainersWithItem(_allMatches).stream()
                     .filter(cache -> cache.getContainerType().lootable())
-                    .filter(cache -> !skipGivenUp || !skipsContainer(mod, cache.getBlockPos())).toList();
+                    .filter(cache -> !skipGivenUp || !skipsContainer(mod, cache.getBlockPos()))
+                    .filter(cache -> !ContainerSkip.farForCraft(cache.getBlockPos().distToCenterSqr(mod.getPlayer().position()), craftHeld))
+                    .toList();
             if (!containersWithItem.isEmpty()) {
                 ContainerCache closest = containersWithItem.stream().min(StlHelper.compareValues(container -> container.getBlockPos().distToCenterSqr(mod.getPlayer().position()))).get();
                 if (closest.getBlockPos().closerToCenterThan(mod.getPlayer().position(), Baritone.settings().altoResourceChestLocateRange.value)) {

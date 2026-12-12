@@ -59,4 +59,18 @@ public class ContainerSkipTest {
         // another world's clock, earlier than the give-ups
         assertFalse(ContainerSkip.skips(CHEST, 50, false));
     }
+
+    // wide3 r24 (12 Dec): 5 planks for a boat with 6 logs in the bag, the base's chest 462 blocks back: made on the spot
+    @Test
+    public void aFarChestIsNoSourceForWhatTheBagMakes() {
+        assertTrue(ContainerSkip.farForCraft(462.0 * 462.0, true));
+        assertTrue(ContainerSkip.farForCraft(30.0 * 30.0, true));
+    }
+
+    // within CRAFT_NEAR the chest is as quick as the craft, and what the bag cannot make is still fetched from afar
+    @Test
+    public void aNearChestOrAnItemTheBagCannotMakeKeepsTheChest() {
+        assertFalse(ContainerSkip.farForCraft(20.0 * 20.0, true));
+        assertFalse(ContainerSkip.farForCraft(462.0 * 462.0, false));
+    }
 }
