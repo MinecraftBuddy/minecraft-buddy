@@ -758,7 +758,20 @@ public final class CombatCommit {
     static final double FIGHT_BITE_RANGE = 4;
 
     private static boolean fightBite(Bite bite) {
-        return bite.hungry() && bite.nearestMelee() > FIGHT_BITE_RANGE;
+        return bite.hungry() && bite.nearestMelee() > FIGHT_BITE_RANGE && !fightBiteWither(bite);
+    }
+
+    // (Tuning fight_bite_wither, a fix of 12 Dec 2026, on) and no wither skeleton within the run's line (CombatRules.RUN_BITE_START),
+    // seen or not, foe or not: nearestMelee counts only the foe list, and one walking in from 4.4 blocks let a bite at hunger 17
+    // drop the shield; its blow brought Wither, a crowd run from three made 2 blocks with blows from behind, and the Wither ticks
+    // killed the anchor's one death of the afternoon (realfort-t2c r76 at a1). a bite takes 1.6 s and one closes about 4 blocks a
+    // second, so a whole bite needs a start at about 9 blocks; at 17 there is no regen to lose by waiting (the critic, 12 Dec)
+    static boolean fightBiteWitherOn() {
+        return Tuning.get("fight_bite_wither", 1) > 0;
+    }
+
+    private static boolean fightBiteWither(Bite bite) {
+        return fightBiteWitherOn() && bite.nearestWither() < CombatRules.RUN_BITE_START;
     }
 
     // is this foe a reason not to sit down to a meal: a shooter in SHOOTER_RANGE with a line to us right now, or one that already
@@ -853,7 +866,9 @@ public final class CombatCommit {
         // (the lit creeper and the low hp line say their own thing, the rest is the run's bite lines)
         if (holding && !creeperClose && !(health <= FLEE_HP && nearest <= LOW_HP_RANGE)) return "recovering, " + near + ", too close to eat";
         return switch (mode) {
-            case FIGHT -> "fighting, no meals mid fight";
+            case FIGHT -> bite.hungry() && bite.nearestMelee() > FIGHT_BITE_RANGE && fightBiteWither(bite)
+                    ? "fighting, a wither skeleton " + Math.round(bite.nearestWither()) + " blocks off, too close to start a bite"
+                    : "fighting, no meals mid fight";
             case RUN -> bite.biting() ? "running, " + near + ", too close to keep chewing"
                     : bite.shotAt() ? "running, a shooter has a line on us"
                     : nearest >= CombatRules.RUN_BITE_START && bite.nearestWither() < Math.max(CombatRules.RUN_BITE_START, runBiteWitherRange())

@@ -293,6 +293,21 @@ public class CombatCommitStanceTest {
         assertEquals(Stance.FIGHT, CombatCommit.stance(Mode.FIGHT, 15, 3, false, false, new CombatCommit.Bite(false, NOBODY, true, 3, true)));
     }
 
+    // (fight_bite_wither) a wither skeleton within the run's line of 10, foe or not, keeps the shield up: one at 4.4 walking in let a
+    // bite drop it (realfort-t2c r76)
+    @Test
+    public void aFightTakesNoBiteWithAWitherSkeletonWithinTen() {
+        CombatCommit.Bite near = new CombatCommit.Bite(false, NOBODY, false, 6, true, 4.4);
+        assertEquals(Stance.FIGHT, CombatCommit.stance(Mode.FIGHT, 15, 12, false, false, near));
+        assertEquals("fighting, a wither skeleton 4 blocks off, too close to start a bite",
+                CombatCommit.stanceWhy(Mode.FIGHT, 15, 12, false, near));
+        CombatCommit.Bite nine = new CombatCommit.Bite(false, NOBODY, false, NOBODY, true, 9.9);
+        assertEquals(Stance.FIGHT, CombatCommit.stance(Mode.FIGHT, 15, 12, false, false, nine));
+        // at the line or past it the bite goes on as before
+        CombatCommit.Bite ten = new CombatCommit.Bite(false, NOBODY, false, NOBODY, true, CombatRules.RUN_BITE_START);
+        assertEquals(Stance.CALM, CombatCommit.stance(Mode.FIGHT, 15, 12, false, false, ten));
+    }
+
     @Test
     public void aFightAtGappleHpStillWantsTheGappleBite() {
         CombatCommit.Bite far = new CombatCommit.Bite(true, NOBODY, false, 6, true);
