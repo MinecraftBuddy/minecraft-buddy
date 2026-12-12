@@ -77,12 +77,14 @@ public class NetherBlockRestock {
             // netherrack only until then, dirt and cobble in the nether are our own bridges (same call as
             // GetBuildingMaterialsTask.miningTargets)
             boolean strict = restock.exhaustedEnds() == 0;
+            boolean keepColumn = NetherRestock.keepColumnOn();
             // the same array counts and digs, two lists would disagree on done and hand a finished task back every tick
             task = new MineAndCollectTask(new ItemTarget[]{new ItemTarget(placeable, stopAt)},
                     MiningRequirement.WOOD).noReserve().onlyWhere(p -> (strict ? NetherRestock.inRestockBand(origin, p)
                             && mod.getWorld().getBlockState(p).is(Blocks.NETHERRACK)
                             : NetherRestock.inReach(mod.getPlayer().getEyePosition(), p))
                             && NetherRestock.keepsFooting(feetY(mod), p, solidBelow(mod, p))
+                            && !(keepColumn && NetherRestock.underFeet(mod.getPlayer().getBlockX(), feetY(mod), mod.getPlayer().getBlockZ(), p))
                             && !(strict ? nearLava(mod, p) : touchesLava(mod, p)))
                     // what we broke lands at our feet. any wanted item in the world beats the next block otherwise, and a dig
                     // turns into a long walk across the nether after somebody else's dirt

@@ -371,4 +371,17 @@ public class NetherRestockTest {
         assertTrue(NetherRestock.inReach(eye, new BlockPos(3, 64, 0)));
         assertFalse(NetherRestock.inReach(eye, new BlockPos(5, 65, 0)));
     }
+
+    @Test
+    public void theColumnUnderTheFeetIsNeverDug() {
+        // standing on a pillar at feet row 85: every block of the column below is the pillar
+        assertTrue(NetherRestock.underFeet(4493, 85, -1133, new BlockPos(4493, 84, -1133)));
+        assertTrue(NetherRestock.underFeet(4493, 85, -1133, new BlockPos(4493, 70, -1133)));
+        // a block beside the pillar, or level with the feet or above, is not under the feet
+        assertFalse(NetherRestock.underFeet(4493, 85, -1133, new BlockPos(4494, 84, -1133)));
+        assertFalse(NetherRestock.underFeet(4493, 85, -1133, new BlockPos(4493, 85, -1133)));
+        assertFalse(NetherRestock.underFeet(4493, 85, -1133, new BlockPos(4493, 86, -1133)));
+        // keepsFooting alone passes a pillar block: it has the pillar under it
+        assertTrue(NetherRestock.keepsFooting(85, new BlockPos(4493, 84, -1133), true));
+    }
 }

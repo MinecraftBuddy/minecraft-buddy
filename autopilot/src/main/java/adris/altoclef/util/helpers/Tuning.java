@@ -1350,6 +1350,11 @@ public final class Tuning {
             // and 1 cobblestone three portals were passed over in 20 minutes, every search "no further than 0 blocks" (look 238,
             // heel-232-mc3 r3), RouteRules.EXIT_RESTOCK_LOW
             java.util.Map.entry("exit_restock", 1.0),
+            // the netherrack dig never takes a block of the column the feet stand on: on a pillar of the buddy's own every block
+            // under the feet has the pillar under it and the break walks to its side, into the air (fortress a2's exit, a2-proef
+            // r5: the pillar dug away for 2 minutes over the lava sea till a ghast's push threw the buddy off),
+            // NetherRestock.underFeet
+            java.util.Map.entry("restock_keep_column", 1.0),
             // (read by the buddy, Alto.routeHome) back in the overworld from the route's nether, a food run begun under the ground
             // goes up to the surface first: in a dead-end tunnel by the portal 716 searches got no further than 0 blocks (look 232)
             java.util.Map.entry("food_home_surface", 1.0),

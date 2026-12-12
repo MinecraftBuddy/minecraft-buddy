@@ -102,6 +102,20 @@ public final class NetherRestock {
         return pos.getY() >= feetY || solidBelow;
     }
 
+    // (Tuning restock_keep_column, a fix of 12 Dec 2026, on) the column the feet stand on is never the dig's: on a pillar of
+    // our own every block under the feet has the pillar under it, so keepsFooting passes it, and the break walks to its side
+    // ("dangerous from above, mining it from the side"), which on a pillar is air over the drop. At fortress a2 the exit
+    // pillared up from a bridge's end over the lava sea, ran short of blocks, and the dig took the pillar from under the buddy
+    // for 2 minutes between y 67 and 92 till a ghast's push threw the buddy off (36 blocks, realfort-a2-proef r5). feetY as in
+    // keepsFooting (the block row the feet are in), so on soul sand the soul sand itself is under the feet
+    public static boolean underFeet(int feetX, int feetY, int feetZ, BlockPos pos) {
+        return pos.getX() == feetX && pos.getZ() == feetZ && pos.getY() < feetY;
+    }
+
+    public static boolean keepColumnOn() {
+        return adris.altoclef.util.helpers.Tuning.get("restock_keep_column", 0) > 0;
+    }
+
     // what the fallback dig may touch: blocks we can break from where we stand, no walk to them (survival reach is 4.5 from
     // the eyes, a little under it so the dig never needs the step it can't take)
     static final double DIG_REACH = 4;
