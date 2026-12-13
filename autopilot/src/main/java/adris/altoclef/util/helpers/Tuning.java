@@ -740,6 +740,11 @@ public final class Tuning {
             // (13 Dec 2026, a fault fix) no arrow shield while the cover's hole is dug: a raised shield breaks no block, and its stand
             // held a witch cover's dig at 0 blocks for 6 s under three harming splashes (SkelCover.coverKeepsShieldDown)
             java.util.Map.entry("cover_dig_no_shield", 1.0),
+            // (13 Dec 2026, a fault fix of nether_bridge_stone) a block put in by hand (a rim guard's drop side, a cover's wall) in
+            // the nether with lava or a deep drop under it takes the bridge's order too: stones and other blast-proof blocks first,
+            // and a held netherrack is swapped for one. the rim guard put netherrack on a bridge tip's drop side with 10 blackstone
+            // in the bag, a ghast's ball blew it from under the feet, a fall of 28 blocks (CornerWallTask.wallItems with a cell)
+            java.util.Map.entry("wall_blast_proof", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag

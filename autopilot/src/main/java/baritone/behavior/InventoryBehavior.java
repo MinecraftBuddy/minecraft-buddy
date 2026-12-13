@@ -490,8 +490,36 @@ public final class InventoryBehavior extends Behavior implements Helper {
         // the cell is the floor of feet one above it: deepUnder counts the open cells from under the cell down
         boolean deep = nether && CliffAvoidance.deepUnder(CliffAvoidance.of(baritone.bsi), x, y + 1, z, ThrowawayPicks.DEEP_DROP);
         return ThrowawayPicks.stoneFirst(order, nether, deep, BLAST_PROOF_STONES,
-                item -> item instanceof BlockItem block && ThrowawayPicks.blastProof(block.getBlock().getExplosionResistance()),
-                this::heldCount, ThrowawayPicks.STONE_FLOOR);
+                InventoryBehavior::blastProof, this::heldCount, ThrowawayPicks.STONE_FLOOR);
+    }
+
+    // (Tuning wall_blast_proof, a fix of 13 Dec 2026, on) the same order for a block put in by hand rather than by a path
+    // (CornerWallTask.wallItems with a cell: a rim guard's drop side, a cover's wall): the rim guard put netherrack on the
+    // drop side of a bridge tip over the lava sea with 10 blackstone in the bag, and a ghast's ball blew that block from
+    // under the feet. order: the blocks in the bag in the placer's own sequence; held: how many of an item the bag holds
+    public static List<Item> wallOrder(List<Item> order, boolean nether, boolean deepUnder, java.util.function.ToIntFunction<Item> held) {
+        return ThrowawayPicks.stoneFirst(order, nether, deepUnder, BLAST_PROOF_STONES, InventoryBehavior::blastProof, held, ThrowawayPicks.STONE_FLOOR);
+    }
+
+    // a block a ghast's ball cannot break (ThrowawayPicks.blastProof on the block's own resistance)
+    public static boolean blastProof(Item item) {
+        return item instanceof BlockItem block && ThrowawayPicks.blastProof(block.getBlock().getExplosionResistance());
+    }
+
+    // (wall_blast_proof) what a wall cell over lava or a deep drop wants in hand: a block a ball cannot break, a stone only while
+    // the bag holds more than the floor of them all together (as stoneFirst: the stand's and the pickaxe's stone stay)
+    public static java.util.function.Predicate<Item> wallProof(java.util.function.ToIntFunction<Item> held) {
+        long total = 0;
+        for (Item stone : BLAST_PROOF_STONES) {
+            total += held.applyAsInt(stone);
+        }
+        boolean spare = total > ThrowawayPicks.STONE_FLOOR;
+        return item -> blastProof(item) && (spare || !BLAST_PROOF_STONES.contains(item));
+    }
+
+    // the depth under a cell that counts for wallOrder, as for the bridge (ThrowawayPicks.DEEP_DROP)
+    public static int blastDeepDrop() {
+        return ThrowawayPicks.DEEP_DROP;
     }
 
     // (nether_bridge_stone) said when the pick is not what the plain order would have put there, at most once in ten seconds

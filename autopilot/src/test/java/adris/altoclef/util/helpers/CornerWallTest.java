@@ -3,6 +3,7 @@ package adris.altoclef.util.helpers;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
@@ -53,5 +54,21 @@ public class CornerWallTest {
         assertFalse(CornerWall.spare("iron_ore", false, false, false, true));
         assertFalse(CornerWall.spare("gold_block", false, false, false, true));
         assertFalse(CornerWall.spare("oak_slab", false, false, false, false));
+    }
+
+    @Test
+    public void proofFirstWantsOnlyTheBlastProofHead() {
+        // (wall_blast_proof) the list as wallItems put it over the lava sea: blackstone ahead of netherrack, so only blackstone
+        // will do in hand and a held netherrack is swapped
+        java.util.function.Predicate<String> proof = x -> x.equals("blackstone") || x.equals("nether_bricks");
+        assertArrayEquals(new String[]{"blackstone"}, CornerWall.proofFirst(new String[]{"blackstone", "netherrack"}, proof));
+        assertArrayEquals(new String[]{"nether_bricks", "blackstone"},
+                CornerWall.proofFirst(new String[]{"nether_bricks", "blackstone", "netherrack", "dirt"}, proof));
+        // no blast-proof block at the head (the floor kept the stone back): any block of the list, as before
+        String[] plain = {"netherrack", "blackstone"};
+        assertSame(plain, CornerWall.proofFirst(plain, proof));
+        // all of them blast-proof: the whole list
+        String[] all = {"blackstone", "nether_bricks"};
+        assertSame(all, CornerWall.proofFirst(all, proof));
     }
 }

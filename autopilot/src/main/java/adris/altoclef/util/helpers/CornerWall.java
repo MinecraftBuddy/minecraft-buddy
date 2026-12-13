@@ -74,4 +74,13 @@ public final class CornerWall {
         if (KEPT.contains(id) || id.endsWith("_ore") || id.equals("ancient_debris")) return false;
         return !id.endsWith("_block") || id.equals("moss_block") || id.equals("snow_block");
     }
+
+    // (Tuning wall_blast_proof, 13 Dec 2026) the blocks to have in hand for a wall cell, from the list in its order: with a
+    // blast-proof block at the head (CornerWallTask.wallItems with a cell put them first), only the blast-proof ones before the
+    // first that is not, so a held netherrack is swapped for a stone; else every block of the list, any of them in hand will do
+    public static <T> T[] proofFirst(T[] blocks, java.util.function.Predicate<? super T> proof) {
+        int n = 0;
+        while (n < blocks.length && proof.test(blocks[n])) n++;
+        return n == 0 || n == blocks.length ? blocks : java.util.Arrays.copyOf(blocks, n);
+    }
 }

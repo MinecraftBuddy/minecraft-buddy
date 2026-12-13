@@ -276,6 +276,23 @@ public class ThrowawayPicksTest {
     }
 
     @Test
+    public void rimGuardsDropSideTakesBlackstoneOverNetherrack() {
+        // (wall_blast_proof) realfort-t2d r80: the wall's list in the throwaway order (netherrack ahead of blackstone), 15
+        // netherrack and 10 blackstone in the bag over the lava sea: blackstone first
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("netherrack", 15);
+        counts.put("blackstone", 10);
+        List<String> wall = Arrays.asList("netherrack", "blackstone");
+        assertEquals(Arrays.asList("blackstone", "netherrack"), stoneFirst(wall, true, true, counts));
+        // the floor's stone stays: with 5 blackstone the netherrack goes on as before
+        counts.put("blackstone", 5);
+        assertSame(wall, stoneFirst(wall, true, true, counts));
+        // no drop under the cell: as before
+        counts.put("blackstone", 10);
+        assertSame(wall, stoneFirst(wall, true, false, counts));
+    }
+
+    @Test
     public void netherBricksKeepTheirPlaceAheadOfTheStones() {
         Map<String, Integer> counts = new HashMap<>();
         counts.put("netherrack", 64);

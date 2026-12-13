@@ -397,15 +397,21 @@ public final class CornerWallTask extends Task {
 
     // (SkelCoverTask's clicks too, and RimGuardTask's) keys: who holds the sneak, let go of by the caller
     public static boolean click(AltoClef mod, LocalPlayer player, Level level, BlockPos cell, Direction[] order, Object keys) {
-        Item[] blocks = wallItems(mod);
+        boolean blast = blastCell(mod, cell);
+        Item[] blocks = blast ? wallItems(mod, cell) : wallItems(mod);
         if (blocks.length == 0) return false;
         Direction[] face = new Direction[1];
         BlockPos support = support(level, player, cell, order, face);
         if (support == null) return false;
         // sneak first: a crafting table or a furnace in the wall would eat the click as a use
         mod.getInputControls().hold(Input.SNEAK, keys);
-        if (!StorageHelper.isEquipped(mod, blocks)) {
-            mod.getSlotHandler().forceEquipItem(blocks, true);
+        // (wall_blast_proof) over lava or a deep drop in the nether with a blast-proof block first, a held block a ball breaks is
+        // swapped for it: any block of the list in hand counted, and the netherrack the bridge left in hand went on the drop
+        // side. elsewhere any block of the list in hand will do, as before
+        Item[] want = blast ? CornerWall.proofFirst(blocks, baritone.behavior.InventoryBehavior.wallProof(
+                item -> mod.getItemStorage().getItemCount(item))) : blocks;
+        if (!StorageHelper.isEquipped(mod, want)) {
+            mod.getSlotHandler().forceEquipItem(want, true);
             return true;
         }
         Vec3 at = facePoint(support, face[0]);
@@ -563,6 +569,30 @@ public final class CornerWallTask extends Task {
             if (!stack.isEmpty() && stack.getItem() instanceof BlockItem item && spare(item.getBlock())) out.add(stack.getItem());
         }
         return out.toArray(new Item[0]);
+    }
+
+    // (Tuning wall_blast_proof, a fix of 13 Dec 2026, on) the blocks for the cell, in the nether with lava or a deep drop under it
+    // the stones and every other block a ghast's ball cannot break first, as the bridge has them (InventoryBehavior.wallOrder,
+    // nether_bridge_stone): the rim guard put netherrack on the drop side of a bridge tip over the lava sea with 10 blackstone
+    // in the bag, a ball blew it from under the feet, and the knock off the edge was a fall of 28 blocks. elsewhere, or off:
+    // wallItems as it is
+    public static Item[] wallItems(AltoClef mod, BlockPos cell) {
+        Item[] items = wallItems(mod);
+        if (items.length < 2 || !blastCell(mod, cell)) return items;
+        return baritone.behavior.InventoryBehavior.wallOrder(java.util.List.of(items), true, true,
+                item -> mod.getItemStorage().getItemCount(item)).toArray(new Item[0]);
+    }
+
+    // (wall_blast_proof) the cell takes the bridge's order: the switch on, in the nether, lava or a deep drop under the cell (read
+    // as the floor of feet one above it, as the bridge reads it: the open cells from under the cell down)
+    static boolean blastCell(AltoClef mod, BlockPos cell) {
+        if (cell == null || adris.altoclef.util.helpers.Tuning.get("wall_blast_proof", 0) <= 0) return false;
+        Level level = mod.getWorld();
+        if (level == null || !baritone.utils.ExperimentalMovement.inNether(level)) return false;
+        baritone.pathing.movement.CliffAvoidance.Cells cells = baritone.pathing.movement.CliffAvoidance.of(
+                new baritone.utils.BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));
+        return baritone.pathing.movement.CliffAvoidance.deepUnder(cells, cell.getX(), cell.getY() + 1, cell.getZ(),
+                baritone.behavior.InventoryBehavior.blastDeepDrop());
     }
 
     private static boolean spare(Block block) {
