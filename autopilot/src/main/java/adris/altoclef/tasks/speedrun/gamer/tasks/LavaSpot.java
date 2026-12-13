@@ -3,10 +3,10 @@ package adris.altoclef.tasks.speedrun.gamer.tasks;
 // a place the pearl hunt got stuck by lava (backing off for ever, or standing there letting a foe come). endermen near it are
 // not worth the trip for a while, and every new one that spawns there would get its own fresh patience otherwise. one spot at a
 // time, it times out by itself because the forest is the main source of endermen and giving it up for good costs the hunt
-final class LavaSpot {
+public final class LavaSpot {
     // 3 min
     static final long LIFETIME_TICKS = 3 * 60 * 20;
-    static final double RADIUS = 24;
+    public static final double RADIUS = 24;
     // 20 s of standing by the lava inside the 60 s window (LavaHoldClock)
     static final int HOLD_TRIGGER_TICKS = 20 * 20;
 
@@ -15,7 +15,7 @@ final class LavaSpot {
     private double z;
     private long armedAt = Long.MIN_VALUE;
 
-    static boolean trigger(boolean awayGaveUp, int holdTicks) {
+    public static boolean trigger(boolean awayGaveUp, int holdTicks) {
         return awayGaveUp || holdTicks >= HOLD_TRIGGER_TICKS;
     }
 
@@ -26,7 +26,7 @@ final class LavaSpot {
     // a second trigger while one is live does not move it: false = nothing changed, the walk away was done once already.
     // unless we are standing inside it, then the clock restarts and the walk away runs again (true): a spot we never walked
     // out of did nothing, and the endermen right next to us were still fair game
-    boolean arm(double x, double y, double z, long now) {
+    public boolean arm(double x, double y, double z, long now) {
         if (active(now)) {
             if (!covers(x, y, z, now)) {
                 return false;
@@ -57,7 +57,7 @@ final class LavaSpot {
         return dx * dx + dz * dz <= RADIUS * RADIUS;
     }
 
-    boolean covers(double ex, double ey, double ez, long now) {
+    public boolean covers(double ex, double ey, double ez, long now) {
         if (!active(now)) {
             return false;
         }

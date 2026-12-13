@@ -757,6 +757,10 @@ public final class Tuning {
             // Baritone's is down: a fight's paused path kept it off and a cube's leftover push slid the body off a one-wide
             // bridge (realfort-t2d r81; EdgeBrake)
             java.util.Map.entry("edge_brake_idle_keys", 1.0),
+            // (13 Dec 2026, a fault fix) the plain pearl order (KillEndermanTask) takes PearlHuntTask's lava spot: after 20 s of the
+            // last minute by lava for a foe it walks 32 blocks off the spot once and skips endermen within 24 of it for 3 minutes;
+            // a pearl order stood 13 minutes at a cave's lava pool while eleven endermen were banned in turn (schild-proef r6)
+            java.util.Map.entry("pearl_order_lava_leave", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
