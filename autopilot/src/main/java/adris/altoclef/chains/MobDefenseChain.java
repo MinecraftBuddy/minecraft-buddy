@@ -648,7 +648,9 @@ public class MobDefenseChain extends SingleTaskChain {
         if (adris.altoclef.util.helpers.CubeReach.blowOn() && player != null
                 && (mode != CombatCommit.Mode.NONE || _stance == CombatRules.Stance.FLEE)
                 && !(player.isInLava() && (mode == CombatCommit.Mode.NONE || !adris.altoclef.util.helpers.FireRes.has(player)))
-                && _brain.auraRimGuard() < 0 && !_brain.perching() && !_brain.gapping() && !_creeperStep.active()) {
+                && _brain.auraRimGuard() < 0 && !_brain.perching() && !_brain.gapping() && !_creeperStep.active()
+                && adris.altoclef.util.helpers.CubeReach.blowAllowed(mode == CombatCommit.Mode.FIGHT, _brain.cubeHazard() || player.isInLava(),
+                        witherInReach(mod, player), adris.altoclef.util.helpers.CubeReach.runHazardOn(), adris.altoclef.util.helpers.CubeReach.witherFirstOn())) {
             cube = cubeAboutToHit(mod, player);
         }
         boolean hands = _cubeBlowWindow.tick(now, cube != null);
@@ -660,6 +662,18 @@ public class MobDefenseChain extends SingleTaskChain {
                     cube.getSize(), player.distanceTo(cube), mode == CombatCommit.Mode.NONE ? "fleeing" : mode.name().toLowerCase(java.util.Locale.ROOT)));
         }
         return cube;
+    }
+
+    // (wither_before_cube) a live wither skeleton the aura can swing at from here: in its reach, the eye to the box
+    private static boolean witherInReach(AltoClef mod, LocalPlayer player) {
+        Vec3 eye = player.getEyePosition();
+        for (var skel : mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.monster.skeleton.WitherSkeleton.class,
+                player.getBoundingBox().inflate(ReachRules.MELEE_REACH + 1))) {
+            if (!skel.isAlive()) continue;
+            AABB box = skel.getBoundingBox();
+            if (ReachRules.gap(eye.x, eye.y, eye.z, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ) <= ReachRules.MELEE_REACH) return true;
+        }
+        return false;
     }
 
     // the nearest small cube about to hit that the aura can swing at from here: in its reach (the eye to the box), with a line,

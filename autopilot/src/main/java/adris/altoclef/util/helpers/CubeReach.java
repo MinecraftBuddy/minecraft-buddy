@@ -41,6 +41,27 @@ public final class CubeReach {
         return Tuning.get("cube_stalled_rim", 0) > 0;
     }
 
+    // (Tuning cube_blow_run_hazard, a fix of 13 Dec 2026, on) the blow pauses the path, and that pause is for a knock into lava or
+    // off a rim: in a run or under the flee line on a plain floor it only lets the chasers catch up. a run from a wither pack
+    // stopped in a fortress corridor for small cubes ahead (realfort-boven-proef-a5 r1), the pack came up, 'cornered, no room'
+    public static boolean runHazardOn() {
+        return Tuning.get("cube_blow_run_hazard", 1) > 0;
+    }
+
+    // (Tuning wither_before_cube, a fix of 13 Dec 2026, on) a wither skeleton in our reach goes before a small cube: hits taken
+    // within ten ticks of each other count only above the last (LivingEntity.hurtServer), so one dead cube of several buys
+    // nothing, while a skeleton blow brings Wither on top of its 8 (WitherSkeleton.doHurtTarget)
+    public static boolean witherFirstOn() {
+        return Tuning.get("wither_before_cube", 1) > 0;
+    }
+
+    // whether the blow may take the hands this tick: never with a wither skeleton in our reach (wither_before_cube), and in a
+    // run or under the flee line only with lava or a rim near, or in the lava (cube_blow_run_hazard). in a fight as before
+    public static boolean blowAllowed(boolean fight, boolean hazard, boolean witherInReach, boolean runHazardOn, boolean witherFirstOn) {
+        if (witherFirstOn && witherInReach) return false;
+        return fight || hazard || !runHazardOn;
+    }
+
     // the biggest cube the blow is for: SMALL with small_cube_blow on, else size 1 as before
     public static int smallest(boolean blowOn) {
         return blowOn ? SMALL : 1;

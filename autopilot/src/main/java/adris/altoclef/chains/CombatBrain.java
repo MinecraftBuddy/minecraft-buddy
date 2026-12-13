@@ -131,6 +131,8 @@ final class CombatBrain {
     private boolean _fightShield;
     // a ledge over a lethal drop with a melee foe close: the shield stops the knock that would send us over
     private boolean _rim;
+    // (cube_blow_run_hazard) a rim or deep lava near this tick, the two places a cube's knock kills (onRim, lavaClose)
+    private boolean _cubeHazard;
     // a run on a rim with a knocker on us: the shield goes up and nothing swings (KillAura.rimGuard), capped by _rimHold
     private int _rimGuardId = -1;
     private final RimHold _rimHold = new RimHold();
@@ -645,6 +647,11 @@ final class CombatBrain {
         return _rimGuardId;
     }
 
+    // (cube_blow_run_hazard) a rim or deep lava near, as this tick's scan saw it
+    boolean cubeHazard() {
+        return _cubeHazard;
+    }
+
     float holdPriority() {
         return switch (_commit.mode()) {
             case FIGHT -> FIGHT_PRIORITY;
@@ -712,6 +719,7 @@ final class CombatBrain {
         _shotUntil = Long.MIN_VALUE / 2;
         _fightShield = false;
         _rim = false;
+        _cubeHazard = false;
         _rimGuardId = -1;
         _rimHold.reset();
         _turnHold.reset();
@@ -1158,6 +1166,7 @@ final class CombatBrain {
             noteEnderGone(dimension, entity, entity instanceof Mob m && m.isAlive(), player);
         }
         boolean lavaClose = lavaClose(mod, player, foes, target);
+        _cubeHazard = rim || lavaClose;
 
         // the name is written down while the target is alive, a dead mob is already gone from the world by the time we say so.
         // by id: "the last name we saw" said zombie for a skeleton whose fight ended before anyone looked at it
@@ -1282,6 +1291,7 @@ final class CombatBrain {
                     ? packFacts(player, mobs, foes, now) : null);
             // (Tuning shield_takeover, a fix of 3 Dec 2026, on: a blow the shield took counts as a hit for the takeover)
             _commit.shieldTakeover(shieldTakeoverOn());
+            _commit.witherBeforeCube(adris.altoclef.util.helpers.CubeReach.witherFirstOn());
             CombatCommit.Tick tick = new CombatCommit.Tick(now, player.getHealth(), player.getX(), player.getZ(), foes, target,
                     way(mod, mobs, foes).withRim(rim).withLavaClose(lavaClose), armed(mod, foes), tryingToMove(mod, player), creeperRepeat, body(mod, dimension),
                     boxedIn(mod, player, mobs, foes), 0, _commit.recovering() && (freshShot || blazeWatching(mod, player)), lingering(player));

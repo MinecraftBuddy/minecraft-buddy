@@ -1147,6 +1147,30 @@ public final class CombatCommit {
         shieldTakeover = on;
     }
 
+    // (Tuning wither_before_cube, a fix of 13 Dec 2026, on; CubeReach.witherFirstOn) a pick that is a slime or magma cube gives
+    // way to a wither skeleton in our reach: hits within ten ticks of each other count only above the last
+    // (LivingEntity.hurtServer), so one dead cube of several buys nothing, while the skeleton's blow brings Wither. a run from a
+    // wither pack stopped among small cubes, 'cornered, no room, fighting magma_cube' with three wither skeletons at 1-3 m and
+    // the turn to one 2 s late (realfort-boven-proef-a5 r1). the no-room pick, the pick after a kill and the target in reach
+    private boolean witherBeforeCube;
+
+    public void witherBeforeCube(boolean on) {
+        witherBeforeCube = on;
+    }
+
+    // the wither skeleton in our reach that goes before a cube pick, else the pick itself (a wither skeleton is no cube, so the
+    // turn is one way: no ping-pong between the two)
+    private Foe witherOverCube(Tick t, Foe pick) {
+        if (!witherBeforeCube || pick == null || pick.splitType() == null) return pick;
+        Foe best = null;
+        for (Foe foe : t.foes()) {
+            if (!foe.wither() || !foe.melee() || !foe.inReach() || foe.kind() == Kind.UNTOUCHABLE
+                    || gaveUpOn(foe, t.now()) || stillIgnored(foe, t.now())) continue;
+            if (best == null || foe.distance() < best.distance()) best = foe;
+        }
+        return best != null ? best : pick;
+    }
+
     public void shieldBlocked(int id, long now) {
         shieldBlocks.put(id, now);
         if (shieldBlocks.size() > 32) shieldBlocks.values().removeIf(at -> now - at > HIT_MEMORY || at > now);
@@ -3578,6 +3602,9 @@ public final class CombatCommit {
         // the witch we picked over the zombies stays picked: swapping straight back to the one biting us is the loop this pick
         // exists to end. boxed in we cannot walk to it anyway, so the swing at what is on us is the old rule's
         if (lobberPick && !t.boxed()) return null;
+        // (wither_before_cube) a cube in reach would hold the pick below; a wither skeleton in reach takes it
+        Foe wither = witherOverCube(t, target);
+        if (wither != target) return wither;
         boolean shooter = target.ranged() && !target.creeper();
         if (!shooter && !target.melee()) {
             outReachSince = -1;
@@ -3625,9 +3652,10 @@ public final class CombatCommit {
             lobberPick = true;
             return event;
         }
-        Foe heir = splitHeir(t);
+        // (wither_before_cube) a cube pick gives way to a wither skeleton in reach
+        Foe heir = witherOverCube(t, splitHeir(t));
         if (heir != null) return startFight(t, heir, chain ? boxed : Why.HIT, Event.FIGHT_NEXT, chain);
-        Foe next = nextTarget(t);
+        Foe next = witherOverCube(t, nextTarget(t));
         if (next != null) return startFight(t, next, chain ? boxed : Why.HIT, Event.FIGHT_NEXT, chain);
         // (PINNED: it is a walk away by design, a HIT fight would call that lost after three seconds)
         Foe patrol = patrolNext(t);
@@ -3927,6 +3955,8 @@ public final class CombatCommit {
             noRoomCount++;
         }
         if (noRoomCount < NO_ROOM_TICKS) return Event.NONE;
+        // (wither_before_cube) the nearest in reach a cube: a wither skeleton in reach is the fight
+        onUs = witherOverCube(t, onUs);
         // (unarmed_no_corner_fight) unarmed: a wall instead, the fight only with nothing to wall with
         if (wallInstead(t, onUs)) return Event.NONE;
         Event event = hold(startFight(t, onUs, Why.CORNERED, Event.RUN_TO_FIGHT, true), onUs);
