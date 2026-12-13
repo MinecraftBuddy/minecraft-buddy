@@ -357,16 +357,19 @@ public class CombatRulesTest {
         assertEquals(1.0, Tuning.DEFAULTS.get("nether_topup_sight"), 0);
         double far = Double.POSITIVE_INFINITY;
         // a wither skeleton 8 off that neither sees nor chases us: a meal
-        assertTrue(CombatRules.netherTopupSight(16, 128, 8, far, far, far, false));
-        assertFalse("full", CombatRules.netherTopupSight(20, 128, far, far, far, far, false));
-        assertFalse("under the reserve", CombatRules.netherTopupSight(16, CombatRules.CAVE_TOPUP_RESERVE - 1, far, far, far, far, false));
-        assertFalse("one within 6, seen or not", CombatRules.netherTopupSight(16, 128, CombatRules.TOPUP_WITHER_NEAR, far, far, far, false));
-        assertFalse("one seeing or chasing within 18", CombatRules.netherTopupSight(16, 128, 17, 17, far, far, false));
-        assertTrue("one seeing us past 18", CombatRules.netherTopupSight(16, 128, 19, far, far, far, false));
-        assertFalse("a blaze within 3", CombatRules.netherTopupSight(16, 128, far, far, CombatRules.TOPUP_BLAZE_NEAR, far, true));
-        assertFalse("a blaze's line without fire resistance", CombatRules.netherTopupSight(16, 128, far, far, 12, 12, false));
-        assertTrue("a blaze's line under fire resistance", CombatRules.netherTopupSight(16, 128, far, far, 12, 12, true));
-        assertTrue("a blaze 12 off with no line", CombatRules.netherTopupSight(16, 128, far, far, 12, far, false));
+        assertTrue(CombatRules.netherTopupSight(16, 128, 8, far, far, far, far, false));
+        assertFalse("full", CombatRules.netherTopupSight(20, 128, far, far, far, far, far, false));
+        assertFalse("under the reserve", CombatRules.netherTopupSight(16, CombatRules.CAVE_TOPUP_RESERVE - 1, far, far, far, far, far, false));
+        assertFalse("one within 6, seen or not", CombatRules.netherTopupSight(16, 128, CombatRules.TOPUP_WITHER_NEAR, far, far, far, far, false));
+        assertFalse("one seeing or chasing within 18", CombatRules.netherTopupSight(16, 128, 17, 17, far, far, far, false));
+        assertTrue("one seeing us past 18", CombatRules.netherTopupSight(16, 128, 19, far, far, far, far, false));
+        assertFalse("a blaze within 3", CombatRules.netherTopupSight(16, 128, far, far, CombatRules.TOPUP_BLAZE_NEAR, far, far, true));
+        assertFalse("a blaze's line without fire resistance", CombatRules.netherTopupSight(16, 128, far, far, 12, 12, far, false));
+        assertTrue("a blaze's line under fire resistance", CombatRules.netherTopupSight(16, 128, far, far, 12, 12, far, true));
+        assertTrue("a blaze 12 off with no line", CombatRules.netherTopupSight(16, 128, far, far, 12, far, far, false));
+        // the stop's lines are the start's too: a blaze 4 off passes the blaze line and would stop the meal on the same tick
+        assertFalse("a hostile within 5", CombatRules.netherTopupSight(16, 128, far, far, 4, far, 4, true));
+        assertFalse("a wither skeleton seeing us within 10", CombatRules.netherTopupClear(9, 9, far, far, far, true));
     }
 
     @Test

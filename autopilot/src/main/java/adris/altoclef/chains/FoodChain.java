@@ -524,7 +524,7 @@ public class FoodChain extends SingleTaskChain {
         String when = _standing ? "stopped " + _useWatch.ticksToStart() + "t ago" : "on the move";
         Debug.logInternal(String.format("food: bite started %s (%s, hp %.1f, hunger %d)%s",
                 BuiltInRegistries.ITEM.getKey(item).getPath(), when, player.getHealth(), player.getFoodData().getFoodLevel(),
-                _topup ? (WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.NETHER ? ", a top-up in the nether (nether_topup)" : ", a top-up under the ground (cave_topup)") : ""));
+                _netherTopupMeal ? ", a top-up in the nether (nether_topup)" : _topup ? ", a top-up under the ground (cave_topup)" : ""));
     }
 
     // (Tuning drink_shield_rising, a fix of 10 Dec 2026, on) the shield counts from the tick it is raised, not from the fifth,
@@ -820,7 +820,7 @@ public class FoodChain extends SingleTaskChain {
         if (CombatRules.netherTopupSightOn()) {
             NetherSight seen = netherSight(player);
             return seen != null && CombatRules.netherTopupSight(player.getFoodData().getFoodLevel(), _cachedFoodScore, seen.witherNear(),
-                    seen.witherSeen(), seen.blazeNear(), seen.blazeSeen(), fireResLasting(player));
+                    seen.witherSeen(), seen.blazeNear(), seen.blazeSeen(), hostileNear(player), fireResLasting(player));
         }
         double wither = Double.POSITIVE_INFINITY, blaze = Double.POSITIVE_INFINITY;
         try {
@@ -924,7 +924,8 @@ public class FoodChain extends SingleTaskChain {
         NetherSight seen = netherSight(player);
         if (seen == null) return;
         _topupSamples++;
-        if (CombatRules.netherTopupClear(seen.witherNear(), seen.witherSeen(), seen.blazeNear(), seen.blazeSeen(), fireResLasting(player))) _topupClear++;
+        if (CombatRules.netherTopupClear(seen.witherNear(), seen.witherSeen(), seen.blazeNear(), seen.blazeSeen(), hostileNear(player),
+                fireResLasting(player))) _topupClear++;
         if (player.getFoodData().getFoodLevel() < 20) _topupHungry++;
         if (_topupSamples < 60) return;
         Debug.logInternal(String.format(java.util.Locale.ROOT,

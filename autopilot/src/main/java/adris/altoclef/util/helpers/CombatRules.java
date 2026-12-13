@@ -170,16 +170,21 @@ public final class CombatRules {
     public static final double TOPUP_BREAK_NEAR = 5;
 
     // witherNear: the nearest live wither skeleton; witherSeen: the nearest with a line to us or chasing; blazeNear, blazeSeen
-    // likewise (blazeSeen by its line only); fireRes: fire resistance with more than its lava margin left
+    // likewise (blazeSeen by its line only); hostileNear: the nearest hostile within TOPUP_BREAK_NEAR; fireRes: fire
+    // resistance with more than its lava margin left
     public static boolean netherTopupSight(int hunger, int foodScore, double witherNear, double witherSeen, double blazeNear,
-                                           double blazeSeen, boolean fireRes) {
-        return hunger < 20 && foodScore >= CAVE_TOPUP_RESERVE && netherTopupClear(witherNear, witherSeen, blazeNear, blazeSeen, fireRes);
+                                           double blazeSeen, double hostileNear, boolean fireRes) {
+        return hunger < 20 && foodScore >= CAVE_TOPUP_RESERVE
+                && netherTopupClear(witherNear, witherSeen, blazeNear, blazeSeen, hostileNear, fireRes);
     }
 
-    // the gate's part that is about the mobs, for the log of how much of the time it is clear
-    public static boolean netherTopupClear(double witherNear, double witherSeen, double blazeNear, double blazeSeen, boolean fireRes) {
+    // the gate's part that is about the mobs, for the log of how much of the time it is clear. it holds the stop's lines as
+    // well: without them a blaze or a cube 3 to 5 off let a top-up start and stopped it on the same tick, every tick (the
+    // first smoke, realfort-eten-proef, 13 Dec 2026: 50 stops in two runs on one lane)
+    public static boolean netherTopupClear(double witherNear, double witherSeen, double blazeNear, double blazeSeen,
+                                           double hostileNear, boolean fireRes) {
         return witherNear > TOPUP_WITHER_NEAR && witherSeen > TOPUP_WITHER_SEEN && blazeNear > TOPUP_BLAZE_NEAR
-                && (fireRes || blazeSeen > SHOOTER_RANGE);
+                && (fireRes || blazeSeen > SHOOTER_RANGE) && !netherTopupBreaks(witherSeen, hostileNear);
     }
 
     // a nether top-up under way stops: a wither skeleton with a line or chasing within TOPUP_BREAK_SEEN, or any hostile within
