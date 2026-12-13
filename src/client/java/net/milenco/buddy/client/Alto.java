@@ -675,7 +675,7 @@ final class Alto {
 
 	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home",
 		GOLD_HOME = "gold from the base", GOLD_WALK = "to the base for gold", BASE_PORTAL = "portal at home",
-		SECOND_ROCKETS = "rockets for the second line", SECOND_WAIT = "the second line's wait";
+		SECOND_ROCKETS = "rockets for the second line", SECOND_WAIT = "the second line's wait", SECOND_WALK = "to the second line's take-off";
 
 	/** The autopilot's base_pack switch (steering 212, on): an order that carries its base packs from it first; off without the autopilot. */
 	static boolean packOn() {
@@ -716,11 +716,14 @@ final class Alto {
 		}
 	}
 
-	/** (fly_second_line) The second line's heading for w (BiomeLine.Line.second); null before the first line's, or with an older autopilot. */
-	static adris.altoclef.util.helpers.BiomeLine.Heading flySecondHeading(adris.altoclef.util.helpers.BiomeWant.Where w) {
+	/**
+	 * (fly_second_line) The second line's heading for w (BiomeLine.Line.second), the first line's strip measured from its
+	 * take-off (ox, oz); null before the first line's heading, or with an older autopilot.
+	 */
+	static adris.altoclef.util.helpers.BiomeLine.Heading flySecondHeading(adris.altoclef.util.helpers.BiomeWant.Where w, double ox, double oz) {
 		if (!present() || w == null) return null;
 		try {
-			return adris.altoclef.util.helpers.BiomeLine.ORDER.second(w);
+			return adris.altoclef.util.helpers.BiomeLine.ORDER.second(w, ox, oz);
 		} catch (LinkageError e) {
 			return null;
 		}
@@ -1410,6 +1413,11 @@ final class Alto {
 	 */
 	static Run secondWait() {
 		return new Run(SECOND_WAIT, 40 * 60_000L, () -> night(new adris.altoclef.tasks.movement.IdleTask()));
+	}
+
+	/** (fly_second_line) The walk to the open spot by the base the second line takes off from (FlyHome.secondSpot), with the night round it. */
+	static Run secondWalk(net.minecraft.core.BlockPos spot) {
+		return new Run(SECOND_WALK, 5 * 60_000L, () -> night(new adris.altoclef.tasks.movement.GetToBlockTask(spot, false)));
 	}
 
 	/** The walk to the base's bed for its chests' gold, when the turn home came out of the nether far from it. */
@@ -2637,6 +2645,8 @@ final class Alto {
 		boolean secondRockets() { return what.equals(SECOND_ROCKETS); }
 
 		boolean secondWait() { return what.equals(SECOND_WAIT); }
+
+		boolean secondWalk() { return what.equals(SECOND_WALK); }
 
 		boolean kit() { return what.startsWith("equip ") || what.startsWith("kit "); }
 

@@ -363,9 +363,13 @@ public class BiomeLineTest {
         line.see("snowy_plains", 40, 300);
         line.see("desert", -40, -300);   // behind the base: not in the strip
         line.see("desert", -400, 300);   // beyond the strip's 128
-        long[] lr = line.halves(0, 1);
+        long[] lr = line.halves(0, 0, 0, 1);
         assertEquals(-1, lr[0]);
         assertEquals(2, lr[1]);
-        assertNull("no flight heading yet", line.second(cactus));
+        // from a take-off 100 blocks west the desert lies 60 east of the line, on its left; the snow, 140 east, is beyond the strip
+        long[] off = line.halves(-100, 0, 0, 1);
+        assertEquals(2, off[0]);
+        assertEquals(0, off[1]);
+        assertNull("no flight heading yet", line.second(cactus, 0, 0));
     }
 }

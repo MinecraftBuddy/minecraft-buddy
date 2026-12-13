@@ -293,27 +293,27 @@ public final class BiomeLine {
 
         /**
          * (fly_second_line) The second line's heading after a first flight that saw nothing: the flight's heading turned 90
-         * toward the half of its strip (STRIP across, ahead of the base) whose columns scored higher for the want's aim, the
-         * rings' and the flight's alike; right on a tie. In the offline check on the rig's seed (13 Dec 2026, P7b) a second
+         * toward the half of its strip (STRIP across, ahead of the first line's take-off at (ox, oz)) whose columns scored
+         * higher for the want's aim, the rings' and the flight's alike; right on a tie. In the offline check on the rig's seed (13 Dec 2026, P7b) a second
          * whole line so turned reached the target biome in 45% of 421 cases against one line's 35%, at 180 43%. Null before
          * the flight's heading, or for another want.
          */
-        public synchronized Heading second(BiomeWant.Where w) {
+        public synchronized Heading second(BiomeWant.Where w, double ox, double oz) {
             if (flight == null || w == null || !w.equals(want)) return null;
-            long[] lr = halves(flight.dx(), flight.dz());
+            long[] lr = halves(ox, oz, flight.dx(), flight.dz());
             int side = lr[0] > lr[1] ? -1 : 1;
             double y = Math.atan2(-flight.dx(), flight.dz()) + Math.toRadians(90 * side);
             return new Heading(-Math.sin(y), Math.cos(y), String.format(Locale.ROOT, "second line, %s (left %d, right %d)",
                     side > 0 ? "right" : "left", lr[0], lr[1]));
         }
 
-        /** The strip's two halves along (hx, hz) from the base: {left, right}, each the sum of its chunks' scores. */
-        long[] halves(double hx, double hz) {
+        /** The strip's two halves along (hx, hz) from (ox, oz): {left, right}, each the sum of its chunks' scores. */
+        long[] halves(double ox, double oz, double hx, double hz) {
             double nx = -hz, nz = hx;
             long left = 0, right = 0;
             for (Long2IntOpenHashMap.Entry e : chunkScore.long2IntEntrySet()) {
                 long k = e.getLongKey();
-                double x = ChunkPos.getX(k) * 16 + 8 - baseX, z = ChunkPos.getZ(k) * 16 + 8 - baseZ;
+                double x = ChunkPos.getX(k) * 16 + 8 - ox, z = ChunkPos.getZ(k) * 16 + 8 - oz;
                 double u = x * hx + z * hz, v = x * nx + z * nz;
                 if (u < 0 || Math.abs(v) > STRIP || Math.abs(v) < 1e-6) continue;
                 if (v > 0) right += e.getIntValue();

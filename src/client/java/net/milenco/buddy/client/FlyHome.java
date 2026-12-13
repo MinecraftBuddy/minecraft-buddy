@@ -24,6 +24,9 @@ import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import net.milenco.buddy.version.Game;
@@ -173,6 +176,11 @@ final class FlyHome {
 	 */
 	private static adris.altoclef.util.helpers.BiomeWant.Where firstWant;
 	private static String firstFor = "";
+	/** (fly_second_line) Where the first line took off (its strip is measured from there), and the second line got airborne. */
+	private static double firstSx, firstSz;
+	private static boolean secondFlew;
+	/** Why the line was last not flown or not taken off (any reason, each time): the second line's wait says it at its end. */
+	private static String lineLast = "";
 
 	private static Phase phase = Phase.IDLE;
 	private static BlockPos bed;
@@ -333,6 +341,8 @@ final class FlyHome {
 		secondHere = false;
 		firstWant = null;
 		firstFor = "";
+		secondFlew = false;
+		lineLast = "";
 	}
 
 	/**
@@ -361,6 +371,8 @@ final class FlyHome {
 	static void secondBegins() {
 		scouted = false;
 		secondHere = true;
+		secondFlew = false;
+		lineLast = "";
 		nextScoutLook = Long.MIN_VALUE;
 		lineSaid = "";
 		lineSeen.clear();
@@ -375,8 +387,9 @@ final class FlyHome {
 	 * (an older autopilot, or the want gone), or too few rockets for FlyLine.MIN_OUT out and the way back; null when it can.
 	 */
 	static String secondNo(LocalPlayer p, BlockPos homeBed) {
+		if (elytraLeft(p) <= Glide.LOW_ELYTRA) return "no elytra fit to fly";
 		var w = lineWant(p.level(), true);
-		var h = w == null ? null : Alto.flySecondHeading(w);
+		var h = w == null ? null : Alto.flySecondHeading(w, firstSx, firstSz);
 		if (h == null) return "no second heading";
 		int rockets = Glide.rockets(p);
 		double byRockets = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), homeBed.getX() + 0.5, homeBed.getZ() + 0.5,
@@ -387,8 +400,53 @@ final class FlyHome {
 	/** (fly_second_line) The order is on its second line (due, waiting or flown). */
 	static boolean onSecond() { return !firstLine.isEmpty(); }
 
-	/** (fly_second_line) Why the line was last not flown ("" for none said): the second line's wait says it at its end. */
-	static String lineWhy() { return lineSaid; }
+	/** (fly_second_line) Why the line was last not flown or not taken off ("" for none): the second line's wait says it at its end. */
+	static String lineWhy() { return lineLast; }
+
+	/** (fly_second_line) The order's second line got airborne (a take-off that failed before leaves it false: the wait goes on). */
+	static boolean secondFlew() { return secondFlew; }
+
+	/** (fly_second_line) How far around the base's bed an open spot for the second line's take-off is looked for, and how high above or below it. */
+	static final int SPOT_R = 24, SPOT_DY = 3;
+
+	/**
+	 * (fly_second_line) The spot by the base the second line takes off from: a bed often stands under a roof, and a take-off
+	 * needs open sky (FlyLine.notOpen). The top of a column (Heightmap.MOTION_BLOCKING: no leaves or roof above) within
+	 * SPOT_R of the bed and SPOT_DY of its height, on firm ground that is no leaves and no liquid, at least 4 blocks from the
+	 * bed: the nearest one ahead along the second heading (the climb goes that way, away from the house), else the nearest.
+	 * Null for none.
+	 */
+	static BlockPos secondSpot(LocalPlayer p, BlockPos bed) {
+		Level level = p.level();
+		var w = lineWant(level, true);
+		var h = w == null ? null : Alto.flySecondHeading(w, firstSx, firstSz);
+		double hx = h == null ? 0 : h.dx(), hz = h == null ? 0 : h.dz();
+		BlockPos ahead = null, any = null;
+		double aheadD = Double.MAX_VALUE, anyD = Double.MAX_VALUE;
+		for (int dx = -SPOT_R; dx <= SPOT_R; dx++) {
+			for (int dz = -SPOT_R; dz <= SPOT_R; dz++) {
+				double d = Math.hypot(dx, dz);
+				if (d < 4 || d > SPOT_R) continue;
+				int x = bed.getX() + dx, z = bed.getZ() + dz;
+				if (!level.getChunkSource().hasChunk(x >> 4, z >> 4)) continue;
+				int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+				if (Math.abs(top - bed.getY()) > SPOT_DY) continue;
+				BlockPos below = new BlockPos(x, top - 1, z);
+				BlockState ground = level.getBlockState(below);
+				if (ground.getBlock() instanceof LeavesBlock || !ground.getFluidState().isEmpty() || !ground.isFaceSturdy(level, below, net.minecraft.core.Direction.UP)) continue;
+				BlockPos at = new BlockPos(x, top, z);
+				if (!level.getBlockState(at).isAir() || !level.getBlockState(at.above()).isAir()) continue;
+				if (d < anyD) { anyD = d; any = at; }
+				if (dx * hx + dz * hz >= 2 && d < aheadD) { aheadD = d; ahead = at; }
+			}
+		}
+		return ahead != null ? ahead : any;
+	}
+
+	/** (fly_second_line) The buddy stands where the second line can take off: open sky over the head. */
+	static boolean openHere(LocalPlayer p) {
+		return p.level().canSeeSky(p.blockPosition().above());
+	}
 
 	/**
 	 * (fly_line) Why the order is given up after its line's flight (FlyLine.giveUp), once: the next ask gets null. Obtain
@@ -473,7 +531,7 @@ final class FlyHome {
 		Level level = p.level();
 		var w = lineWant(level, secondHere);
 		// (fly_second_line) the order's second line flies the second heading
-		var h = w == null ? null : firstLine.isEmpty() ? Alto.flyLineHeading(w) : Alto.flySecondHeading(w);
+		var h = w == null ? null : firstLine.isEmpty() ? Alto.flyLineHeading(w) : Alto.flySecondHeading(w, firstSx, firstSz);
 		if (h == null) return false;
 		boolean overworld = level.dimension().equals(Level.OVERWORLD);
 		double bedX = homeBed.getX() + 0.5, bedZ = homeBed.getZ() + 0.5, bedAcross = Math.hypot(bedX - p.getX(), bedZ - p.getZ());
@@ -492,6 +550,7 @@ final class FlyHome {
 		if (held != null) {
 			if (!held.equals(lineSaid)) {
 				lineSaid = held;
+				lineLast = held;
 				Exchange.emit("flight", "action", "line waits", "why", held, "tries", lineTries);
 			}
 			return false;
@@ -509,6 +568,7 @@ final class FlyHome {
 			if (why != null) {
 				if (!why.equals(lineSaid)) {
 					lineSaid = why;
+					lineLast = why;
 					Exchange.emit("flight", "action", "line not flown", "why", why, "out", Math.round(out), "by_rockets", Math.round(byRockets),
 						"rockets", rockets, "reserve", res, "clock", FlyLine.clock(dayTime));
 				}
@@ -530,6 +590,7 @@ final class FlyHome {
 			// no take-off here (in a tunnel, under leaves or a roof, seated, a monster near): said at most once every WAITS_MS,
 			// for a walk under cover waits here without a line in the log
 			long now = OrderClock.ms(level);
+			lineLast = here;
 			if (lineWaitsAt == Long.MIN_VALUE || now - lineWaitsAt >= FlyLine.WAITS_MS || now < lineWaitsAt) {
 				lineWaitsAt = now;
 				Exchange.emit("flight", "action", "line waits", "why", here, "tries", lineTries, "y", Math.round(p.getY()),
@@ -562,7 +623,6 @@ final class FlyHome {
 		to(ashore ? Phase.ASHORE : Phase.STILL_ON);
 		lastTickAt = System.currentTimeMillis();
 		Vec3 end = pts.get(pts.size() - 1);
-		secondHere = false;
 		Exchange.emit("flight", "action", "line begins", "for", scoutFor, "seen", sign != null, "heading", h.yaw(), "bent", h.bent(),
 			"line", firstLine.isEmpty() ? 1 : 2,
 			"out", Math.round(out), "back", sign != null ? 0 : Math.round(out - FlyLine.along(end.x, end.z, lineSx, lineSz, lineHx, lineHz)),
@@ -784,6 +844,11 @@ final class FlyHome {
 				if (mission == Mission.SCOUT) {
 					// one scout an order from the take-off on, whatever it finds
 					scouted = true;
+					// (fly_second_line) the second line is in the air: the wait by the bed is over
+					if (line && !firstLine.isEmpty() && secondHere) {
+						secondHere = false;
+						secondFlew = true;
+					}
 					Exchange.emit("flight", "action", line ? "line" : "scout", "for", scoutFor, "dist", Math.round(dist), "legs", legs.size(),
 						"rockets", Glide.rockets(p), "elytra", Glide.elytraLeft(p));
 				} else Exchange.emit("flight", "action", "home", "dist", Math.round(dist), "bed", where(bed), "rockets", Glide.rockets(p),
@@ -832,6 +897,8 @@ final class FlyHome {
 					secondDue = gaveUp;
 					firstWant = scoutWhere;
 					firstFor = scoutFor;
+					firstSx = lineSx;
+					firstSz = lineSz;
 					double bedAcross = across(p);
 					Exchange.emit("flight", "action", "line turns home", "why", gaveUp, "for", scoutFor, "far", Math.round(far),
 						"heading", FlyLine.compass(lineHx, lineHz), "bands", bands, "bed", Math.round(bedAcross), "rockets", Glide.rockets(p),
