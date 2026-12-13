@@ -32,6 +32,19 @@ public final class SkelCover {
         return Tuning.get("skel_cover", 0) > 0;
     }
 
+    // the arrow shield stays down while a block of the cover goes in (its click), and with cover_dig_no_shield (a fault fix of
+    // 13 Dec 2026, on) while the cover's hole is dug: a raised shield is an item in use, and a player using an item breaks no
+    // block, so the shield's stand held the dig still. realfort-mobs11 r62 dug at a witch's cover for 6 s with skeletons
+    // drawing at 7.5-15 and the shield toggling up, broke no block ("no hole (not 2 down in 6 s)"), and took three harming
+    // splashes and six zombie bites there; the shield does nothing against a witch, and the arrows did about 1 each
+    public static boolean coverKeepsShieldDown(boolean placing, boolean digging, boolean digKey) {
+        return placing || (digKey && digging);
+    }
+
+    public static boolean digNoShieldOn() {
+        return Tuning.get("cover_dig_no_shield", 0) > 0;
+    }
+
     // (fixes of 14 Nov 2026, test heel's 23 skeleton deaths since the cover: SkelCoverTask, the Hold below, CombatCommit, CombatBrain)
     // dig_first: two down with the top shut wherever the ground digs, a pillbox from the bag where it does not, a hole with no top
     // failed, an arrow in cover the next block or the dig at once

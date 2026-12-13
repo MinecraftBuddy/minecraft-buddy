@@ -127,4 +127,14 @@ public class SkelCoverWitchTest {
         assertFalse(h.on());
         assertEquals("skeleton cover: out of cover: hp 20.0", h.takeNote());
     }
+
+    // (cover_dig_no_shield) realfort-mobs11 r62: the arrow shield's stand held the witch cover's dig at 0 blocks for 6 s
+    @Test
+    public void theShieldStaysDownWhileTheCoverIsDugOrPlaced() {
+        assertTrue(SkelCover.coverKeepsShieldDown(false, true, true));
+        assertTrue(SkelCover.coverKeepsShieldDown(true, false, false));
+        // the key off: only the placing, as before
+        assertFalse(SkelCover.coverKeepsShieldDown(false, true, false));
+        assertFalse(SkelCover.coverKeepsShieldDown(false, false, true));
+    }
 }

@@ -460,9 +460,11 @@ public class MobDefenseChain extends SingleTaskChain {
         // the five a raised shield needs, so the arrow shield alone was up for the volley's tail (2 Nov 2026, three skeletons
         // in a cave: eleven arrows in eight seconds, every one past a shield that was down or still rising)
         boolean fighting = mode == CombatCommit.Mode.FIGHT;
-        // (skel_cover: not while a block of the cover goes in, the block is the better answer and the shield would take its click)
+        // (skel_cover: not while a block of the cover goes in, the block is the better answer and the shield would take its click;
+        // cover_dig_no_shield: nor while its hole is dug, a raised shield breaks no block)
         boolean mayShield = !creeperShield && !_creeperStep.active() && Baritone.settings().altoDodgeProjectiles.value && hasShield(mod)
-                && !_brain.coverPlacing();
+                && !adris.altoclef.util.helpers.SkelCover.coverKeepsShieldDown(_brain.coverPlacing(), _brain.coverDigging(),
+                adris.altoclef.util.helpers.SkelCover.digNoShieldOn());
         // (never for a ghast's ball, whatever the behaviour's noFireballShield says: the shield takes its damage and none of its
         // blast's knock, which blew it off a platform in the air three times in three in the ghast drill, 3 Nov 2026, and a
         // punch with the shield up is a hit while blocking. punchGhastBall sends it back instead, at no durability)

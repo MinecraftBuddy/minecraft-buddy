@@ -737,6 +737,9 @@ public final class Tuning {
             // block of our own below the feet's row (kept for five minutes): the exit's restock took its own pillar top 23 times
             // with the body hanging over the edge, then mined the pillar from a bridge 5 off (NetherRestock.underBody, ownSupport)
             java.util.Map.entry("restock_keep_own", 1.0),
+            // (13 Dec 2026, a fault fix) no arrow shield while the cover's hole is dug: a raised shield breaks no block, and its stand
+            // held a witch cover's dig at 0 blocks for 6 s under three harming splashes (SkelCover.coverKeepsShieldDown)
+            java.util.Map.entry("cover_dig_no_shield", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
