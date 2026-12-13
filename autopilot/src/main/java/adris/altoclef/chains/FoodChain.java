@@ -524,7 +524,7 @@ public class FoodChain extends SingleTaskChain {
         String when = _standing ? "stopped " + _useWatch.ticksToStart() + "t ago" : "on the move";
         Debug.logInternal(String.format("food: bite started %s (%s, hp %.1f, hunger %d)%s",
                 BuiltInRegistries.ITEM.getKey(item).getPath(), when, player.getHealth(), player.getFoodData().getFoodLevel(),
-                _topup ? ", a top-up under the ground (cave_topup)" : ""));
+                _topup ? (WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.NETHER ? ", a top-up in the nether (nether_topup)" : ", a top-up under the ground (cave_topup)") : ""));
     }
 
     // (Tuning drink_shield_rising, a fix of 10 Dec 2026, on) the shield counts from the tick it is raised, not from the fifth,
@@ -786,13 +786,39 @@ public class FoodChain extends SingleTaskChain {
     // (Tuning cave_topup) under the ground of the overworld, nothing near and nobody shooting, a heal food in the bag above the
     // reserve: the bar is topped up to full (CombatRules.caveTopup), so a witch's poison meets a full bar with saturation in it
     private boolean caveTopupMeal() {
-        if (_mod == null || !CombatRules.caveTopupOn()) return false;
+        if (_mod == null) return false;
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) return false;
+        if (netherTopupMeal(player)) return true;
+        if (!CombatRules.caveTopupOn()) return false;
         boolean calm = stance(_mod) == CombatRules.Stance.CALM && hasHealFood() && healsWithoutHarm();
         return CombatRules.caveTopup(true, WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.OVERWORLD,
                 player.level().getBrightness(net.minecraft.world.level.LightLayer.SKY, player.blockPosition()),
                 player.getFoodData().getFoodLevel(), _cachedFoodScore, calm);
+    }
+
+    // (Tuning nether_topup, 13 Dec 2026, on) in the nether the bar is topped up to full too, with the run's bite gates and not
+    // the stance alone: no wither skeleton within CombatRules.RUN_BITE_WITHER (14), tracked, a foe or not, no blaze within
+    // CombatRules.RUN_BITE_START (10), nobody shooting at us. a fight at a bar under 20 has no saturation and heals 1 hp in 4 s
+    // against Wither I's 1 in 2: t2c r130 fought wither skeletons at 16 with 59 cooked beef in the hotbar and no meal all run
+    // (13 Dec); wither skeletons killed 11 of the anchor's 27 deaths on its last three day versions. the stance alone read
+    // calm with one walking in at 4.4 blocks (t2c r76)
+    private boolean netherTopupMeal(LocalPlayer player) {
+        if (!CombatRules.netherTopupOn() || WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.NETHER) return false;
+        if (player.getFoodData().getFoodLevel() >= 20 || _cachedFoodScore < CombatRules.CAVE_TOPUP_RESERVE) return false;
+        if (stance(_mod) != CombatRules.Stance.CALM || !hasHealFood() || !healsWithoutHarm()) return false;
+        double wither = Double.POSITIVE_INFINITY, blaze = Double.POSITIVE_INFINITY;
+        try {
+            for (net.minecraft.world.entity.monster.skeleton.WitherSkeleton w : _mod.getEntityTracker().getTrackedEntities(net.minecraft.world.entity.monster.skeleton.WitherSkeleton.class)) {
+                if (w.isAlive()) wither = Math.min(wither, w.distanceTo(player));
+            }
+            for (Blaze b : _mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
+                if (b.isAlive()) blaze = Math.min(blaze, b.distanceTo(player));
+            }
+        } catch (java.util.ConcurrentModificationException e) {
+            return false;
+        }
+        return CombatRules.netherTopup(true, true, player.getFoodData().getFoodLevel(), _cachedFoodScore, wither, blaze);
     }
 
     // (cave_topup) the meal under way is a top-up under the ground and nothing else

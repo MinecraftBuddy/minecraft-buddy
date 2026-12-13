@@ -337,6 +337,20 @@ public class CombatRulesTest {
         assertTrue(CombatRules.fightHungry(17, false, false, false));
     }
 
+    @Test
+    public void theNetherTopsTheBarUpOnlyWithTheRunsBiteLinesClear() {
+        // (nether_topup, t2c r130, 13 Dec 2026: a wither fight at a bar of 16 with 59 beef in the hotbar)
+        double far = Double.POSITIVE_INFINITY;
+        assertTrue(CombatRules.netherTopup(true, true, 16, 128, far, far));
+        assertTrue(CombatRules.netherTopup(true, true, 19, 128, CombatRules.RUN_BITE_WITHER, CombatRules.RUN_BITE_START));
+        assertFalse("full", CombatRules.netherTopup(true, true, 20, 128, far, far));
+        assertFalse("a wither skeleton within 14", CombatRules.netherTopup(true, true, 16, 128, 11, far));
+        assertFalse("a blaze within 10", CombatRules.netherTopup(true, true, 16, 128, far, 8));
+        assertFalse("under the reserve", CombatRules.netherTopup(true, true, 16, CombatRules.CAVE_TOPUP_RESERVE - 1, far, far));
+        assertFalse("the overworld", CombatRules.netherTopup(true, false, 16, 128, far, far));
+        assertFalse("the key off", CombatRules.netherTopup(false, true, 16, 128, far, far));
+    }
+
     // (cave_topup) mobs9 r22 and r37, 11 Dec: a bar of 18-19 and saturation 0 in a cave when the witch's splash came; topped up
     // there with nothing near, above the reserve, in the overworld only
     @Test

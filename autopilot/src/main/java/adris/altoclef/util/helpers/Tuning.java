@@ -705,6 +705,17 @@ public final class Tuning {
             // (11 Dec 2026, a fix) a spawner dropped for the run is taken back when a rod is picked up or a blaze killed within
             // 24 blocks of it (CampStallRules.takeBack): rods 1-7 came at a dropped spawner while the sweep walked away, a stall
             java.util.Map.entry("camp_takeback", 1.0),
+            // (13 Dec 2026, a fault fix) with no spawner held, after 4 no-path bans on blazes more than 3 above with no rod and no
+            // blaze in a bite for 60 s, those above and past a bite are let go for up to 5 minutes and the sweep goes on
+            // (BlazeAboveHold): the potions went on blazes above with no path at a3 and a5, nothing handed the wheel back
+            java.util.Map.entry("blaze_above_hold", 1.0),
+            // (13 Dec 2026, a fix) with no fire resistance, a corner a blaze past a bite sees now is no heal wait: cover out of
+            // sight or the plain run instead (BlazeFight.cornerSeen); two anchor deaths burned in one such corner at a5
+            java.util.Map.entry("corner_seen_skip", 1.0),
+            // (13 Dec 2026) in the nether the bar is topped up to full while calm, with the run's bite lines clear (no wither
+            // skeleton within 14, no blaze within 10, nobody shooting; CombatRules.netherTopup): a wither fight at a bar of 16
+            // has no regeneration against the wither's ticks (t2c r130)
+            java.util.Map.entry("nether_topup", 1.0),
             // (11 Dec 2026, a fix of portal_passed_skip) the way home walks at a last used portal the exit passed over before it
             // builds a frame, given up after 2 minutes with no gain or 10 in all (PassedPortalTry): 7 frames built in 9 exit
             // give-ups with the base's portal standing, where the walk had got home in 3.5 and 7.5 minutes before

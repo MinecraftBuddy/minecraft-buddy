@@ -896,6 +896,12 @@ public class CollectBlazeRodsTask extends ResourceTask {
             if (healBuilding) exempt.addAll(_healBox.blocks());
         }
         _fight.pillboxBlocks(exempt);
+        // (Tuning blaze_above_hold, a fault fix of 13 Dec 2026: the hand-back to the sweep from blazes above with no path; its
+        // inputs here, the rods in the bag, a spawner held, a blaze in a bite, BlazeAboveHold)
+        if (adris.altoclef.util.helpers.BlazeAboveHold.on()) {
+            adris.altoclef.util.helpers.BlazeAboveHold.tick(mod.getWorld().getGameTime(), mod.getItemStorage().getItemCount(Items.BLAZE_ROD),
+                    _foundBlazeSpawner != null, blazeInBite(mod));
+        }
         Task fight = _fight.tick(mod);
         if (_fight.mode() != BlazeFightRules.Mode.CAMP) {
             // the fight moves us, the next camp spot is a new question
@@ -3078,6 +3084,18 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campFarDropped.add(spawner);
         }
         dropSpawner(mod);
+    }
+
+    // (blaze_above_hold) a live blaze within a bite of the buddy: the fight is reaching blazes, no hand-back
+    private static boolean blazeInBite(AltoClef mod) {
+        try {
+            for (Blaze blaze : mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
+                if (blaze.isAlive() && mod.getPlayer().distanceTo(blaze) <= BlazeFight.BITE_RANGE) return true;
+            }
+        } catch (java.util.ConcurrentModificationException ignored) {
+            // the tracker rebuilds on another thread sometimes, asked again next tick
+        }
+        return false;
     }
 
     // (Tuning camp_left) a chase's tick far from the camp: the walk's give-up clock and check run, so a camp left behind for

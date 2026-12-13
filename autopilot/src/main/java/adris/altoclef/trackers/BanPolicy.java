@@ -143,6 +143,14 @@ public final class BanPolicy {
                 adris.altoclef.util.helpers.StandBan.noted(mc.level.getGameTime(), mc.player.getX(), mc.player.getY(), mc.player.getZ());
             }
         }
+        // (Tuning blaze_above_hold: the bans on blazes above the buddy are counted for the hand-back to the sweep, BlazeAboveHold)
+        if ("blaze".equals(what) && adris.altoclef.util.helpers.BlazeAboveHold.on()) {
+            var mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.player != null && mc.level != null) {
+                net.minecraft.world.entity.Entity blaze = mc.level.getEntity(id);
+                if (blaze != null) adris.altoclef.util.helpers.BlazeAboveHold.banned(mc.level.getGameTime(), blaze.getY() - mc.player.getY());
+            }
+        }
         return bans.ban(Key.entity(id), "no path to " + what, keep > 0 ? keep : NO_PATH, Until.HIT_US);
     }
 

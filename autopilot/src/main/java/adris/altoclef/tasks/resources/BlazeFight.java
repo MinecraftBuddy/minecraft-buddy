@@ -1032,6 +1032,13 @@ final class BlazeFight {
                     intoCorner = false;
                     stand = null;
                 }
+                // (Tuning corner_seen_skip, a fix of 13 Dec 2026: with no fire resistance a corner a blaze past a bite sees now is
+                // no heal wait; the sight-tested cover or the plain run below instead. t2c r114 and t2b r174 burned to death in the
+                // same corner at a5, picked again after the last potion: enclosed on 21 of 24 rays, open to the blazes above)
+                if (intoCorner && !home && cornerSeen(mod, player, held, now)) {
+                    intoCorner = false;
+                    stand = null;
+                }
                 // (with a corner near, the run is into it: standing in it is the heal wait, null)
                 if (intoCorner) {
                     if (BlazeLureTask.in(player.position(), held)) {
@@ -1148,6 +1155,39 @@ final class BlazeFight {
     private boolean coverArrived;
     private final java.util.Set<Long> coverBanned = new java.util.HashSet<>();
     private GetToBlockTask coverWalk;
+
+    // (corner_seen_skip) the verdict on a corner, kept CORNER_SEEN_TICKS so the run does not flap between the corner and the run
+    private static final long CORNER_SEEN_TICKS = 40;
+    private BlockPos cornerSeenAt;
+    private long cornerSeenUntil = Long.MIN_VALUE / 2;
+    private boolean cornerSeenWas;
+
+    // (Tuning corner_seen_skip, on) a blaze past a bite of the buddy has a line to the head points of a body in the corner, and
+    // the buddy has no fire resistance: a heal wait there is a wait in the fireballs and their burning (1 hp a second through
+    // any armour). blazes in a bite are the corner's own business, the sword's
+    private boolean cornerSeen(AltoClef mod, LocalPlayer player, BlockPos corner, long now) {
+        if (adris.altoclef.util.helpers.Tuning.get("corner_seen_skip", 1) <= 0 || fireResTicks(player) > 0) return false;
+        if (corner.equals(cornerSeenAt) && now < cornerSeenUntil && now >= cornerSeenUntil - CORNER_SEEN_TICKS) return cornerSeenWas;
+        List<Vec3> eyes = new ArrayList<>();
+        try {
+            for (Blaze blaze : mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
+                if (blaze.isAlive() && player.distanceTo(blaze) > BITE_RANGE
+                        && blaze.getEyePosition().distanceTo(Vec3.atCenterOf(corner)) <= BlazeCover.SIGHT + 1) eyes.add(blaze.getEyePosition());
+            }
+        } catch (java.util.ConcurrentModificationException ignored) {
+            // the tracker rebuilds on another thread sometimes: the last verdict stands
+            return corner.equals(cornerSeenAt) && cornerSeenWas;
+        }
+        boolean seen = !eyes.isEmpty() && !BlazeCover.hidden(mod.getWorld(), eyes, corner.getX(), corner.getY(), corner.getZ(), player);
+        if (seen && !(corner.equals(cornerSeenAt) && cornerSeenWas)) {
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "rods: a blaze sees the corner at %s, no heal wait there without fire resistance (corner_seen_skip, %.1f hp)",
+                    corner.toShortString(), player.getHealth()));
+        }
+        cornerSeenAt = corner;
+        cornerSeenUntil = now + CORNER_SEEN_TICKS;
+        cornerSeenWas = seen;
+        return seen;
+    }
 
     // only blazes on us: a wither skeleton or anything else close follows us into any cover
     private static boolean coverFits(LocalPlayer player, List<Entity> crowd) {
@@ -1564,6 +1604,9 @@ final class BlazeFight {
                         && (!errand || (riskFight ? distance <= adris.altoclef.util.helpers.RouteRules.RISK_REACH && safeAround(mod, blazes, blaze, player)
                         : "hit".equals(adris.altoclef.util.helpers.RouteRules.awayAct(distance, false))))
                         && (fireproofHold(player) <= 0 || distance <= fireproofHold(player))
+                        // (Tuning blaze_above_hold: after the bans on blazes above with no rod and no spawner held, those above and
+                        // past a bite are let go, so the sweep takes over when they are all there is, BlazeAboveHold)
+                        && !adris.altoclef.util.helpers.BlazeAboveHold.skips(now, blaze.getY() - player.getY(), distance, BITE_RANGE)
                         // (Tuning blaze_stand_ban: at a stand two no-path bans held, only a blaze within a bite, StandBan)
                         && (distance <= BITE_RANGE || !adris.altoclef.util.helpers.StandBan.on()
                             || !adris.altoclef.util.helpers.StandBan.holds(now, player.getX(), player.getY(), player.getZ()))

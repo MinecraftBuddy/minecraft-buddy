@@ -137,6 +137,19 @@ public final class CombatRules {
     // buddy goes looking for food on no order, so a top-up never eats into the last CAVE_TOPUP_RESERVE points
     public static final int CAVE_TOPUP_RESERVE = 48;
 
+    public static boolean netherTopupOn() {
+        return Tuning.get("nether_topup", 1) > 0;
+    }
+
+    // (Tuning nether_topup, 13 Dec 2026) in the nether, a bar under 20, the bag above the reserve, and the run's bite lines
+    // clear: no wither skeleton within RUN_BITE_WITHER (a bite takes 1.6 s at a fifth of the walk, one closes about 3 blocks
+    // a second: a whole bite needs a start 10 to 11 off), no blaze within RUN_BITE_START. the caller adds the calm stance and
+    // nobody shooting (the critic, 13 Dec 2026)
+    public static boolean netherTopup(boolean on, boolean nether, int hunger, int foodScore, double nearestWither, double nearestBlaze) {
+        return on && nether && hunger < 20 && foodScore >= CAVE_TOPUP_RESERVE
+                && nearestWither >= RUN_BITE_WITHER && nearestBlaze >= RUN_BITE_START;
+    }
+
     public static boolean caveTopupOn() {
         return Tuning.get("cave_topup", 0) > 0;
     }
