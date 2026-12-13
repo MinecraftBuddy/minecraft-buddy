@@ -722,6 +722,9 @@ public final class Tuning {
             // (13 Dec 2026) the cube blow pauses a run only with lava or a rim near; a wither skeleton in reach goes before a small cube
             java.util.Map.entry("cube_blow_run_hazard", 1.0),
             java.util.Map.entry("wither_before_cube", 1.0),
+            // (13 Dec 2026) the nether top-up's gate by line and chase (none seeing or chasing within 18, none within 6, no blaze
+            // within 3, a blaze's line only without fire resistance), a top-up under way stopped for one seeing us within 10
+            java.util.Map.entry("nether_topup_sight", 1.0),
             // (11 Dec 2026, a fix of portal_passed_skip) the way home walks at a last used portal the exit passed over before it
             // builds a frame, given up after 2 minutes with no gain or 10 in all (PassedPortalTry): 7 frames built in 9 exit
             // give-ups with the base's portal standing, where the walk had got home in 3.5 and 7.5 minutes before

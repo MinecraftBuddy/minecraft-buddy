@@ -150,6 +150,44 @@ public final class CombatRules {
                 && nearestWither >= RUN_BITE_WITHER && nearestBlaze >= RUN_BITE_START;
     }
 
+    // (Tuning nether_topup_sight, a fix of 13 Dec 2026, on) the nether top-up's gate by what can reach a chewing buddy, not
+    // by distance alone: the 14 m gate fired in none of 18 smoke runs over the fortresses, where a wither skeleton is nearly
+    // always within 14, and three wither deaths that night began their fight at a bar of 16-17 with no regen at all (t2c
+    // r130, realfort-boven-proef-a5 r1, realfort-kubus-proef r2). a wither skeleton targets only what it sees, within its
+    // follow range 16 (+11.5%); one with a line closes about 3 blocks a second on a chewing buddy (the critic, 13 Dec 2026)
+    public static boolean netherTopupSightOn() {
+        return Tuning.get("nether_topup_sight", 1) > 0;
+    }
+
+    // no wither skeleton this close at all (t2c r76: one walked in at 4.4 with the stance still calm)
+    public static final double TOPUP_WITHER_NEAR = 6;
+    // no wither skeleton within this with a line to us, or chasing (isAggressive, synced to the client)
+    public static final double TOPUP_WITHER_SEEN = 18;
+    // no blaze this close; a blaze with a line within SHOOTER_RANGE only counts without fire resistance (its balls are fire)
+    public static final double TOPUP_BLAZE_NEAR = 3;
+    // a top-up under way stops for a wither skeleton with a line or chasing within this, or any hostile within TOPUP_BREAK_NEAR
+    public static final double TOPUP_BREAK_SEEN = 10;
+    public static final double TOPUP_BREAK_NEAR = 5;
+
+    // witherNear: the nearest live wither skeleton; witherSeen: the nearest with a line to us or chasing; blazeNear, blazeSeen
+    // likewise (blazeSeen by its line only); fireRes: fire resistance with more than its lava margin left
+    public static boolean netherTopupSight(int hunger, int foodScore, double witherNear, double witherSeen, double blazeNear,
+                                           double blazeSeen, boolean fireRes) {
+        return hunger < 20 && foodScore >= CAVE_TOPUP_RESERVE && netherTopupClear(witherNear, witherSeen, blazeNear, blazeSeen, fireRes);
+    }
+
+    // the gate's part that is about the mobs, for the log of how much of the time it is clear
+    public static boolean netherTopupClear(double witherNear, double witherSeen, double blazeNear, double blazeSeen, boolean fireRes) {
+        return witherNear > TOPUP_WITHER_NEAR && witherSeen > TOPUP_WITHER_SEEN && blazeNear > TOPUP_BLAZE_NEAR
+                && (fireRes || blazeSeen > SHOOTER_RANGE);
+    }
+
+    // a nether top-up under way stops: a wither skeleton with a line or chasing within TOPUP_BREAK_SEEN, or any hostile within
+    // TOPUP_BREAK_NEAR
+    public static boolean netherTopupBreaks(double witherSeen, double hostileNear) {
+        return witherSeen <= TOPUP_BREAK_SEEN || hostileNear <= TOPUP_BREAK_NEAR;
+    }
+
     public static boolean caveTopupOn() {
         return Tuning.get("cave_topup", 0) > 0;
     }

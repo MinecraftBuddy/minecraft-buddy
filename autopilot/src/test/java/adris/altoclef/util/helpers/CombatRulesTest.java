@@ -351,6 +351,33 @@ public class CombatRulesTest {
         assertFalse("the key off", CombatRules.netherTopup(false, true, 16, 128, far, far));
     }
 
+    // (nether_topup_sight) the gate by line and chase: realfort-kubus-proef r2's calm second had a wither skeleton 8 off
+    @Test
+    public void theNetherTopupGoesByWhatSeesUs() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("nether_topup_sight"), 0);
+        double far = Double.POSITIVE_INFINITY;
+        // a wither skeleton 8 off that neither sees nor chases us: a meal
+        assertTrue(CombatRules.netherTopupSight(16, 128, 8, far, far, far, false));
+        assertFalse("full", CombatRules.netherTopupSight(20, 128, far, far, far, far, false));
+        assertFalse("under the reserve", CombatRules.netherTopupSight(16, CombatRules.CAVE_TOPUP_RESERVE - 1, far, far, far, far, false));
+        assertFalse("one within 6, seen or not", CombatRules.netherTopupSight(16, 128, CombatRules.TOPUP_WITHER_NEAR, far, far, far, false));
+        assertFalse("one seeing or chasing within 18", CombatRules.netherTopupSight(16, 128, 17, 17, far, far, false));
+        assertTrue("one seeing us past 18", CombatRules.netherTopupSight(16, 128, 19, far, far, far, false));
+        assertFalse("a blaze within 3", CombatRules.netherTopupSight(16, 128, far, far, CombatRules.TOPUP_BLAZE_NEAR, far, true));
+        assertFalse("a blaze's line without fire resistance", CombatRules.netherTopupSight(16, 128, far, far, 12, 12, false));
+        assertTrue("a blaze's line under fire resistance", CombatRules.netherTopupSight(16, 128, far, far, 12, 12, true));
+        assertTrue("a blaze 12 off with no line", CombatRules.netherTopupSight(16, 128, far, far, 12, far, false));
+    }
+
+    @Test
+    public void aNetherTopupUnderWayStopsForOneSeeingUsCloseOrAnythingClose() {
+        double far = Double.POSITIVE_INFINITY;
+        assertFalse(CombatRules.netherTopupBreaks(far, far));
+        assertFalse(CombatRules.netherTopupBreaks(12, 6));
+        assertTrue(CombatRules.netherTopupBreaks(CombatRules.TOPUP_BREAK_SEEN, far));
+        assertTrue(CombatRules.netherTopupBreaks(far, CombatRules.TOPUP_BREAK_NEAR));
+    }
+
     // (cave_topup) mobs9 r22 and r37, 11 Dec: a bar of 18-19 and saturation 0 in a cave when the witch's splash came; topped up
     // there with nothing near, above the reserve, in the overworld only
     @Test

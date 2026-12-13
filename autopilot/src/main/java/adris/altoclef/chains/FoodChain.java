@@ -607,6 +607,7 @@ public class FoodChain extends SingleTaskChain {
         _notNow = false;
         noteHit(mod);
         watchBite(mod);
+        sampleNetherTopup(mod);
         // one list of reasons we will not eat right now. the eat branch below and needsToEat() both go by it, so
         // everything that pauses for a meal (progress checkers, container waits) stops waiting when we refuse to eat.
         // before, "needs to eat" stayed true through a fall or a lava dip and no watchdog could fire
@@ -648,6 +649,14 @@ public class FoodChain extends SingleTaskChain {
         // and the thing hitting us does not wait for the bar. once the fight is over _requestFillup picks it back up
         CombatRules.Stance stance = stance(mod);
         boolean shieldUp = shieldUp(mod.getPlayer());
+        // (nether_topup_sight) a nether top-up under way stops for a wither skeleton seeing or chasing us close, or anything
+        // hostile closer; the meal is no longer one once the fill-up is over
+        if (!_isTryingToEat && !_requestFillup) _netherTopupMeal = false;
+        boolean topupBroke = netherTopupBreaks(mod.getPlayer());
+        if (topupBroke) {
+            _netherTopupMeal = false;
+            _requestFillup = false;
+        }
         if (wantsFireRes(mod) && !shieldUp) {
             // a potion of fire resistance with fire about (FireResRules): on the move and whatever the fight is doing, the drink
             // is the point of it like the gapple, and a fireball would put any bite's rules on NOT_NOW for good
@@ -658,12 +667,13 @@ public class FoodChain extends SingleTaskChain {
             // (a gapple meal tops up like an ordinary one afterwards, not to the last heal meal's line)
             _fillTo = 20;
             tryEat(mod, gapple, true);
-        } else if (stance.mayEat() && _hasFood && (wantsToEat() || _requestFillup) && _cachedPerfectFood.isPresent() &&
+        } else if (!topupBroke && stance.mayEat() && _hasFood && (wantsToEat() || _requestFillup) && _cachedPerfectFood.isPresent() &&
                 !mod.getMLGBucketChain().isChorusFruiting() && !shieldUp) {
             Item toUse = _cachedPerfectFood.get();
             // (healing up fills the bar: saturation regen only runs at 20, and that is the fast one)
             // (cave_topup: a top-up under the ground fills the bar too; _topup says so in the bite's log line)
             _topup = !rawNeedsToEat(true) && !recoverMeal() && !_requestFillup && caveTopupMeal();
+            if (_topup && WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.NETHER) _netherTopupMeal = true;
             if (!_requestFillup) _fillTo = rawNeedsToEat(false) || recoverMeal() || _topup ? RecoverHold.FILL_TO : CombatRules.REGEN_HUNGER;
             // (tryEat makes sure we're not facing a container, once it is actually time to chew: looking around while a
             // path is still walking is not ours to do)
@@ -807,6 +817,11 @@ public class FoodChain extends SingleTaskChain {
         if (!CombatRules.netherTopupOn() || WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.NETHER) return false;
         if (player.getFoodData().getFoodLevel() >= 20 || _cachedFoodScore < CombatRules.CAVE_TOPUP_RESERVE) return false;
         if (stance(_mod) != CombatRules.Stance.CALM || !hasHealFood() || !healsWithoutHarm()) return false;
+        if (CombatRules.netherTopupSightOn()) {
+            NetherSight seen = netherSight(player);
+            return seen != null && CombatRules.netherTopupSight(player.getFoodData().getFoodLevel(), _cachedFoodScore, seen.witherNear(),
+                    seen.witherSeen(), seen.blazeNear(), seen.blazeSeen(), fireResLasting(player));
+        }
         double wither = Double.POSITIVE_INFINITY, blaze = Double.POSITIVE_INFINITY;
         try {
             for (net.minecraft.world.entity.monster.skeleton.WitherSkeleton w : _mod.getEntityTracker().getTrackedEntities(net.minecraft.world.entity.monster.skeleton.WitherSkeleton.class)) {
@@ -819,6 +834,103 @@ public class FoodChain extends SingleTaskChain {
             return false;
         }
         return CombatRules.netherTopup(true, true, player.getFoodData().getFoodLevel(), _cachedFoodScore, wither, blaze);
+    }
+
+    // (nether_topup_sight) what can reach a chewing buddy in the nether: the nearest live wither skeleton, the nearest with a
+    // line to us or chasing (isAggressive) within CombatRules.TOPUP_WITHER_SEEN, the nearest blaze, the nearest with a line
+    // within CombatRules.SHOOTER_RANGE. null when the tracker changed under us
+    private record NetherSight(double witherNear, double witherSeen, double blazeNear, double blazeSeen) {
+    }
+
+    private NetherSight netherSight(LocalPlayer player) {
+        double witherNear = Double.POSITIVE_INFINITY, witherSeen = Double.POSITIVE_INFINITY;
+        double blazeNear = Double.POSITIVE_INFINITY, blazeSeen = Double.POSITIVE_INFINITY;
+        try {
+            for (net.minecraft.world.entity.monster.skeleton.WitherSkeleton w : _mod.getEntityTracker().getTrackedEntities(net.minecraft.world.entity.monster.skeleton.WitherSkeleton.class)) {
+                if (!w.isAlive()) continue;
+                double d = w.distanceTo(player);
+                witherNear = Math.min(witherNear, d);
+                if (d <= CombatRules.TOPUP_WITHER_SEEN && d < witherSeen
+                        && (w.isAggressive() || adris.altoclef.util.helpers.LookHelper.seesPlayer(w, player, CombatRules.TOPUP_WITHER_SEEN))) witherSeen = d;
+            }
+            for (Blaze b : _mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
+                if (!b.isAlive()) continue;
+                double d = b.distanceTo(player);
+                blazeNear = Math.min(blazeNear, d);
+                if (d <= CombatRules.SHOOTER_RANGE && d < blazeSeen
+                        && adris.altoclef.util.helpers.LookHelper.seesPlayer(b, player, CombatRules.SHOOTER_RANGE)) blazeSeen = d;
+            }
+        } catch (java.util.ConcurrentModificationException e) {
+            return null;
+        }
+        return new NetherSight(witherNear, witherSeen, blazeNear, blazeSeen);
+    }
+
+    // (nether_topup_sight) the nearest hostile within CombatRules.TOPUP_BREAK_NEAR: an Enemy, a neutral one only while it is
+    // after somebody (a zombified piglin minding its own business is no threat to a meal)
+    private static double hostileNear(LocalPlayer player) {
+        double near = Double.POSITIVE_INFINITY;
+        for (net.minecraft.world.entity.Mob m : player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                player.getBoundingBox().inflate(CombatRules.TOPUP_BREAK_NEAR))) {
+            if (!m.isAlive() || !(m instanceof net.minecraft.world.entity.monster.Enemy)) continue;
+            if (m instanceof net.minecraft.world.entity.NeutralMob && !m.isAggressive()) continue;
+            near = Math.min(near, m.distanceTo(player));
+        }
+        return near;
+    }
+
+    // fire resistance with more than its lava margin left: a blaze's line is no reason to skip a meal under it
+    private static boolean fireResLasting(LocalPlayer player) {
+        return adris.altoclef.util.helpers.FireRes.has(player) && !adris.altoclef.util.helpers.FireRes.endingSoon(player);
+    }
+
+    // (nether_topup_sight) the meal under way began as a top-up in the nether: it stops for what CombatRules.netherTopupBreaks
+    // names, the gate being checked only when a meal starts and _requestFillup carrying it on while the stance is calm
+    private boolean _netherTopupMeal;
+
+    // a nether top-up under way that has to stop now, said once
+    private boolean netherTopupBreaks(LocalPlayer player) {
+        if (!_netherTopupMeal || !CombatRules.netherTopupSightOn() || player == null) return false;
+        NetherSight seen = netherSight(player);
+        if (seen == null) return false;
+        double near = hostileNear(player);
+        if (!CombatRules.netherTopupBreaks(seen.witherSeen(), near)) return false;
+        Debug.logInternal(String.format(java.util.Locale.ROOT,
+                "food: the top-up in the nether stopped at hunger %d: a wither skeleton seeing or chasing us %s, a hostile %s (nether_topup_sight)",
+                player.getFoodData().getFoodLevel(), dist(seen.witherSeen()), dist(near)));
+        return true;
+    }
+
+    private static String dist(double d) {
+        return Double.isInfinite(d) ? "none near" : String.format(java.util.Locale.ROOT, "%.1f off", d);
+    }
+
+    // (nether_topup_sight) once a second in the nether, whether the gate's mob part is clear; once a minute the count, so a
+    // smoke tells how much of a fortress leaves room for a meal
+    private long _topupSampleAt = Long.MIN_VALUE;
+    private int _topupSamples;
+    private int _topupClear;
+    private int _topupHungry;
+
+    private void sampleNetherTopup(AltoClef mod) {
+        LocalPlayer player = mod.getPlayer();
+        if (player == null || !CombatRules.netherTopupSightOn() || WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.NETHER) {
+            _topupSamples = _topupClear = _topupHungry = 0;
+            return;
+        }
+        long now = mod.getWorld().getGameTime();
+        if (_topupSampleAt != Long.MIN_VALUE && now >= _topupSampleAt && now - _topupSampleAt < 20) return;
+        _topupSampleAt = now;
+        NetherSight seen = netherSight(player);
+        if (seen == null) return;
+        _topupSamples++;
+        if (CombatRules.netherTopupClear(seen.witherNear(), seen.witherSeen(), seen.blazeNear(), seen.blazeSeen(), fireResLasting(player))) _topupClear++;
+        if (player.getFoodData().getFoodLevel() < 20) _topupHungry++;
+        if (_topupSamples < 60) return;
+        Debug.logInternal(String.format(java.util.Locale.ROOT,
+                "food: the nether top-up's way was clear %d of the last 60 s, the bar under 20 for %d, now %d (nether_topup_sight)",
+                _topupClear, _topupHungry, player.getFoodData().getFoodLevel()));
+        _topupSamples = _topupClear = _topupHungry = 0;
     }
 
     // (cave_topup) the meal under way is a top-up under the ground and nothing else
