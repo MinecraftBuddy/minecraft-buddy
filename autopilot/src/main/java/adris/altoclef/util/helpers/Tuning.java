@@ -721,6 +721,10 @@ public final class Tuning {
             java.util.Map.entry("run_next_fresh", 1.0),
             // (13 Dec 2026) the cube blow pauses a run only with lava or a rim near; a wither skeleton in reach goes before a small cube
             java.util.Map.entry("cube_blow_run_hazard", 1.0),
+            // (13 Dec 2026, a fault fix) the third step out of a fire from the same cell in 20 s stands still for 1.5 s at most and
+            // punches the fire out: the way home walked back into one burning cell 279 times in ten minutes with all nine rods and
+            // stalled (FireDanger.Loop, WorldSurvivalChain.fireStep)
+            java.util.Map.entry("fire_loop_punch", 1.0),
             java.util.Map.entry("wither_before_cube", 1.0),
             // (13 Dec 2026) the nether top-up's gate by line and chase (none seeing or chasing within 18, none within 6, no blaze
             // within 3, a blaze's line only without fire resistance), a top-up under way stopped for one seeing us within 10

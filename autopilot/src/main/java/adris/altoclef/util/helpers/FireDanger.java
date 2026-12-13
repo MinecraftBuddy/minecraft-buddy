@@ -30,4 +30,51 @@ public final class FireDanger {
     public static boolean stepOut(boolean on, boolean fireRes, boolean inLava, boolean bodyInFire, boolean fireHit, boolean fireNear) {
         return on && !fireRes && !inLava && (bodyInFire || fireHit && fireNear);
     }
+
+    // (Tuning fire_loop_punch, a fix of 13 Dec 2026, on) the path that steps back into the fire it just stepped out of: on a lava
+    // sea's rim with all nine rods the way home spliced its path back through one burning cell 279 times in ten minutes, and the
+    // fire was punched out once, by chance, when no path ran (cascade t2c r152; look 246 saw 16 in 90 s). a step out from a cell
+    // within one block of LOOP_STEPS earlier ones in the last LOOP_TICKS is a loop: the survival chain stands still for
+    // PUNCH_TICKS at most and the fire under the buddy is punched out (breakFireWeTouch turns to it only while no path runs),
+    // a player's answer; the next hold no sooner than LOOP_TICKS after
+    public static final long LOOP_TICKS = 400;
+    public static final int LOOP_STEPS = 2;
+    public static final long PUNCH_TICKS = 30;
+
+    public static boolean loopPunchOn() {
+        return Tuning.get("fire_loop_punch", 0) > 0;
+    }
+
+    // the step outs of the last LOOP_TICKS, by the block the body stood in; game time that went back (a new world) drops them all
+    public static final class Loop {
+        private final java.util.ArrayDeque<long[]> steps = new java.util.ArrayDeque<>();
+
+        public void note(long now, int x, int y, int z) {
+            trim(now);
+            steps.addLast(new long[]{now, x, y, z});
+        }
+
+        // earlier step outs from a block within one of this one, in the last LOOP_TICKS
+        public int near(long now, int x, int y, int z) {
+            trim(now);
+            int n = 0;
+            for (long[] s : steps) {
+                if (Math.abs(s[1] - x) <= 1 && Math.abs(s[2] - y) <= 1 && Math.abs(s[3] - z) <= 1) n++;
+            }
+            return n;
+        }
+
+        public boolean repeat(long now, int x, int y, int z) {
+            return near(now, x, y, z) >= LOOP_STEPS;
+        }
+
+        public void clear() {
+            steps.clear();
+        }
+
+        private void trim(long now) {
+            if (!steps.isEmpty() && steps.peekLast()[0] > now) steps.clear();
+            while (!steps.isEmpty() && now - steps.peekFirst()[0] > LOOP_TICKS) steps.pollFirst();
+        }
+    }
 }

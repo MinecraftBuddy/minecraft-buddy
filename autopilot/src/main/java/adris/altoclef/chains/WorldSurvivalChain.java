@@ -116,6 +116,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
     private long _fireStepSince, _fireStepUntil, _fireStepNextAt = Long.MIN_VALUE;
     private static final long FIRE_STEP_TICKS = 60;
     private static final long FIRE_STEP_AGAIN = 10;
+    // (Tuning fire_loop_punch, FireDanger.Loop) the step outs by cell, and the hold that stands still to punch the fire out in
+    // place of another step: under way until _firePunchUntil, the next no sooner than _firePunchNextAt
+    private final FireDanger.Loop _fireLoop = new FireDanger.Loop();
+    private IdleTask _firePunch;
+    private long _firePunchSince, _firePunchUntil, _firePunchNextAt = Long.MIN_VALUE;
     // (Tuning fire_avoid_cells, a fix of 30 Nov 2026, on) the cells the body stood in at a fire hit, kept out of the paths for
     // BURNT_MS: after each step out the fortress search's wander spliced its path back through the same burning cell, 16 step
     // outs and 22 hits in 90 s, ended by chance (cascade, look 246). the client saw the fire beside the body, not in its cells,
@@ -1338,6 +1343,15 @@ public class WorldSurvivalChain extends SingleTaskChain {
             _fireStep = null;
             _fireStepNextAt = now + FIRE_STEP_AGAIN;
         }
+        // (fire_loop_punch) the hold under way: standing still while breakFireWeTouch turns to the fire and punches it out
+        if (_firePunch != null) {
+            boolean touching = fireTouching(mod);
+            if (touching && now < _firePunchUntil && FireDanger.on() && !adris.altoclef.util.helpers.FireRes.has(player)) return _firePunch;
+            Debug.logInternal("fire: punch hold over after " + (now - _firePunchSince) / 20.0 + " s ("
+                    + (touching ? "the time up, still in fire" : "no fire touching") + ")");
+            _firePunch = null;
+            if (!touching) _fireLoop.clear();
+        }
         if (now < _fireStepNextAt || !FireDanger.on()) return null;
         boolean body = DangerForceChain.inFire(world, player);
         DamageSource source = player.hurtTime > 0 ? player.getLastDamageSource() : null;
@@ -1349,6 +1363,19 @@ public class WorldSurvivalChain extends SingleTaskChain {
         // (only for a fire block in or beside the body: burning from a blaze's fireball, "on_fire", leaves no cell to keep out,
         // and it marked cells in every blaze fight)
         if (adris.altoclef.util.helpers.Tuning.get("fire_avoid_cells", 0) > 0 && (body || "in_fire".equals(type))) burnt(mod, player);
+        // (fire_loop_punch) the third step out from the same cell in 20 s: the path keeps walking back into this fire, so stand
+        // and punch it out (only a fire block the buddy's box touches, which the client sees)
+        int bx = player.getBlockX(), by = player.getBlockY(), bz = player.getBlockZ();
+        if (FireDanger.loopPunchOn() && now >= _firePunchNextAt && _fireLoop.repeat(now, bx, by, bz) && fireTouching(mod)) {
+            _firePunch = new IdleTask();
+            _firePunchSince = now;
+            _firePunchUntil = now + FireDanger.PUNCH_TICKS;
+            _firePunchNextAt = now + FireDanger.LOOP_TICKS;
+            Debug.logInternal("fire: in fire at " + bx + " " + by + " " + bz + " after " + _fireLoop.near(now, bx, by, bz)
+                    + " step outs from there in " + FireDanger.LOOP_TICKS / 20 + " s: stands and punches the fire out (fire_loop_punch)");
+            return _firePunch;
+        }
+        _fireLoop.note(now, bx, by, bz);
         FireStep.Spot spot = FireStep.find((x, y, z) -> DangerForceChain.fireCell(world, x, y, z), player.getBlockX(), player.getBlockY(), player.getBlockZ());
         if (spot == null) {
             _fireStepNextAt = now + 20;
@@ -1361,6 +1388,12 @@ public class WorldSurvivalChain extends SingleTaskChain {
         Debug.logInternal("fire: " + (body ? "in fire" : "hit by " + type) + " at " + player.getHealth() + " hp, steps out to " + spot.x() + " "
                 + spot.y() + " " + spot.z() + (spot.byFire() ? ", beside fire" : ""));
         return _fireStep;
+    }
+
+    // (fire_loop_punch) a fire block in a cell the body box touches, as breakFireWeTouch finds them
+    private static boolean fireTouching(AltoClef mod) {
+        return !allMatches(WorldHelper.getBlocksTouchingPlayer(mod),
+                pos -> mod.getWorld().getBlockState(pos).getBlock() instanceof BaseFireBlock).isEmpty();
     }
 
     // (fire_avoid_cells) the body box's cells at the hit kept out of the paths for BURNT_MS; the predicate goes into the running
