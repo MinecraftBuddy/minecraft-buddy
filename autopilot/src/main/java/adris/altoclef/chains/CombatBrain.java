@@ -1483,6 +1483,7 @@ final class CombatBrain {
         boolean witchNoMelee = adris.altoclef.util.helpers.Tuning.get("witch_no_melee", 0) > 0;
         // (witch_melee_reach: the run cornered, or the cover hit through by a witch in reach, is any hand's swing)
         boolean witchStuck = _commit.cornered() || covered;
+        boolean witchShut = false;
         for (int i = 0; i < foes.size(); i++) {
             Foe foe = foes.get(i);
             boolean witch = foe.kind() == Kind.LOBBER;
@@ -1493,6 +1494,8 @@ final class CombatBrain {
             boolean lineless = covered && ((_seen.kinds().contains(foe.id()) && !_seen.lineIds().contains(foe.id()))
                     || (_seen.witchIds().contains(foe.id()) && !_seen.witchLineIds().contains(foe.id())));
             if (!lineless && !witchFree) nearest = Math.min(nearest, foe.distance());
+            // (poison_run_bite: a witch that keeps the meal shut keeps the poison's bite shut too)
+            if (witch && !lineless && !witchFree) witchShut = true;
             // (the nearest fast one gets to say when a bite may start, see CombatRules.RUN_BITE_START_FAST. shooters keep
             // their distance, so they are not chasers)
             if (foe.melee() && foe.distance() < nearestFast && foe.fast()) {
@@ -1590,9 +1593,14 @@ final class CombatBrain {
         }
         // (in lava a bite is the wrong thing to be doing, the escape has the wheel)
         boolean burning = mod.getPlayer().isOnFire() && !mod.getPlayer().isInLava();
+        // (poison_run_bite) poisoned with the bar short of full, hurt, and poison enough still to come: a run may bite in a
+        // shooter's line (CombatCommit.poisonBiteOpen)
+        net.minecraft.world.effect.MobEffectInstance poison = player.getEffect(MobEffects.POISON);
+        boolean poisonRun = poison != null && CombatCommit.poisonRun(true, player.getFoodData().getFoodLevel(), player.getHealth(),
+                adris.altoclef.util.helpers.BurnClock.poisonHp(poison.getDuration(), poison.getAmplifier(), player.getHealth()));
         CombatCommit.Bite bite = new CombatCommit.Bite(biteShot, nearestFast, mod.getFoodChain().isTryingToEat(),
                 nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning,
-                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), nearestWither(player));
+                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), nearestWither(player), poisonRun, witchShut);
         _stance = stance(mod, nearest, creeperClose, bite);
         logStance(mod, dimension, now, nearest, creeperClose, bite);
         logHurt(mod, dimension, foes);

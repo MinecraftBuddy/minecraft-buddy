@@ -737,7 +737,9 @@ public final class CombatCommit {
     // fight, which may take a bite when nothing can reach us (see fightBite)
     // nearestWither: the closest tracked wither skeleton, seen or not, foe or not (infinity for none). one that walked behind a
     // pillar is still walking at us, and the bite it caught was the one it came round the corner for
-    public record Bite(boolean shotAt, double nearestFast, boolean biting, double nearestMelee, boolean hungry, double nearestWither) {
+    // poisonRun: poison_run_bite's case holds (poisonRun below); witchShut: a witch keeps the meal shut (WitchRules.keepsMealShut)
+    public record Bite(boolean shotAt, double nearestFast, boolean biting, double nearestMelee, boolean hungry, double nearestWither,
+                       boolean poisonRun, boolean witchShut) {
         public static final Bite NONE = new Bite(false, Double.POSITIVE_INFINITY, false);
 
         public Bite(boolean shotAt, double nearestFast, boolean biting) {
@@ -748,9 +750,50 @@ public final class CombatCommit {
             this(shotAt, nearestFast, biting, nearestMelee, hungry, Double.POSITIVE_INFINITY);
         }
 
-        Bite notBiting() {
-            return new Bite(shotAt, nearestFast, false, nearestMelee, hungry, nearestWither);
+        public Bite(boolean shotAt, double nearestFast, boolean biting, double nearestMelee, boolean hungry, double nearestWither) {
+            this(shotAt, nearestFast, biting, nearestMelee, hungry, nearestWither, false, false);
         }
+
+        Bite notBiting() {
+            return new Bite(shotAt, nearestFast, false, nearestMelee, hungry, nearestWither, poisonRun, witchShut);
+        }
+    }
+
+    // (Tuning poison_run_bite, 13 Dec 2026, the critic's (a) of 11 Dec in full, critic-log 13 Dec 15:55) a poisoned run may bite
+    // with a shooter's line on it. poison stops near 1 hp (PoisonMobEffect), so the arrow or the harming splash after it is what
+    // kills; a steak at a bar of 16 turns on the fast regen (about 8 hp in 4 s against about 3 of poison) and keeps the hp above
+    // one arrow. realfort-mobs11 r37 ran 13 s from 10 to 1.8 hp, poisoned, hunger 17 and saturation 0, 'a shooter has a line
+    // on us', no bite with 56 beef in the bag, and a skeleton's arrow ended it at 0.83. the case: poison_hungry on, poisoned, the
+    // bar under 20, hp at most POISON_BITE_HP and at least POISON_BITE_TO_COME of poison still to come
+    public static final float POISON_BITE_HP = 14;
+    public static final double POISON_BITE_TO_COME = 3;
+    // the start: no zombie or creeper (any melee foe) within POISON_BITE_START, nothing fast within POISON_BITE_START_FAST, no
+    // wither skeleton within RUN_BITE_START, no lit creeper, no witch keeping the meal shut. a zombie gains about 2.4 blocks on a
+    // buddy chewing and a spider about 5.1, so a bite begun at 6 and 9 ends with them at about 3.6 and 3.9
+    public static final double POISON_BITE_START = 6;
+    public static final double POISON_BITE_START_FAST = 9;
+    // once chewing only a melee foe within this, a lit creeper or that witch drops the bite
+    public static final double POISON_BITE_ABORT = 3;
+
+    static boolean poisonRunBiteOn() {
+        return Tuning.get("poison_run_bite", 0) > 0;
+    }
+
+    // the case of poison_run_bite (the key read by the caller, so the rule tests without the file)
+    public static boolean poisonRun(boolean key, boolean poisonHungry, boolean poisoned, int food, float hp, double poisonToCome) {
+        return key && poisonHungry && poisoned && food < 20 && hp <= POISON_BITE_HP && poisonToCome >= POISON_BITE_TO_COME;
+    }
+
+    public static boolean poisonRun(boolean poisoned, int food, float hp, double poisonToCome) {
+        return poisonRun(poisonRunBiteOn(), CombatRules.poisonHungryOn(), poisoned, food, hp, poisonToCome);
+    }
+
+    // poison_run_bite's gate, in place of the run's lines while the case holds: a shooter's line and the shot latch do not count
+    static boolean poisonBiteOpen(Bite bite, boolean creeperClose) {
+        if (!bite.poisonRun() || creeperClose || bite.witchShut()) return false;
+        if (bite.biting()) return bite.nearestMelee() >= POISON_BITE_ABORT;
+        return bite.nearestMelee() >= POISON_BITE_START && bite.nearestFast() >= POISON_BITE_START_FAST
+                && bite.nearestWither() >= CombatRules.RUN_BITE_START;
     }
 
     // a fight is no mealtime, except when we are hungry and no melee mob is within FIGHT_BITE_RANGE: the skeleton we are walking up
@@ -816,21 +859,26 @@ public final class CombatCommit {
         }
         // (at gapple hp a fight keeps the gapple stance below, that bite is the better one)
         if (mode == Mode.FIGHT && gapple && health <= FLEE_HP) fighting = true;
+        // (poison_run_bite) poisoned with the gate open, a shooter's line is no reason to put the bite off
+        boolean poisonOpen = poisonBiteOpen(bite, creeperClose);
         // a calm meal right after a ranged hit is the same arrow, hurt or not (the golden apple is still fine)
-        if (!fighting && mode == Mode.NONE && bite.shotAt() && health <= FLEE_HP && !gapple) return CombatRules.Stance.FLEE;
+        if (!fighting && mode == Mode.NONE && bite.shotAt() && health <= FLEE_HP && !gapple && !poisonOpen) return CombatRules.Stance.FLEE;
         if (!fighting) return CombatRules.Stance.CALM;
         CombatRules.Stance stance = CombatRules.stance(true, health, nearest, gapple, hasFood);
         // the quick bite at hp 4 is for nothing next to us. committed means something is close, so feet first, bite later
         // (and not right after a ranged hit either: a quick bite at hp 4 in a shooter's sight is the arrow that finishes the meal)
-        if (stance == CombatRules.Stance.EAT && (mode != Mode.NONE || bite.shotAt())) return CombatRules.Stance.FLEE;
+        if (stance == CombatRules.Stance.EAT && (mode != Mode.NONE || (bite.shotAt() && !poisonOpen))) return CombatRules.Stance.FLEE;
         return stance;
     }
 
     private static boolean fighting(Mode mode, boolean recovering, float health, double nearest, boolean creeperClose, Bite bite) {
+        // (poison_run_bite) the run's lines and the heal hold's (which are the run's) give way to the poison's gate while it is open
+        boolean poisonOpen = poisonBiteOpen(bite, creeperClose);
         return switch (mode) {
             case FIGHT -> !fightBite(bite);
-            case RUN -> runBiteBlocked(nearest, bite) || runBiteWither(bite);
-            default -> creeperClose || (health <= FLEE_HP && nearest <= LOW_HP_RANGE) || (recovering && runBiteBlocked(nearest, bite));
+            case RUN -> !poisonOpen && (runBiteBlocked(nearest, bite) || runBiteWither(bite));
+            default -> creeperClose || (health <= FLEE_HP && nearest <= LOW_HP_RANGE)
+                    || (recovering && !poisonOpen && runBiteBlocked(nearest, bite));
         };
     }
 
@@ -860,6 +908,11 @@ public final class CombatCommit {
         boolean holding = recovering && mode == Mode.NONE;
         if (!fighting(mode, recovering, health, nearest, creeperClose, bite)) {
             if (mode == Mode.FIGHT) return "fighting, no melee mob within " + (int) FIGHT_BITE_RANGE;
+            // (poison_run_bite: said apart, so the meals it opens can be counted)
+            boolean poisonOpen = poisonBiteOpen(bite, creeperClose) && (mode == Mode.RUN || holding)
+                    && (bite.shotAt() || runBiteBlocked(nearest, bite) || runBiteWither(bite));
+            if (poisonOpen) return (holding ? "recovering" : "running") + ", poisoned, no melee mob within "
+                    + (int) (bite.biting() ? POISON_BITE_ABORT : POISON_BITE_START) + ", free to eat (poison_run_bite)";
             if (holding) return "recovering, " + near + ", free to eat";
             return mode == Mode.RUN ? "running, " + near + ", free to eat" : "calm, " + near;
         }

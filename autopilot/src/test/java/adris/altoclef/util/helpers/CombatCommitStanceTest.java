@@ -334,4 +334,43 @@ public class CombatCommitStanceTest {
         assertEquals(Stance.CALM, CombatCommit.stance(Mode.RUN, 10, inf, false, false, chewing));
         assertTrue(CombatCommit.stanceWhy(Mode.RUN, 10, inf, false, close).contains("wither skeleton"));
     }
+
+    // (poison_run_bite) realfort-mobs11 r37: a run, poisoned, hp 7 at a bar of 17, a skeleton 7 off with a line, a zombie 10 off,
+    // the witch 11 off: the run's lines kept the bite shut ('a shooter has a line on us') until an arrow ended it at 0.83
+    @Test
+    public void aPoisonedRunBitesInAShootersLine() {
+        double inf = Double.POSITIVE_INFINITY;
+        CombatCommit.Bite r37 = new CombatCommit.Bite(true, inf, false, 10, true, inf, true, false);
+        assertEquals(Stance.CALM, CombatCommit.stance(Mode.RUN, 7, 7, false, false, r37));
+        assertTrue(CombatCommit.stanceWhy(Mode.RUN, 7, 7, false, r37).contains("poison_run_bite"));
+        // not poisoned (or the case does not hold): the run's lines as before
+        CombatCommit.Bite plain = new CombatCommit.Bite(true, inf, false, 10, true, inf, false, false);
+        assertFalse(CombatCommit.stance(Mode.RUN, 7, 7, false, false, plain) == Stance.CALM);
+        // a witch within 5 with a line, a lit creeper, a melee foe within 6, a spider within 9, a wither skeleton within 10
+        assertFalse(CombatCommit.stance(Mode.RUN, 7, 4, false, false, new CombatCommit.Bite(true, inf, false, 10, true, inf, true, true)) == Stance.CALM);
+        assertFalse(CombatCommit.stance(Mode.RUN, 7, 7, true, false, r37) == Stance.CALM);
+        assertFalse(CombatCommit.stance(Mode.RUN, 7, 5, false, false, new CombatCommit.Bite(true, inf, false, 5, true, inf, true, false)) == Stance.CALM);
+        assertFalse(CombatCommit.stance(Mode.RUN, 7, 7, false, false, new CombatCommit.Bite(true, 8, false, 8, true, inf, true, false)) == Stance.CALM);
+        assertFalse(CombatCommit.stance(Mode.RUN, 7, 7, false, false, new CombatCommit.Bite(true, inf, false, 10, true, 9, true, false)) == Stance.CALM);
+        // chewing: only a melee foe within 3 drops it
+        assertEquals(Stance.CALM, CombatCommit.stance(Mode.RUN, 7, 4, false, false, new CombatCommit.Bite(true, inf, true, 4, true, inf, true, false)));
+        assertFalse(CombatCommit.stance(Mode.RUN, 7, 2, false, false, new CombatCommit.Bite(true, inf, true, 2, true, inf, true, false)) == Stance.CALM);
+        // with nothing committed, a ranged hit's latch no longer turns the poisoned meal into a flee
+        CombatCommit.Bite shot = new CombatCommit.Bite(true, inf, false, inf, true, inf, true, false);
+        assertEquals(Stance.CALM, CombatCommit.stance(Mode.NONE, 7, inf, false, false, shot, true));
+        assertEquals(Stance.FLEE, CombatCommit.stance(Mode.NONE, 7, inf, false, false,
+                new CombatCommit.Bite(true, inf, false, inf, true, inf, false, false), true));
+    }
+
+    @Test
+    public void thePoisonedRunsCase() {
+        assertTrue(CombatCommit.poisonRun(true, true, true, 17, 7, 6));
+        assertFalse(CombatCommit.poisonRun(false, true, true, 17, 7, 6));
+        assertFalse(CombatCommit.poisonRun(true, false, true, 17, 7, 6));
+        assertFalse(CombatCommit.poisonRun(true, true, false, 17, 7, 6));
+        // a full bar cannot eat; above 14 hp it waits; under 3 hp of poison to come it is nearly over
+        assertFalse(CombatCommit.poisonRun(true, true, true, 20, 7, 6));
+        assertFalse(CombatCommit.poisonRun(true, true, true, 17, 15, 6));
+        assertFalse(CombatCommit.poisonRun(true, true, true, 17, 7, 2));
+    }
 }

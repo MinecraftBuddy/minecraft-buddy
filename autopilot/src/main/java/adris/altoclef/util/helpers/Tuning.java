@@ -733,6 +733,10 @@ public final class Tuning {
             // than 128 blocks from it starts the search afresh round the buddy: a searcher kept from a dropped spawner walked
             // the buddy away, and the take-back rule gave the new fortress up (ObtainSweep.reseedOldSearch)
             java.util.Map.entry("sweep_hand_reseed", 1.0),
+            // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
+            // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
+            // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
+            java.util.Map.entry("poison_run_bite", 1.0),
             java.util.Map.entry("wither_before_cube", 1.0),
             // (13 Dec 2026) the nether top-up's gate by line and chase (none seeing or chasing within 18, none within 6, no blaze
             // within 3, a blaze's line only without fire resistance), a top-up under way stopped for one seeing us within 10
