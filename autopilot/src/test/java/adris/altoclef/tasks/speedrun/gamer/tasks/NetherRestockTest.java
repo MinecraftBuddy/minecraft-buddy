@@ -384,4 +384,26 @@ public class NetherRestockTest {
         // keepsFooting alone passes a pillar block: it has the pillar under it
         assertTrue(NetherRestock.keepsFooting(85, new BlockPos(4493, 84, -1133), true));
     }
+
+    // (restock_keep_own) realfort-t2d r57: the body hung over the pillar's edge at x 15577.3 while the pillar top 15576 95 held
+    // it up; its block position read the air beside the pillar, so underFeet passed the top 23 times
+    @Test
+    public void theBlockHoldingAHangingBodyIsNeverDug() {
+        // a box 0.6 wide from 15576.7 to 15577.3: it stands over the columns 15576 and 15577
+        assertTrue(NetherRestock.underBody(15576.7, 15577.3, -1220.7, -1220.1, 96, new BlockPos(15576, 95, -1221)));
+        assertTrue(NetherRestock.underBody(15576.7, 15577.3, -1220.7, -1220.1, 96, new BlockPos(15577, 90, -1221)));
+        assertFalse(NetherRestock.underFeet(15577, 96, -1221, new BlockPos(15576, 95, -1221)));
+        // a centred body on an edge of the grid is over its own column only
+        assertFalse(NetherRestock.underBody(15576.2, 15576.8, -1220.8, -1220.2, 96, new BlockPos(15577, 95, -1221)));
+        // level with the feet or above: not under the body
+        assertFalse(NetherRestock.underBody(15576.7, 15577.3, -1220.7, -1220.1, 96, new BlockPos(15576, 96, -1221)));
+    }
+
+    // the pillar seen from a bridge 5 off: our own block below the feet's row is a support; a wall of our own at the feet is not
+    @Test
+    public void ourOwnBlocksBelowTheFeetAreSupports() {
+        assertTrue(NetherRestock.ownSupport(96, new BlockPos(15576, 95, -1221), true));
+        assertFalse(NetherRestock.ownSupport(96, new BlockPos(15576, 95, -1221), false));
+        assertFalse(NetherRestock.ownSupport(96, new BlockPos(15580, 96, -1221), true));
+    }
 }

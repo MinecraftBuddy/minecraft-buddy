@@ -10,8 +10,12 @@ import java.util.LinkedHashMap;
 public final class PlacedByUs {
     // a minute is plenty, the loop turns over in seconds
     public static final long TTL_TICKS = 60 * 20;
-    // a run places a handful, the oldest goes when a flood of them shows up
-    public static final int CAP = 64;
+    // (restock_keep_own) how long a spot is kept at all: recent() still answers for TTL_TICKS, recentWithin for longer (the
+    // nether restock keeps the exit's own pillar and bridge out of its dig for minutes, NetherRestock.OWN_TICKS)
+    public static final long KEEP_TICKS = 5 * 60 * 20;
+    // a run places a handful, the oldest goes when a flood of them shows up (an exit's pillar and bridges in five minutes
+    // can be a hundred or more)
+    public static final int CAP = 512;
     // a block that appears further away than we can place from did not come from us (a chunk update, another player)
     public static final double REACH = 8.0;
 
@@ -46,18 +50,24 @@ public final class PlacedByUs {
         }
     }
 
-    // true while the spot is inside its minute. an expired entry is dropped on the way past, no sweeper needed
-    public synchronized boolean recent(int x, int y, int z, long now) {
+    // true while the spot is inside its minute
+    public boolean recent(int x, int y, int z, long now) {
+        return recentWithin(x, y, z, now, TTL_TICKS);
+    }
+
+    // true while the spot was placed at most ttl ticks ago (at most KEEP_TICKS). an entry past KEEP_TICKS is dropped on the way
+    // past, no sweeper needed
+    public synchronized boolean recentWithin(int x, int y, int z, long now, long ttl) {
         long k = key(x, y, z);
         Long at = placed.get(k);
         if (at == null) {
             return false;
         }
-        if (now - at > TTL_TICKS) {
+        if (now - at > KEEP_TICKS) {
             placed.remove(k);
             return false;
         }
-        return true;
+        return now - at <= Math.min(ttl, KEEP_TICKS);
     }
 
     public synchronized int size() {

@@ -116,6 +116,32 @@ public final class NetherRestock {
         return adris.altoclef.util.helpers.Tuning.get("restock_keep_column", 0) > 0;
     }
 
+    // (Tuning restock_keep_own, a fix of 13 Dec 2026, on) two gaps in restock_keep_column. One: a body hanging over a pillar's
+    // edge has its block position over the air, so the pillar top that holds it up was "not under the feet"; every column the
+    // body's box stands over counts. Two: from a bridge a few blocks off, the pillar is under nobody's feet, the dig took it
+    // and the drops walked the buddy back onto it for the next block (realfort-t2d r57: the exit's restock picked its own
+    // pillar top 23 times on a 1x1 pillar at y 95, then mined the pillar from the bridge down to y 89; the climb was redone
+    // three times). A block of our own below the feet's row is a support (the pillar, a bridge's deck) and never the dig's;
+    // walls at the feet and above stay the boxed-in fallback's blocks. Kept for OWN_TICKS: the third climb's block was
+    // about 100 s old when the restock went for it
+    public static final long OWN_TICKS = adris.altoclef.util.helpers.PlacedByUs.KEEP_TICKS;
+
+    public static boolean underBody(double minX, double maxX, double minZ, double maxZ, int feetY, BlockPos pos) {
+        if (pos.getY() >= feetY) return false;
+        // the box's far edge sits on a block boundary when the body is centred: that block is not under it
+        int x0 = (int) Math.floor(minX), x1 = (int) Math.floor(maxX - 1e-6);
+        int z0 = (int) Math.floor(minZ), z1 = (int) Math.floor(maxZ - 1e-6);
+        return pos.getX() >= x0 && pos.getX() <= x1 && pos.getZ() >= z0 && pos.getZ() <= z1;
+    }
+
+    public static boolean ownSupport(int feetY, BlockPos pos, boolean placedByUs) {
+        return placedByUs && pos.getY() < feetY;
+    }
+
+    public static boolean keepOwnOn() {
+        return adris.altoclef.util.helpers.Tuning.get("restock_keep_own", 0) > 0;
+    }
+
     // what the fallback dig may touch: blocks we can break from where we stand, no walk to them (survival reach is 4.5 from
     // the eyes, a little under it so the dig never needs the step it can't take)
     static final double DIG_REACH = 4;

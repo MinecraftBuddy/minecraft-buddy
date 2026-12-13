@@ -30,7 +30,10 @@ public class PlacedByUsTest {
         PlacedByUs reg = new PlacedByUs();
         reg.record(1, 2, 3, 0);
         assertFalse(reg.recent(1, 2, 3, PlacedByUs.TTL_TICKS + 1));
-        // and the stale entry is gone, not just hidden
+        // (restock_keep_own) kept for the longer readers until KEEP_TICKS, then gone, not just hidden
+        assertEquals(1, reg.size());
+        assertTrue(reg.recentWithin(1, 2, 3, PlacedByUs.TTL_TICKS + 1, PlacedByUs.KEEP_TICKS));
+        assertFalse(reg.recentWithin(1, 2, 3, PlacedByUs.KEEP_TICKS + 1, PlacedByUs.KEEP_TICKS));
         assertEquals(0, reg.size());
     }
 

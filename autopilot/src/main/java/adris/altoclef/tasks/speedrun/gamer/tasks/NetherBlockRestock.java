@@ -78,6 +78,7 @@ public class NetherBlockRestock {
             // GetBuildingMaterialsTask.miningTargets)
             boolean strict = restock.exhaustedEnds() == 0;
             boolean keepColumn = NetherRestock.keepColumnOn();
+            boolean keepOwn = NetherRestock.keepOwnOn();
             // the same array counts and digs, two lists would disagree on done and hand a finished task back every tick
             task = new MineAndCollectTask(new ItemTarget[]{new ItemTarget(placeable, stopAt)},
                     MiningRequirement.WOOD).noReserve().onlyWhere(p -> (strict ? NetherRestock.inRestockBand(origin, p)
@@ -85,6 +86,7 @@ public class NetherBlockRestock {
                             : NetherRestock.inReach(mod.getPlayer().getEyePosition(), p))
                             && NetherRestock.keepsFooting(feetY(mod), p, solidBelow(mod, p))
                             && !(keepColumn && NetherRestock.underFeet(mod.getPlayer().getBlockX(), feetY(mod), mod.getPlayer().getBlockZ(), p))
+                            && !(keepOwn && ownOrUnderBody(mod, p))
                             && !(strict ? nearLava(mod, p) : touchesLava(mod, p)))
                     // what we broke lands at our feet. any wanted item in the world beats the next block otherwise, and a dig
                     // turns into a long walk across the nether after somebody else's dirt
@@ -98,6 +100,15 @@ public class NetherBlockRestock {
         // a walk off the span. it stands down instead and the dry clock runs out with us still on our feet (the task is not
         // ticked, so it keeps saying it is wandering until the clock ends the dig)
         return on && !exhausted ? task : null;
+    }
+
+    // (restock_keep_own) a column under the body's box, or a block of our own below the feet's row
+    private static boolean ownOrUnderBody(AltoClef mod, BlockPos p) {
+        net.minecraft.world.phys.AABB box = mod.getPlayer().getBoundingBox();
+        int feet = feetY(mod);
+        return NetherRestock.underBody(box.minX, box.maxX, box.minZ, box.maxZ, feet, p)
+                || NetherRestock.ownSupport(feet, p, adris.altoclef.util.helpers.PlacedByUs.GLOBAL.recentWithin(p.getX(), p.getY(),
+                p.getZ(), mod.getWorld().getGameTime(), NetherRestock.OWN_TICKS));
     }
 
     // the block row the feet are in, not the block the y rounds down to: on soul sand (0.875 tall) the floor row would
