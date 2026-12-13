@@ -729,6 +729,10 @@ public final class Tuning {
             // lengthened by a new throw blames the nearest witch (lifts its no-path ban, counts as its hit); a tick lifted the
             // ban and the path led out of a shut hole at 5 hp to the witch (FoeRules.witchBlame)
             java.util.Map.entry("poison_tick_no_hit", 1.0),
+            // (13 Dec 2026, a fault fix) a fortress the sweep hands to the old search while that search heads for a chunk more
+            // than 128 blocks from it starts the search afresh round the buddy: a searcher kept from a dropped spawner walked
+            // the buddy away, and the take-back rule gave the new fortress up (ObtainSweep.reseedOldSearch)
+            java.util.Map.entry("sweep_hand_reseed", 1.0),
             java.util.Map.entry("wither_before_cube", 1.0),
             // (13 Dec 2026) the nether top-up's gate by line and chase (none seeing or chasing within 18, none within 6, no blaze
             // within 3, a blaze's line only without fire resistance), a top-up under way stopped for one seeing us within 10

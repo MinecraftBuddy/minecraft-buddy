@@ -220,5 +220,20 @@ public class ObtainSweepWalkTest {
         }
         assertTrue("standing still after the break stalls", end);
     }
-}
 
+    // (sweep_hand_reseed) the old search heading for a chunk past KEEP from the fortress handed to it starts afresh: b4's kept
+    // searcher went for chunk [788, -68] while the fortress handed over stood at 12684 -1469 (cascade t2d r6)
+    @Test
+    public void anOldSearchHeadingFarFromTheHandedFortressStartsAfresh() {
+        assertTrue(ObtainSweep.reseedOldSearch(true, 12684, -1469, 788, -68));
+        assertFalse(ObtainSweep.reseedOldSearch(false, 12684, -1469, 788, -68));
+    }
+
+    @Test
+    public void anOldSearchHeadingForTheHandedFortressKeepsItsSearcher() {
+        // the chunk holding the fortress, and one 100 blocks off: within KEEP (128)
+        assertFalse(ObtainSweep.reseedOldSearch(true, 12684, -1469, 12684 >> 4, -1469 >> 4));
+        assertFalse(ObtainSweep.reseedOldSearch(true, 12684, -1469, (12684 + 100) >> 4, -1469 >> 4));
+        assertTrue(ObtainSweep.reseedOldSearch(true, 12684, -1469, (12684 + 150) >> 4, -1469 >> 4));
+    }
+}

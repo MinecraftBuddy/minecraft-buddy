@@ -1258,8 +1258,12 @@ public class CollectBlazeRodsTask extends ResourceTask {
                 setDebugState("Sweeping the nether's structure cells for a fortress");
                 return walk;
             }
-            if (sweep.handedOver() != null) noteSweepOldChunk();
-            else _sweepOldChunk = null;
+            if (sweep.handedOver() != null) {
+                noteSweepOldChunk();
+                reseedOldSearch(mod, sweep.handedOver());
+            } else {
+                _sweepOldChunk = null;
+            }
             // (the sweep's 3x3 round the portal swept with no fortress: the old search as before. nothing the buddy's order reads
             // gives the order of rods up from here, only the creeper hunt's tally does that)
             if (sweep.failed() && !_sweepFailLogged) {
@@ -1298,6 +1302,28 @@ public class CollectBlazeRodsTask extends ResourceTask {
         if (to[0] != null && !adris.altoclef.util.helpers.ChunkUnreachable.has(WorldHelper.getCurrentDimension().name(), to[0].x(), to[0].z())) {
             _sweepOldChunk = to[0];
         }
+    }
+
+    // (sweep_hand_reseed, ObtainSweep.reseedOldSearch) the fortress the old search was started afresh for, once a fortress
+    private adris.altoclef.tasks.speedrun.gamer.RunState.Pos _sweepReseededFor;
+
+    private void reseedOldSearch(AltoClef mod, adris.altoclef.tasks.speedrun.gamer.RunState.Pos handed) {
+        if (handed.equals(_sweepReseededFor) || !(_searcher instanceof adris.altoclef.tasks.movement.SearchChunksExploreTask search)) return;
+        net.minecraft.world.level.ChunkPos[] to = new net.minecraft.world.level.ChunkPos[1];
+        _searcher.thisOrChildSatisfies(task -> {
+            if (task instanceof adris.altoclef.tasks.movement.GetToChunkTask g) {
+                to[0] = g.chunk();
+                return true;
+            }
+            return false;
+        });
+        if (to[0] == null || !ObtainSweep.reseedOldSearch(ObtainSweep.reseedOn(), handed.x, handed.z, to[0].x(), to[0].z())) return;
+        _sweepReseededFor = handed;
+        Debug.logInternal("fortress sweep: the old search headed for chunk [" + to[0].x() + ", " + to[0].z() + "], past "
+                + ObtainSweep.HandOver.KEEP + " blocks from the fortress handed to it at " + handed.x + " " + handed.y + " " + handed.z
+                + ": started afresh round the buddy (sweep_hand_reseed)");
+        _sweepOldChunk = null;
+        search.resetSearch(mod);
     }
 
     // (fortress_sweep) the chunk the old search headed for was dropped (sea_stuck_drop_chunk, and the whole chunk search with

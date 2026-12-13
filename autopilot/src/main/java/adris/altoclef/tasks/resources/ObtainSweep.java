@@ -306,6 +306,22 @@ public final class ObtainSweep {
         return handed;
     }
 
+    // (Tuning sweep_hand_reseed, a fault fix of 13 Dec 2026, on) the old search keeps its searcher through an interruption
+    // (chunk_search_keep), so a fortress handed to it after a camp_stall drop had it walk on toward the dropped fortress's
+    // chunks: at b4 its kept searcher, born at spawner A, headed for chunks about 400 blocks north while the sweep had handed
+    // it a sighting 64 blocks south; the sweep took the fortress back three times as the buddy followed the old search away,
+    // and gave it up (cascade t2d r6, 0 rods). a handed fortress whose old search heads for a chunk past HandOver.KEEP from it
+    // starts that search afresh round the buddy. pure, for the test
+    static boolean reseedOldSearch(boolean on, int fortressX, int fortressZ, int chunkX, int chunkZ) {
+        if (!on) return false;
+        double dx = chunkX * 16 + 8 - fortressX, dz = chunkZ * 16 + 8 - fortressZ;
+        return Math.hypot(dx, dz) > HandOver.KEEP;
+    }
+
+    static boolean reseedOn() {
+        return adris.altoclef.util.helpers.Tuning.get("sweep_hand_reseed", 0) > 0;
+    }
+
     // the old search lost the fortress the sweep handed it (its chunk search dropped, sea_stuck_drop_chunk): given up here too,
     // so the next step walks on to the sweep's next cell instead of handing the same fortress over again
     void oldSearchDropped(AltoClef mod, String why) {
