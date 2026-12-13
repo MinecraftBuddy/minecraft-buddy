@@ -367,6 +367,9 @@ public class GhastShelterChain extends SingleTaskChain {
         if (cover == null && bridge) {
             cover = ground(mod, cells, now);
             back = cover != null;
+            // (perch_climb_on, 13 Dec 2026) on a narrow stand with the path's goal close above, the climb goes on: the way back
+            // down to that ground is the longer time in the ghast's sight (PerchBall)
+            if (back && exposed && perchClimb(mod, cells, feet, cover, now)) return Float.NEGATIVE_INFINITY;
             if (cover == null) say(now, "no cover from it and no solid ground with room within " + GROUND_RADIUS + " (nor the last stood on within "
                     + (int) groundBack(trail64On()) + " back)" + (exposed ? ", on a rim" : ", a crossing ahead"));
         }
@@ -394,6 +397,28 @@ public class GhastShelterChain extends SingleTaskChain {
                 + (back ? ", no cover from it within " + GhastCover.RADIUS + ", back to solid ground at " : ", into cover at ") + cover.toShortString());
         setTask(_go);
         return PRIORITY;
+    }
+
+    // (perch_climb_on) the feet on a narrow stand over the sea, the path's goal within PerchBall.CLIMB_SIDE sideways and
+    // CLIMB_CAP up, and that climb shorter than the way down to ground
+    private boolean perchClimb(AltoClef mod, CliffAvoidance.Cells cells, BlockPos feet, BlockPos ground, long now) {
+        if (!adris.altoclef.util.helpers.PerchBall.climbOn()
+                || !adris.altoclef.util.helpers.PerchBall.perch(cells, feet.getX(), feet.getY(), feet.getZ())) return false;
+        baritone.api.pathing.goals.Goal goal = mod.getClientBaritone().getPathingBehavior().getGoal();
+        if (goal == null) return false;
+        int side = adris.altoclef.util.helpers.PerchBall.CLIMB_SIDE;
+        int up = adris.altoclef.util.helpers.PerchBall.goalUp(dy -> {
+            for (int dx = -side; dx <= side; dx++) {
+                for (int dz = -side; dz <= side; dz++) {
+                    if (goal.isInGoal(feet.getX() + dx, feet.getY() + dy, feet.getZ() + dz)) return true;
+                }
+            }
+            return false;
+        });
+        if (!adris.altoclef.util.helpers.PerchBall.climbShorter(up, feet.getY(), ground.getY())) return false;
+        say(now, "a narrow stand over the sea with the goal " + up + " up: the climb goes on, not " + (feet.getY() - ground.getY())
+                + " down to the ground at " + ground.toShortString() + " (perch_climb_on)");
+        return true;
     }
 
     // the cover from a ghast: with stand_model on the model's cell (StandModel: every mob about weighed, the ghast's push off a

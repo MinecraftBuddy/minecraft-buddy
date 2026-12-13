@@ -58,6 +58,17 @@ public final class EdgeBrake {
         double speed = Math.hypot(vel.x, vel.z);
         boolean realMoveKey = keys.isHeldDown(Input.MOVE_FORWARD) || keys.isHeldDown(Input.MOVE_BACK)
                 || keys.isHeldDown(Input.MOVE_LEFT) || keys.isHeldDown(Input.MOVE_RIGHT);
+        // (Tuning edge_brake_idle_keys, a fix of 13 Dec 2026, on) the brake holds whoever has the wheel and whether a path runs,
+        // as long as no move key is down, ours or Baritone's: a cube's blow in a fight on the buddy's own one-wide bridge put
+        // the body on a corner-only edge, MobDefenseChain had the wheel and its path was paused, so the brake stayed off and
+        // the push left over slid the body off 2 ticks later, a fall of 51 blocks into the lava sea (realfort-t2d r81)
+        if (idleKeysOn()) {
+            baritone.api.utils.IInputOverrideHandler bk = mod.getClientBaritone().getInputOverrideHandler();
+            boolean baritoneMoveKey = bk.isInputForcedDown(Input.MOVE_FORWARD) || bk.isInputForcedDown(Input.MOVE_BACK)
+                    || bk.isInputForcedDown(Input.MOVE_LEFT) || bk.isInputForcedDown(Input.MOVE_RIGHT);
+            userTask = true;
+            pathing = baritoneMoveKey;
+        }
         boolean blocked = isBlocked(mod, player);
         boolean gatesOpen = userTask && player.onGround() && !blocked && !pathing && !realMoveKey;
         // the world lookups are not free, skip them for a bot that is standing still or not ours to brake
@@ -83,6 +94,10 @@ public final class EdgeBrake {
             letGo(keys);
         }
         _engaged = engage;
+    }
+
+    static boolean idleKeysOn() {
+        return adris.altoclef.util.helpers.Tuning.get("edge_brake_idle_keys", 0) > 0;
     }
 
     // also called on world leave and shutdown: no tick runs out of game, so the null player branch never gets to

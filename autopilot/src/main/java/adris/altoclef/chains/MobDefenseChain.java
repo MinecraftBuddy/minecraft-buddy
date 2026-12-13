@@ -473,9 +473,12 @@ public class MobDefenseChain extends SingleTaskChain {
         boolean ballInside = nowTick >= _ballInsideAt && nowTick - _ballInsideAt <= 2;
         // (ghast_ball_plan) a ball punchGhastBall gave the shield this tick: up, whatever the closest-approach test of the
         // projectile list says, and on its own clock for the bite rule
-        boolean ballShield = mayShield && mode != CombatCommit.Mode.RUN && _ballShieldAt == nowTick;
+        // (perch_ball_no_stand, 13 Dec 2026) on a narrow stand over the sea no shield for a ghast's ball, punched or not: the
+        // shield stands the body still and the blast's push takes it off whatever the shield blocked (PerchBall)
+        boolean perch = (_ballShieldAt == nowTick || ballInside) && onPerch(mod);
+        boolean ballShield = mayShield && mode != CombatCommit.Mode.RUN && _ballShieldAt == nowTick && !perch;
         boolean arrowClose = mayShield && mode != CombatCommit.Mode.RUN
-                && isProjectileClose(mod) && (!_closeFireball || ballInside);
+                && isProjectileClose(mod) && (!_closeFireball || ballInside && !perch);
         Mob drawer = mayShield ? drawingShooter(mod, mode, player) : null;
         double impact = arrowClose ? _impactTicks : Double.POSITIVE_INFINITY;
         if (ballShield) {
@@ -990,6 +993,27 @@ public class MobDefenseChain extends SingleTaskChain {
     // client sees a mob's drawn bow (the using item flag is synced), and the shield then goes up before the arrow leaves.
     // a fight only counts its own target (turning to another shooter is the target's free hits), a run only while the run is
     // standing still (a raised shield walks at a fifth of the speed), a perch shields for nothing
+    // (perch_ball_no_stand) the feet on a narrow stand over the sea in the nether, read at most once a tick
+    private long _perchAt = Long.MIN_VALUE;
+    private boolean _perch;
+
+    private boolean onPerch(AltoClef mod) {
+        if (!adris.altoclef.util.helpers.PerchBall.noStandOn() || mod.getPlayer() == null || mod.getWorld() == null
+                || !baritone.utils.ExperimentalMovement.inNether(mod.getWorld())) return false;
+        long now = mod.getWorld().getGameTime();
+        if (now != _perchAt) {
+            _perchAt = now;
+            net.minecraft.core.BlockPos feet = mod.getPlayer().blockPosition();
+            baritone.pathing.movement.CliffAvoidance.Cells cells = baritone.pathing.movement.CliffAvoidance.of(
+                    new baritone.utils.BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));
+            boolean was = _perch;
+            _perch = adris.altoclef.util.helpers.PerchBall.perch(cells, feet.getX(), feet.getY(), feet.getZ());
+            if (_perch && !was) Debug.logInternal("perch: a ghast's ball on a narrow stand over the sea at " + feet.toShortString()
+                    + ", no pause and no shield for it (perch_ball_no_stand)");
+        }
+        return _perch;
+    }
+
     static boolean runShieldNoPause() {
         return adris.altoclef.util.helpers.Tuning.get("run_shield_no_pause", 0) > 0;
     }
@@ -1109,8 +1133,10 @@ public class MobDefenseChain extends SingleTaskChain {
                             if (close) continue;
                             close = true;
                             // (a fight keeps walking at its target: no pause, no turning round to face the shooter)
+                            // (perch_ball_no_stand: nor for a ghast's ball on a narrow stand over the sea, PerchBall)
                             if (!committed
-                                    && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()) {
+                                    && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
+                                    && !(projectile.projectileType == LargeFireball.class && onPerch(mod))) {
                                 mod.getClientBaritone().getPathingBehavior().requestPause();
                                 LookHelper.lookAt(mod, projectile.position);
                             }

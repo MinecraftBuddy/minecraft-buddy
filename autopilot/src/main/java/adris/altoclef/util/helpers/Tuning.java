@@ -745,6 +745,18 @@ public final class Tuning {
             // and a held netherrack is swapped for one. the rim guard put netherrack on a bridge tip's drop side with 10 blackstone
             // in the bag, a ghast's ball blew it from under the feet, a fall of 28 blocks (CornerWallTask.wallItems with a cell)
             java.util.Map.entry("wall_blast_proof", 1.0),
+            // (13 Dec 2026, the critic's change of that evening) on a narrow stand over the sea in the nether a ghast's ball neither
+            // pauses the path nor raises the shield (the punch stays): the blast pushes a still body off whatever the shield
+            // blocked, as on realfort-t2d r44's pillar top (PerchBall, MobDefenseChain.onPerch)
+            java.util.Map.entry("perch_ball_no_stand", 1.0),
+            // (13 Dec 2026, same) on such a stand with the path's goal within 3 sideways and 24 up, and that climb shorter than the
+            // way down, the ghast shelter lets the climb go on: r44's shelter dug its own pillar down 16 under the portal
+            // (PerchBall.climbShorter, GhastShelterChain.perchClimb)
+            java.util.Map.entry("perch_climb_on", 1.0),
+            // (13 Dec 2026, same) the edge brake holds whoever has the wheel and whether a path runs, while no move key of ours or
+            // Baritone's is down: a fight's paused path kept it off and a cube's leftover push slid the body off a one-wide
+            // bridge (realfort-t2d r81; EdgeBrake)
+            java.util.Map.entry("edge_brake_idle_keys", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
