@@ -91,6 +91,9 @@ public class CalculationContext {
     public final boolean canSprint;
     protected double placeBlockCost; // protected because you should call the function instead. only the real bag constructor rescales it
     public final boolean allowBreak;
+    // the hands were paused (a bite, a drink, a clutch) when this context was made: no block broken or placed in it, so a search
+    // on it that finds nothing says nothing about the world (PathingBehavior, Tuning paused_search_no_miss)
+    public final boolean handsPaused;
     public final List<Block> allowBreakAnyway;
     public final boolean allowParkour;
     public final boolean allowParkourPlace;
@@ -327,6 +330,7 @@ public class CalculationContext {
         this.maxY = bsi.maxY;
         this.placeBlockCost = ExperimentalMovement.blockPlacementPenalty();
         this.allowBreak = !paused && Baritone.settings().allowBreak.value;
+        this.handsPaused = paused;
         // allowBreakAnyway would sneak past a pause otherwise
         this.allowBreakAnyway = paused ? new ArrayList<>() : new ArrayList<>(Baritone.settings().allowBreakAnyway.value);
         // combat stamps the jumps off while it has the wheel (a jump that misses next to a piglin is lava, fastMode or not).

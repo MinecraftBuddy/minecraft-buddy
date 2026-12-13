@@ -748,6 +748,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         return calcFailedLastTick;
     }
 
+    static boolean pausedSearchNoMiss() {
+        return adris.altoclef.util.helpers.Tuning.get("paused_search_no_miss", 0) > 0;
+    }
+
     // how many searches that started from a standstill came back with nothing. NOT exposed on public api
     public int calcFailures() {
         return calcFailures;
@@ -1187,7 +1191,15 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                         logDebug("Warning: discarding orphan path segment with incorrect start");
                     }
                 } else {
-                    if (calcResult.getType() != PathCalculationResult.Type.CANCELLATION && calcResult.getType() != PathCalculationResult.Type.EXCEPTION) {
+                    if (calcResult.getType() != PathCalculationResult.Type.CANCELLATION && calcResult.getType() != PathCalculationResult.Type.EXCEPTION
+                            && pausedSearchNoMiss() && context.handsPaused) {
+                        // (Tuning paused_search_no_miss, a fix of 14 Dec 2026, on) a search made while the hands were paused (a drink, a
+                        // bite) could break and place nothing: its empty answer is no failure, no way or given-up goal, only the event.
+                        // a fire resistance drink cancelled a found path up to a blaze 12 above, the search under the drink found
+                        // nothing and the blaze was banned as having no way (realfort-rand-proef r5, 13 Dec 2026)
+                        adris.altoclef.Debug.logInternal("search: nothing found while the hands were paused (a bite or a drink), not counted as a miss (paused_search_no_miss)");
+                        queuePathEvent(PathEvent.CALC_FAILED);
+                    } else if (calcResult.getType() != PathCalculationResult.Type.CANCELLATION && calcResult.getType() != PathCalculationResult.Type.EXCEPTION) {
                         // don't dispatch CALC_FAILED on cancellation
                         // exhausted first: a reader that sees the failure count go up (it reads that one first) has to see this too
                         if (taken.exhausted()) {
