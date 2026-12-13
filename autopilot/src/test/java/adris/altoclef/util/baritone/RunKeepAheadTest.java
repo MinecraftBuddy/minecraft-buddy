@@ -219,4 +219,28 @@ public class RunKeepAheadTest {
     public void theLineSaysWhatHolds() {
         assertTrue(RunKeepAhead.line(CHASE), RunKeepAhead.line(CHASE).startsWith("combat: run keep ahead: 3 chasers, nearest 6.5;"));
     }
+
+    // (run_next_fresh) t2c r130, 13 Dec 2026: the planned next path turned back through two wither skeletons
+    @Test
+    public void aPlannedNextPathThroughAChaserIsStale() {
+        RunKeepAhead.Chase two = RunKeepAhead.chase(new double[]{10.5, 12.5}, new double[]{64, 64}, new double[]{0.5, 0.5}, 8);
+        int[] ys = {64, 64, 64, 64, 64};
+        assertEquals(-1, RunKeepAhead.stale(two, new int[]{0, -1, -2, -3, -4}, ys, new int[]{0, 0, 0, 0, 0}));
+        assertEquals(3, RunKeepAhead.stale(two, new int[]{4, 5, 6, 8, 9}, ys, new int[]{0, 0, 0, 0, 0}));
+        assertEquals("none", -1, RunKeepAhead.stale(null, new int[]{10}, new int[]{64}, new int[]{0}));
+        RunKeepAhead.Chase heels = RunKeepAhead.chase(new double[]{10.5}, new double[]{64}, new double[]{0.5}, 2);
+        assertEquals("a chaser on the heels: the search prices it", -1, RunKeepAhead.stale(heels, new int[]{10}, new int[]{64}, new int[]{0}));
+    }
+
+    @Test
+    public void onlyTheFirstCellsOfTheNextPathCount() {
+        RunKeepAhead.Chase far = RunKeepAhead.chase(new double[]{30.5}, new double[]{64}, new double[]{0.5}, 20);
+        int n = RunKeepAhead.NEXT_CELLS + 5;
+        int[] xs = new int[n], ys = new int[n], zs = new int[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = 15 + i;
+            ys[i] = 64;
+        }
+        assertEquals(-1, RunKeepAhead.stale(far, xs, ys, zs));
+    }
 }

@@ -64,6 +64,8 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
     private Movement lastTicked;
 
     private Goal goal;
+    // (run_next_fresh) the ticks a run's planned next path was there to check, for the check's pace
+    private int runNextTicks, runNextQuietUntil;
     private CalculationContext context;
     // the context came from a PathingCommandContext, so it carries settings of its own and we don't rebuild it
     private boolean customContext;
@@ -362,6 +364,29 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
             if (current == null) {
                 return;
+            }
+            // (Tuning run_next_fresh, 13 Dec 2026, on) a run's planned-ahead path checked against the chasers where they stand now:
+            // a cell of its first twelve within three of one discards it, and the plan ahead runs again (RunKeepAhead.stale)
+            if (next != null && goal instanceof adris.altoclef.util.baritone.GoalCommittedRun run && run.chase() != null
+                    && adris.altoclef.util.helpers.RunKeepAhead.nextFreshOn() && ++runNextTicks % adris.altoclef.util.helpers.RunKeepAhead.NEXT_EVERY == 0
+                    && runNextTicks >= runNextQuietUntil) {
+                java.util.List<BetterBlockPos> cells = next.getPath().positions();
+                int n = Math.min(adris.altoclef.util.helpers.RunKeepAhead.NEXT_CELLS, cells.size());
+                int[] xs = new int[n], ys = new int[n], zs = new int[n];
+                for (int k = 0; k < n; k++) {
+                    xs[k] = cells.get(k).x;
+                    ys[k] = cells.get(k).y;
+                    zs[k] = cells.get(k).z;
+                }
+                int at = adris.altoclef.util.helpers.RunKeepAhead.stale(run.chase(), xs, ys, zs);
+                if (at >= 0) {
+                    adris.altoclef.Debug.logInternal("combat: the run's planned next path passes a chaser at its cell " + at + " ("
+                            + cells.get(at).x + " " + cells.get(at).y + " " + cells.get(at).z + "): discarded, planned again (run_next_fresh)");
+                    queuePathEvent(PathEvent.DISCARD_NEXT);
+                    next = null;
+                    // (the next plan gets two seconds before it is checked again, so a run is never left with none at its leg's end)
+                    runNextQuietUntil = runNextTicks + adris.altoclef.util.helpers.RunKeepAhead.NEXT_QUIET;
+                }
             }
             if (baritone.getInputOverrideHandler().settleActive()) {
                 // the edge settle has the wheel (EdgeSettle). no movement runs, old or new, the cancels above still land.

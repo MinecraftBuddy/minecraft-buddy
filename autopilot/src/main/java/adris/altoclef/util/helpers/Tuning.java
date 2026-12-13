@@ -716,6 +716,9 @@ public final class Tuning {
             // skeleton within 14, no blaze within 10, nobody shooting; CombatRules.netherTopup): a wither fight at a bar of 16
             // has no regeneration against the wither's ticks (t2c r130)
             java.util.Map.entry("nether_topup", 1.0),
+            // (13 Dec 2026) a run's planned-ahead path whose first 12 cells pass within 3 of a chaser now is discarded and planned
+            // again (RunKeepAhead.stale): t2c r130's run turned back through its wither skeletons on a path planned 7 s before
+            java.util.Map.entry("run_next_fresh", 1.0),
             // (11 Dec 2026, a fix of portal_passed_skip) the way home walks at a last used portal the exit passed over before it
             // builds a frame, given up after 2 minutes with no gain or 10 in all (PassedPortalTry): 7 frames built in 9 exit
             // give-ups with the base's portal standing, where the walk had got home in 3.5 and 7.5 minutes before

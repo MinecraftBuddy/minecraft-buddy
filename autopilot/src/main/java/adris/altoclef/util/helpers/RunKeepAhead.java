@@ -92,6 +92,30 @@ public final class RunKeepAhead {
         return fy - ty > DROP;
     }
 
+    // (Tuning run_next_fresh, 13 Dec 2026, on) a run's planned-ahead path is searched up to 7.5 s before the buddy splices onto
+    // it, with the chasers' feet as they stood when that search began: t2c r130 spliced onto one that turned back through
+    // its two wither skeletons (three blows with the shield down, 20 to 12 hp). its first NEXT_CELLS cells are checked against
+    // the chasers now every NEXT_EVERY ticks, and one within NEAR discards it, so the plan ahead runs again (the critic: no
+    // refusal of the leg, a stub in a fortress corridor would corner the buddy; the price stays the search's)
+    public static final int NEXT_CELLS = 12;
+    public static final int NEXT_EVERY = 10;
+    public static final int NEXT_QUIET = 40;
+
+    public static boolean nextFreshOn() {
+        return Tuning.get("run_next_fresh", 1) > 0;
+    }
+
+    // the first NEXT_CELLS of these cells, the path's order, any within NEAR of a chaser's feet now; -1 for none, else its index
+    public static int stale(Chase chase, int[] xs, int[] ys, int[] zs) {
+        // (a chaser on the buddy's heels is near any next path's first cells: no check then, the search's price has it)
+        if (chase == null || chase.nearest() <= NEAR + 1) return -1;
+        int n = Math.min(NEXT_CELLS, xs.length);
+        for (int i = 0; i < n; i++) {
+            if (near(chase, xs[i], ys[i], zs[i])) return i;
+        }
+        return -1;
+    }
+
     // the feet in this cell within NEAR of a chaser's feet
     public static boolean near(Chase chase, int x, int y, int z) {
         double cx = x + 0.5, cz = z + 0.5;
