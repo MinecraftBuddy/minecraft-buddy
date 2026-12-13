@@ -228,5 +228,20 @@ public class WitchHitTest {
         assertEquals(Event.FIGHT_START, c.step(tick(NOW, null, lobber(8, 3))));
         assertEquals(Mode.FIGHT, c.mode());
     }
-}
 
+    // (poison_tick_no_hit) the witch is blamed for a throw, never for a tick of the poison it left: a tick lifted its no-path
+    // ban in a cave and the buddy walked out of a shut hole at 5 hp to it (cascade mobs10 r137)
+    @Test
+    public void aPoisonTickIsNoNewHitWithTheKeyOn() {
+        assertTrue(FoeRules.witchBlame(true, false, false, true));
+        assertTrue(FoeRules.witchBlame(false, true, true, true));
+        assertFalse(FoeRules.witchBlame(false, false, true, true));
+        assertFalse(FoeRules.witchBlame(false, false, false, true));
+    }
+
+    @Test
+    public void withTheKeyOffEveryTickBlamesAsBefore() {
+        assertTrue(FoeRules.witchBlame(false, false, true, false));
+        assertFalse(FoeRules.witchBlame(false, false, false, false));
+    }
+}

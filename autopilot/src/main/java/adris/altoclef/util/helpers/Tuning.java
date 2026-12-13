@@ -725,6 +725,10 @@ public final class Tuning {
             // punches the fire out: the way home walked back into one burning cell 279 times in ten minutes with all nine rods and
             // stalled (FireDanger.Loop, WorldSurvivalChain.fireStep)
             java.util.Map.entry("fire_loop_punch", 1.0),
+            // (13 Dec 2026, a fault fix) a poison tick is no new hit by a witch: only a harmful effect gained or the poison
+            // lengthened by a new throw blames the nearest witch (lifts its no-path ban, counts as its hit); a tick lifted the
+            // ban and the path led out of a shut hole at 5 hp to the witch (FoeRules.witchBlame)
+            java.util.Map.entry("poison_tick_no_hit", 1.0),
             java.util.Map.entry("wither_before_cube", 1.0),
             // (13 Dec 2026) the nether top-up's gate by line and chase (none seeing or chasing within 18, none within 6, no blaze
             // within 3, a blaze's line only without fire resistance), a top-up under way stopped for one seeing us within 10

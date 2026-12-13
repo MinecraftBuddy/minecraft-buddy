@@ -54,6 +54,19 @@ public final class FoeRules {
         return !hasAttacker && "magic".equals(damageType);
     }
 
+    // (Tuning poison_tick_no_hit, a fix of 13 Dec 2026, on) what makes the nearest witch the one that hit us: a harmful effect
+    // gained (poison, weakness, slowness), or the poison's time left going up (a new throw while poisoned); with the key off
+    // every poison tick too. a tick is the old throw still working: in a cave a poison tick lifted the witch's no-path ban
+    // ("it hit us") and the next path led the buddy out of a shut hole at 5 hp to the witch 3 off, whose harming killed it
+    // (cascade mobs10 r137); poison ticks firing the witch fight out of a shut cover were F2 of 25 Nov
+    public static boolean poisonTickNoHitOn() {
+        return Tuning.get("poison_tick_no_hit", 0) > 0;
+    }
+
+    public static boolean witchBlame(boolean gained, boolean lengthened, boolean magicTick, boolean tickNoHit) {
+        return gained || lengthened || (magicTick && !tickNoHit);
+    }
+
     // who the unexplained harm (magic damage, or just gaining poison, weakness or slowness) is blamed on: the nearest witch
     // inside WITCH_HIT_RANGE that can see us, null when nobody fits and nothing changes
     public static WitchLook witchBehind(boolean unexplainedHarm, Iterable<WitchLook> witches) {
