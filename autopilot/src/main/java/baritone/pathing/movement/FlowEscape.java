@@ -74,6 +74,26 @@ public final class FlowEscape {
         return fresh;
     }
 
+    // (Tuning flow_escape_dig, a fix of 14 Dec 2026, on) the search's other bar in a current: a block with water beside it is
+    // never broken (MovementHelper.avoidAdjacentBreaking), and flowing water at the feet on a stone floor sits beside every
+    // wall and on the floor. in a one-cell cave pocket after a creeper's run (realfort-mobs12 r47, 14 Dec: the feet in a
+    // current, stone round them, the way out one block of stone away) every search came back with 0 nodes for 35 game
+    // minutes and the run stalled. inside the box, water at the feet's or the head's height lets a dig beside it go: that
+    // water is round the feet already, a hole only lets it spread into the hole. water higher up still stops a dig under it
+    // (it would pour onto the head), and lava never passes (only Blocks.WATER is asked about)
+    public static boolean digOn() {
+        return adris.altoclef.util.helpers.Tuning.get("flow_escape_dig", 0) > 0;
+    }
+
+    // water at (wx, wy, wz) beside a block to break: within the box's reach, at the feet's height or the head's or below
+    public static boolean digPasses(Box b, int wx, int wy, int wz) {
+        if (b == null) {
+            return false;
+        }
+        int dy = wy - b.y;
+        return Math.abs(wx - b.x) <= RANGE && Math.abs(wz - b.z) <= RANGE && dy >= -BELOW && dy <= 1;
+    }
+
     // the box every context built now carries, or null
     public static Box current(long now) {
         Box b = box;

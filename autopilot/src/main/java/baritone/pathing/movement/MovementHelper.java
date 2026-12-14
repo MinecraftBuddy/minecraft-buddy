@@ -97,14 +97,16 @@ public interface MovementHelper extends ActionCosts, Helper {
 
     static boolean avoidBreaking(CalculationContext context, int x, int y, int z, BlockState state) {
         // same as the one below except the "is this block ever ok to break" bit is precomputed instead of a list scan every time
+        // (Tuning flow_escape_dig) with the feet in a current, the water round them lets a dig beside it go: FlowEscape.digPasses
+        FlowEscape.Box dig = context.flowEscape != null && FlowEscape.digOn() ? context.flowEscape : null;
         return !context.bsi.worldBorder.canPlaceAt(x, z)
                 || context.precomputedData.neverBreak(context.bsi, state)
                 || lavaPoursIn(context.bsi, x, y + 1, z)
-                || avoidAdjacentBreaking(context.bsi, x, y + 1, z, true)
-                || avoidAdjacentBreaking(context.bsi, x + 1, y, z, false)
-                || avoidAdjacentBreaking(context.bsi, x - 1, y, z, false)
-                || avoidAdjacentBreaking(context.bsi, x, y, z + 1, false)
-                || avoidAdjacentBreaking(context.bsi, x, y, z - 1, false);
+                || avoidAdjacentBreaking(context.bsi, x, y + 1, z, true, dig)
+                || avoidAdjacentBreaking(context.bsi, x + 1, y, z, false, dig)
+                || avoidAdjacentBreaking(context.bsi, x - 1, y, z, false, dig)
+                || avoidAdjacentBreaking(context.bsi, x, y, z + 1, false, dig)
+                || avoidAdjacentBreaking(context.bsi, x, y, z - 1, false, dig);
     }
 
     static boolean avoidBreaking(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
@@ -131,6 +133,11 @@ public interface MovementHelper extends ActionCosts, Helper {
     }
 
     static boolean avoidAdjacentBreaking(BlockStateInterface bsi, int x, int y, int z, boolean directlyAbove) {
+        return avoidAdjacentBreaking(bsi, x, y, z, directlyAbove, null);
+    }
+
+    // dig: the flow box of a search that starts in a current (FlowEscape.digPasses), or null
+    static boolean avoidAdjacentBreaking(BlockStateInterface bsi, int x, int y, int z, boolean directlyAbove, FlowEscape.Box dig) {
         // returns true if you should avoid breaking a block that's adjacent to this one (e.g. lava that will start flowing if you give it a path)
         // this is only called for north, south, east, west, and up. this is NOT called for down.
         // we assume that it's ALWAYS okay to break the block thats ABOVE liquid
@@ -151,6 +158,7 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (block instanceof LiquidBlock) {
             // (in lava already, more of it next to the way out changes nothing: see BlockStateInterface.inLava)
             if (bsi.inLava && block == Blocks.LAVA) return false;
+            if (block == Blocks.WATER && FlowEscape.digPasses(dig, x, y, z)) return false;
             return liquidBesideBlocks(directlyAbove, Baritone.settings().strictLiquidCheck.value, block == Blocks.LAVA,
                     state.getValue(LiquidBlock.LEVEL), bsi.get0(x, y - 1, z).getBlock() instanceof LiquidBlock);
         }
