@@ -35,6 +35,8 @@ public final class KnockSteer {
     static final double VDRAG = 0.98;
     // the ticks after a fresh hurt the knock is looked for in (the motion packet can come a tick after the damage event)
     static final int ARMED_TICKS = 2;
+    // the feet no more than this below the stand's top when the knock is looked for
+    static final double STAND_SLACK = 0.5;
 
     private static final double R = Math.sqrt(0.5);
     // (strafe, forward), left and forward positive as the game's input vector has them
@@ -172,13 +174,21 @@ public final class KnockSteer {
             if (_top == Integer.MIN_VALUE || p.isInWater() || p.isInLava() || p.isPassenger() || p.getAbilities().flying || p.isFallFlying()) {
                 return;
             }
+            // a hurt in a fall from the stand is no knock off it (a hit 2 s into a fall set it off again with the feet far below)
+            if (p.getY() < _top - STAND_SLACK) return;
             if (!offTheStand(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, cells)) return;
             _ticks = 0;
             mod.getClientBaritone().getPathingBehavior().forceCancel();
             mod.getClientBaritone().getInputOverrideHandler().clearAllKeys();
+            int first = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, _standX + 0.5, _standZ + 0.5, cells);
+            double[] none = landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), 0, 0, p.getYRot(), _top);
+            double[] aim = first < 0 ? null : landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), INPUTS[first][0], INPUTS[first][1], p.getYRot(), _top);
             Debug.logInternal(String.format(java.util.Locale.ROOT,
-                    "knock steer: thrown off the stand at %d %d %d (velocity %.2f %.2f %.2f, hp %.1f), steering back (knock_air_steer)",
-                    _standX, _top - 1, _standZ, v.x, v.y, v.z, p.getHealth()));
+                    "knock steer: thrown off the stand at %d %d %d (velocity %.2f %.2f %.2f, hp %.1f, %s), steering back: %s, %s (knock_air_steer)",
+                    _standX, _top - 1, _standZ, v.x, v.y, v.z, p.getHealth(), p.onGround() ? "on the ground" : "in the air",
+                    none == null ? "none never comes down" : String.format(java.util.Locale.ROOT, "none lands %.2f off the centre", Math.hypot(none[0] - _standX - 0.5, none[1] - _standZ - 0.5)),
+                    aim == null ? "no key lands" : String.format(java.util.Locale.ROOT, "%s lands %.2f off the centre%s", keyName(first),
+                            Math.hypot(aim[0] - _standX - 0.5, aim[1] - _standZ - 0.5), supported(aim[0], aim[1], _top, cells) ? ", on it" : ", still off")));
         }
         String over = null;
         if (_ticks > 0 && p.onGround()) over = "landed " + (supported(p.getX(), p.getZ(), _top, cells) && p.getY() >= _top - 0.01 ? "on the stand" : "off the stand");
@@ -199,6 +209,21 @@ public final class KnockSteer {
         if (!keys.isPinnedBy(Input.SNEAK, EdgeBrake.OWNER)) keys.release(Input.SNEAK);
         mod.getClientBaritone().getInputOverrideHandler().clearAllKeys();
         _ticks++;
+    }
+
+    static String keyName(int pick) {
+        return switch (pick) {
+            case 0 -> "no key";
+            case 1 -> "forward";
+            case 2 -> "back";
+            case 3 -> "left";
+            case 4 -> "right";
+            case 5 -> "forward-left";
+            case 6 -> "forward-right";
+            case 7 -> "back-left";
+            case 8 -> "back-right";
+            default -> "?";
+        };
     }
 
     private void hold(InputControls keys, int pick) {
