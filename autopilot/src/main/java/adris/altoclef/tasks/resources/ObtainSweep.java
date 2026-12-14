@@ -198,29 +198,68 @@ public final class ObtainSweep {
         }
     }
 
-    // (a log line only, 14 Dec 2026) a sweep walked 3.5 minutes on a fortress's floor and never reported it (realfort-bijt-proef
+    // (a log line, 14 Dec 2026) a sweep walked 3.5 minutes on a fortress's floor and never reported it (realfort-bijt-proef
     // r1): when the feet stand on a fortress block and the scan found none, say what the tracker knows, once a minute
     private long lastFloorLog = Long.MIN_VALUE;
 
+    // ---- (Tuning fortress_floor_sighting, a fault fix of 14 Dec 2026, on) the floor under the feet is a sighting of its
+    // fortress when the scan has none: a sweep walked 3.5 minutes on a fortress floor (realfort-bijt-proef r1), and another
+    // stood four times on bricks while the tracker's 75 fortress blocks lay 170 to 374 away (realfort-ghastvloer-proef r1).
+    // a crowd of FLOOR_CROWD fortress blocks within 3 of the floor, each with an open face while the anti-xray runs (it sends
+    // the hidden kinds truthfully only there), so the buddy's own bridges (7 in the box for one, 13 for two crossing, 14 for a
+    // two-wide one) are none; reported as the scan reports one, and a fortress given up stays given up (reportFortress refuses
+    // it within EXHAUSTED_BLOCKS)
+    static final int FLOOR_CROWD = 16;
+    static final int FLOOR_BOX = 3;
+
+    static boolean floorSightingOn() {
+        return adris.altoclef.util.helpers.Tuning.get("fortress_floor_sighting", 0) > 0;
+    }
+
+    // the fortress blocks shown within FLOOR_BOX of the floor (two up and down)
+    static int floorCrowd(BlockPos floor, java.util.function.Predicate<BlockPos> shownFortress) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(floor.offset(-FLOOR_BOX, -2, -FLOOR_BOX), floor.offset(FLOOR_BOX, 2, FLOOR_BOX))) {
+            if (shownFortress.test(p)) n++;
+        }
+        return n;
+    }
+
+    private static boolean fortressBlock(net.minecraft.world.level.block.state.BlockState b) {
+        return b.is(Blocks.NETHER_BRICKS) || b.is(Blocks.NETHER_BRICK_FENCE) || b.is(Blocks.NETHER_BRICK_STAIRS);
+    }
+
     private void floorUnseen(AltoClef mod, long now) {
-        if (!Recent.due(now, lastFloorLog, 1200)) return;
+        boolean sighting = floorSightingOn();
+        boolean logDue = Recent.due(now, lastFloorLog, 1200);
+        if (!sighting && !logDue) return;
         BlockPos feet = mod.getPlayer().blockPosition();
         Level level = mod.getWorld();
         BlockPos floor = null;
         for (int dy = 1; dy <= 2 && floor == null; dy++) {
-            var b = level.getBlockState(feet.below(dy));
-            if (b.is(Blocks.NETHER_BRICKS) || b.is(Blocks.NETHER_BRICK_FENCE) || b.is(Blocks.NETHER_BRICK_STAIRS)) floor = feet.below(dy);
+            if (fortressBlock(level.getBlockState(feet.below(dy)))) floor = feet.below(dy);
         }
         if (floor == null) return;
+        RunState.Pos at = new RunState.Pos(floor.getX(), floor.getY(), floor.getZ());
+        boolean ax = adris.altoclef.util.helpers.AntiXray.on();
+        Dimension dim = WorldHelper.getCurrentDimension();
+        int crowd = floorCrowd(floor, p -> fortressBlock(level.getBlockState(p)) && (!ax || adris.altoclef.util.helpers.AntiXray.exposed(dim, p, level)));
+        if (sighting && crowd >= FLOOR_CROWD && planner.report(Sight.FORTRESS, at)) {
+            Debug.logInternal(String.format(java.util.Locale.ROOT,
+                    "fortress sweep: standing on a fortress floor at %d %d %d that no scan saw (%d of its blocks round it): reported",
+                    floor.getX(), floor.getY(), floor.getZ(), crowd));
+            save(mod, true);
+            return;
+        }
+        if (!logDue) return;
         lastFloorLog = now;
         var known = mod.getBlockTracker().getKnownLocations(NetherPhase.FORTRESS);
         double nearest = known.stream().mapToDouble(p -> Math.sqrt(p.distSqr(feet))).min().orElse(-1);
-        RunState.Pos at = new RunState.Pos(floor.getX(), floor.getY(), floor.getZ());
         Debug.logInternal(String.format(java.util.Locale.ROOT,
-                "fortress sweep: standing on %s at %d %d %d and no sighting: the tracker knows %d fortress blocks (nearest %.0f), given up near: %s, tracking: %s",
+                "fortress sweep: standing on %s at %d %d %d and no sighting: the tracker knows %d fortress blocks (nearest %.0f), given up near: %s, tracking: %s, unreachable: %s, crowd %d",
                 net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor).getBlock()).getPath(),
                 floor.getX(), floor.getY(), floor.getZ(), known.size(), nearest, planner.isGivenUp(at),
-                mod.getBlockTracker().isTracking(Blocks.NETHER_BRICKS)));
+                mod.getBlockTracker().isTracking(Blocks.NETHER_BRICKS), mod.getBlockTracker().unreachable(floor), crowd));
     }
 
     private void save(AltoClef mod, boolean now) {

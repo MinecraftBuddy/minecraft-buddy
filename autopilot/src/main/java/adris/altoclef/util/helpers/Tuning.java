@@ -778,6 +778,10 @@ public final class Tuning {
             // and after a refusal walks back only to such a floor: nine balls on the shield took a netherrack floor over a 28-deep
             // cavity (realfort-t2d r96), GhastShelterChain, GhastCover.floorHolds
             java.util.Map.entry("ghast_stay_floor", 1.0),
+            // (14 Dec 2026, a fault fix) the floor under the feet is a sighting of its fortress when the scan has none: a crowd of 16
+            // fortress blocks with an open face within 3 of it (the buddy's own one-wide bridge is none); a sweep walked minutes on
+            // fortress floors the tracker never knew (realfort-bijt-proef r1, realfort-ghastvloer-proef r1), ObtainSweep.floorUnseen
+            java.util.Map.entry("fortress_floor_sighting", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
