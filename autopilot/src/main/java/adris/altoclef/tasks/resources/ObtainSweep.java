@@ -192,7 +192,35 @@ public final class ObtainSweep {
         lastScan = now;
         Sight sight = rotation++ % 2 == 0 ? Sight.FORTRESS : Sight.BASTION;
         if (planner.scan(s -> NetherPhase.seen(mod, s, planner), sight)) save(mod, true);
-        else save(mod, false);
+        else {
+            save(mod, false);
+            if (sight == Sight.FORTRESS) floorUnseen(mod, now);
+        }
+    }
+
+    // (a log line only, 14 Dec 2026) a sweep walked 3.5 minutes on a fortress's floor and never reported it (realfort-bijt-proef
+    // r1): when the feet stand on a fortress block and the scan found none, say what the tracker knows, once a minute
+    private long lastFloorLog = Long.MIN_VALUE;
+
+    private void floorUnseen(AltoClef mod, long now) {
+        if (!Recent.due(now, lastFloorLog, 1200)) return;
+        BlockPos feet = mod.getPlayer().blockPosition();
+        Level level = mod.getWorld();
+        BlockPos floor = null;
+        for (int dy = 1; dy <= 2 && floor == null; dy++) {
+            var b = level.getBlockState(feet.below(dy));
+            if (b.is(Blocks.NETHER_BRICKS) || b.is(Blocks.NETHER_BRICK_FENCE) || b.is(Blocks.NETHER_BRICK_STAIRS)) floor = feet.below(dy);
+        }
+        if (floor == null) return;
+        lastFloorLog = now;
+        var known = mod.getBlockTracker().getKnownLocations(NetherPhase.FORTRESS);
+        double nearest = known.stream().mapToDouble(p -> Math.sqrt(p.distSqr(feet))).min().orElse(-1);
+        RunState.Pos at = new RunState.Pos(floor.getX(), floor.getY(), floor.getZ());
+        Debug.logInternal(String.format(java.util.Locale.ROOT,
+                "fortress sweep: standing on %s at %d %d %d and no sighting: the tracker knows %d fortress blocks (nearest %.0f), given up near: %s, tracking: %s",
+                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(floor).getBlock()).getPath(),
+                floor.getX(), floor.getY(), floor.getZ(), known.size(), nearest, planner.isGivenUp(at),
+                mod.getBlockTracker().isTracking(Blocks.NETHER_BRICKS)));
     }
 
     private void save(AltoClef mod, boolean now) {
