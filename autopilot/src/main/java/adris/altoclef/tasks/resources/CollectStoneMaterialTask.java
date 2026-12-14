@@ -18,8 +18,8 @@ public class CollectStoneMaterialTask extends ResourceTask {
 
     public static final Item[] MATERIALS = {Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.BLACKSTONE};
     // never cobble, as CollectCobblestoneTask: cobble in the world is our own pillars. blackstone is mined: in the nether it
-    // is the only stone there is, and a broken pickaxe there looked for stone that was not there. it is no pillar of ours,
-    // the walker does not build with it (BaritoneSettingsScope), and what was placed a minute ago is left (PlacedByUs)
+    // is the only stone there is, and a broken pickaxe there looked for stone that was not there. the walker builds with it
+    // only as its last resort (BaritoneSettingsScope.blackstoneLast), and what was placed a minute ago is left (PlacedByUs)
     private static final Block[] STONES = {Blocks.STONE, Blocks.DEEPSLATE, Blocks.BLACKSTONE};
 
     private final int _count;

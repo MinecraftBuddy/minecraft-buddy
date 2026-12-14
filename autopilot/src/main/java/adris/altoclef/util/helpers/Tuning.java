@@ -782,6 +782,10 @@ public final class Tuning {
             // fortress blocks with an open face within 3 of it (the buddy's own one-wide bridge is none); a sweep walked minutes on
             // fortress floors the tracker never knew (realfort-bijt-proef r1, realfort-ghastvloer-proef r1), ObtainSweep.floorUnseen
             java.util.Map.entry("fortress_floor_sighting", 1.0),
+            // (14 Dec 2026, a fault fix) blackstone on the walker's list, after every other block (it was off it since 6 Nov): a pillar
+            // over the lava sea stopped with "no blocks" and 10 blackstone in the bag, and a ghast's ball pushed the buddy off it
+            // (realfort-brug-proef r1), BaritoneSettingsScope.blackstoneLast
+            java.util.Map.entry("walker_blackstone_last", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag

@@ -21,7 +21,7 @@ public class ThrowawayMergeTest {
         assertEquals(List.of("dirt", "cobble", "netherrack", "soul", "end"), merged);
     }
 
-    // the stone gather mines blackstone for tools, so the walker never builds with it
+    // the stone gather mines blackstone for tools, so it is no block of the walker's own choice (blackstoneLast adds it at the end)
     @Test
     public void walkerBuildsWithNoBlackstone() {
         ItemFixture.boot();
@@ -29,6 +29,20 @@ public class ThrowawayMergeTest {
         assertFalse(BaritoneSettingsScope.walkerPlaces(Items.GRAVEL));
         assertTrue(BaritoneSettingsScope.walkerPlaces(Items.NETHERRACK));
         assertTrue(BaritoneSettingsScope.walkerPlaces(Items.COBBLESTONE));
+    }
+
+    // (walker_blackstone_last) blackstone after every other block, only when the alto list has it, never twice, and not at all when off
+    @Test
+    public void blackstoneComesLast() {
+        ItemFixture.boot();
+        List<Item> merged = List.of(Items.DIRT, Items.COBBLESTONE, Items.NETHERRACK, Items.BASALT);
+        List<Item> alto = List.of(Items.NETHERRACK, Items.BLACKSTONE, Items.BASALT);
+        assertEquals(List.of(Items.DIRT, Items.COBBLESTONE, Items.NETHERRACK, Items.BASALT, Items.BLACKSTONE),
+                BaritoneSettingsScope.blackstoneLast(merged, alto, true));
+        assertEquals(merged, BaritoneSettingsScope.blackstoneLast(merged, alto, false));
+        assertEquals(merged, BaritoneSettingsScope.blackstoneLast(merged, List.of(Items.NETHERRACK), true));
+        List<Item> already = List.of(Items.BLACKSTONE, Items.DIRT);
+        assertEquals(already, BaritoneSettingsScope.blackstoneLast(already, alto, true));
     }
 
     // the nether brick ingot from bartering is on the alto junk list; in hand it places nothing, so a sneak bridge picked

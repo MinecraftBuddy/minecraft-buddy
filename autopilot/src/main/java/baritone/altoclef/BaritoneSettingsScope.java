@@ -57,6 +57,19 @@ public final class BaritoneSettingsScope {
                 && item != Items.BLACKSTONE;
     }
 
+    // (Tuning walker_blackstone_last, a fault fix of 14 Dec 2026, on) blackstone on the walker's list after every other block:
+    // a last resort, so a pillar or bridge of it comes only when the bag holds nothing else the walker may place. kept off,
+    // the walker stood on a one-wide pillar over the lava sea with "no blocks" and 10 blackstone in the bag until a ghast's
+    // ball pushed the body off (realfort-brug-proef r1, and realfort-t2d r80 before it). a ball never breaks blackstone; the
+    // stone gather leaves what was placed a minute ago (PlacedByUs). in the nether over lava the stones go first anyway while
+    // the bag holds more than ThrowawayPicks.STONE_FLOOR of them (nether_bridge_stone)
+    static List<Item> blackstoneLast(List<Item> merged, List<Item> alto, boolean on) {
+        if (!on || !alto.contains(Items.BLACKSTONE) || merged.contains(Items.BLACKSTONE)) return merged;
+        List<Item> out = new ArrayList<>(merged);
+        out.add(Items.BLACKSTONE);
+        return out;
+    }
+
     // the alto list is junk to throw out as well as blocks to build with, and some of the junk is no block at all (the
     // nether brick ingot bartering hands out). on baritone's list the walker picked it for a bridge like a block, the
     // click with it in hand placed nothing, and the sneak bridge hung over the drop until its stall bail, edge after
@@ -131,6 +144,7 @@ public final class BaritoneSettingsScope {
         List<Item> baritoneCanPlace = alto.stream().filter(BaritoneSettingsScope::walkerPlaces).toList();
         // the user's list first, then ours, each item once (a doubled entry doubles every count made from the list)
         List<Item> merged = mergeUnique(savedThrowaway.stream().filter(BaritoneSettingsScope::placeable).toList(), baritoneCanPlace);
+        merged = blackstoneLast(merged, alto, adris.altoclef.util.helpers.Tuning.get("walker_blackstone_last", 0) > 0);
         List<Item> notBlocks = mergeUnique(savedThrowaway, alto).stream().filter(item -> !placeable(item)).toList();
         if (!notBlocks.isEmpty()) {
             // once per apply (a task start, a #set of the list), so a run's log says the walker never bridges with these
