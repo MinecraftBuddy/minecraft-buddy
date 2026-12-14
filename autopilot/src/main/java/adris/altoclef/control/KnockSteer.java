@@ -6,6 +6,7 @@ import baritone.api.utils.input.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -19,6 +20,10 @@ import net.minecraft.world.phys.Vec3;
 // - no turn: the WASD mix from the current yaw whose landing is nearest the stand, "none" included, chosen again every tick
 // - only when holding nothing lands off the stand over a drop of DROP or more or lava; sneak never (it cuts air input to 0.3)
 // - over on landing, in water or lava, with the feet below the stand's top, or after CAP ticks
+// - the shield down while it steers, and no raise till it is over: a used item scales the input to a fifth
+//   (LocalPlayer.modifyInput, UseEffects.DEFAULT 0.2), and a fight raises the shield on the knock's own tick. a cube's blow
+//   threw the buddy 0.59 past a one-wide ledge's edge with the shield up (realfort-duw.A r2, 14 Dec 2026); the steer from
+//   the first air tick lands 0.04 inside it with the shield down, off it with the shield up
 public final class KnockSteer {
     public static final Object OWNER = new Object();
 
@@ -33,6 +38,10 @@ public final class KnockSteer {
     static final double GROUND_DRAG = 0.546;
     static final double GRAVITY = 0.08;
     static final double VDRAG = 0.98;
+    // LocalPlayer.modifyInput scales every input by 0.98 before the speed
+    static final double INPUT_SCALE = 0.98;
+    // the input with an item in use (a raised shield): UseEffects.DEFAULT
+    static final double USE_SCALE = 0.2;
     // the ticks after a fresh hurt the knock is looked for in (the motion packet can come a tick after the damage event)
     static final int ARMED_TICKS = 2;
     // the feet no more than this below the stand's top when the knock is looked for
@@ -57,6 +66,13 @@ public final class KnockSteer {
     private int _armed;
     private int _ticks = -1;
     private int _held = -1;
+    private int _lowered;
+    // a steer under way: the shield raises (MobDefenseChain, KillAura, BlazeLureTask, ShieldRaise) wait for it to end
+    private static volatile boolean _steering;
+
+    public static boolean steering() {
+        return _steering;
+    }
 
     public static boolean on() {
         return adris.altoclef.util.helpers.Tuning.get("knock_air_steer", 0) > 0;
@@ -65,10 +81,16 @@ public final class KnockSteer {
     // where the feet come down to the stand's top holding one input from now ({x, z}), or null when they do not within HORIZON
     static double[] landing(double x, double y, double z, double vx, double vy, double vz, boolean onGround,
                             double strafe, double forward, float yawDeg, double top) {
+        return landing(x, y, z, vx, vy, vz, onGround, strafe, forward, yawDeg, top, INPUT_SCALE);
+    }
+
+    // the same with the input scaled by `scale` (INPUT_SCALE, times USE_SCALE with an item in use)
+    static double[] landing(double x, double y, double z, double vx, double vy, double vz, boolean onGround,
+                            double strafe, double forward, float yawDeg, double top, double scale) {
         double rad = yawDeg * Math.PI / 180;
         double sin = Math.sin(rad), cos = Math.cos(rad);
         // LivingEntity.getInputVector: x' = x cos - z sin, z' = z cos + x sin
-        double wx = strafe * cos - forward * sin, wz = forward * cos + strafe * sin;
+        double wx = (strafe * cos - forward * sin) * scale, wz = (forward * cos + strafe * sin) * scale;
         boolean ground = onGround;
         for (int t = 0; t < HORIZON; t++) {
             double a = ground ? GROUND : AIR;
@@ -178,14 +200,17 @@ public final class KnockSteer {
             if (p.getY() < _top - STAND_SLACK) return;
             if (!offTheStand(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, cells)) return;
             _ticks = 0;
+            _steering = true;
+            _lowered = 0;
             mod.getClientBaritone().getPathingBehavior().forceCancel();
             mod.getClientBaritone().getInputOverrideHandler().clearAllKeys();
             int first = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, _standX + 0.5, _standZ + 0.5, cells);
             double[] none = landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), 0, 0, p.getYRot(), _top);
             double[] aim = first < 0 ? null : landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), INPUTS[first][0], INPUTS[first][1], p.getYRot(), _top);
             Debug.logInternal(String.format(java.util.Locale.ROOT,
-                    "knock steer: thrown off the stand at %d %d %d (velocity %.2f %.2f %.2f, hp %.1f, %s), steering back: %s, %s (knock_air_steer)",
+                    "knock steer: thrown off the stand at %d %d %d (velocity %.2f %.2f %.2f, hp %.1f, %s%s), steering back: %s, %s (knock_air_steer)",
                     _standX, _top - 1, _standZ, v.x, v.y, v.z, p.getHealth(), p.onGround() ? "on the ground" : "in the air",
+                    p.isUsingItem() && p.getUseItem().is(Items.SHIELD) ? ", the shield up: lowered" : "",
                     none == null ? "none never comes down" : String.format(java.util.Locale.ROOT, "none lands %.2f off the centre", Math.hypot(none[0] - _standX - 0.5, none[1] - _standZ - 0.5)),
                     aim == null ? "no key lands" : String.format(java.util.Locale.ROOT, "%s lands %.2f off the centre%s", keyName(first),
                             Math.hypot(aim[0] - _standX - 0.5, aim[1] - _standZ - 0.5), supported(aim[0], aim[1], _top, cells) ? ", on it" : ", still off")));
@@ -196,9 +221,16 @@ public final class KnockSteer {
         else if (p.getY() < _top - 0.01 && v.y < 0) over = "below the stand's top";
         else if (_ticks >= CAP) over = "the cap";
         if (over != null) {
-            Debug.logInternal("knock steer: over after " + _ticks + " ticks, " + over + " (knock_air_steer)");
+            Debug.logInternal("knock steer: over after " + _ticks + " ticks, " + over + (_lowered > 0 ? ", the shield lowered " + _lowered + "x" : "") + " (knock_air_steer)");
             letGo(mod.getInputControls());
             return;
+        }
+        // the shield down first: a raised one leaves a fifth of the steer (the raises wait on steering() meanwhile). the key up,
+        // and the use let go as a player lets go of right click
+        if (p.isUsingItem() && p.getUseItem().is(Items.SHIELD)) {
+            mod.getInputControls().release(Input.CLICK_RIGHT);
+            mod.getController().releaseUsingItem(p);
+            _lowered++;
         }
         int pick = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, _standX + 0.5, _standZ + 0.5, cells);
         hold(mod.getInputControls(), pick < 0 ? 0 : pick);
@@ -244,5 +276,6 @@ public final class KnockSteer {
         _ticks = -1;
         _held = -1;
         _armed = 0;
+        _steering = false;
     }
 }

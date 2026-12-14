@@ -22,6 +22,8 @@ public final class ShieldRaise {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mod.getPlayer();
         if (p == null || mc.gameMode == null || p.isUsingItem()) return;
+        // (knock_air_steer) a knock's steer has the shield down: a raised one cuts the steer to a fifth
+        if (adris.altoclef.control.KnockSteer.steering()) return;
         if (!p.getOffhandItem().is(Items.SHIELD) || p.containerMenu != p.inventoryMenu) return;
         if (p.getCooldowns().isOnCooldown(p.getOffhandItem())) return;
         ItemStack main = p.getMainHandItem();

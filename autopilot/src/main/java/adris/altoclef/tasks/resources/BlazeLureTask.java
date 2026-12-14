@@ -253,7 +253,7 @@ final class BlazeLureTask extends Task {
                 boolean shield = off.is(net.minecraft.world.item.Items.SHIELD) && !mod.getPlayer().getCooldowns().isOnCooldown(off);
                 Blaze blaze = nearest(mod);
                 if (blaze != null) LookHelper.lookAt(mod, blaze.getEyePosition());
-                if (handSafe && shield) {
+                if (handSafe && shield && !adris.altoclef.control.KnockSteer.steering()) {
                     mod.getInputControls().hold(Input.CLICK_RIGHT, this);
                     ShieldRaise.raise(mod);
                     setDebugState("Looking round the corner, shield up");

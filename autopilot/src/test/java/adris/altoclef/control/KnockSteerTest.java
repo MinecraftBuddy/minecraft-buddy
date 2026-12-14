@@ -48,6 +48,21 @@ public class KnockSteerTest {
         assertTrue(KnockSteer.supported(land[0], land[1], 70, PILLAR));
     }
 
+    // the same back key with the shield raised (the input at a fifth) comes down off the pillar: the steer lowers it first
+    @Test
+    public void aRaisedShieldLeavesTooLittleSteer() {
+        double[] land = KnockSteer.landing(0.5, 70, 0.5, 0, 0.4, 0.4, true, 0, -1, 0f, 70,
+                KnockSteer.INPUT_SCALE * KnockSteer.USE_SCALE);
+        assertNotNull(land);
+        assertFalse(KnockSteer.supported(land[0], land[1], 70, PILLAR));
+    }
+
+    // no steer under way: the shield raises are free
+    @Test
+    public void noSteerNoHoldOnTheShield() {
+        assertFalse(KnockSteer.steering());
+    }
+
     // facing -x (yaw 90), the same knock wants the left key (left of facing -x is -z)
     @Test
     public void theKeyFollowsTheYawWithNoTurn() {

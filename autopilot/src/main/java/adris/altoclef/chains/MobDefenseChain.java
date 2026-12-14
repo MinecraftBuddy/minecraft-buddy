@@ -230,6 +230,8 @@ public class MobDefenseChain extends SingleTaskChain {
     private void startShielding(AltoClef mod, boolean standStill) {
         // (the buddy's fork: no shield while a pillbox goes up, see BlazeShelter.building)
         if (adris.altoclef.util.helpers.BlazeShelter.building(mod)) return;
+        // (knock_air_steer: no shield while a knock's steer holds the keys, a raised one cuts the steer to a fifth)
+        if (adris.altoclef.control.KnockSteer.steering()) return;
         // (the buddy's fork, Tuning rod_snowball: no held use key with a snowball in the main hand, ShieldRaise.handClear)
         if (!adris.altoclef.util.helpers.ShieldRaise.handClear(mod)) return;
         _shielding = true;
