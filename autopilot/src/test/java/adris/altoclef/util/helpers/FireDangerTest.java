@@ -39,4 +39,17 @@ public class FireDangerTest {
         assertFalse(FireDanger.stepOut(true, false, true, true, true, true));
         assertFalse(FireDanger.stepOut(false, false, false, true, true, true));
     }
+
+    // (fire_step_no_burn) the burning's own tick is no reason to step; fire, lava and a campfire still are
+    @Test
+    public void aBurnTickSendsNoStep() {
+        assertFalse(FireDanger.stepHit("on_fire", true));
+        assertFalse(FireDanger.stepHit("minecraft:on_fire", true));
+        assertTrue(FireDanger.stepHit("on_fire", false));
+        assertTrue(FireDanger.stepHit("in_fire", true));
+        assertTrue(FireDanger.stepHit("lava", true));
+        assertTrue(FireDanger.stepHit("campfire", true));
+        assertFalse(FireDanger.stepHit("mob_attack", true));
+        assertFalse(FireDanger.stepHit(null, true));
+    }
 }

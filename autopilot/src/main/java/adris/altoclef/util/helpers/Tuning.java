@@ -795,6 +795,9 @@ public final class Tuning {
             // (14 Dec 2026, a fault fix) a kill task seated in a boat by the land gets out first: seated, the head and legs cannot reach a
             // mob behind, and a spider on the bank killed the buddy in its boat (realfort-zwem-proef r6), AbstractDoToEntityTask
             java.util.Map.entry("fight_leave_boat", 1.0),
+            // (14 Dec 2026, a fault fix) a burn tick ("on_fire") no longer sends the buddy a step out of the fire: in a blaze fight it
+            // stepped the buddy to and fro nine times in 24 s and cut the hiding and the run short (realfort-vloerzicht-proef r2), FireDanger.stepHit
+            java.util.Map.entry("fire_step_no_burn", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag

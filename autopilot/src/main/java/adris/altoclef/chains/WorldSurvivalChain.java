@@ -1428,7 +1428,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         boolean body = DangerForceChain.inFire(world, player);
         DamageSource source = player.hurtTime > 0 ? player.getLastDamageSource() : null;
         String type = source == null ? null : source.typeHolder().unwrapKey().map(k -> k.identifier().getPath()).orElse(null);
-        boolean hit = FireDanger.fireHit(type);
+        boolean hit = FireDanger.stepHit(type, FireDanger.stepNoBurnOn());
         if (!FireDanger.stepOut(true, adris.altoclef.util.helpers.FireRes.has(player), player.isInLava(), body, hit, hit && fireNear(world, player))) {
             return null;
         }

@@ -25,6 +25,20 @@ public final class FireDanger {
         };
     }
 
+    // (Tuning fire_step_no_burn, a fault fix of 14 Dec 2026, on) the hit that sends the buddy a step out of the fire leaves out
+    // "on_fire", the burning's own tick: a blaze's fireball sets the body alight with no fire cell to leave, and in a blaze fight
+    // the fireballs light the ground all round, so every burn tick with fire near stepped the buddy one block, back and forth
+    // nine times in 24 s, and each step cut the hiding and the run from 27 blazes short till the buddy burned
+    // (realfort-vloerzicht-proef r2). fire in the body's cell still steps out, and so does a hit by fire, lava or a campfire
+    public static boolean stepHit(String damageType, boolean noBurn) {
+        if (!fireHit(damageType)) return false;
+        return !noBurn || !"on_fire".equals(BasePack.plain(damageType));
+    }
+
+    public static boolean stepNoBurnOn() {
+        return Tuning.get("fire_step_no_burn", 0) > 0;
+    }
+
     // the step out of the fire now: fire in a cell the body is in, or a fresh hit by fire with fire or lava beside the body; never
     // under fire resistance, and never in lava (the lava escape has that)
     public static boolean stepOut(boolean on, boolean fireRes, boolean inLava, boolean bodyInFire, boolean fireHit, boolean fireNear) {
