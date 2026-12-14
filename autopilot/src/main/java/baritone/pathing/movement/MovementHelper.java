@@ -1201,9 +1201,19 @@ public interface MovementHelper extends ActionCosts, Helper {
         int stubborn = 0;
         int alive = 0;
         LivingEntity target = null;
-        for (Entity e : ctx.world().getEntities(player, cell.bounds())) {
-            if (e.isRemoved() || !e.blocksBuilding || e.isPassengerOfSameVehicle(player)
-                    || !Shapes.joinIsNotEmpty(cell, Shapes.create(e.getBoundingBox()), BooleanOp.AND)) {
+        boolean late = placeLateBoxOn();
+        for (Entity e : ctx.world().getEntities(player, late ? cell.bounds().inflate(LATE_REACH) : cell.bounds())) {
+            if (e.isRemoved() || !e.blocksBuilding || e.isPassengerOfSameVehicle(player)) {
+                continue;
+            }
+            boolean in = Shapes.joinIsNotEmpty(cell, Shapes.create(e.getBoundingBox()), BooleanOp.AND);
+            if (!in && late && e instanceof LivingEntity living && living.getInterpolation() != null) {
+                var to = living.getInterpolation().target();
+                Vec3 sent = to == null ? e.position() : to.position();
+                boolean hopping = e instanceof net.minecraft.world.entity.monster.cubemob.Slime && !e.onGround();
+                in = Shapes.joinIsNotEmpty(cell, Shapes.create(lateBox(e.getBoundingBox(), e.position(), sent, hopping)), BooleanOp.AND);
+            }
+            if (!in) {
                 continue;
             }
             blockers++;
@@ -1216,6 +1226,23 @@ public interface MovementHelper extends ActionCosts, Helper {
         }
         HitBlocker.Cell verdict = HitBlocker.cell(blockers, stubborn, alive);
         return new Obstruction(verdict, verdict == HitBlocker.Cell.HIT ? target : null);
+    }
+
+    // ---- (Tuning place_late_box, a fault fix of 14 Dec 2026, on) the cell is also tested against where the server last put a
+    // mob, not only where the client draws it: a magma cube hopping up from below into the next cell of a one-wide bridge
+    // was drawn 0.7 lower than the server had it, the click went out, the server refused the block, the client's predicted
+    // block let the sneak slide past the bridge's end and the buddy fell 38 blocks (realfort-t2d r93). a slime or cube off
+    // the ground counts HOP_UP higher, the way its hop carries it
+    static final double LATE_REACH = 2;
+    static final double HOP_UP = 0.6;
+
+    static boolean placeLateBoxOn() {
+        return adris.altoclef.util.helpers.Tuning.get("place_late_box", 0) > 0;
+    }
+
+    static net.minecraft.world.phys.AABB lateBox(net.minecraft.world.phys.AABB drawn, Vec3 drawnAt, Vec3 sentAt, boolean hopping) {
+        net.minecraft.world.phys.AABB at = drawn.move(sentAt.subtract(drawnAt));
+        return hopping ? at.expandTowards(0, HOP_UP, 0) : at;
     }
 
     // exact types on purpose: "any animal" would have us slapping hoglins, goats, bees and somebody's horse
