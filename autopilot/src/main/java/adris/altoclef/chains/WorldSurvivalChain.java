@@ -1324,6 +1324,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
         return false;
     }
 
+    // (lava_dig_keep_tool) the lava escape holds the wheel this tick: MobDefenseChain keeps its hands off while its path mines
+    public boolean escaping(AltoClef mod) {
+        return _mainTask instanceof EscapeFromLavaTask && isCurrentlyRunning(mod);
+    }
+
     static boolean holdEscape(boolean clearOfLava, long ticksSinceLava) {
         return !clearOfLava && ticksSinceLava >= 0 && ticksSinceLava < ESCAPE_HOLD_TICKS;
     }

@@ -112,6 +112,8 @@ public class MobDefenseChain extends SingleTaskChain {
     private boolean _creeperNoHeading;
     // (cover_dig_keep_tool) the hands-off state last noted in the log, so a dig shows once when it starts and once when it ends
     private boolean _coverDigNoted;
+    // (lava_dig_keep_tool) the same for the lava escape's dig
+    private boolean _lavaDigNoted;
     // sneak while clicking, same reason as PlaceStationTask: a chest or a table in the wall opens instead of taking the block
     // game time of the last tick the projectile shield was called for. the food chain asks projectileDodging() and keeps its hands off
     // the use key for it: its swap back to the food and release on the way out is what dropped the shield mid volley
@@ -462,7 +464,9 @@ public class MobDefenseChain extends SingleTaskChain {
         boolean fighting = mode == CombatCommit.Mode.FIGHT;
         // (skel_cover: not while a block of the cover goes in, the block is the better answer and the shield would take its click;
         // cover_dig_no_shield: nor while its hole is dug, a raised shield breaks no block)
+        // (lava_dig_keep_tool: nor while the lava escape's path mines its way out, LavaDig)
         boolean mayShield = !creeperShield && !_creeperStep.active() && Baritone.settings().altoDodgeProjectiles.value && hasShield(mod)
+                && !lavaDigging(mod)
                 && !adris.altoclef.util.helpers.SkelCover.coverKeepsShieldDown(_brain.coverPlacing(), _brain.coverDigging(),
                 adris.altoclef.util.helpers.SkelCover.digNoShieldOn());
         // (never for a ghast's ball, whatever the behaviour's noFireballShield says: the shield takes its damage and none of its
@@ -551,6 +555,14 @@ public class MobDefenseChain extends SingleTaskChain {
             _coverDigNoted = coverDig;
             Debug.logInternal("cover dig: " + (coverDig ? "hands off, the pickaxe kept" : "hands back"));
         }
+        // (Tuning lava_dig_keep_tool, a fix of 14 Dec 2026, on) the lava escape's path mining its way out: all feet and no hands as
+        // in the cover's dig, and no rim shield either (a raised shield breaks nothing): LavaDig
+        boolean lavaDig = lavaDigging(mod);
+        if (lavaDig != _lavaDigNoted) {
+            _lavaDigNoted = lavaDig;
+            Debug.logInternal("lava escape dig: " + (lavaDig ? "hands off, the pickaxe kept, no shield" : "hands back"));
+        }
+        coverDig = coverDig || lavaDig;
         // (Tuning small_cube_blow) a small magma cube about to hit gets the aura's blow, in a run and under the flee line too
         net.minecraft.world.entity.monster.cubemob.MagmaCube cubeBlow = coverDig || standHit ? null : smallCubeBlow(mod);
         if (cubeBlow != null) {
@@ -562,7 +574,7 @@ public class MobDefenseChain extends SingleTaskChain {
         } else {
             _killAura.setPolicy((_brain.auraKiting() && !standHit) || coverDig, _brain.auraShield(),
                     !coverDig && (_brain.auraFighting() || standHit || coverHands), standHit ? -1 : _brain.fightTarget());
-            _killAura.setRimGuard(_brain.auraRimGuard());
+            _killAura.setRimGuard(lavaDig ? -1 : _brain.auraRimGuard());
         }
 
         // hit what is on us.
@@ -643,6 +655,19 @@ public class MobDefenseChain extends SingleTaskChain {
     // the cube the blow is at this tick, -1 for none (WorldSurvivalChain's lava escape gives way to it)
     public int smallCubeBlowId() {
         return _cubeBlowId;
+    }
+
+    // (lava_dig_keep_tool) the lava escape holds the wheel and its path's movement mines a block in its way (LavaDig). the path's
+    // own state, not isPathing: a raised shield pauses the path, and a paused dig is the one that must get its hands back
+    private boolean lavaDigging(AltoClef mod) {
+        if (!adris.altoclef.util.helpers.LavaDig.on()) return false;
+        if (!(mod.getTaskRunner().getCurrentTaskChain() instanceof WorldSurvivalChain survival) || !survival.escaping(mod)) return false;
+        baritone.pathing.path.PathExecutor exec = mod.getClientBaritone().getPathingBehavior().getCurrent();
+        IPath path = exec == null ? null : exec.getPath();
+        int index = exec == null ? -1 : exec.getPosition();
+        if (path == null || index < 0 || index >= path.movements().size()) return false;
+        String hold = path.movements().get(index) instanceof baritone.pathing.movement.Movement movement ? movement.preparedHold() : null;
+        return adris.altoclef.util.helpers.LavaDig.handsOff(true, true, hold);
     }
 
     private net.minecraft.world.entity.monster.cubemob.MagmaCube smallCubeBlow(AltoClef mod) {
