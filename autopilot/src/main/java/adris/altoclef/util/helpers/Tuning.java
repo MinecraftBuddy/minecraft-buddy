@@ -765,6 +765,10 @@ public final class Tuning {
             // an empty answer from it is no failure, no way and no given-up goal; a drink's search banned a blaze 12 above as
             // having no way (realfort-rand-proef r5)
             java.util.Map.entry("paused_search_no_miss", 1.0),
+            // (14 Dec 2026, a fault fix) low on air with the head under water, the walk to air swims to its cell by hand once it
+            // got no closer in half a second: no Baritone path starts from a submerged cell, every search ended with no step and
+            // the buddy drowned two blocks from air (realfort-mobs11 r120), WorldSurvivalChain, SwimToAirTask
+            java.util.Map.entry("drown_swim_straight", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag

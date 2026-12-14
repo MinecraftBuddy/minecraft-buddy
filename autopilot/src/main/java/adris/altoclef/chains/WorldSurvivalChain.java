@@ -869,6 +869,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             _toAirCell = null;
             _toAirBanned.clear();
             _lidBoatId = -1;
+            _toAirSwam = false;
             return null;
         }
         var level = mod.getWorld();
@@ -934,8 +935,35 @@ public class WorldSurvivalChain extends SingleTaskChain {
             _toAirSince = now;
             _toAirPick = now;
             _toAirBest = player.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(best));
+            _toAirStartD = _toAirBest;
+        }
+        // (drown_swim_straight) with the head under water no Baritone path starts: the swim by hand once the walk got no closer
+        if (swimStraight(drownSwimStraightOn(), player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER),
+                _toAir instanceof adris.altoclef.tasks.movement.SwimToAirTask, now - _toAirPick, _toAirSwam,
+                _toAirBest >= _toAirStartD)) {
+            Debug.logInternal("to air: the head under water and no closer to " + _toAirCell.toShortString() + " in " + (now - _toAirPick)
+                    + " ticks, swims straight to it");
+            _toAir = new adris.altoclef.tasks.movement.SwimToAirTask(_toAirCell);
+            _toAirSwam = true;
         }
         return _toAir;
+    }
+
+    // ---- (Tuning drown_swim_straight, a fault fix of 14 Dec 2026, on) the walk to air from under water: a water cell with water
+    // above is no walk-through for Baritone (MovementHelper.canWalkThrough), so from a submerged start every search ended at
+    // once with no node, the cells were banned one by one with no step taken, and the buddy drowned two blocks from air under a
+    // deepslate roof (realfort-mobs11 r120). the swim by hand (SwimToAirTask) once the walk got no closer in SWIM_AFTER ticks,
+    // at once for the later cells of the same escape
+    static final int SWIM_AFTER = 10;
+    private double _toAirStartD;
+    private boolean _toAirSwam;
+
+    static boolean drownSwimStraightOn() {
+        return adris.altoclef.util.helpers.Tuning.get("drown_swim_straight", 0) > 0;
+    }
+
+    static boolean swimStraight(boolean on, boolean eyesInWater, boolean swimming, long sincePick, boolean swamBefore, boolean noCloser) {
+        return on && eyesInWater && !swimming && noCloser && sincePick >= (swamBefore ? 0 : SWIM_AFTER);
     }
 
     // (drown_escape_keep) a new pick takes over from the cell under way only this much nearer (the pick's measure)
