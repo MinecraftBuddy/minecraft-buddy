@@ -2596,6 +2596,11 @@ public class CollectBlazeRodsTask extends ResourceTask {
     // and the next tick decides again); else the walk to the nearest portal kept (notePortals), where the tracker sees it
     // again. no portal known at all, or still in the nether Tuning route_exit_s after the exit began: given up with a line,
     // the order then ends in the nether (isFinished). null is nothing of the exit's this tick
+    // the walk out of the nether has begun (exitStep ran once); it stays begun until the task ends
+    public boolean exitUnderWay() {
+        return _exitAt >= 0;
+    }
+
     private Task exitStep(AltoClef mod) {
         long now = mod.getWorld().getGameTime();
         var me = mod.getPlayer();

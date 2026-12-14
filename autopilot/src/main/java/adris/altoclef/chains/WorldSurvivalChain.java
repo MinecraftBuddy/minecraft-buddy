@@ -528,11 +528,23 @@ public class WorldSurvivalChain extends SingleTaskChain {
         return null;
     }
 
-    // the user task is on its way out of the nether (DefaultGoToDimensionTask to the overworld)
+    // the user task is on its way out of the nether (DefaultGoToDimensionTask to the overworld, or a blaze rod order's exit)
     private static boolean toOverworld(AltoClef mod) {
         Task user = mod.getUserTaskChain().getCurrentTask();
-        return user != null && user.thisOrChildSatisfies(t -> t instanceof adris.altoclef.tasks.movement.DefaultGoToDimensionTask d
+        if (user == null) return false;
+        boolean dimTask = user.thisOrChildSatisfies(t -> t instanceof adris.altoclef.tasks.movement.DefaultGoToDimensionTask d
                 && d.target() == Dimension.OVERWORLD);
+        if (dimTask || !blazeExitOn()) return dimTask;
+        adris.altoclef.tasks.resources.CollectBlazeRodsTask blaze = blazeTask(user);
+        return blaze != null && blaze.exitUnderWay();
+    }
+
+    // (Tuning way_out_blaze_exit, a fault fix of 14 Dec 2026, on) a blaze rod order's exit to the portal is a way out of the
+    // nether too: it runs inside CollectBlazeRodsTask, not as a DefaultGoToDimensionTask, so way_out_trail never started for it.
+    // the exit bridged straight over the lava sea instead of the way the buddy came in, ran out of blocks twice and the second
+    // time a ghast's ball pushed the buddy off its pillar (realfort-brug-proef r1, fort a2)
+    static boolean blazeExitOn() {
+        return adris.altoclef.util.helpers.Tuning.get("way_out_blaze_exit", 0) > 0;
     }
 
     // (Tuning sea_stuck_drop_chunk, SeaStuckRepeat) a walk back from about the same stand as an earlier one drops the chunk the
