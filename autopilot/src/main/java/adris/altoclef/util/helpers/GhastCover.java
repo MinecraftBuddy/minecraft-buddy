@@ -217,6 +217,53 @@ public final class GhastCover {
         return Math.hypot(last[0] - ax, last[2] - az) <= far && safeGround(walk, body, last[0], last[1], last[2]) ? last.clone() : null;
     }
 
+    // (ghast_stay_floor) the same, with ok asked of the last ground and of every pick: after a floor refused the stay, the walk
+    // back goes only to a floor that holds (else it shuttles between thin cells in the ghast's sight)
+    public static int[] ground(CliffAvoidance.Cells walk, CliffAvoidance.Cells body, int ax, int ay, int az, int[] last, double back, int radius,
+            double far, BlazeCover.Hidden ok) {
+        int[] l = last != null && ok.at(last[0], last[1], last[2]) ? last : null;
+        int[] c = l != null && Math.hypot(l[0] - ax, l[2] - az) <= back && safeGround(walk, body, l[0], l[1], l[2]) ? l.clone()
+                : pick(walk, body, ax, ay, az, ok, radius);
+        if (c != null || far <= back || l == null) return c;
+        return Math.hypot(l[0] - ax, l[2] - az) <= far && safeGround(walk, body, l[0], l[1], l[2]) ? l.clone() : null;
+    }
+
+    // ---- (Tuning ghast_stay_floor, a fault fix of 14 Dec 2026, on; critic-log 14 Dec 03:50) a stay in a ghast's sight only on
+    // a floor its balls do not break. a blocked ball still bursts (LargeFireball.onHit explodes whatever the shield), each ray
+    // starts at 0.7 to 1.3 and a block costs (resistance + 0.3) * 0.3 (ServerExplosion): in realfort-t2d r96 nine balls on the
+    // shield took the netherrack under the feet, two blocks over a 28-deep cavity, and the buddy fell 29 blocks. the block
+    // under the cell resists FLOOR_PROOF or more (basalt, blackstone, nether bricks, cobblestone; not netherrack, soul sand or
+    // soil, magma, gravel, glowstone, ore), or FLOOR_DEEP solid cells lie under it (about three balls on one spot to dig it)
+    public static final float FLOOR_PROOF = 4.1f;
+    static final int FLOOR_DEEP = 3;
+
+    public static boolean stayFloorOn() {
+        return Tuning.get("ghast_stay_floor", 0) > 0;
+    }
+
+    public static boolean floorHolds(float resistUnder, CliffAvoidance.Cells body, int x, int y, int z) {
+        if (resistUnder >= FLOOR_PROOF) return true;
+        for (int dy = 1; dy <= FLOOR_DEEP; dy++) {
+            if (body.at(x, y - dy, z) != CliffAvoidance.Cell.SOLID) return false;
+        }
+        return true;
+    }
+
+    public static float resistUnder(Level level, int x, int y, int z) {
+        return level.getBlockState(new BlockPos(x, y - 1, z)).getBlock().getExplosionResistance();
+    }
+
+    public static boolean floorHolds(Level level, CliffAvoidance.Cells body, int x, int y, int z) {
+        return floorHolds(resistUnder(level, x, y, z), body, x, y, z);
+    }
+
+    // the stay judged again on the feet's cell, every tick it lasts (on the ground only: in the air the cell under reads air,
+    // and a burst below the eyes lifts the buddy): a cell to stand in, no drop beside it (the crust opening), a floor that holds.
+    // a 1-deep crater on thick ground passes: it is cover
+    public static boolean stayHolds(CliffAvoidance.Cells walk, CliffAvoidance.Cells body, float resistUnder, int x, int y, int z) {
+        return standable(body, x, y, z) && !nearDrop(walk, x, y, z) && floorHolds(resistUnder, body, x, y, z);
+    }
+
     // the cells as Baritone reads them, for the drops
     public static CliffAvoidance.Cells walkCells(AltoClef mod) {
         return CliffAvoidance.of(new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));

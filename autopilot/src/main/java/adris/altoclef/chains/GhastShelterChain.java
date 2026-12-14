@@ -87,6 +87,8 @@ public class GhastShelterChain extends SingleTaskChain {
     private Ghast _seenGhast;
     private long _seenAt = Long.MIN_VALUE;
     private boolean _stayingSeen;
+    // (ghast_stay_floor) a floor refused the stay under this cover: the walk back wants a floor that holds
+    private boolean _floorRefused;
     // the cover a rest began at: during the rest the rim's trigger never takes it again (it would rest again at once)
     private BlockPos _restedFrom;
     // (Tuning ghast_wait_double, route jar 8, GhastCover.streak) the ghast that sent the buddy into this cover and the doublings
@@ -247,7 +249,25 @@ public class GhastShelterChain extends SingleTaskChain {
                 if (other == null || inCell) {
                     if (bridge) {
                         CliffAvoidance.Cells walk = GhastCover.walkCells(mod);
-                        if (_stayingSeen || GhastCover.safeGround(walk, adris.altoclef.util.helpers.SafeStand.cells(level), _cover.getX(), _cover.getY(), _cover.getZ())) {
+                        CliffAvoidance.Cells body = adris.altoclef.util.helpers.SafeStand.cells(level);
+                        // (ghast_stay_floor) a stay seen only on a floor a ball does not break, judged again on the feet's
+                        // cell each tick it lasts, on the ground (the feet's cell: the one above the block stood on, a soul
+                        // sand floor's too)
+                        boolean floorRule = GhastCover.stayFloorOn();
+                        int fx = player.getBlockX(), fy = (int) Math.ceil(player.getY() - 0.01), fz = player.getBlockZ();
+                        boolean holds = _stayingSeen
+                                ? !floorRule || !player.onGround() || GhastCover.stayHolds(walk, body, GhastCover.resistUnder(level, fx, fy, fz), fx, fy, fz)
+                                : GhastCover.safeGround(walk, body, _cover.getX(), _cover.getY(), _cover.getZ())
+                                        && (!floorRule || GhastCover.floorHolds(level, body, _cover.getX(), _cover.getY(), _cover.getZ()));
+                        if (!holds && floorRule && (_stayingSeen || GhastCover.safeGround(walk, body, _cover.getX(), _cover.getY(), _cover.getZ()))) {
+                            int[] at = _stayingSeen ? new int[]{fx, fy, fz} : new int[]{_cover.getX(), _cover.getY(), _cover.getZ()};
+                            Debug.logInternal("ghast shelter: " + (_stayingSeen ? "the stay at " : "no stay at ") + at[0] + ", " + at[1] + ", " + at[2]
+                                    + ": the floor under it (" + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(new BlockPos(at[0], at[1] - 1, at[2])).getBlock()).getPath()
+                                    + ") breaks in a ghast's blast or is gone, back to a floor that holds");
+                            _stayingSeen = false;
+                            _floorRefused = true;
+                        }
+                        if (holds) {
                             if (!_stayingSeen) {
                                 _stayingSeen = true;
                                 Debug.logInternal("ghast shelter: seen in cover at " + _cover.toShortString() + " by the ghast at " + ghast.blockPosition().toShortString()
@@ -467,8 +487,13 @@ public class GhastShelterChain extends SingleTaskChain {
     private BlockPos ground(AltoClef mod, CliffAvoidance.Cells walk, long now) {
         if (_groundFailAt != Long.MIN_VALUE && now >= _groundFailAt && now - _groundFailAt < GROUND_RETRY) return null;
         BlockPos at = mod.getPlayer().blockPosition();
-        int[] c = GhastCover.ground(walk, adris.altoclef.util.helpers.SafeStand.cells(mod.getWorld()), at.getX(), at.getY(), at.getZ(), _lastGround,
-                GROUND_BACK, GROUND_RADIUS, groundBack(trail64On()));
+        CliffAvoidance.Cells body = adris.altoclef.util.helpers.SafeStand.cells(mod.getWorld());
+        var level = mod.getWorld();
+        // (ghast_stay_floor) after a floor refused the stay, back only to a floor that holds
+        int[] c = _floorRefused
+                ? GhastCover.ground(walk, body, at.getX(), at.getY(), at.getZ(), _lastGround, GROUND_BACK, GROUND_RADIUS, groundBack(trail64On()),
+                        (x, y, z) -> GhastCover.floorHolds(level, body, x, y, z))
+                : GhastCover.ground(walk, body, at.getX(), at.getY(), at.getZ(), _lastGround, GROUND_BACK, GROUND_RADIUS, groundBack(trail64On()));
         if (c == null) {
             _groundFailAt = now;
             return null;
@@ -563,6 +588,7 @@ public class GhastShelterChain extends SingleTaskChain {
         _before = false;
         _fightCorner = false;
         _stayingSeen = false;
+        _floorRefused = false;
         _coverGhast = null;
         _streak = 0;
     }

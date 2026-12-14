@@ -773,6 +773,11 @@ public final class Tuning {
             // off the ground 0.6 higher: a cube hopping into the next bridge cell was drawn 0.7 lower, the click went out, the
             // server refused the block and the buddy slid off the bridge's end (realfort-t2d r93), MovementHelper.obstruction
             java.util.Map.entry("place_late_box", 1.0),
+            // (14 Dec 2026, a fault fix; critic-log 14 Dec 03:50) the ghast shelter stays seen only on a floor a ball does not break
+            // (the block under resists 4.1 or more, or three solid under), judged again on the feet's cell each tick on the ground,
+            // and after a refusal walks back only to such a floor: nine balls on the shield took a netherrack floor over a 28-deep
+            // cavity (realfort-t2d r96), GhastShelterChain, GhastCover.floorHolds
+            java.util.Map.entry("ghast_stay_floor", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
