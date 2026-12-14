@@ -411,6 +411,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
             return null;
         }
         long now = mod.getWorld().getGameTime();
+        // (sea_stuck_no_chase: every tick, so each failure is put down to the goal of its own tick)
+        int walkFails = walkFailures(mod);
         Task wayOut = wayOutWalk(mod, now);
         if (wayOut == null) wayOut = wayOutStill(mod, now);
         if (wayOut != null) return wayOut;
@@ -428,7 +430,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             _overSea = player.onGround() && !player.isInLava()
                     && adris.altoclef.util.helpers.SeaStuck.overSea(cells, fortress, feet.getX(), feet.getY(), feet.getZ());
         }
-        if (!_seaStuck.tick(now, _overSea, mod.getClientBaritone().getPathingBehavior().calcFailures())) return null;
+        if (!_seaStuck.tick(now, _overSea, walkFails)) return null;
         // (camp_sea_drop, CampSeaDrop) a blaze camp walk stuck over the sea drops its spawner at once; the walk back below goes on
         if (adris.altoclef.util.helpers.CampSeaDrop.on()) {
             adris.altoclef.tasks.resources.CollectBlazeRodsTask blaze = blazeTask(mod.getUserTaskChain().getCurrentTask());
@@ -526,6 +528,36 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 + " at " + mod.getPlayer().blockPosition().toShortString() + " after " + Math.max(0, now - _wayOutSince) / 20 + " s (way_out_trail)");
         _wayOutWalk = null;
         return null;
+    }
+
+    // ---- (Tuning sea_stuck_no_chase, a fault fix of 14 Dec 2026, on) the failed searches SeaStuck counts leave out those of a
+    // chase (a GoalFollowEntity, a blaze in the air most often): a target out of reach says nothing of the way under the feet.
+    // a camp walk had found its whole way to the camp (24 cells) when a blaze chase took the wheel, its three searches timed
+    // out and sea_stuck_retreat sent the buddy 38 blocks down; three such retreats ran out camp_stall's 90 s and both of the
+    // fortress's spawners were dropped for the run (realfort-vloer-proef r3, a stall with 0 rods). the goal is read when the
+    // count goes up: the chase keeps its goal for seconds, so a failure is put down to the goal of its tick
+    private int _failsSeen = Integer.MIN_VALUE;
+    private int _chaseFails;
+
+    private int walkFailures(AltoClef mod) {
+        var pathing = mod.getClientBaritone().getPathingBehavior();
+        int fails = pathing.calcFailures();
+        if (fails < _failsSeen) _chaseFails = 0;
+        if (_failsSeen != Integer.MIN_VALUE && fails > _failsSeen && seaStuckNoChaseOn()
+                && pathing.getGoal() instanceof adris.altoclef.util.baritone.GoalFollowEntity) {
+            _chaseFails += fails - _failsSeen;
+        }
+        _failsSeen = fails;
+        return walkFails(fails, _chaseFails);
+    }
+
+    // pure, for the test: every failed search less those of chases (never below none; a new world starts the count again)
+    static int walkFails(int fails, int chaseFails) {
+        return Math.max(0, fails - chaseFails);
+    }
+
+    static boolean seaStuckNoChaseOn() {
+        return adris.altoclef.util.helpers.Tuning.get("sea_stuck_no_chase", 0) > 0;
     }
 
     // the user task is on its way out of the nether (DefaultGoToDimensionTask to the overworld, or a blaze rod order's exit)

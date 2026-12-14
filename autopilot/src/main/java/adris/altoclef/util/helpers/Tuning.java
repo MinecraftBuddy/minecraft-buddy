@@ -789,6 +789,9 @@ public final class Tuning {
             // (14 Dec 2026, a fault fix) way_out_trail for a blaze rod order's exit too: it only started under a DefaultGoToDimensionTask,
             // and the exit bridged over the lava sea till a ghast pushed the buddy off (realfort-brug-proef r1), WorldSurvivalChain.toOverworld
             java.util.Map.entry("way_out_blaze_exit", 1.0),
+            // (14 Dec 2026, a fault fix) SeaStuck leaves the failed searches of a chase (GoalFollowEntity) out: a blaze chase's timeouts
+            // sent a camp walk with its whole way found into three retreats, camp_stall dropped both spawners (realfort-vloer-proef r3)
+            java.util.Map.entry("sea_stuck_no_chase", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
