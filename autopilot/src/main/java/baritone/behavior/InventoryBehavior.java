@@ -337,7 +337,48 @@ public final class InventoryBehavior extends Behavior implements Helper {
                 return true;
             }
         }
+        heldButReserved();
         return false;
+    }
+
+    // (a log line only, 14 Dec 2026) no block free to place while the bag holds some of the list: which reserve keeps them, once
+    // a minute. at a bridge tip over the lava sea the planner had "0.0 blocks" with 12 basalt and 12 cobblestone in the hotbar,
+    // which were placed at once when the survival chain took the wheel (realfort-brug-proef r1): a reserve on the user task's
+    // behaviour level, from which task is not known
+    private long heldButReservedSaid = Long.MIN_VALUE;
+
+    private void heldButReserved() {
+        long now = System.currentTimeMillis();
+        if (now - heldButReservedSaid < 60_000) return;
+        AltoClefSettings alto = AltoClefSettings.getInstance();
+        StringBuilder held = new StringBuilder();
+        for (Item item : new LinkedHashSet<>(Baritone.settings().acceptableThrowawayItems.value)) {
+            int n = heldCount(item);
+            if (n <= 0) continue;
+            int reserve = alto.reservedCount(item);
+            held.append(held.length() == 0 ? "" : ", ").append(n).append(' ').append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath())
+                    .append(" (reserve ").append(reserve == AltoClefSettings.FULLY_RESERVED ? "all" : String.valueOf(reserve))
+                    .append(alto.isItemProtected(item) ? ", protected" : "").append(')');
+        }
+        if (held.length() == 0) return;
+        heldButReservedSaid = now;
+        StringBuilder sources = new StringBuilder();
+        adris.altoclef.AltoClef mod = adris.altoclef.AltoClef.getInstance();
+        // (the planner asks from its own thread while the main thread may push or pop a level: a read that trips says so)
+        try {
+            if (mod != null && mod.getBehaviour() != null) {
+                for (Item item : new LinkedHashSet<>(Baritone.settings().acceptableThrowawayItems.value)) {
+                    if (heldCount(item) <= 0) continue;
+                    String says = mod.getBehaviour().reserveSources(item);
+                    if (!says.isEmpty()) sources.append(sources.length() == 0 ? "" : "; ")
+                            .append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath()).append(" by ").append(says);
+                }
+            }
+        } catch (RuntimeException e) {
+            sources.append("unread (").append(e.getClass().getSimpleName()).append(')');
+        }
+        adris.altoclef.Debug.logInternal("throwaways: none free to place, the bag holds " + held + "; levels: "
+                + (sources.length() == 0 ? "none" : sources));
     }
 
     // how many blocks a path could actually burn right now, the same spare-above-the-reserve count the movements use.

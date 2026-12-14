@@ -466,7 +466,26 @@ public class BotBehaviour {
             // Make copy and push that
             _states.push(new State(current()));
         }
+        // (for the log only) the task that pushed it, if a task is ticking
+        adris.altoclef.tasksystem.Task owner = adris.altoclef.tasksystem.Task.currentOwner();
+        _states.peek().pushedBy = owner == null ? "-" : owner.getClass().getSimpleName();
         return _states.peek();
+    }
+
+    // (a log line only, 14 Dec 2026) every level's say on item, bottom first: who pushed it and its reserve, floor or whole
+    // protection. "" when no level says anything
+    public String reserveSources(Item item) {
+        StringBuilder out = new StringBuilder();
+        java.util.Iterator<State> it = _states.descendingIterator();
+        while (it.hasNext()) {
+            State s = it.next();
+            Integer r = s.reserve.get(item), f = s.floor.get(item);
+            boolean whole = s.wholeProtected.contains(item);
+            if (r == null && f == null && !whole) continue;
+            out.append(out.length() == 0 ? "" : ", ").append(s.pushedBy).append(':')
+                    .append(r == null ? "" : " reserve " + r).append(f == null ? "" : " floor " + f).append(whole ? " whole" : "");
+        }
+        return out.toString();
     }
 
     public void push(State customState) {
@@ -602,6 +621,8 @@ public class BotBehaviour {
         public Map<Item, Integer> floor = new HashMap<>();
         public Set<Item> floorAdded = new HashSet<>();
         public boolean mineScanDroppedItems;
+        // (for the log) the simple name of the task that pushed this level, not copied to a level pushed on top
+        public String pushedBy = "-";
         public boolean swimThroughLava;
         public boolean allowDiagonalAscend;
         //public boolean preferredStairs;
