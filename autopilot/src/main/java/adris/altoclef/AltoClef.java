@@ -88,6 +88,7 @@ public class AltoClef {
     private MessageSender _messageSender;
     private InputControls _inputControls;
     private final EdgeBrake _edgeBrake = new EdgeBrake();
+    private final adris.altoclef.control.KnockSteer _knockSteer = new adris.altoclef.control.KnockSteer();
     private SlotHandler _slotHandler;
     // Butler
     private Butler _butler;
@@ -248,6 +249,8 @@ public class AltoClef {
         // outside the runner block above: a gate going false (task over, runner idle) has to let go of the sneak too
         // (an idle command counts: that can be a whole #gamer game and its ledges are just as tall. a human on the keys still
         // wins, realMoveKey reads the real key)
+        // (knock_air_steer) before the brake: its sneak lets go while a move key is down
+        _knockSteer.tick(this);
         _edgeBrake.tick(this, _userTaskChain.isActive());
         // (the buddy's fork: the snapshots of the nether fights, after every chain had its say this tick; off unless tuned on)
         adris.altoclef.util.snapshot.Snapshots.tick(this);
@@ -364,6 +367,7 @@ public class AltoClef {
             // and so does what the placer told plain alto's station book
             adris.altoclef.util.helpers.StationHook.clearPlain();
             _edgeBrake.letGo(_inputControls);
+            _knockSteer.letGo(_inputControls);
         }
     }
 
@@ -386,6 +390,7 @@ public class AltoClef {
         }
         try {
             _edgeBrake.letGo(_inputControls);
+            _knockSteer.letGo(_inputControls);
         } catch (Throwable t) {
             t.printStackTrace();
         }
