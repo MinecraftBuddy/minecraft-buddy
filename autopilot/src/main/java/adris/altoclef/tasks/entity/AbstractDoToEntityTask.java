@@ -159,6 +159,15 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         } // Kinda duct tape but it should be future proof ish
     }
 
+    // (fight_leave_boat) land within this of the feet: the game's dismount puts the body there
+    static final int LEAVE_BOAT_LAND = 3;
+    static final double LEAVE_BOAT_NEAR = 6;
+    private boolean _leaveBoatSaid;
+
+    static boolean leaveBoatOn() {
+        return adris.altoclef.util.helpers.Tuning.get("fight_leave_boat", 0) > 0;
+    }
+
     @Override
     protected Task onTick(AltoClef mod) {
         if (mod.getClientBaritone().getPathingBehavior().isPathing()) {
@@ -178,6 +187,26 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         }
         if (checkEntity.isPresent()) {
             Entity entity = checkEntity.get();
+
+            // (Tuning fight_leave_boat, a fault fix of 14 Dec 2026, on) a kill task seated in a boat by land gets out first: seated,
+            // the head turns no more than 105 degrees off the boat's heading and the legs do nothing, so a spider on the bank
+            // behind bit the buddy to death in 82 s with sword and shield in hand (realfort-zwem-proef r6: the boat trip's scuttle
+            // at the shore was cut off by the fight). the sneak key gets off; the game puts the body on the land beside the boat.
+            // out at sea (no land within LEAVE_BOAT_LAND) it stays in: a swim is worse there. only with the target within
+            // LEAVE_BOAT_NEAR: a row along a shore after a mob further off is the boat's own trip
+            if (isKillTask() && leaveBoatOn() && mod.getPlayer().getVehicle() instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat
+                    && entity.distanceToSqr(mod.getPlayer()) <= LEAVE_BOAT_NEAR * LEAVE_BOAT_NEAR
+                    && adris.altoclef.util.helpers.LandFinder.nearestLand(mod, mod.getPlayer().blockPosition(), LEAVE_BOAT_LAND) != null) {
+                if (!_leaveBoatSaid) {
+                    _leaveBoatSaid = true;
+                    Debug.logInternal("fight: in a boat by the land with " + entity.getType().getDescriptionId() + " "
+                            + Math.round(Math.sqrt(entity.distanceToSqr(mod.getPlayer()))) + " blocks off: out of the boat first (fight_leave_boat)");
+                }
+                mod.getClientBaritone().getPathingBehavior().cancelEverything();
+                mod.getInputControls().tryPress(baritone.api.utils.input.Input.SNEAK);
+                setDebugState("In a boat: out first, for the fight");
+                return null;
+            }
 
             double playerReach = Baritone.settings().altoEntityReachRange.value;
 
