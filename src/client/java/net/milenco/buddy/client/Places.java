@@ -274,20 +274,20 @@ final class Places {
 	}
 
 	/**
-	 * The note for an order with no place given, for the asking side to show before the yes: "Knows a jungle 2100 blocks
-	 * from the base.", "Knows no jungle yet. Go there together once and Steve remembers it.", or a place too far. {@code base}:
-	 * the order's base (distances from its bed; null: from where the buddy stands); {@code name}: the buddy's name. Null when
-	 * the item needs no biome, with places_known off, or without the autopilot.
+	 * The note for an order with no place given, for the asking side to show before the yes (ObtainAsk.notes): "Heads
+	 * straight for a known jungle, 2100 blocks from the base.", no place known yet, or the nearest too far. {@code base}: the
+	 * order's base (distances from its bed; null: from where the buddy stands). Null when the item needs no biome, with
+	 * places_known off, or without the autopilot.
 	 */
-	static synchronized String note(String item, BlockPos base, String name) {
+	static synchronized String note(String item, BlockPos base) {
 		if (!used()) return null;
 		Set<String> want = wanted(item);
 		if (want.isEmpty()) return null;
 		PlaceBook book = book(MapMemory.folder(Profiles.key()), OVERWORLD);
 		double[] from = fromOrder(base);
 		// away from the overworld with no base: only whether one is known at all
-		if (from == null) return book.nearest(want, 0, 0) == null ? PlaceBook.note(want, null, 0, false, name) : null;
-		return PlaceBook.note(want, book.nearest(want, from[0], from[1]), PlaceBook.reach(), from[2] > 0, name);
+		if (from == null) return book.nearest(want, 0, 0) == null ? PlaceBook.note(want, null, 0, false) : null;
+		return PlaceBook.note(want, book.nearest(want, from[0], from[1]), PlaceBook.reach(), from[2] > 0);
 	}
 
 	// ---------- the panel ----------

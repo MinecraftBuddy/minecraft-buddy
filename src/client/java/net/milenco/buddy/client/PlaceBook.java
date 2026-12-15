@@ -339,22 +339,25 @@ final class PlaceBook {
 	}
 
 	/**
-	 * The note for an order (plain English, one or two sentences), null for an order that needs no biome ({@code want}
-	 * empty). {@code found}: the nearest known place of those biomes, null for none; {@code fromBase}: its distance is from
-	 * the base, else from where the buddy stands; {@code buddy}: the buddy's name.
+	 * The note for an order (plain English, without a name or a pronoun for the buddy): what the order will do about the
+	 * biome and what it means for it, null for an order that needs no biome ({@code want} empty). {@code found}: the nearest
+	 * known place of those biomes, null for none; {@code fromBase}: its distance is from the base, else from where the buddy
+	 * stands.
 	 */
-	static String note(Set<String> want, Found found, double reach, boolean fromBase, String buddy) {
+	static String note(Set<String> want, Found found, double reach, boolean fromBase) {
 		if (want == null || want.isEmpty()) return null;
-		String who = buddy == null || buddy.isBlank() ? "the buddy" : buddy;
+		String round = fromBase ? "round the base" : "round here";
 		if (found == null) {
 			Set<String> kinds = new java.util.LinkedHashSet<>();
 			for (String b : new TreeSet<>(want)) kinds.add(kind(b));
 			List<String> k = new ArrayList<>(kinds);
 			String words = k.size() == 1 ? k.get(0) : String.join(", ", k.subList(0, k.size() - 1)) + " or " + k.get(k.size() - 1);
-			return "Knows no " + words + " yet. Go there together once and " + who + " remembers it.";
+			return "No " + words + " is known yet: searches " + round + " instead, which takes longer. Go to one together once and it is remembered.";
 		}
-		String where = withArticle(name(found.biome())) + " " + roundDist(found.dist()) + (fromBase ? " blocks from the base" : " blocks away");
-		if (found.dist() > reach) return "Knows " + where + ": too far to go, so " + who + " looks for a nearer one.";
-		return "Knows " + where + ".";
+		String far = roundDist(found.dist()) + (fromBase ? " blocks from the base" : " blocks away");
+		if (found.dist() > reach)
+			return "The nearest known " + name(found.biome()) + " is " + far + ", too far to go: searches " + round + " instead, which takes longer.";
+		String words = name(found.biome());
+		return "Heads straight for " + (words.endsWith("s") ? "known " : "a known ") + words + ", " + far + ".";
 	}
 }

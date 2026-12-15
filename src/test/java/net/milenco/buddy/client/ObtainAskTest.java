@@ -54,27 +54,54 @@ class ObtainAskTest {
 	}
 
 	@Test
-	void theBasesNote() {
-		assertEquals("No base set: the order starts here, with what is in the bag. The figure is for orders from a stocked base.",
-			ObtainAsk.baseNote(false, true, -1, true));
-		assertEquals("No base set: the order starts here, with what is in the bag.", ObtainAsk.baseNote(false, true, -1, false));
+	void theBasesNoteSaysWhatHappensAndWhatItMeans() {
+		assertEquals("No base is set: nothing comes from chests, only what is in the bag now is used. The estimate counts on a stocked "
+			+ "base, so expect less. A base is set by tapping a bed with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, true));
+		assertEquals("No base is set: nothing comes from chests, only what is in the bag now is used. A base is set by tapping a bed "
+			+ "with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, false));
 		// by the bed: as on the rig, nothing to say
 		assertNull(ObtainAsk.baseNote(true, true, 10, true));
-		assertEquals("First home to the base, 1200 blocks away, then the kit from its chests.", ObtainAsk.baseNote(true, true, 1200.4, true));
-		assertEquals("First home to the base in the overworld, then the kit from its chests.", ObtainAsk.baseNote(true, true, -1, true));
-		assertEquals("The order starts here, with what is in the bag.", ObtainAsk.baseNote(true, false, 1200, true));
+		assertEquals("First goes home to the base, 1200 blocks away, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, 1200.4, true));
+		assertEquals("First goes home to the base in the overworld, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, -1, true));
+		assertEquals("An order for this item does not use the base yet: nothing comes from its chests, only what is in the bag now "
+			+ "is used. Expect less than the estimate.", ObtainAsk.baseNote(true, false, 1200, true));
+		assertEquals("A yes stops the order under way (4 diamond blocks) and starts this one.", ObtainAsk.replaceNote("4 diamond blocks"));
 	}
 
 	@Test
-	void theWhisperedQuestionIsOneLine() {
-		assertEquals("4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or no.",
-			ObtainAsk.askLine("4 diamond blocks", "about 9 in 10 such orders come home", List.of()));
-		assertEquals("A diamond pickaxe. First home to the base, 300 blocks away, then the kit from its chests. Shall I go? Say yes or no.",
-			ObtainAsk.askLine("a diamond pickaxe", null, List.of("First home to the base, 300 blocks away, then the kit from its chests.")));
-		// a note that does not fit is left out, the question stays
-		String line = ObtainAsk.askLine("4 diamond blocks", "about 9 in 10 such orders come home", List.of("x".repeat(150), "Short note."));
-		assertEquals("4 diamond blocks: about 9 in 10 such orders come home. Short note. Shall I go? Say yes or no.", line);
-		assertTrue(line.length() <= ObtainAsk.LINE);
+	void theWhisperedQuestionIsOneLineWhenTheNotesFit() {
+		assertEquals(List.of("4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or no."),
+			ObtainAsk.askLines("4 diamond blocks", "about 9 in 10 such orders come home", List.of()));
+		assertEquals(List.of("A diamond pickaxe. First goes home to the base, 300 blocks away, to take armour, tools and food from its chests. "
+				+ "Shall I go? Say yes or no."),
+			ObtainAsk.askLines("a diamond pickaxe", null, List.of("First goes home to the base, 300 blocks away, to take armour, tools and food from its chests.")));
+	}
+
+	@Test
+	void notesThatDoNotFitComeFirstInLinesOfTheirOwn() {
+		String a = "First goes home to the base, 1200 blocks away, to take armour, tools and food from its chests.";
+		String b = "The elytra is switched off: walks to the jungle instead of flying, which takes longer and comes home less often.";
+		List<String> lines = ObtainAsk.askLines("64 jungle logs", "about 7 in 10 such orders come home (a guess)", List.of(a, b));
+		assertEquals(List.of(a, b, "64 jungle logs: about 7 in 10 such orders come home (a guess). Shall I go? Say yes or no."), lines);
+		for (String l : lines) assertTrue(l.length() <= ObtainAsk.LINE, l);
+		// short notes share a line; more than two lines of notes run into the second, cut with dots, never dropped unsaid
+		List<String> many = ObtainAsk.askLines("a bed", null, List.of("x".repeat(150), "Short note.", "y".repeat(150), "z".repeat(150)));
+		assertEquals(3, many.size());
+		assertEquals("x".repeat(150) + " Short note.", many.get(0));
+		assertTrue(many.get(1).startsWith("y".repeat(150)) && many.get(1).endsWith("...") && many.get(1).length() <= ObtainAsk.LINE, many.get(1));
+		assertEquals("A bed. Shall I go? Say yes or no.", many.get(2));
+	}
+
+	@Test
+	void theWhisperLinesKeepTheirOrderWhileAJobTypes() {
+		for (int i = 0; i < 20; i++) {
+			double g = ObtainAsk.gap(200, false);
+			assertTrue(g >= 3 && g < 4.5, "gap " + g);
+			// typing 200 characters takes up to 28.3 s: the next line waits for it
+			assertTrue(ObtainAsk.gap(200, true) > 28.3);
+		}
 	}
 
 	@Test

@@ -238,23 +238,23 @@ class PlaceBookTest {
 	}
 
 	@Test
-	void theNoteSaysThePlaceKnownOrHowToShowOne() {
+	void theNoteSaysWhatTheOrderDoesAboutThePlace() {
 		double reach = PlaceBook.reach();
 		PlaceBook.Found jungle = new PlaceBook.Found("jungle", 2000, 600, 16, 16, true, 2093);
-		assertEquals("Knows a jungle 2100 blocks from the base.", PlaceBook.note(JUNGLE, jungle, reach, true, "Steve"));
-		assertEquals("Knows a jungle 2100 blocks away.", PlaceBook.note(JUNGLE, jungle, reach, false, "Steve"));
+		assertEquals("Heads straight for a known jungle, 2100 blocks from the base.", PlaceBook.note(JUNGLE, jungle, reach, true));
+		assertEquals("Heads straight for a known jungle, 2100 blocks away.", PlaceBook.note(JUNGLE, jungle, reach, false));
 		PlaceBook.Found bamboo = new PlaceBook.Found("bamboo_jungle", 50, 0, 2, 16, false, 54);
-		assertEquals("Knows a bamboo jungle 50 blocks from the base.", PlaceBook.note(JUNGLE, bamboo, reach, true, "Steve"));
+		assertEquals("Heads straight for a known bamboo jungle, 50 blocks from the base.", PlaceBook.note(JUNGLE, bamboo, reach, true));
 		PlaceBook.Found badlands = new PlaceBook.Found("eroded_badlands", 800, 0, 16, 16, true, 812);
-		assertEquals("Knows eroded badlands 800 blocks from the base.", PlaceBook.note(CACTUS, badlands, reach, true, "Steve"));
-		assertEquals("Knows no jungle yet. Go there together once and Steve remembers it.", PlaceBook.note(JUNGLE, null, reach, true, "Steve"));
-		assertEquals("Knows no badlands or desert yet. Go there together once and Alex remembers it.",
-			PlaceBook.note(CACTUS, null, reach, true, "Alex"));
+		assertEquals("Heads straight for known eroded badlands, 800 blocks from the base.", PlaceBook.note(CACTUS, badlands, reach, true));
+		assertEquals("No jungle is known yet: searches round the base instead, which takes longer. Go to one together once and it is remembered.",
+			PlaceBook.note(JUNGLE, null, reach, true));
+		assertEquals("No badlands or desert is known yet: searches round here instead, which takes longer. Go to one together once and it is remembered.",
+			PlaceBook.note(CACTUS, null, reach, false));
 		PlaceBook.Found far = new PlaceBook.Found("jungle", 5200, 0, 16, 16, true, 5200);
-		assertEquals("Knows a jungle 5200 blocks from the base: too far to go, so Steve looks for a nearer one.",
-			PlaceBook.note(JUNGLE, far, reach, true, "Steve"));
-		assertNull(PlaceBook.note(Set.of(), jungle, reach, true, "Steve"));
-		assertEquals("Knows no jungle yet. Go there together once and the buddy remembers it.", PlaceBook.note(JUNGLE, null, reach, true, null));
+		assertEquals("The nearest known jungle is 5200 blocks from the base, too far to go: searches round the base instead, which takes longer.",
+			PlaceBook.note(JUNGLE, far, reach, true));
+		assertNull(PlaceBook.note(Set.of(), jungle, reach, true));
 	}
 
 	@Test

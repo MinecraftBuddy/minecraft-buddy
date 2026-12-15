@@ -198,9 +198,10 @@ final class ObtainAsk {
 	}
 
 	/**
-	 * What to know about the order before the yes, in plain sentences without a pronoun for the buddy (a whisper, the
-	 * bridge and the panel all say them as they are). The one place for them: the base and the order under way here;
-	 * places known and costly things left at home add their lines here too.
+	 * What to know about the order before the yes, in plain sentences without a name or a pronoun for the buddy (a whisper,
+	 * the bridge and the panel all say them as they are): each says what will happen in the player's terms, then what it
+	 * means for this order, and where there is one, what the player can do. The one place for them: the base, the place the
+	 * order heads for (Places, when none was given with it), and the order under way here.
 	 */
 	static List<String> notes(Pending q, LocalPlayer p) {
 		List<String> n = new ArrayList<>();
@@ -209,7 +210,12 @@ final class ObtainAsk {
 			dist = p.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(q.base));
 		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, q.chance != null);
 		if (b != null) n.add(b);
-		if (Obtain.item() != null) n.add("A yes stops the order under way: " + ObtainWords.said(Obtain.item(), Obtain.count()) + ".");
+		// (places_known) the place known for an order that needs a far biome; a place given with the order wins
+		if (!q.extra.has("place")) {
+			String pl = Places.note(q.item, q.base);
+			if (pl != null) n.add(pl);
+		}
+		if (Obtain.item() != null) n.add(replaceNote(ObtainWords.said(Obtain.item(), Obtain.count())));
 		return n;
 	}
 
@@ -218,11 +224,19 @@ final class ObtainAsk {
 	 * {@code dist}: from the bed in the overworld, -1 elsewhere; {@code figure}: an estimate is said with the order.
 	 */
 	static String baseNote(boolean base, boolean whole, double dist, boolean figure) {
-		if (!base) return "No base set: the order starts here, with what is in the bag." + (figure ? " The figure is for orders from a stocked base." : "");
-		if (!whole) return "The order starts here, with what is in the bag.";
-		if (dist < 0) return "First home to the base in the overworld, then the kit from its chests.";
-		if (dist > Obtain.PACK_NEAR) return "First home to the base, " + Math.round(dist) + " blocks away, then the kit from its chests.";
+		if (!base) return "No base is set: nothing comes from chests, only what is in the bag now is used."
+			+ (figure ? " The estimate counts on a stocked base, so expect less." : "")
+			+ " A base is set by tapping a bed with an empty hand close by.";
+		if (!whole) return "An order for this item does not use the base yet: nothing comes from its chests, only what is in the bag now is used."
+			+ (figure ? " Expect less than the estimate." : "");
+		if (dist < 0) return "First goes home to the base in the overworld, to take armour, tools and food from its chests.";
+		if (dist > Obtain.PACK_NEAR) return "First goes home to the base, " + Math.round(dist) + " blocks away, to take armour, tools and food from its chests.";
 		return null;
+	}
+
+	/** The note when an order is under way: a yes ends it. */
+	static String replaceNote(String under) {
+		return "A yes stops the order under way (" + under + ") and starts this one.";
 	}
 
 	// ---------- the answer ----------
@@ -353,7 +367,8 @@ final class ObtainAsk {
 				o.addProperty("count", s.count());
 				o.addProperty("by", s.to() != null ? s.to() : from);
 				Pending a = ask(o, from, "pm");
-				tell(from, a == null ? "I can't work that order out now." : askLine(a.what(), chanceWords(a.chance), a.notes));
+				if (a == null) tell(from, "I can't work that order out now.");
+				else tell(from, askLines(a.what(), chanceWords(a.chance), a.notes));
 			}
 			case YES -> {
 				// a bare yes only from the asker; "obtain yes" from any trusted player
@@ -397,16 +412,47 @@ final class ObtainAsk {
 		return "Fetching " + ObtainWords.said(Obtain.item(), Obtain.count()) + (have == null ? "" : ", " + have + " so far") + "." + wait;
 	}
 
+	/** The question that ends the whisper of an asked order. */
+	static final String QUESTION = " Shall I go? Say yes or no.";
+	/** Whisper lines of notes before the question, at most. */
+	static final int NOTE_LINES = 2;
+
 	/**
-	 * The question by whisper, one line: "4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or
-	 * no.", with the notes in between as far as the line has room.
+	 * The question by whisper: "4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or no.", with the
+	 * notes in between when the line has room for all of them. When it has not, the notes go first in lines of their own
+	 * (at most NOTE_LINES, each within LINE), and the question is the last line; a note too long for those lines is cut
+	 * with "...", never left out unsaid.
 	 */
-	static String askLine(String what, String chance, List<String> notes) {
-		String end = " Shall I go? Say yes or no.";
-		StringBuilder b = new StringBuilder(Character.toUpperCase(what.charAt(0)) + what.substring(1));
-		b.append(chance == null ? "." : ": " + chance + ".");
-		for (String n : notes) if (b.length() + 1 + n.length() + end.length() <= LINE) b.append(' ').append(n);
-		return b + end;
+	static List<String> askLines(String what, String chance, List<String> notes) {
+		String head = Character.toUpperCase(what.charAt(0)) + what.substring(1) + (chance == null ? "." : ": " + chance + ".");
+		String all = head + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + QUESTION;
+		if (all.length() <= LINE) return List.of(all);
+		List<String> out = new ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String note : notes) {
+			if (line.length() > 0 && line.length() + 1 + note.length() <= LINE) {
+				line.append(' ').append(note);
+				continue;
+			}
+			if (line.length() > 0) out.add(line.toString());
+			line = new StringBuilder(note);
+		}
+		if (line.length() > 0) out.add(line.toString());
+		// within NOTE_LINES lines of LINE: a longer note cut at a word, the lines past the last one run into it and cut
+		List<String> fit = new ArrayList<>();
+		for (int i = 0; i < out.size() && fit.size() < NOTE_LINES; i++) {
+			String l = i == NOTE_LINES - 1 && out.size() > NOTE_LINES ? String.join(" ", out.subList(i, out.size())) : out.get(i);
+			fit.add(cut(l, LINE));
+		}
+		fit.add(head + QUESTION);
+		return fit;
+	}
+
+	/** The text within max characters: cut at the last space before it, with "..." at the end. */
+	static String cut(String text, int max) {
+		if (text.length() <= max) return text;
+		int sp = text.lastIndexOf(' ', max - 3);
+		return (sp > 0 ? text.substring(0, sp) : text.substring(0, max - 3)) + "...";
 	}
 
 	/** The estimate in a player's words: "about 9 in 10 such orders come home", a guess said so, deaths when over 1 in 20. */
@@ -491,14 +537,33 @@ final class ObtainAsk {
 	 * (a msg command that is no command is not sent).
 	 */
 	static void tell(String to, String text) {
-		String send = Profiles.cmd("msg", to, text);
-		if (send == null || !send.startsWith("/")) {
-			Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain", "reason", "no msg command in the profile");
-			return;
+		tell(to, List.of(text));
+	}
+
+	/**
+	 * Whispers to that player in this order: the first after a second or two, each next one a few seconds after the one
+	 * before (more while a job types slowly, AfkHelperClient.sendTyped), so that a server sees no burst of lines.
+	 */
+	static void tell(String to, List<String> lines) {
+		double at = ThreadLocalRandom.current().nextDouble(1, 2.5);
+		for (String text : lines) {
+			String send = Profiles.cmd("msg", to, text);
+			if (send == null || !send.startsWith("/")) {
+				Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain", "reason", "no msg command in the profile");
+				return;
+			}
+			AfkHelperClient.later(at, () -> AfkHelperClient.sendTyped(send, AfkHelperClient.nearbyPlayer(to)));
+			Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain");
+			at += gap(send.length(), Lumberjack.isOn() || Grinder.active());
 		}
-		AfkHelperClient.later(ThreadLocalRandom.current().nextDouble(1, 2.5),
-			() -> AfkHelperClient.sendTyped(send, AfkHelperClient.nearbyPlayer(to)));
-		Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain");
+	}
+
+	/**
+	 * Seconds from one whisper line to the next: three to four and a half, and while a job types before it sends (the
+	 * lumberjack, the grinder: up to 140 ms a character) the typing of the line before as well, so the lines keep their order.
+	 */
+	static double gap(int chars, boolean typed) {
+		return ThreadLocalRandom.current().nextDouble(3, 4.5) + (typed ? 0.3 + chars * 0.14 : 0);
 	}
 
 	// ---------- fields ----------
