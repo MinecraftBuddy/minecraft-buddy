@@ -57,6 +57,14 @@ final class Glide {
 	 * duration plus 10, and up to 11 more), the ticks the rocket took to show at the buddy (-1: not yet) and the ticks it was
 	 * seen pulling; the next shot's event carries the last two. */
 	private static int shotAt = -1, shotMinLife, shotLate = -1, shotPull;
+	/**
+	 * A glide into a wall (the server's fly-into-wall, armour no help): no rocket for WALL_HOLD ticks, and one within
+	 * WALL_TAKEOFF ticks of the take-off ends the flight (stop: down where it is). On 15 Dec 2026 a take-off from a snowy slope
+	 * among spruce flew into the slope, 7.3, 2.5 and 2.9, and a second rocket two seconds on drove it in again, 6.9 and 1.5:
+	 * dead in 3 s from 20 (realfort-tweedelijn.B r77).
+	 */
+	static final int WALL_HOLD = 40, WALL_TAKEOFF = 60;
+	private static int noRocketUntil;
 	private static boolean fireRocket;
 	private static Flight.Plan plan;
 	private static Vec3 targetLast, targetVel = Vec3.ZERO;
@@ -188,6 +196,7 @@ final class Glide {
 		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0; rocketShotSeen = false; shotAt = -1; shotLate = -1; shotPull = 0;
 		targetLast = null; targetVel = Vec3.ZERO; targetGroundTicks = 0; targetUnseen = 0; predictedX = Double.NaN; maxErr = 0;
 		cruiseFloor = Double.NaN; walked = false; retried = false; walkIn = false; quickLanding = false; repicked = false; guardAfter = false;
+		noRocketUntil = 0;
 		lineCruise = false; rocketHeld = false; loadedAhead = Double.NaN;
 		Minecraft mc = Minecraft.getInstance();
 		HeldKeys.set(mc.options.keyJump, false);
@@ -348,6 +357,8 @@ final class Glide {
 		if (rocketCooldown > 0) rocketCooldown--;
 		rocketSeen(p);
 		trackTarget(p);
+		if ((mode == Mode.FLY || mode == Mode.LAND) && p.isFallFlying() && p.horizontalCollision) wallHit(p);
+		if (mode == Mode.OFF) return false;
 		switch (mode) {
 			case WADE -> wade(p);
 			case WALK -> walk(p);
@@ -474,7 +485,7 @@ final class Glide {
 				hold = false;
 			}
 			rocketHeld = hold;
-			if (plan.rocket && rocketLeft == 0 && rocketCooldown == 0) fireRocket = true;
+			if (plan.rocket && rocketLeft == 0 && rocketCooldown == 0 && ticks >= noRocketUntil) fireRocket = true;
 			if (!plan.safe() && ticks % 10 == 0) Exchange.emit("flight", "action", "danger", "left_ticks", plan.result.tick, "what", plan.result.event.name().toLowerCase(java.util.Locale.ROOT),
 				"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
 		}
@@ -490,6 +501,17 @@ final class Glide {
 				"wrong", round2(maxErr), "rockets", rockets(p), "elytra", elytraLeft(p), "hp", Math.round(p.getHealth()));
 			maxErr = 0;
 		}
+	}
+
+	/** The glide ran into a wall: WALL_HOLD ticks without a rocket; in the take-off's first WALL_TAKEOFF ticks, the flight ends. */
+	private static void wallHit(LocalPlayer p) {
+		boolean fresh = ticks >= noRocketUntil;
+		noRocketUntil = ticks + WALL_HOLD;
+		boolean early = mode == Mode.FLY && airborneAt > 0 && ticks - airborneAt <= WALL_TAKEOFF;
+		if (fresh || early) Exchange.emit("flight", "action", "wall hit", "after_ticks", airborneAt > 0 ? ticks - airborneAt : -1,
+			"hp", Math.round(p.getHealth()), "speed", round2(p.getDeltaMovement().horizontalDistance()), "stops", early,
+			"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
+		if (early) stop("hit a wall at the take-off");
 	}
 
 	/** A glide that ended within this many ticks of its start, this near its stand, is a take-off to try again. */
