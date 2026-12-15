@@ -533,6 +533,9 @@ final class FlyHome {
 		// (fly_second_line) the order's second line flies the second heading
 		var h = w == null ? null : firstLine.isEmpty() ? Alto.flyLineHeading(w) : Alto.flySecondHeading(w, firstSx, firstSz);
 		if (h == null) return false;
+		// (steering 235) a place given with the order: the line flies for it from where the buddy takes off
+		double[] place = firstLine.isEmpty() ? Alto.givenPlace() : null;
+		if (place != null) h = Alto.toward(place, p.getX(), p.getZ());
 		boolean overworld = level.dimension().equals(Level.OVERWORLD);
 		double bedX = homeBed.getX() + 0.5, bedZ = homeBed.getZ() + 0.5, bedAcross = Math.hypot(bedX - p.getX(), bedZ - p.getZ());
 		int elytra = elytraLeft(p), rockets = Glide.rockets(p), res = reserve(bedAcross);
@@ -563,8 +566,15 @@ final class FlyHome {
 			pts.add(Vec3.atBottomCenterOf(sign.above()));
 		} else {
 			out = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, secs);
-			double byRockets = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, inf);
-			String why = FlyLine.notFlown(out, byRockets);
+			double byRockets = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, inf), full = byRockets;
+			// (steering 235) a line for a place ends PLACE_PAST beyond it; a place too near for MIN_OUT is walked
+			if (place != null) {
+				double d = Math.hypot(place[0] - p.getX(), place[1] - p.getZ());
+				out = FlyLine.toPlace(out, d);
+				byRockets = FlyLine.toPlace(byRockets, d);
+			}
+			String why = place != null && byRockets < FlyLine.MIN_OUT && full >= FlyLine.MIN_OUT ? "the place is near: walked"
+				: FlyLine.notFlown(out, byRockets);
 			if (why != null) {
 				if (!why.equals(lineSaid)) {
 					lineSaid = why;

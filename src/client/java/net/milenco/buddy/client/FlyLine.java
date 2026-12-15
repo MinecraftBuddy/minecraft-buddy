@@ -110,6 +110,14 @@ final class FlyLine {
 	 * the seconds left), {@code byRockets} the out the rockets alone let. Too few rockets where they do not reach MIN_OUT;
 	 * too late in the day where the clock leaves under MIN_OUT or under FULL_SHARE of the rockets' line.
 	 */
+	/** (steering 235) A line to a place given with the order ends this far beyond it: the place's patch loads on the way. */
+	static final double PLACE_PAST = 300;
+
+	/** (steering 235) The out leg with a place d blocks off: no longer than d + PLACE_PAST, in STEPs. Pure, FlyLineTest. */
+	static double toPlace(double out, double d) {
+		return Math.min(out, Math.ceil((d + PLACE_PAST) / STEP) * STEP);
+	}
+
 	static String notFlown(double byClock, double byRockets) {
 		if (byRockets < MIN_OUT) return "too few rockets";
 		if (byClock < MIN_OUT || byClock < FULL_SHARE * byRockets) return "too late in the day";

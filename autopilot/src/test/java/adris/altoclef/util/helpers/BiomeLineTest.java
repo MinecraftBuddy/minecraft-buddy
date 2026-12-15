@@ -195,6 +195,43 @@ public class BiomeLineTest {
     }
 
     @Test
+    public void aPlaceGivenWithTheOrderSkipsTheRings() {
+        // (steering 235) the order's place: no rings, the walk's and the flight's heading toward it from where the buddy stands
+        BiomeWant.Where jungle = BiomeWant.of("jungle_log");
+        BiomeLine.Line line = new BiomeLine.Line();
+        assertTrue(!BiomeLine.placeGiven());
+        // a place in the nether is no place for the overworld's line
+        BiomeLine.give(new BiomeLine.Place("the_nether", 300, -400));
+        assertTrue(!BiomeLine.placeGiven());
+        assertNull(BiomeLine.given());
+        BiomeLine.give(new BiomeLine.Place("overworld", 300, -400));
+        try {
+            assertTrue(BiomeLine.placeGiven());
+            assertTrue(BiomeLine.ringsOn());
+            assertEquals(BiomeLine.Step.START, line.tick(jungle, 10, 0, 0, null, false));
+            assertArrayEquals(new int[]{300, -400}, line.target());
+            BiomeLine.Heading h = line.flight(jungle);
+            assertNotNull(h);
+            assertEquals(0.6, h.dx(), EPS);
+            assertEquals(-0.8, h.dz(), EPS);
+            assertEquals("place", h.bent());
+            assertEquals(h, line.heading());
+            assertTrue(line.startLog("jungle_log").startsWith("biome line: a place given with the order, 300 -400, 500 blocks off; heading"));
+            // the place reached, the walk aims further along the same heading
+            assertEquals(BiomeLine.Step.REAIM, line.tick(jungle, 11, 290, -390, null, false));
+            assertArrayEquals(new int[]{300 + (int) Math.floor(0.6 * BiomeLine.AHEAD), -400 - (int) Math.ceil(0.8 * BiomeLine.AHEAD)}, line.target());
+            // the line's reset keeps the place (the order's start comes after the command); a new command without one clears it
+            line.reset();
+            assertTrue(BiomeLine.placeGiven());
+            assertArrayEquals(new double[]{300, -400}, BiomeLine.given(), EPS);
+        } finally {
+            BiomeLine.give(null);
+        }
+        assertTrue(!BiomeLine.placeGiven());
+        assertNull(BiomeLine.given());
+    }
+
+    @Test
     public void bandsSaidForTheGiveUp() {
         BiomeLine.Line line = new BiomeLine.Line();
         assertEquals("warm 0, cold 0, mountain 0, ocean 0", line.bands());

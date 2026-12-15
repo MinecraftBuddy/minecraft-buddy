@@ -70,7 +70,45 @@ public final class BiomeLine {
 
     /** The rings' clock and the bands run: for the walked line (biome_line) or for the flight along it (fly_line). */
     public static boolean ringsOn() {
-        return on() || flyOn();
+        return on() || flyOn() || placeGiven();
+    }
+
+    // ---------- a place given with the order (steering 235 point 1) ----------
+
+    /** A place: the dimension's id without the namespace ("overworld"), and x and z. */
+    public record Place(String dimension, double x, double z) {}
+
+    /**
+     * (steering 235, 236) Where the block is, given with the order (the player's word; later what the buddy remembers),
+     * null for none. With one in the overworld the order's line skips the rings and heads for it, walked (whatever
+     * biome_line says) and flown (fly_line). Set by the buddy at each order's command (its one seam, Alto.givePlace), so an
+     * order without a place clears it; never cleared by the line's reset, which comes at the order's start after the command.
+     */
+    private static volatile Place given;
+
+    public static void give(Place place) {
+        given = place;
+    }
+
+    /** The place given, null for none. */
+    public static Place place() {
+        return given;
+    }
+
+    /** The place given in the overworld, where the order's line runs, as {x, z}; null for none. */
+    public static double[] given() {
+        Place g = given;
+        return g == null || !g.dimension().equals("overworld") ? null : new double[]{g.x(), g.z()};
+    }
+
+    public static boolean placeGiven() {
+        return given() != null;
+    }
+
+    /** The heading from (x, z) to the place (pure); east when standing on it, as heading's none. */
+    public static Heading toward(double px, double pz, double x, double z) {
+        double ox = px - x, oz = pz - z, len = Math.hypot(ox, oz);
+        return len < 1 ? new Heading(1, 0, "place") : new Heading(ox / len, oz / len, "place");
     }
 
     // ---------- the bands, by biome id: never Biome's temperature floats, which do not follow the generator's bands ----------
@@ -221,6 +259,8 @@ public final class BiomeLine {
         /** The want's aim (aim), and per chunk seen the sum of its columns' scores for that aim (score): the second line's side. */
         private Aim aim = Aim.OUTWARD;
         private final Long2IntOpenHashMap chunkScore = new Long2IntOpenHashMap();
+        /** (steering 235) The line heads for a place given with the order. */
+        private boolean placed;
 
         /**
          * One tick of a wander for w at game tick now, the buddy at (x, z). base: the order's base (BaseGuard's box), null
@@ -247,6 +287,18 @@ public final class BiomeLine {
                 ticks++;
             }
             if (heading == null) {
+                // (steering 235) a place given with the order: no rings, the line heads for it from where the buddy stands
+                double[] g = given();
+                if (g != null) {
+                    heading = toward(g[0], g[1], x, z);
+                    flight = heading;
+                    fromX = x;
+                    fromZ = z;
+                    tx = g[0];
+                    tz = g[1];
+                    placed = true;
+                    return Step.START;
+                }
                 if (ticks < RINGS_TICKS) return Step.RINGS;
                 heading = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen);
                 flight = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen, true);
@@ -341,6 +393,10 @@ public final class BiomeLine {
         /** The game log's line at the line's start. */
         public synchronized String startLog(String forBlock) {
             if (heading == null) return "";
+            if (placed)
+                return String.format(Locale.ROOT, "biome line: a place given with the order, %d %d, %d blocks off; heading %d deg from %d %d, for %s",
+                        (int) Math.floor(tx), (int) Math.floor(tz), Math.round(Math.hypot(tx - fromX, tz - fromZ)), heading.yaw(),
+                        (int) Math.floor(fromX), (int) Math.floor(fromZ), forBlock);
             String fly = flight != null && flyOn() ? String.format(Locale.ROOT, "; the flight's heading %d deg, bent by %s", flight.yaw(), flight.bent()) : "";
             return String.format(Locale.ROOT, "biome line: rings done after %d s, heading %d deg from %d %d, bent by %s, for %s; aiming at %d %d,"
                             + " outward from %d %d (the %s), columns seen warm %d cold %d mountain %d ocean %d",
@@ -376,6 +432,7 @@ public final class BiomeLine {
             flight = null;
             aim = Aim.OUTWARD;
             chunkScore.clear();
+            placed = false;
         }
     }
 

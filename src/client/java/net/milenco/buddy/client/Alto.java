@@ -737,6 +737,31 @@ final class Alto {
 		}
 	}
 
+	/**
+	 * (steering 235, 236) The one seam for a place: where the block is, in a dimension ("overworld", "the_nether"), into the
+	 * autopilot's order line (BiomeLine.give), which heads for it without the rings, walked and flown. The order's
+	 * {@code "place"} comes in here (Obtain.command); the buddy's memory of places is to come in here too, a place given with
+	 * the order winning. clearPlace for an order without one.
+	 */
+	static void givePlace(String dimension, double x, double z) {
+		if (present()) adris.altoclef.util.helpers.BiomeLine.give(new adris.altoclef.util.helpers.BiomeLine.Place(dimension, x, z));
+	}
+
+	/** (steering 235) No place for the order (every order's command sets or clears it). */
+	static void clearPlace() {
+		if (present()) adris.altoclef.util.helpers.BiomeLine.give(null);
+	}
+
+	/** (steering 235) The place given with the order under way, null for none. */
+	static double[] givenPlace() {
+		return present() ? adris.altoclef.util.helpers.BiomeLine.given() : null;
+	}
+
+	/** (steering 235) The heading from (x, z) to a place (BiomeLine.toward). */
+	static adris.altoclef.util.helpers.BiomeLine.Heading toward(double[] place, double x, double z) {
+		return adris.altoclef.util.helpers.BiomeLine.toward(place[0], place[1], x, z);
+	}
+
 	/** (fly_line) The heading of the order's flight for w once its rings have had their time (BiomeLine); null before. */
 	static adris.altoclef.util.helpers.BiomeLine.Heading flyLineHeading(adris.altoclef.util.helpers.BiomeWant.Where w) {
 		return present() && w != null ? adris.altoclef.util.helpers.BiomeLine.ORDER.flight(w) : null;

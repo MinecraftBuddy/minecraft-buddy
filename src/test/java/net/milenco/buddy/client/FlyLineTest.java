@@ -305,6 +305,18 @@ class FlyLineTest {
 	}
 
 	@Test
+	void aLineForAPlaceEndsBeyondIt() {
+		// (steering 235) a place 1500 off: out to 1808 (1800 in steps of 16), whatever more the rockets would fly
+		assertEquals(1808, FlyLine.toPlace(3710, 1500), 1e-9);
+		// the day or the rockets cut it shorter: that stands
+		assertEquals(1200, FlyLine.toPlace(1200, 1500), 1e-9);
+		// a near place: below MIN_OUT, so the walk takes it
+		assertTrue(FlyLine.toPlace(3710, 200) < FlyLine.MIN_OUT);
+		// a whole line to a place the day allows is flown: the share is of the line to the place
+		assertNull(FlyLine.notFlown(FlyLine.toPlace(2261, 1500), FlyLine.toPlace(3710, 1500)));
+	}
+
+	@Test
 	void aLineTheDayCutsShortWaitsForALongerDay() {
 		// the smoke of 10 Dec 2026: 2261, 1278 and 947 out by the clock against about 3700 by the rockets
 		assertEquals("too late in the day", FlyLine.notFlown(2261, 3710));

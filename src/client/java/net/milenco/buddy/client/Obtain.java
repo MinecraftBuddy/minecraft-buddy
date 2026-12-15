@@ -314,7 +314,29 @@ final class Obtain {
 		// and grow it after the order
 		BlockPos base = baseOf(o);
 		if (base != null) Exchange.emit("obtain", "action", "base", "x", base.getX(), "y", base.getY(), "z", base.getZ());
+		// (steering 235) where the player said the block is, given with the order: the order's line heads for it (BiomeLine);
+		// an order without one clears the last
+		double[] place = placeOf(o);
+		String dim = o.has("place_dim") ? o.get("place_dim").getAsString().replace("minecraft:", "") : "overworld";
+		if (place != null) {
+			Alto.givePlace(dim, place[0], place[1]);
+			Exchange.emit("obtain", "action", "place", "dim", dim, "x", Math.round(place[0]), "z", Math.round(place[1]));
+		} else Alto.clearPlace();
 		start(it, n, who, base);
+	}
+
+	/** (steering 235) An order's {@code "place":[x,z]} (its dimension {@code "place_dim"}, the overworld without), where the
+	 * block is; null without one. */
+	static double[] placeOf(JsonObject o) {
+		if (!o.has("place") || !o.get("place").isJsonArray()) return null;
+		var a = o.get("place").getAsJsonArray();
+		if (a.size() != 2) return null;
+		try {
+			double x = a.get(0).getAsDouble(), z = a.get(1).getAsDouble();
+			return Double.isFinite(x) && Double.isFinite(z) ? new double[]{x, z} : null;
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 
 	/** An order's {@code "base":[x,y,z]}, the bed of the base it is fetched from; null without one. */

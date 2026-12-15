@@ -272,7 +272,8 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     private void lineTick(AltoClef mod) {
         boolean was = _onLine;
         _onLine = false;
-        boolean walk = adris.altoclef.util.helpers.BiomeLine.on();
+        // (steering 235) with a place given with the order the walk heads for it too, biome_line or not
+        boolean walk = adris.altoclef.util.helpers.BiomeLine.on() || adris.altoclef.util.helpers.BiomeLine.placeGiven();
         if (Float.isInfinite(_distanceToWander) && adris.altoclef.util.helpers.BiomeLine.ringsOn()
                 && WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.OVERWORLD) {
             long now = mod.getWorld().getGameTime();
