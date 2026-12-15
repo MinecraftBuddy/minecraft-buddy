@@ -2228,11 +2228,35 @@ final class Obtain {
 	/** The run home first under way began in the overworld: its end there away from the bed counts as a try. */
 	private static boolean homeFirstHere;
 
-	/** An order begun more than PACK_NEAR from its base's bed, or in another dimension, that the autopilot plays: home first. */
+	/**
+	 * The level of home around the bed, in blocks up or down: the walk home's goal (Alto.baseHome, within 3 blocks of the bed)
+	 * ends within it. A buddy 16 blocks under the bed is within PACK_NEAR and not home.
+	 */
+	static final int HOME_LEVEL = 3;
+
+	/**
+	 * An asked order begun this far from its base's bed (-1: another dimension), dy blocks above it (below: negative), goes
+	 * home first: farther than PACK_NEAR, or off the bed's level.
+	 */
+	static boolean homeFirstDue(double dist, int dy) {
+		return dist < 0 || dist > PACK_NEAR || Math.abs(dy) > HOME_LEVEL;
+	}
+
+	/** Home first is over: by the bed (Base.HOME_NEAR) and on its level, where the walk home ends. */
+	static boolean homeFirstOver(double dist, int dy) {
+		return dist >= 0 && dist <= Base.HOME_NEAR && Math.abs(dy) <= HOME_LEVEL;
+	}
+
+	/** How many blocks the buddy stands above the base's bed (below: negative). */
+	private static int homeDy(LocalPlayer p) {
+		return homeBed == null ? 0 : p.blockPosition().getY() - homeBed.getY();
+	}
+
+	/** An order begun away from its base's bed (homeFirstDue), or in another dimension, that the autopilot plays: home first. */
 	private static void homeFirstBegins(LocalPlayer p) {
 		if (p == null || homeBed == null || item == null || !Alto.playsWhole(item)) return;
 		double d = homeDist(p);
-		if (d >= 0 && d <= PACK_NEAR) return;
+		if (!homeFirstDue(d, homeDy(p))) return;
 		homeFirst = true;
 		save();
 		Exchange.emit("obtain", "action", "home first", "phase", "begin", "dim", Work.dimOf(p.level()), "dist", Math.round(d));
@@ -2241,12 +2265,13 @@ final class Obtain {
 	/**
 	 * Home to the base's bed before the order: where this base is the only one on file, the profile's home command first (the
 	 * buddy's home was set at its bed by the tap, as the carrier goes home); then, or without it, the autopilot's way home
-	 * (the walk home of an order from a base, by elytra where fly_home flies it). Within PACK_NEAR of the bed the order
-	 * begins there; after HOME_TRIES ways that end away from it, where the buddy is.
+	 * (the walk home of an order from a base, by elytra where fly_home flies it). By the bed and on its level (homeFirstOver)
+	 * the order begins there; after HOME_TRIES ways that end away from it, where the buddy is. (It ended within PACK_NEAR of
+	 * the bed once, 16 blocks under it in a shaft, and the pass began from there.)
 	 */
 	private static boolean homeFirstTick(Minecraft mc, LocalPlayer p, long now) {
 		double d = homeDist(p);
-		if (d >= 0 && d <= PACK_NEAR) {
+		if (homeFirstOver(d, homeDy(p))) {
 			if (exec != null) exec.stop();
 			exec = null;
 			step = null;
@@ -2293,8 +2318,9 @@ final class Obtain {
 		exec.stop();
 		exec = null;
 		step = null;
-		// the way out of another dimension is no try; a walk that ended in the overworld away from the bed is
-		if (hr == ObtainSteps.Result.FAIL || homeFirstHere) {
+		// the way out of another dimension is no try; a walk that ended in the overworld away from the bed is (by the bed, the
+		// next tick ends home first)
+		if ((hr == ObtainSteps.Result.FAIL || homeFirstHere) && !homeFirstOver(homeDist(p), homeDy(p))) {
 			homeFirstTries++;
 			if (homeFirstTries >= HOME_TRIES) {
 				homeFirst = false;

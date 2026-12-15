@@ -56,17 +56,23 @@ class ObtainAskTest {
 	@Test
 	void theBasesNoteSaysWhatHappensAndWhatItMeans() {
 		assertEquals("No base is set: nothing comes from chests, only what is in the bag now is used. The estimate counts on a stocked "
-			+ "base, so expect less. A base is set by tapping a bed with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, true));
+			+ "base, so expect less. A base is set by tapping a bed with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, 0, true));
 		assertEquals("No base is set: nothing comes from chests, only what is in the bag now is used. A base is set by tapping a bed "
-			+ "with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, false));
+			+ "with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, 0, false));
 		// by the bed: as on the rig, nothing to say
-		assertNull(ObtainAsk.baseNote(true, true, 10, true));
+		assertNull(ObtainAsk.baseNote(true, true, 10, 0, true));
+		assertNull(ObtainAsk.baseNote(true, true, 12, -3, true));
+		// close by but under the base (or above it): home first, and said
+		assertEquals("First goes home to the base, 14 blocks up, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, 15, -14, true));
+		assertEquals("First goes home to the base, 5 blocks down, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, 7, 5, true));
 		assertEquals("First goes home to the base, 1200 blocks away, to take armour, tools and food from its chests.",
-			ObtainAsk.baseNote(true, true, 1200.4, true));
+			ObtainAsk.baseNote(true, true, 1200.4, 0, true));
 		assertEquals("First goes home to the base in the overworld, to take armour, tools and food from its chests.",
-			ObtainAsk.baseNote(true, true, -1, true));
+			ObtainAsk.baseNote(true, true, -1, 0, true));
 		assertEquals("An order for this item does not use the base yet: nothing comes from its chests, only what is in the bag now "
-			+ "is used. Expect less than the estimate.", ObtainAsk.baseNote(true, false, 1200, true));
+			+ "is used. Expect less than the estimate.", ObtainAsk.baseNote(true, false, 1200, 0, true));
 		assertEquals("A yes stops the order under way (4 diamond blocks) and starts this one.", ObtainAsk.replaceNote("4 diamond blocks"));
 	}
 

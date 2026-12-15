@@ -218,9 +218,12 @@ final class ObtainAsk {
 	static List<String> notes(Pending q, LocalPlayer p) {
 		List<String> n = new ArrayList<>();
 		double dist = -1;
-		if (q.base != null && p != null && p.level().dimension().equals(Level.OVERWORLD))
+		int dy = 0;
+		if (q.base != null && p != null && p.level().dimension().equals(Level.OVERWORLD)) {
 			dist = p.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(q.base));
-		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, q.chance != null);
+			dy = p.blockPosition().getY() - q.base.getY();
+		}
+		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, dy, q.chance != null);
 		if (b != null) n.add(b);
 		// (places_known) the place known for an order that needs a far biome; a place given with the order wins
 		if (!q.extra.has("place")) {
@@ -320,7 +323,7 @@ final class ObtainAsk {
 	 * The base's note. {@code whole}: the autopilot plays the order (only then is the base packed from and gone home to);
 	 * {@code dist}: from the bed in the overworld, -1 elsewhere; {@code figure}: an estimate is said with the order.
 	 */
-	static String baseNote(boolean base, boolean whole, double dist, boolean figure) {
+	static String baseNote(boolean base, boolean whole, double dist, int dy, boolean figure) {
 		if (!base) return "No base is set: nothing comes from chests, only what is in the bag now is used."
 			+ (figure ? " The estimate counts on a stocked base, so expect less." : "")
 			+ " A base is set by tapping a bed with an empty hand close by.";
@@ -328,6 +331,9 @@ final class ObtainAsk {
 			+ (figure ? " Expect less than the estimate." : "");
 		if (dist < 0) return "First goes home to the base in the overworld, to take armour, tools and food from its chests.";
 		if (dist > Obtain.PACK_NEAR) return "First goes home to the base, " + Math.round(dist) + " blocks away, to take armour, tools and food from its chests.";
+		// close by, but above or under it (Obtain.homeFirstDue): home first all the same
+		if (Obtain.homeFirstDue(dist, dy)) return "First goes home to the base, " + Math.abs(dy) + " blocks " + (dy < 0 ? "up" : "down")
+			+ ", to take armour, tools and food from its chests.";
 		return null;
 	}
 

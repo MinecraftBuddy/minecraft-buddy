@@ -48,9 +48,11 @@ on a server it does not play on, an order is not asked.
   Telegram, and when a costly piece could not be left at the base. The server profile's `pm` text and `msg` command are
   needed for it. A line in public chat is never an order, and the buddy never answers there.
 - **The base comes with the order**: the base of whoever asks, else of whoever gets the goods, else the base the buddy
-  keeps (a bed tapped in the game). Within 16 blocks of its bed the order packs from the base as below. Farther away, or
-  in another dimension, the buddy goes home first: by the server's home command when that base is the only one, else
-  on foot (out of the nether through a known portal), and the order begins by the bed. With no base set, the notes say
+  keeps (a bed tapped in the game). Within 16 blocks of its bed and at most 3 blocks above or below it, the order packs
+  from the base as below. Farther away, under or over the base, or in another dimension, the buddy goes home first: by
+  the server's home command when that base is the only one, else on foot (out of the nether through a known portal), and
+  the order begins within 6 blocks of the bed and on its level. After three ways home that end elsewhere, it begins
+  where the buddy is. With no base set, the notes say
   that nothing comes from chests, only what is in the bag, and that the figure counts on a stocked base.
 - **The notes** say what will happen and what it means for the order: "First goes home to the base, 340 blocks away, to
   take armour, tools and food from its chests.", "A yes stops the order under way (4 diamond blocks) and starts this
