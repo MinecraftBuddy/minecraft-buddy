@@ -73,7 +73,8 @@ public final class BaseGuard {
         }
     }
 
-    // (Tuning base_grounds, 15 Dec 2026, off: a candidate, the critic's "change, then build" of 15 Dec) the base's grounds round
+    // (Tuning base_grounds, 15 Dec 2026, the critic's "change, then build"; on since 16 Dec, a fault fix: realfort-grond-proef 8
+    // of 8 home with nothing of the base broken by an order, the apples from wild trees past 64, the wool from sheep) the base's grounds round
     // the box, during an order: a column of GROUNDS round the bed at every height (a box's height edge left a shaft under a base
     // free, steering 239.1), where nothing but ground is broken: natural() blocks, small plants, a tree's own leaves (not a
     // player's: PERSISTENT) on a way, and the ore of the order; never logs, planks, wool, glass, crops, fences or any other block
@@ -89,6 +90,57 @@ public final class BaseGuard {
 
     // (base_grounds) the switch as it stood at the order's start: the pather asks for every cell, and Tuning.get is synchronized
     private static volatile boolean _grounds;
+
+    // (Tuning base_hung_keep, a fix of 16 Dec 2026, on) the cells of the base's item frames and paintings, and the blocks they
+    // hang on, are kept whatever the guard gives way: a block put into a frame's cell, or its wall broken, pops the frame and its
+    // item off. a crafting table put down in the storage room under the give-way's places knocked two of the base's frames off
+    // the chests' wall, and the buddy carried them off (realfort-grond-proef r7). the cells, packed, of every hanging entity in
+    // the box and the grounds, read once a second on the game's thread (watch) for the pather's thread
+    private static volatile Set<Long> _hung = Set.of();
+    private static long _hungAt = Long.MIN_VALUE;
+
+    public static boolean hungOn() {
+        return Tuning.get("base_hung_keep", 0) > 0;
+    }
+
+    // the cells a hanging entity takes (its box) and the cells of the blocks it hangs on (its box moved half a block back)
+    static void hungCells(net.minecraft.world.phys.AABB entity, net.minecraft.core.Direction facing, Set<Long> into) {
+        cells(entity.deflate(1.0E-4), into);
+        if (facing != null) cells(entity.move(facing.step().mul(-0.5F)).deflate(1.0E-4), into);
+    }
+
+    private static void cells(net.minecraft.world.phys.AABB box, Set<Long> into) {
+        int x0 = (int) Math.floor(box.minX), x1 = (int) Math.floor(box.maxX);
+        int y0 = (int) Math.floor(box.minY), y1 = (int) Math.floor(box.maxY);
+        int z0 = (int) Math.floor(box.minZ), z1 = (int) Math.floor(box.maxZ);
+        if ((long) (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 64) return;
+        for (int x = x0; x <= x1; x++)
+            for (int y = y0; y <= y1; y++)
+                for (int z = z0; z <= z1; z++) into.add(pack(x, y, z));
+    }
+
+    static boolean hungCell(BlockPos pos) {
+        return _hung.contains(pack(pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    // once a second, with an order under way: the base's hanging entities, in the box and (base_grounds) the grounds
+    private static void scanHung(adris.altoclef.AltoClef mod, Box box) {
+        long now = mod.getWorld().getGameTime();
+        if (now - _hungAt < 20 && now >= _hungAt) return;
+        _hungAt = now;
+        if (!hungOn() || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) {
+            _hung = Set.of();
+            return;
+        }
+        Set<Long> found = new java.util.HashSet<>();
+        for (net.minecraft.world.entity.Entity e : mod.getWorld().entitiesForRendering()) {
+            if (!(e instanceof net.minecraft.world.entity.decoration.HangingEntity h)) continue;
+            BlockPos at = h.getPos();
+            if (!box.contains(at.getX(), at.getY(), at.getZ()) && !(_grounds && box.inGrounds(at.getX(), at.getY(), at.getZ()))) continue;
+            hungCells(h.getBoundingBox(), h.getDirection(), found);
+        }
+        _hung = java.util.Collections.unmodifiableSet(found);
+    }
 
     // the box of the order under way, null for none
     private static volatile Box _box;
@@ -120,6 +172,8 @@ public final class BaseGuard {
     public static void clear() {
         _box = null;
         _grounds = false;
+        _hung = Set.of();
+        _hungAt = Long.MIN_VALUE;
         _own.clear();
         WATCH.startOver();
         _give = 0;
@@ -130,6 +184,7 @@ public final class BaseGuard {
     // there, and how far the guard gives way for it
     public static void watch(adris.altoclef.AltoClef mod) {
         Box box = _box;
+        if (box != null && mod.getWorld() != null) scanHung(mod, box);
         if (box == null || !giveWayOn() || mod.getPlayer() == null || mod.getWorld() == null) {
             if (_give != 0) {
                 _give = 0;
@@ -405,6 +460,9 @@ public final class BaseGuard {
     // for the pather's thread as much as the game's: the box first (no world read outside it), then the dimension, then for a
     // break the block's kind
     private static boolean guards(Box box, BlockPos pos, String ore, boolean breaking) {
+        // (base_hung_keep) a frame's cell or its wall, in the box or the grounds, whatever the guard gives way; even a cell the
+        // buddy dug or built (a frame hung there since is the base's)
+        if (hungCell(pos) && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) return true;
         if (!box.contains(pos.getX(), pos.getY(), pos.getZ())) {
             // (base_grounds) round the box: a break of what is not ground
             if (!breaking || !_grounds || !box.inGrounds(pos.getX(), pos.getY(), pos.getZ())

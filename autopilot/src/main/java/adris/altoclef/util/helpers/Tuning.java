@@ -1207,10 +1207,13 @@ public final class Tuning {
             // chest with item frames sat 60 s at a time for 5 minutes, read as the chest below opened; unproven, the round's branch
             // had a filter fault of its own (AbstractDoToStorageContainerTask, ClearAim.openedAnother)
             java.util.Map.entry("container_menu_match", 0.0),
-            // (15 Dec 2026, off: a candidate, the critic's "change, then build") the base's grounds: during an order a column of 64
+            // (15 Dec 2026; on since 16 Dec, a fault fix: smoke realfort-grond-proef 8 of 8 home, nothing of the base broken) the base's grounds: during an order a column of 64
             // round the bed where only ground, small plants and a tree's leaves on a way are broken, never a player's blocks;
             // wool blocks no order source anywhere, leaves no target round the base (BaseGuard.groundsBreak, refusesTarget)
-            java.util.Map.entry("base_grounds", 0.0),
+            java.util.Map.entry("base_grounds", 1.0),
+            // (16 Dec 2026, a fault fix, on) the base's item frames and paintings, their cells and their walls, kept whatever the
+            // guard gives way (BaseGuard.hungCell): a table put down in the storage room knocked two frames off (grond r7)
+            java.util.Map.entry("base_hung_keep", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes

@@ -231,7 +231,7 @@ final class ObtainAsk {
 		}
 		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, flat, dy, q.chance != null);
 		if (b != null) n.add(b);
-		// an order takes blocks where it finds them: only the box round the bed is kept whole (the base guard)
+		// an order takes blocks where it finds them; round the base only ground (the base guard's box and its grounds)
 		n.add(q.base != null ? BUILDS_NOTE : BUILDS_NOTE_NO_BASE);
 		// what the base's chests already hold of it, as the buddy last saw them on this server (heldInBase); a container the
 		// world in view shows gone is none
@@ -414,8 +414,11 @@ final class ObtainAsk {
 
 	/** The note with AFK mode on. */
 	static final String AFK_NOTE = "AFK mode is on: it goes off for this order and back on when the order ends.";
-	/** An order mines and chops what it needs wherever that stands; nothing tells a build from the wild outside the base's box. */
-	static final String BUILDS_NOTE = "Takes what the order needs where it stands, also out of a build: only the 16 blocks round the base's bed are left whole.";
+	/**
+	 * An order mines and chops what it needs wherever that stands. Within 64 blocks of the bed only ground is broken (the
+	 * autopilot's base_grounds); farther off nothing tells a build from the wild.
+	 */
+	static final String BUILDS_NOTE = "Within 64 blocks of the base's bed only ground is dug. Farther off the order takes what it needs where it stands, also out of a build.";
 	static final String BUILDS_NOTE_NO_BASE = "Takes what the order needs where it stands, also out of a build nearby.";
 
 	/** The note when an order is under way: a yes ends it. */

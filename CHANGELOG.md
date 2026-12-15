@@ -12,9 +12,9 @@ What is new and what changed in each version. Each section is also the text of t
   panel, `!obtain yes` in Telegram, "yes" by whisper. The docs' page Obtain items has the detail.
 - An order starts at the buddy's base: armour, tools and food come from its chests, and the goods go into them. Away from
   the base the buddy goes home first. AFK mode goes off for the order and comes back when it ends.
-- **An order takes what it needs where it stands, also out of a build.** Only the 16 blocks round the base's bed are left
-  whole. Every order says so before the yes: order only where that is fine. The docs name the other limits, such as a
-  base the buddy cannot walk back to and a server's anti-cheat.
+- **Away from the base an order takes what it needs where it stands, also out of a build.** Within 64 blocks of the
+  base's bed only ground is dug. Every order says so before the yes: order only where that is fine. The docs name the
+  other limits, such as a base the buddy cannot walk back to and a server's anti-cheat.
 - Costly things can stay at home. Switches in the panel under Obtain items (the elytra, diamond and netherite armour and
   tools, enchanted gear, a totem, potions, shulker boxes), or `obtain exclude elytra` by whisper and
   `!obtain exclude elytra` in Telegram. What is switched off stays in the base's chests, and the next best is taken.

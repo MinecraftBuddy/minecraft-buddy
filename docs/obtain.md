@@ -636,9 +636,10 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
   search, far more often once it knows a place. Slime balls, and gunpowder by day, seldom. The estimate at the order says
   it per item. From nothing to iron, diamonds and obsidian works too; the stronghold, the End, the dragon and an End city
   are in the plan and partly in the code, not yet proven in the game.
-- **An order takes what it needs where it stands, also out of a build.** Only the 16 blocks round the base's bed are left
-  whole: wool, logs, leaves or glass of a build farther off, yours or another player's, count as free to take. Every
-  asked order says so before the yes. Until this is better, order only where that is fine.
+- **Away from the base an order takes what it needs where it stands, also out of a build.** Within 64 blocks of the
+  base's bed only ground, small plants and leaves in the way are broken, and wool blocks are never taken anywhere.
+  Farther off, logs, leaves or glass of a build, yours or another player's, count as free to take. Every asked order
+  says so before the yes. Until this is better, order only where that is fine.
 - A base the buddy cannot walk back to (high above the ground, behind a door it cannot open): the way home can fail. Home
   first gives up after a few minutes and says so; an order under way ends with the goods in the bag.
 - The pack takes more than a small order needs, the elytra and rockets among it. What you would not lose, switch off under

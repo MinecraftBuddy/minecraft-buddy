@@ -325,4 +325,20 @@ public class BaseGuardTest {
         assertFalse(BaseGuard.groundsBreak(null, "oak_leaves", false));
         assertTrue(BaseGuard.groundsBreak(null, "oak_leaves", true));
     }
+
+    // (base_hung_keep) an item frame on a wall facing north at (10, 64, 20): its own cell and the wall's cell behind it
+    @Test
+    public void aFramesCellAndItsWallAreKept() {
+        java.util.Set<Long> cells = new java.util.HashSet<>();
+        // a frame facing north hangs on the north face of the wall block at z 21: its box is the last 1/16 of cell z 20,
+        // 12/16 wide and high
+        net.minecraft.world.phys.AABB frame = new net.minecraft.world.phys.AABB(10.125, 64.125, 20.9375, 10.875, 64.875, 21.0);
+        BaseGuard.hungCells(frame, net.minecraft.core.Direction.NORTH, cells);
+        assertTrue(cells.contains(BaseGuard.pack(10, 64, 20)));
+        assertTrue(cells.contains(BaseGuard.pack(10, 64, 21)));
+        assertFalse(cells.contains(BaseGuard.pack(10, 64, 19)));
+        assertFalse(cells.contains(BaseGuard.pack(11, 64, 20)));
+        assertFalse(cells.contains(BaseGuard.pack(10, 65, 20)));
+        assertEquals(2, cells.size());
+    }
 }
