@@ -1,7 +1,10 @@
 package net.milenco.buddy.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Set;
 import java.util.function.Predicate;
@@ -14,7 +17,7 @@ import org.junit.jupiter.api.Test;
  */
 class ObtainWordsTest {
 	private static final Predicate<String> KNOWN = Set.of("diamond_block", "iron_block", "diamond_pickaxe", "torch", "bone",
-		"glass_pane", "sweet_berries", "cobblestone", "blaze_rod", "potato", "diamond", "log")::contains;
+		"glass_pane", "sweet_berries", "cobblestone", "blaze_rod", "potato", "diamond", "log", "iron_ingot", "bed")::contains;
 
 	private static ObtainWords.Said p(String text) { return ObtainWords.parse(text, "Steve", KNOWN); }
 
@@ -91,12 +94,74 @@ class ObtainWordsTest {
 
 	@Test
 	void theVerbOfAWhisper() {
-		assertEquals("4 diamond blocks", ObtainWords.afterVerb("get 4 diamond blocks"));
-		assertEquals("4 diamond blocks", ObtainWords.afterVerb("Obtain 4 diamond blocks"));
-		assertEquals("", ObtainWords.afterVerb("fetch"));
-		assertNull(ObtainWords.afterVerb("getting there"));
-		assertNull(ObtainWords.afterVerb("!obtain 4 diamond blocks"));
-		assertNull(ObtainWords.afterVerb("can you get 4 diamond blocks"));
+		assertEquals(new ObtainWords.Verb("get", "4 diamond blocks", true), ObtainWords.verb("get 4 diamond blocks"));
+		assertEquals(new ObtainWords.Verb("obtain", "4 diamond blocks", true), ObtainWords.verb("Obtain 4 diamond blocks"));
+		assertEquals(new ObtainWords.Verb("fetch", "", true), ObtainWords.verb("fetch"));
+		assertEquals(new ObtainWords.Verb("get", "4 diamond blocks", false), ObtainWords.verb("can you get 4 diamond blocks"));
+		assertNull(ObtainWords.verb("getting there"));
+		assertNull(ObtainWords.verb("!obtain 4 diamond blocks"));
+		assertNull(ObtainWords.verb("don't obtain 4 diamond blocks"));
+		assertNull(ObtainWords.verb("please do not get me anything"));
+		assertNull(ObtainWords.verb("you never get it right"));
+		// a negation in the part of the sentence before does not count
+		assertEquals(new ObtainWords.Verb("get", "4 diamonds", false), ObtainWords.verb("never mind, get 4 diamonds"));
+	}
+
+	private static ObtainWords.Said heard(String text) {
+		ObtainWords.Heard h = ObtainWords.heard(text, "Steve", KNOWN);
+		return h == null ? null : h.said();
+	}
+
+	private static void heardOrder(String text, String item, int count, String to) {
+		ObtainWords.Heard h = ObtainWords.heard(text, "Steve", KNOWN);
+		assertNotNull(h, text);
+		assertFalse(h.bare(), text);
+		assertEquals(ObtainWords.Kind.ORDER, h.said().kind(), text);
+		assertEquals(item, h.said().item(), text);
+		assertEquals(count, h.said().count(), text);
+		assertEquals(to, h.said().to(), text);
+	}
+
+	@Test
+	void anOrderInsideASentence() {
+		heardOrder("can you help me obtain 4 diamond blocks please?", "diamond_block", 4, "Steve");
+		heardOrder("could you fetch me a stack of iron ingots?", "iron_ingot", 64, "Steve");
+		heardOrder("please get 2 beds for Alex", "bed", 2, "Alex");
+		heardOrder("get us 4 diamond blocks, thank you!", "diamond_block", 4, "Steve");
+		heardOrder("obtain 4 diamond blocks", "diamond_block", 4, "Steve");
+		assertNull(heard("did you get home?"));
+		assertNull(heard("don't obtain 4 diamond blocks"));
+		assertNull(heard("I will obtain it myself"));
+		assertNull(heard("thanks"));
+		// an order verb first is this grammar's whatever follows, except get with no item
+		assertEquals(ObtainWords.Kind.UNKNOWN, heard("obtain 4 diamnd blocks").kind());
+		assertEquals(ObtainWords.Kind.STATUS, heard("obtain please").kind());
+		assertNull(heard("get home"));
+	}
+
+	@Test
+	void aBareAnswerStartsWithItsWord() {
+		for (String y : new String[]{"yes please", "yeah go ahead", "ok do it", "sure", "Yes!"}) {
+			ObtainWords.Heard h = ObtainWords.heard(y, "Steve", KNOWN);
+			assertEquals(ObtainWords.Kind.YES, h.said().kind(), y);
+			assertTrue(h.bare(), y);
+		}
+		for (String n : new String[]{"no thanks", "nope", "never mind", "cancel that"})
+			assertEquals(ObtainWords.Kind.NO, heard(n).kind(), n);
+		assertEquals(ObtainWords.Kind.STOP, heard("stop").kind());
+		assertNull(ObtainWords.answer("I am not sure"));
+		// in Telegram the same after !obtain
+		assertEquals(ObtainWords.Kind.YES, p("yes please").kind());
+		assertEquals(ObtainWords.Kind.NO, p("no thanks").kind());
+	}
+
+	@Test
+	void fillersAtTheEndAreDropped() {
+		assertEquals("4 diamond blocks", ObtainWords.trim("4 diamond blocks, please!"));
+		assertEquals("4 diamond blocks for Alex", ObtainWords.trim("4 diamond blocks for Alex pls thanks"));
+		assertEquals("", ObtainWords.trim("thank you."));
+		order("4 diamond blocks please", "diamond_block", 4, null);
+		order("4 diamond blocks for me please", "diamond_block", 4, "Steve");
 	}
 
 	@Test

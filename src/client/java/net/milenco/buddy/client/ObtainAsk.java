@@ -337,28 +337,28 @@ final class ObtainAsk {
 
 	/**
 	 * A whisper from a trusted player that is this class's (Alt.pm): an order ("get 4 diamond blocks", also with obtain or
-	 * fetch), or a bare yes or no from the player whose whispered order waits. "get" with words that are no item is left to
-	 * the other whisper commands. Only reads: safe off the client's thread.
+	 * fetch, or inside a sentence: "can you get me 4 diamond blocks please?"), or a bare answer ("yes please", "no thanks")
+	 * from the player whose whispered order waits (ObtainWords.heard). A line that only holds "get" with no item, or a bare
+	 * answer with no order of that player waiting, is left to the other whisper commands. Only reads: safe off the client's
+	 * thread.
 	 */
 	static boolean isOrder(String from, String text) {
-		String rest = ObtainWords.afterVerb(text);
-		if (rest == null) {
-			Pending q = pending;
-			if (q == null || !"pm".equals(q.via) || !from.equalsIgnoreCase(q.from)) return false;
-			var k = ObtainWords.parse(text, from, x -> false).kind();
-			return k == ObtainWords.Kind.YES || k == ObtainWords.Kind.NO || k == ObtainWords.Kind.STOP;
-		}
-		if (!text.trim().toLowerCase(Locale.ROOT).startsWith("get")) return true;
-		var k = ObtainWords.parse(rest, from, Obtain::orderable).kind();
-		return k != ObtainWords.Kind.UNKNOWN;
+		ObtainWords.Heard h = ObtainWords.heard(text, from, Obtain::orderable);
+		if (h == null) return false;
+		if (!h.bare()) return true;
+		Pending q = pending;
+		return q != null && "pm".equals(q.via) && from.equalsIgnoreCase(q.from);
 	}
 
 	/** The whisper isOrder took, on the client's thread: asked, answered and told back by whisper. */
 	static void whisper(String from, String text) {
 		lapse(System.currentTimeMillis());
-		String rest = ObtainWords.afterVerb(text);
-		boolean bare = rest == null;
-		ObtainWords.Said s = ObtainWords.parse(bare ? text : rest, from, Obtain::orderable);
+		ObtainWords.Heard h = ObtainWords.heard(text, from, Obtain::orderable);
+		if (h == null) return;
+		boolean bare = h.bare();
+		ObtainWords.Said s = h.said();
+		ObtainWords.Verb v = ObtainWords.verb(text);
+		String rest = v == null ? text : v.rest();
 		Pending q = pending;
 		switch (s.kind()) {
 			case ORDER -> {

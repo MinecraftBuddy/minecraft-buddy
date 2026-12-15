@@ -19,8 +19,11 @@ import java.util.regex.Pattern;
  * ({@code diamond blocks}): a name the planner does not know is tried without its plural ending;</li>
  * <li>{@code for Alex} or {@code to Alex} at the end, or {@code me} first, names who gets it (the name keeps its
  * capitals);</li>
- * <li>{@code yes}, {@code no}, {@code stop} and no words at all are answers and a question, not orders.</li>
+ * <li>{@code yes}, {@code no}, {@code stop} and no words at all are answers and a question, not orders; a line that starts
+ * with a yes-word ("yes please", "ok do it") or a no-word ("no thanks", "never mind") is that answer;</li>
+ * <li>trailing fillers and punctuation are dropped ("please", "thanks", "thank you", "?", "!", ",").</li>
  * </ul>
+ * A whisper may hold the order inside a sentence ("can you help me obtain 4 diamond blocks please?", {@link #heard}).
  * Pure: what the planner knows comes in as a predicate. A verb of its own (such as {@code exclude <thing>}) is one more
  * {@link Kind} and one more entry in {@link #VERBS}; its words are in {@link Said#rest()}.
  */
@@ -56,12 +59,16 @@ final class ObtainWords {
 	/** The words that start an order in a whisper ("get 4 diamond blocks"); the rest is the order. */
 	static final List<String> ORDER_VERBS = List.of("obtain", "fetch", "get");
 
-	static final Set<String> YES = Set.of("yes", "y", "ok", "okay", "go", "yep", "yeah", "sure");
-	static final Set<String> NO = Set.of("no", "n", "nope", "cancel");
+	static final Set<String> YES = Set.of("yes", "y", "ok", "okay", "go", "yep", "yeah", "yup", "sure");
+	static final Set<String> NO = Set.of("no", "n", "nope", "nah", "cancel");
 	static final Set<String> STOP = Set.of("stop", "off");
 
-	/** Answers as the whole text: a word of one of these sets and nothing else. */
-	static final Map<Set<String>, Kind> ANSWERS = Map.of(YES, Kind.YES, NO, Kind.NO, STOP, Kind.STOP);
+	/** Words at the end of a line that add nothing to it; "thank you" too. */
+	static final Set<String> FILLERS = Set.of("please", "pls", "plz", "thanks", "thx");
+
+	/** Words in the few before an order verb that make it no order: "don't get", "do not get", "never get". */
+	static final Set<String> NOT = Set.of("don't", "dont", "not", "never", "no", "didn't", "didnt", "can't", "cant", "cannot", "won't",
+		"wont", "doesn't", "doesnt", "shouldn't", "shouldnt");
 
 	/**
 	 * A verb at the start of the words with a kind of its own (package C's {@code exclude}, {@code include}): the first
@@ -78,28 +85,95 @@ final class ObtainWords {
 		"nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen");
 	private static final List<String> TENS = List.of("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety");
 
+	/** An order verb found in a line: the verb, the words after it, and whether it was the line's first word. */
+	record Verb(String word, String rest, boolean first) {}
+
 	/**
-	 * The text with an order verb at its start ("obtain", "fetch", "get") without it, or null when it starts otherwise.
-	 * "get" alone is the verb with no words after it.
+	 * The first order verb ("obtain", "fetch", "get") in the line, as a whole word, with the words after it; null for none,
+	 * for a line that starts with "!" (a bridge command), and when one of the three words just before it (in the same part
+	 * of the sentence) negates it: "don't get", "do not get", "never get".
 	 */
-	static String afterVerb(String text) {
+	static Verb verb(String text) {
 		if (text == null) return null;
-		String t = text.trim();
-		int sp = t.indexOf(' ');
-		String first = (sp < 0 ? t : t.substring(0, sp)).toLowerCase(Locale.ROOT);
-		if (first.startsWith("!")) return null;
-		return ORDER_VERBS.contains(first) ? (sp < 0 ? "" : t.substring(sp + 1).trim()) : null;
+		String[] w = text.trim().split("\\s+");
+		if (w.length == 0 || w[0].isEmpty() || w[0].startsWith("!")) return null;
+		for (int i = 0; i < w.length; i++) {
+			String word = bare(w[i]);
+			if (!ORDER_VERBS.contains(word)) continue;
+			for (int j = i - 1; j >= Math.max(0, i - 3); j--) {
+				// a comma or a full stop ends the part of the sentence the verb is in
+				if (w[j].matches(".*[,.;:!?]$")) break;
+				if (NOT.contains(bare(w[j]))) return null;
+			}
+			return new Verb(word, String.join(" ", Arrays.asList(w).subList(i + 1, w.length)), i == 0);
+		}
+		return null;
+	}
+
+	/** A word without the punctuation round it, lower case, with a typed apostrophe as a plain one. */
+	private static String bare(String word) {
+		return word.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("^[\"'(]+|[,.;:!?\")]+$", "");
+	}
+
+	/** What a whisper says to this grammar: the words worked out, and whether they came without an order verb (bare). */
+	record Heard(Said said, boolean bare) {}
+
+	/**
+	 * A whisper in this grammar, or null when it is none of its business. An order verb first ("get 4 diamond blocks") as
+	 * before: its words whatever they are, except "get" with words that are no item (left to the other whisper commands). An
+	 * order verb inside a sentence ("can you help me obtain 4 diamond blocks please?") only with a known item after it. Without
+	 * either, a line that starts with a yes-word, a no-word or is "stop" is a bare answer. An order's receiver is the asker
+	 * unless someone else is named.
+	 */
+	static Heard heard(String text, String asker, Predicate<String> known) {
+		Verb v = verb(text);
+		if (v != null) {
+			Said s = parse(v.rest(), asker, known);
+			boolean take = v.first() ? !(v.word().equals("get") && s.kind() == Kind.UNKNOWN) : s.kind() == Kind.ORDER;
+			if (take) return new Heard(s.kind() == Kind.ORDER && s.to() == null ? new Said(Kind.ORDER, s.item(), s.count(), asker, s.rest()) : s, false);
+		}
+		Kind a = answer(text);
+		return a == null ? null : new Heard(Said.of(a), true);
 	}
 
 	/**
-	 * The words of an order, an answer or a question. {@code asker}: who says them, for "me" ("get me a diamond pickaxe",
-	 * "for me"); null when unknown. {@code known}: the planner knows a way to this item id.
+	 * The line as an answer: "stop" as the whole line, a line that starts with a yes-word ("yes please", "yeah go ahead",
+	 * "ok do it") or a no-word ("no thanks", "nope", "cancel that", "never mind"); null for none.
+	 */
+	static Kind answer(String text) {
+		String t = trim(text == null ? "" : text).toLowerCase(Locale.ROOT);
+		if (t.isEmpty()) return null;
+		if (STOP.contains(t)) return Kind.STOP;
+		String first = bare(t.split("\\s+")[0]);
+		if (YES.contains(first)) return Kind.YES;
+		if (NO.contains(first) || first.equals("nevermind") || t.startsWith("never mind")) return Kind.NO;
+		return null;
+	}
+
+	/** The line without the fillers and punctuation at its end: "4 diamond blocks, please!" is "4 diamond blocks". */
+	static String trim(String text) {
+		String t = text.trim();
+		while (true) {
+			String was = t;
+			t = t.replaceAll("[.!?,;:\\s]+$", "");
+			String low = t.toLowerCase(Locale.ROOT);
+			int sp = t.lastIndexOf(' ');
+			if (low.equals("thank you") || low.endsWith(" thank you")) t = t.substring(0, t.length() - "thank you".length());
+			else if (FILLERS.contains(sp < 0 ? low : low.substring(sp + 1))) t = sp < 0 ? "" : t.substring(0, sp);
+			t = t.trim();
+			if (t.equals(was)) return t;
+		}
+	}
+
+	/**
+	 * The words of an order, an answer or a question. {@code asker}: who says them, for "me" or "us" ("get me a diamond
+	 * pickaxe", "for me"); null when unknown. {@code known}: the planner knows a way to this item id.
 	 */
 	static Said parse(String text, String asker, Predicate<String> known) {
-		String t = text == null ? "" : text.trim().replaceAll("[.!?]+$", "").trim();
+		String t = trim(text == null ? "" : text).replace(',', ' ').trim();
 		if (t.isEmpty()) return Said.of(Kind.STATUS);
-		String low = t.toLowerCase(Locale.ROOT);
-		for (var a : ANSWERS.entrySet()) if (a.getKey().contains(low)) return Said.of(a.getValue());
+		Kind a = answer(t);
+		if (a != null) return Said.of(a);
 		List<String> w = new ArrayList<>(Arrays.asList(t.split("\\s+")));
 		Kind verb = VERBS.get(w.get(0).toLowerCase(Locale.ROOT));
 		if (verb != null) return new Said(verb, null, 0, null, String.join(" ", w.subList(1, w.size())));
@@ -111,7 +185,7 @@ final class ObtainWords {
 			w = w.subList(0, w.size() - 2);
 			if (to.equalsIgnoreCase("me")) to = asker;
 		}
-		if (w.size() >= 2 && w.get(0).equalsIgnoreCase("me")) {
+		if (w.size() >= 2 && (w.get(0).equalsIgnoreCase("me") || w.get(0).equalsIgnoreCase("us"))) {
 			if (to == null) to = asker;
 			w = w.subList(1, w.size());
 		}

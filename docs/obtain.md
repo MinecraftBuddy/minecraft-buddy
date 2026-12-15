@@ -26,23 +26,29 @@ order waits at a time; a new one replaces it.
   and the plan under it waits. Under the plan a timeline of the order, newest on top: every step and task, every hit
   with the hearts before and after, every interruption and the return to the plan, a death. Hits show only here, not in
   the Activity tab.
-- **Telegram**: `!obtain 4 diamond blocks` asks for four diamond blocks for you; the reply is the order, its estimate
-  and the notes. `!obtain yes` sends the buddy, `!obtain no` drops it. The count goes first or last, the name as in the
+- **Telegram**: `!obtain 4 diamond blocks` asks for four diamond blocks for you (a `please` at the end does no harm);
+  the reply is the order, its estimate and the notes. `!obtain yes` sends the buddy, `!obtain no` drops it. The count goes first or last, the name as in the
   game (`!obtain diamond_block 4`) or in words (`!obtain iron block 9`), and `for Name` at the end brings them to
   another player. `!obtain` alone shows the order under way and the one that waits, `!obtain stop` ends both. A line
   comes when the order is done or given up.
 - **By whisper in the game**: with `pmCommands` on (`buddy.json`, or `!set pmCommands on` in Telegram), a trusted
   player whispers the order without a `!`: `get 4 diamond blocks`, also `obtain` or `fetch`, with `for Alex` at the end
-  for another player. The buddy whispers back in one line: "4 diamond blocks: about 9 in 10 such orders come home.
-  Shall I go? Say yes or no." That player's bare `yes` or `no` answers it. The asker then gets one whisper when the
-  order starts, when it is done (where the goods are), when it is given up (why) and when it ends in a death (where the
-  things lie). The server profile's `pm` text and `msg` command are needed for it. A line in public chat is never an
-  order, and the buddy never answers there.
+  for another player. The order may sit in a sentence: "can you help me obtain 4 diamond blocks please?" asks for the
+  same, while "don't get..." or a sentence with no item after the verb ("did you get home?") is no order. The buddy
+  whispers back: "4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or no.", with the notes;
+  when they do not fit in that line, they come first in up to two lines of their own and the question last. That
+  player's answer that starts with yes or no ("yes please", "no thanks") answers it. The asker then gets one whisper
+  when the order starts, when it is done (where the goods are), when it is given up (why) and when it ends in a death
+  (where the things lie). The server profile's `pm` text and `msg` command are needed for it. A line in public chat is
+  never an order, and the buddy never answers there.
 - **The base comes with the order**: the base of whoever asks, else of whoever gets the goods, else the base the buddy
   keeps (a bed tapped in the game). Within 16 blocks of its bed the order packs from the base as below. Farther away, or
   in another dimension, the buddy goes home first: by the server's home command when that base is the only one, else
-  on foot (out of the nether through a known portal), and the order begins by the bed. With no base set, the notes say that the order
-  starts where the buddy stands, with what is in the bag, and that the figure is for orders from a stocked base.
+  on foot (out of the nether through a known portal), and the order begins by the bed. With no base set, the notes say
+  that nothing comes from chests, only what is in the bag, and that the figure counts on a stocked base.
+- **The notes** say what will happen and what it means for the order: "First goes home to the base, 340 blocks away, to
+  take armour, tools and food from its chests.", "A yes stops the order under way (4 diamond blocks) and starts this
+  one.", and with `places_known` on the place the order heads for.
 - **How likely it is**: before the order the buddy says how many in ten such orders came home with the goods in practice,
   with a range: "about 9 in 10 come home (80-90%, 292 tries)". An order tried fewer than ten times takes the figure of
   its kind (gathered, crafted, mob drops, nether, far biomes) and says it is a guess. Deaths are named when more than 1
