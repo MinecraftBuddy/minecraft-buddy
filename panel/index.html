@@ -1548,7 +1548,7 @@ function placesList() {
   const from = PL.from === 'base' ? ' blocks from the base' : ' blocks away';
   return ps.map(p => '<div class="plrow"><b>' + esc(p.name.charAt(0).toUpperCase() + p.name.slice(1)) + '</b><span>' +
       esc((p.dist != null ? p.dist + from + (p.far ? ', too far for an order' : '') + ' · ' : '') + (p.offers || []).map(obName).join(', ')) + '</span></div>').join('') +
-    (PL.used ? '' : '<span>Orders do not go to these places: the switch places_known is off.</span>');
+    (PL.used ? '' : '<span>' + esc(nm('{N} remembers these, but orders do not head for them yet: an order still searches round the base.')) + '</span>');
 }
 async function placesLoad() {
   plAt = Date.now();

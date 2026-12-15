@@ -145,7 +145,11 @@ final class Places {
 			try {
 				return PlaceBook.read(f);
 			} catch (Exception e) {
-				Exchange.emit("error", "msg", "places: " + f.getFileName() + " not read: " + e.getMessage());
+				// a file that is no book is kept aside (.bad), not written over with an empty one at the next save
+				try {
+					Files.move(f, f.resolveSibling(f.getFileName() + ".bad"), StandardCopyOption.REPLACE_EXISTING);
+				} catch (IOException | RuntimeException ignored) { }
+				Exchange.emit("error", "msg", "places: " + f.getFileName() + " not read, kept as .bad: " + e.getMessage());
 				return new PlaceBook();
 			}
 		});

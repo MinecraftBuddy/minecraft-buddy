@@ -495,7 +495,7 @@ hunted; their meat is picked up.
 | `obtainAltoSurvival` | on | the autopilot's chains fight, eat and get out of lava and water during an order |
 | `obtainTakeAlong` | on | the autopilot mines what the order and the kit lack on the way, when it is in sight and worth the detour |
 | `obtainBaritone` | on | the buddy's own steps walk and mine with Baritone when it is in the mods folder |
-| `obtainUseElytra`, `obtainUseDiamondArmour`, `obtainUseNetheriteArmour`, `obtainUseDiamondTools`, `obtainUseNetheriteTools`, `obtainUseEnchanted`, `obtainUseTotem`, `obtainUsePotions`, `obtainUseShulkers` | on | the costly things (see below): off, the player's own pieces of that kind stay at the base |
+| `obtainUseElytra`, `obtainUseDiamondArmour`, `obtainUseNetheriteArmour`, `obtainUseDiamondTools`, `obtainUseNetheriteTools`, `obtainUseEnchanted`, `obtainUseTotem`, `obtainUsePotions`, `obtainUseShulkers` | on | the costly things (**Costly things** above): off, the player's own pieces of that kind stay at the base |
 | `practiceFastTicks` | off | for a practice server run at a raised `/tick rate`: the client ticks as fast as the server |
 
 On an order the buddy eats any food, raw meat too, not only the foods of `eatItems`.
