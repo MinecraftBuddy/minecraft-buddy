@@ -281,7 +281,10 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
                 } else {
                     // We have a current chest, grab from it.
                     setDebugState("Picking up from container");
-                    return new PickupFromContainerTask(_currentContainer.getBlockPos(), _itemTargets);
+                    PickupFromContainerTask take = new PickupFromContainerTask(_currentContainer.getBlockPos(), _itemTargets);
+                    // (the costly things) a piece of a kind switched off stays in the chest, also beside one that may come
+                    if (adris.altoclef.util.helpers.Costly.any()) take.only(adris.altoclef.util.helpers.Costly.KEEPS);
+                    return take;
                 }
             } else {
                 _currentContainer = null;

@@ -122,6 +122,7 @@ adris.altoclef.util.helpers.StandModel$World#CELLS a constant table (the scan se
 adris.altoclef.util.helpers.StationHook#plainAnswers,source the station hook another mod installs, and its switch
 adris.altoclef.util.helpers.StorageHelper#_lastStaleMenuLog diagnostics: log lines, traces, snapshots, their throttles; no decision reads them
 adris.altoclef.util.helpers.Tuning#file,fileTime,lookedAt,props the switches, read from the rig's file; kept on purpose
+adris.altoclef.util.helpers.Costly#off the costly things switched off, set by the mod from its settings; a player's choice, no memory of the world
 adris.altoclef.util.slots.CraftingTableSlot#INPUT_SLOTS a constant table (the scan sees an array store beside a read of it)
 adris.altoclef.util.slots.PlayerSlot#ARMOR_SLOTS,CRAFT_INPUT_SLOTS a constant table (the scan sees an array store beside a read of it)
 adris.altoclef.world.FrameGeometry#OFFSETS a constant table (the scan sees an array store beside a read of it)
