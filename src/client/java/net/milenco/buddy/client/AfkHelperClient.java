@@ -1216,8 +1216,9 @@ public class AfkHelperClient implements ClientModInitializer {
 		// also with no guarding on: a monster after the buddy within ten blocks, or a shooter in sight within fifteen (a
 		// drowned hit the buddy four times during two cod eaten for hearts, and killed the buddy; the distances are
 		// Soprano's: a bite is 1.6 s without a blow, and a zombie covers ten blocks in about that time running). Not when
-		// only a bite can save the buddy
-		if (health > 4) for (var m : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, p.getBoundingBox().inflate(15, 5, 15))) {
+		// only a bite can save the buddy. On an order only: a companion at a mob farm has monsters within three blocks all
+		// day, and would eat only at four health
+		if (health > 4 && Obtain.on()) for (var m : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, p.getBoundingBox().inflate(15, 5, 15))) {
 			if (!m.isAlive()) continue;
 			// at arm's length aggressive or not: the client did not show a zombie a block off as aggressive while it hit four
 			// times, and the buddy ate through them
