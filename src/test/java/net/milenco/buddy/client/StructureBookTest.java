@@ -190,6 +190,42 @@ class StructureBookTest {
 		assertEquals(-40, deep.all().get(0).y);
 	}
 
+	// a chunk near the buddy is read again every few minutes: a spawner placed or dug free beside the buddy after its chunk
+	// was read comes in, a portal built there too, and both go again when broken; a chunk farther off is read once a game
+	@Test
+	void aChunkNearTheBuddyIsReadAgainAndWhatAppearsOrGoesIsSeen() {
+		StructureBook b = new StructureBook();
+		long again = 2 * 60_000;
+		assertTrue(b.due(20, 1, true, 0, again));
+		assertFalse(b.see(Dim.OVERWORLD, new Signs(20, 1, Map.of(), List.of(), List.of()), 1_000));
+		// read: not again at once, near or not; far off never again in this game
+		assertFalse(b.due(20, 1, true, 30_000, again));
+		assertFalse(b.due(20, 1, false, 30_000, again));
+		assertFalse(b.due(20, 1, false, 10 * again, again));
+		// near, after the pause: read again, and the spawner a player placed meanwhile is recorded
+		assertTrue(b.due(20, 1, true, 1_000 + again, again));
+		Spawner blaze = new Spawner(330, 158, 22, "blaze");
+		List<int[]> portal = List.of(new int[]{334, 159, 23}, new int[]{334, 160, 23});
+		assertTrue(b.see(Dim.OVERWORLD, new Signs(20, 1, Map.of(9, c("nether_portal", 2)), List.of(blaze), portal), 1_000 + again));
+		assertEquals(Set.of(Kind.SPAWNER, Kind.PORTAL), StructureBook.kinds(b.all()));
+		assertFalse(b.due(20, 1, true, 1_000 + again + 1, again));
+		// the next read after they are mined and broken: gone
+		assertTrue(b.see(Dim.OVERWORLD, new Signs(20, 1, Map.of(), List.of(), List.of()), 1_000 + 2 * again));
+		assertEquals(0, b.size());
+	}
+
+	// the times of the reads are kept for the chunks near the buddy only, however far it goes
+	@Test
+	void theReadTimesStaySmall() {
+		StructureBook b = new StructureBook();
+		for (int x = 0; x < 300; x++) for (int z = -12; z <= 12; z++) b.see(Dim.OVERWORLD, new Signs(x, z, Map.of(), List.of(), List.of()), x);
+		b.prune(299, 0, 4);
+		assertTrue(b.timed() <= 81, "kept " + b.timed());
+		// a chunk forgotten here is still read once: never again far off, read again when near
+		assertFalse(b.due(0, 0, false, 1_000_000, 120_000));
+		assertTrue(b.due(0, 0, true, 1_000_000, 120_000));
+	}
+
 	@Test
 	void aSpawnerIsAPointWithItsMobAndGoesWhenItIsGone() {
 		StructureBook b = new StructureBook();

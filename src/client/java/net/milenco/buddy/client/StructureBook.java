@@ -371,6 +371,11 @@ final class StructureBook {
 	private final List<Structure> all = new ArrayList<>();
 	/** The chunks read since the book was begun, per cell of 8 by 8 chunks one bit each: not kept on disk. */
 	private final Map<Long, Long> read = new HashMap<>();
+	/**
+	 * When each chunk was last read (ms), for the reads again near the buddy (due): not kept on disk, and only the chunks near
+	 * the buddy are kept (prune), so it stays small however far the buddy goes.
+	 */
+	private final Map<Long, Long> readAt = new HashMap<>();
 	private boolean dirty;
 	private long changes;
 
@@ -380,8 +385,30 @@ final class StructureBook {
 		return bits != null && (bits >>> ((cz & 7) * 8 + (cx & 7)) & 1) != 0;
 	}
 
-	private void markRead(int cx, int cz) {
+	/**
+	 * The chunk is to be read now: never read in this game, or ({@code near}: the buddy close by) last read {@code again} ms
+	 * ago or longer. A chunk is read once a game otherwise, so a spawner dug free or a portal built beside the buddy after
+	 * its chunk was read was never seen, and one mined or broken never left the book.
+	 */
+	boolean due(int cx, int cz, boolean near, long now, long again) {
+		if (!wasRead(cx, cz)) return true;
+		if (!near) return false;
+		Long at = readAt.get(key(cx, cz));
+		return at == null || now - at >= again;
+	}
+
+	/** Forgets when the chunks farther than r chunks from (cx, cz) were read, once there are more than a few circles' worth. */
+	void prune(int cx, int cz, int r) {
+		if (readAt.size() <= 16 * (r + 1) * (r + 1)) return;
+		readAt.keySet().removeIf(k -> Math.abs(kx(k) - cx) > r || Math.abs(kz(k) - cz) > r);
+	}
+
+	/** How many chunks the book keeps a time of (prune). */
+	int timed() { return readAt.size(); }
+
+	private void markRead(int cx, int cz, long now) {
 		read.merge(key(cx >> 3, cz >> 3), 1L << ((cz & 7) * 8 + (cx & 7)), (a, b) -> a | b);
+		readAt.put(key(cx, cz), now);
 	}
 
 	/** Every record, in the order first seen. */
@@ -408,7 +435,7 @@ final class StructureBook {
 	 * changed.
 	 */
 	boolean see(Dim dim, Signs s, long now) {
-		markRead(s.cx(), s.cz());
+		markRead(s.cx(), s.cz(), now);
 		boolean changed = false;
 		Map<String, Integer> totals = s.totals();
 		Set<String> mobs = new TreeSet<>();

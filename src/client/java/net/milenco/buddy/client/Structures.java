@@ -32,7 +32,8 @@ import net.milenco.buddy.client.StructureBook.Kind;
 /**
  * The structures the buddy has seen (StructureBook says which, and by what), in every dimension the nether included.
  * Whenever the game runs, beside Places and as cheaply: one loaded chunk a tick, the nearest not yet read in this game
- * first. A chunk is read by its sections' palettes (does the section hold a marked block at all); only a chunk whose
+ * first, and the chunks near the buddy again every two minutes (AGAIN_RADIUS), so a structure built, dug free or broken
+ * there is seen. A chunk is read by its sections' palettes (does the section hold a marked block at all); only a chunk whose
  * palettes hold one of the rarer marks has those sections counted, and only a section that holds nether portal is looked
  * through block by block for where the portal is. Its spawners come from its block entities, with the mob each spawns.
  * Kept per server ({@link Profiles#key()}, as a folder name) and dimension in the folder of the places,
@@ -51,6 +52,13 @@ final class Structures {
 	private static final int RADIUS = 12;
 	/** The files at most this often (ms); after a whole round with nothing to read, the look rests this long or until the buddy moves. */
 	private static final long SAVE_EVERY = 60_000, REST = 5_000;
+	/**
+	 * The chunks this near the buddy (in chunks) are read again, each at most every AGAIN ms: what a player builds or digs
+	 * free beside the buddy (a portal, a spawner) comes in, and what is broken or mined goes. About 50 chunks every two
+	 * minutes, one a tick as the first reads: a read in about one tick of 50.
+	 */
+	static final int AGAIN_RADIUS = 4;
+	static final long AGAIN = 2 * 60_000;
 	/** How far a portal in the nether may lie from where the base's place leads (blocks), to be the base's portal. */
 	static final double PORTAL_NEAR = 128;
 	/** Of each kind and dimension the panel lists this many, the nearest first. */
@@ -117,6 +125,7 @@ final class Structures {
 			next = 0;
 			restUntil = 0;
 			readThisRound = false;
+			book(server, dim).prune(pcx, pcz, AGAIN_RADIUS);
 		}
 		if (now < restUntil) return;
 		StructureBook book = book(server, dim);
@@ -128,7 +137,8 @@ final class Structures {
 			int cx = pcx + o[0], cz = pcz + o[1];
 			boolean read = false;
 			// not level.hasChunk: the client's says yes for every chunk
-			if (!book.wasRead(cx, cz) && level.getChunkSource().hasChunk(cx, cz)) {
+			boolean near = o[0] * o[0] + o[1] * o[1] <= AGAIN_RADIUS * AGAIN_RADIUS;
+			if (book.due(cx, cz, near, now, AGAIN) && level.getChunkSource().hasChunk(cx, cz)) {
 				StructureBook.Signs s = signs(level, d, cx, cz);
 				if (s != null) {
 					book.see(d, s, now);

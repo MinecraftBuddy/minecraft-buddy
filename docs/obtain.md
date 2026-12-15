@@ -114,8 +114,9 @@ elsewhere:
   levers), an ocean monument (prismarine), a trial chamber (a trial spawner or a vault), an ancient city (reinforced
   deepslate) and an End city (purpur with end rods).
 
-A structure is one entry however far it reaches. A spawner or a portal that is gone is forgotten the next time its chunk
-is seen. No order heads for a remembered structure yet. An order that is asked gets a note of the nearest one that
+A structure is one entry however far it reaches. The land within about 64 blocks of the buddy is looked at again every two
+minutes, so a portal a player builds or a spawner dug free beside the buddy is remembered, and one broken or mined is
+forgotten; farther off, a chunk is looked at once in a game. No order heads for a remembered structure yet. An order that is asked gets a note of the nearest one that
 serves it, and the panel lists them under **Places**: of each kind the nearest three in each dimension, where each is and what an order
 can fetch there. In the overworld that is how far from the base; in the nether, how far from the portal by the base's
 place there (its coordinates divided by eight), else the coordinates.
