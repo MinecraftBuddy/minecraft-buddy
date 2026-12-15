@@ -155,6 +155,7 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .obplaces .obprog { padding-top: 6px; gap: 6px; }
 .obplaces .plrow { display: flex; flex-direction: column; gap: 1px; }
 .obplaces .plrow b { color: var(--text); font-weight: 600; }
+.obplaces .plhead { color: var(--soft); font-weight: 600; font-size: 12px; margin-top: 4px; }
 /* watching an order (Plan on): a timeline of the order at the top left, ending above the chat, with a drill block (Drills
    on) above it; the order's plan, task by task, at the right, under the inventory, the coordinates and the clock (--ptop) */
 .obside, .obright { position: absolute; top: 56px; bottom: 160px; z-index: 3; width: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.45; pointer-events: none; }
@@ -1560,7 +1561,7 @@ function obtainProgress(s) {
       '<div class="oblog">' + obLogHtml(o) + '</div>';
   } else el.innerHTML = o.item ? '<span>' + esc('Last order: ' + o.count + ' ' + obName(o.item) + ', ' + o.end + (o.why ? ' (' + o.why + ')' : '') + ', after ' + obAgo(o.s)) + '</span>' : '';
 }
-/* (Places) the far biomes the buddy remembers that an order can use, read-only, in a fold of Obtain items: fetched when the
+/* (Places) the far biomes and the structures the buddy remembers, read-only, in a fold of Obtain items: fetched when the
    fold opens, and again at a redraw a minute later (the mod writes places.json once a minute at most) */
 /* the costly things of an order, folded: each switch off keeps the player's own pieces of that kind at the base */
 let costlyOpen = false;
@@ -1576,12 +1577,23 @@ function placesHtml() {
 }
 function placesList() {
   if (!PL) return '<span>Loading</span>';
-  const ps = PL.places || [];
-  if (!ps.length) return '<span>' + esc(nm('None yet. Go to a jungle, a desert or another far biome together once and {n} remembers it.')) + '</span>';
+  const ps = PL.places || [], ss = PL.structures || [];
+  if (!ps.length && !ss.length) return '<span>' + esc(nm('None yet. Go to a jungle, a desert or another far biome together once and {n} remembers it.')) + '</span>';
   const from = PL.from === 'base' ? ' blocks from the base' : ' blocks away';
-  return ps.map(p => '<div class="plrow"><b>' + esc(p.name.charAt(0).toUpperCase() + p.name.slice(1)) + '</b><span>' +
+  return (ps.length ? ps.map(p => '<div class="plrow"><b>' + esc(p.name.charAt(0).toUpperCase() + p.name.slice(1)) + '</b><span>' +
       esc((p.dist != null ? p.dist + from + (p.far ? ', too far for an order' : '') + ' · ' : '') + (p.offers || []).map(obName).join(', ')) + '</span></div>').join('') +
-    (PL.used ? '' : '<span>' + esc(nm('{N} remembers these, but orders do not head for them yet: an order still searches round the base.')) + '</span>');
+    (PL.used ? '' : '<span>' + esc(nm('{N} remembers these, but orders do not head for them yet: an order still searches round the base.')) + '</span>')
+    : '<span>' + esc(nm('No far biome yet. Go to a jungle, a desert or another far biome together once and {n} remembers it.')) + '</span>') +
+    structuresList(ss);
+}
+/* the structures the buddy has seen (a fortress, a village, a spawner, a portal), read-only: where each is and what an order
+   could fetch there; the mod lists the nearest few of each kind */
+function structuresList(ss) {
+  if (!ss.length) return '';
+  const more = PL.structures_more || 0;
+  return '<b class="plhead">Structures</b>' + ss.map(s => '<div class="plrow"><b>' + esc(s.name) + '</b><span>' +
+      esc(s.where + ((s.offers || []).length ? ' · ' + s.offers.map(obName).join(', ') : '')) + '</span></div>').join('') +
+    '<span>' + esc((more ? 'And ' + more + ' more. ' : '') + 'Orders do not head for these yet.') + '</span>';
 }
 async function placesLoad() {
   plAt = Date.now();

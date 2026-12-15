@@ -34,7 +34,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * (the practice rig) it is forgotten at a run's first order, its files too, unless places_keep is on.
  * <p>
  * The panel's list is {@code places.json} in the exchange folder (summary): each biome known that an order can use, how far
- * from the base, and what it offers.
+ * from the base, and what it offers; and the structures seen (Structures).
  */
 final class Places {
 	private Places() {}
@@ -298,8 +298,9 @@ final class Places {
 
 	/**
 	 * The panel's list: {@code {"t", "from": "base"|"here"|"", "used", "reach", "places": [{"biome", "name", "x", "z",
-	 * "dist", "far", "offers": [item ids]}]}}, a place per overworld biome known that an order can use, the nearest first
-	 * ({@code dist} and {@code far} only with a {@code from}). Empty without the autopilot.
+	 * "dist", "far", "offers": [item ids]}], "structures": [...], "structures_more"}}, a place per overworld biome known that an
+	 * order can use, the nearest first ({@code dist} and {@code far} only with a {@code from}; none without the autopilot),
+	 * and the structures seen (Structures.summary).
 	 */
 	static synchronized Map<String, Object> summary() {
 		Map<String, Object> out = new LinkedHashMap<>();
@@ -336,14 +337,16 @@ final class Places {
 			for (Map<String, Object> e : list) e.remove("d");
 		}
 		out.put("places", list);
+		// the structures seen, with or without the autopilot
+		Structures.summary(from, out);
 		return out;
 	}
 
-	/** places.json for the panel, when what it would say changed (the memory, the base, the buddy moved, the switch). */
+	/** places.json for the panel, when what it would say changed (the memory, the structures, the base, the buddy moved, the switch). */
 	private static void writeSummary() {
 		double[] from = fromPanel();
 		String key = MapMemory.folder(Profiles.key()) + "|" + book(MapMemory.folder(Profiles.key()), OVERWORLD).chunks() + "|" + used() + "|"
-			+ (from == null ? "" : Math.round(from[0] / 32) + "," + Math.round(from[1] / 32) + "," + from[2]);
+			+ (from == null ? "" : Math.round(from[0] / 32) + "," + Math.round(from[1] / 32) + "," + from[2]) + "|" + Structures.summaryKey();
 		if (key.equals(summaryKey)) return;
 		try {
 			Path f = Paths.get(AfkConfig.get().exchangeDir, "places.json"), part = f.resolveSibling("places.json.part");

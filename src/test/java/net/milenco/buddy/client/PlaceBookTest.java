@@ -277,7 +277,8 @@ class PlaceBookTest {
 	@Test
 	void thePlacesAreARunMemory() throws Exception {
 		RunMemories.Memory m = RunMemories.ALL.stream().filter(x -> x.name().equals("places")).findFirst().orElseThrow();
-		assertEquals(List.of("net.milenco.buddy.client.Places#BOOKS"), List.of(m.fields()));
+		// (the structures seen go with them: StructureBookTest)
+		assertEquals(List.of("net.milenco.buddy.client.Places#BOOKS", "net.milenco.buddy.client.Structures#BOOKS"), List.of(m.fields()));
 		assertTrue(java.lang.reflect.Modifier.isStatic(Places.class.getDeclaredField("BOOKS").getModifiers()));
 	}
 
