@@ -1,0 +1,516 @@
+package net.milenco.buddy.client;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+
+/**
+ * An order asked first and started only at a yes (docs/obtain.md, Ordering). The panel, the Telegram bridge and a
+ * whisper ask: the buddy works the order out (item, count, who gets it, the base), says how likely it is to come home and
+ * what to know about it (the notes), and holds it for five minutes. A yes starts it as a plain order; a no, a stop or
+ * the five minutes drop it. One order waits at a time, in memory only.
+ *
+ * <p>Exchange: {@code "ask":true} with an order holds it (event {@code obtain} {@code asked}), {@code "confirm":true}
+ * starts it, {@code "confirm":false} drops it (event {@code dropped}), {@code "say":"<words>"} hands over a player's words
+ * ({@link ObtainWords}: an order, yes, no, stop or nothing), {@code "from":"<player>"} who asks. A command with none of
+ * {@code ask}, {@code confirm} and {@code say} is no business of this class: it starts at once, as it always did.
+ *
+ * <p>An order asked by whisper gets its answers by whisper, to that player only: the question, and one line when the
+ * order starts, is done, is given up or ends in a death.
+ */
+final class ObtainAsk {
+	private ObtainAsk() {}
+
+	/** How long an asked order waits for its yes. */
+	static final long WAIT_MS = 5 * 60_000L;
+	/** The longest text of a whisper: the server's 256 characters less the msg command and a name. */
+	static final int LINE = 200;
+	static final String OVERWORLD = "minecraft:overworld";
+
+	/** The order that waits for a yes. {@code via} is "pm" for a whisper, null otherwise. */
+	static final class Pending {
+		final String item, by, from, via;
+		final int count;
+		final BlockPos base;
+		/** The order's own fields that go on with it unchanged at the yes ("place", "place_dim"). */
+		final JsonObject extra;
+		final long at;
+		final ObtainChance.Est chance;
+		final List<String> notes = new ArrayList<>();
+
+		Pending(String item, int count, String by, String from, String via, BlockPos base, JsonObject extra, long at, ObtainChance.Est chance) {
+			this.item = item;
+			this.count = count;
+			this.by = by;
+			this.from = from;
+			this.via = via;
+			this.base = base;
+			this.extra = extra;
+			this.at = at;
+			this.chance = chance;
+		}
+
+		/** The order in words: "4 diamond blocks", with "for Alex" when someone else gets them. */
+		String what() {
+			return ObtainWords.said(item, count) + (by != null && !by.equalsIgnoreCase(from) ? " for " + by : "");
+		}
+	}
+
+	private static volatile Pending pending;
+
+	static Pending pending() { return pending; }
+
+	/** A command for this class: it asks, answers or says something in words. */
+	static boolean takes(JsonObject o) {
+		return o.has("ask") && bool(o, "ask") || o.has("confirm") || o.has("say");
+	}
+
+	// ---------- the exchange's command ----------
+
+	static void command(JsonObject o) {
+		lapse(System.currentTimeMillis());
+		String from = str(o, "from");
+		if (o.has("confirm")) {
+			if (bool(o, "confirm")) confirm();
+			else if (!drop("cancelled")) Exchange.emit("error", "msg", "obtain: no order waits for an answer");
+			return;
+		}
+		JsonObject order = o;
+		if (o.has("say")) {
+			String say = str(o, "say");
+			ObtainWords.Said s = ObtainWords.parse(say, from, Obtain::orderable);
+			switch (s.kind()) {
+				case YES -> { confirm(); return; }
+				case NO -> { no(); return; }
+				case STOP -> { stopAll(); return; }
+				case STATUS -> { Obtain.command(cmd()); return; }
+				case COUNT -> { Exchange.emit("error", "msg", "obtain: a count from 1 to " + ObtainWords.MAX); return; }
+				case UNKNOWN -> { Exchange.emit("error", "msg", "obtain: no way known to " + (s.rest().isEmpty() ? say : s.rest())); return; }
+				case ORDER -> order = words(o, s, from);
+				default -> { Exchange.emit("error", "msg", "obtain: not understood: " + say); return; }
+			}
+		}
+		// words without ask: the order at once, as a plain command
+		if (!bool(o, "ask")) { Obtain.command(plain(order)); return; }
+		ask(order, from, null);
+	}
+
+	/** The order said in words as the command's fields: item, count, and who gets it (the words', the command's, the asker). */
+	private static JsonObject words(JsonObject o, ObtainWords.Said s, String from) {
+		JsonObject c = plain(o);
+		c.addProperty("item", s.item());
+		c.addProperty("count", s.count());
+		String to = s.to() != null ? s.to() : str(o, "by") != null ? str(o, "by") : from;
+		c.remove("by");
+		if (to != null && !to.isBlank()) c.addProperty("by", to);
+		return c;
+	}
+
+	/** The command without this class's fields: what Obtain.command takes the old way. */
+	private static JsonObject plain(JsonObject o) {
+		JsonObject c = o.deepCopy();
+		for (String k : List.of("ask", "confirm", "say", "from")) c.remove(k);
+		if (!c.has("cmd")) c.addProperty("cmd", "obtain");
+		return c;
+	}
+
+	private static JsonObject cmd() {
+		JsonObject c = new JsonObject();
+		c.addProperty("cmd", "obtain");
+		return c;
+	}
+
+	// ---------- asking ----------
+
+	/**
+	 * Holds the order until a yes: worked out as Obtain.command does, its base found (the command's, else the asker's, the
+	 * receiver's or the base kept now), its estimate and notes said in the event {@code asked}. A pending order before it is
+	 * dropped. Null, with an error event, for an order that cannot be asked.
+	 */
+	static Pending ask(JsonObject o, String from, String via) {
+		String it = o.has("item") ? VanillaData.plain(o.get("item").getAsString().trim().toLowerCase(Locale.ROOT)) : "";
+		int n = o.has("count") ? Math.max(1, Math.min(ObtainWords.MAX, o.get("count").getAsInt())) : 1;
+		if (it.isEmpty()) { Exchange.emit("error", "msg", "obtain: which item?"); return null; }
+		if (!VanillaData.present()) { Exchange.emit("error", "msg", "obtain: the game's data is not on the classpath"); return null; }
+		if (!Obtain.orderable(it)) { Exchange.emit("error", "msg", "obtain: no way known to " + it); return null; }
+		String by = str(o, "by");
+		if (by == null || by.isBlank()) by = from == null || from.isBlank() ? null : from;
+		if (from != null && from.isBlank()) from = null;
+		BlockPos base = Obtain.baseOf(o);
+		if (base == null) base = firstBase(java.util.Arrays.asList(from, by, Base.keeper()), name -> Tap.base(name, OVERWORLD));
+		LocalPlayer p = AfkHelperClient.mc().player;
+		JsonObject extra = new JsonObject();
+		for (String k : List.of("place", "place_dim")) if (o.has(k)) extra.add(k, o.get(k));
+		ObtainChance.Est chance = ObtainChance.of(it, n, elytra(p));
+		drop("another order asked");
+		Pending q = new Pending(it, n, by, from, via, base, extra, System.currentTimeMillis(), chance);
+		q.notes.addAll(notes(q, p));
+		pending = q;
+		Map<String, Object> ev = new LinkedHashMap<>();
+		ev.put("action", "asked");
+		ev.put("item", it);
+		ev.put("count", n);
+		ev.put("by", by);
+		ev.put("from", from);
+		ev.put("what", q.what());
+		if (chance != null) {
+			ev.put("chance", chance.pct());
+			ev.put("chance_said", chance.line());
+			ev.put("chance_runs", chance.runs());
+			ev.put("chance_died", chance.died());
+			ev.put("chance_from", chance.from());
+			ev.put("chance_kit", chance.kit());
+		}
+		ev.put("notes", q.notes);
+		ev.put("expires_s", WAIT_MS / 1000);
+		ev.put("until", q.at + WAIT_MS);
+		if (base != null) ev.put("base", List.of(base.getX(), base.getY(), base.getZ()));
+		if (via != null) ev.put("via", via);
+		Exchange.emit("obtain", ev);
+		return q;
+	}
+
+	/** The estimate's kit as the order's start reads it: an elytra in the bag or worn (Obtain.start). */
+	private static boolean elytra(LocalPlayer p) {
+		return p != null && (ObtainSteps.count(p, "elytra") > 0
+			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra"));
+	}
+
+	/** The first of these players with a base on file, as {@code lookup} finds it; null for none. Blank names are skipped. */
+	static <T> T firstBase(List<String> names, Function<String, T> lookup) {
+		for (String n : names) {
+			if (n == null || n.isBlank()) continue;
+			T b = lookup.apply(n);
+			if (b != null) return b;
+		}
+		return null;
+	}
+
+	/**
+	 * What to know about the order before the yes, in plain sentences without a pronoun for the buddy (a whisper, the
+	 * bridge and the panel all say them as they are). The one place for them: the base and the order under way here;
+	 * places known and costly things left at home add their lines here too.
+	 */
+	static List<String> notes(Pending q, LocalPlayer p) {
+		List<String> n = new ArrayList<>();
+		double dist = -1;
+		if (q.base != null && p != null && p.level().dimension().equals(Level.OVERWORLD))
+			dist = p.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(q.base));
+		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, q.chance != null);
+		if (b != null) n.add(b);
+		if (Obtain.item() != null) n.add("A yes stops the order under way: " + ObtainWords.said(Obtain.item(), Obtain.count()) + ".");
+		return n;
+	}
+
+	/**
+	 * The base's note. {@code whole}: the autopilot plays the order (only then is the base packed from and gone home to);
+	 * {@code dist}: from the bed in the overworld, -1 elsewhere; {@code figure}: an estimate is said with the order.
+	 */
+	static String baseNote(boolean base, boolean whole, double dist, boolean figure) {
+		if (!base) return "No base set: the order starts here, with what is in the bag." + (figure ? " The figure is for orders from a stocked base." : "");
+		if (!whole) return "The order starts here, with what is in the bag.";
+		if (dist < 0) return "First home to the base in the overworld, then the kit from its chests.";
+		if (dist > Obtain.PACK_NEAR) return "First home to the base, " + Math.round(dist) + " blocks away, then the kit from its chests.";
+		return null;
+	}
+
+	// ---------- the answer ----------
+
+	/** The order that waits starts, as a plain command with its base (home first when it is far). */
+	static void confirm() {
+		lapse(System.currentTimeMillis());
+		Pending q = pending;
+		if (q == null) { Exchange.emit("error", "msg", "obtain: no order waits for a yes"); return; }
+		pending = null;
+		JsonObject c = cmd();
+		c.addProperty("item", q.item);
+		c.addProperty("count", q.count);
+		if (q.by != null) c.addProperty("by", q.by);
+		if (q.base != null) {
+			JsonArray a = new JsonArray();
+			a.add(q.base.getX());
+			a.add(q.base.getY());
+			a.add(q.base.getZ());
+			c.add("base", a);
+			c.addProperty("home_first", true);
+		}
+		for (var e : q.extra.entrySet()) c.add(e.getKey(), e.getValue());
+		if ("pm".equals(q.via) && q.from != null) told = new Told(q.from, q.item, q.count, q.by);
+		Obtain.command(c);
+		// the start said nothing (the order could not start): no whispers for it
+		Told t = told;
+		if (t != null && !t.started) told = null;
+	}
+
+	/** Drops the order that waits, said with why; false when none waits. */
+	static boolean drop(String why) {
+		Pending q = pending;
+		if (q == null) return false;
+		pending = null;
+		Exchange.emit("obtain", "action", "dropped", "item", q.item, "count", q.count, "by", q.by, "from", q.from, "why", why);
+		return true;
+	}
+
+	/** No: the order that waits dropped; with none waiting, the one under way stops. */
+	private static void no() {
+		if (drop("cancelled")) return;
+		if (Obtain.on()) Obtain.stop("stopped");
+		else Exchange.emit("error", "msg", "obtain: no order to cancel");
+	}
+
+	/** Stop: the order under way stops and the one that waits is dropped. */
+	private static void stopAll() {
+		boolean any = drop("stopped");
+		if (Obtain.on()) { Obtain.stop("stopped"); any = true; }
+		if (!any) Exchange.emit("error", "msg", "obtain: no order to stop");
+	}
+
+	/** Five minutes without an answer: dropped. */
+	static boolean lapsed(long at, long now) { return now - at >= WAIT_MS; }
+
+	private static void lapse(long now) {
+		Pending q = pending;
+		if (q != null && lapsed(q.at, now)) drop("no answer in " + WAIT_MS / 60_000 + " minutes");
+	}
+
+	/** Every tick: an order that waited five minutes is dropped. */
+	static void tick() {
+		if (pending != null) lapse(System.currentTimeMillis());
+	}
+
+	/** For state.json's {@code obtain.pending}: the order that waits, null for none. */
+	static Map<String, Object> details() {
+		Pending q = pending;
+		if (q == null) return null;
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("item", q.item);
+		m.put("count", q.count);
+		m.put("by", q.by == null ? "" : q.by);
+		m.put("from", q.from == null ? "" : q.from);
+		m.put("what", q.what());
+		if (q.chance != null) m.put("chance", q.chance.line());
+		m.put("notes", q.notes);
+		m.put("until", q.at + WAIT_MS);
+		m.put("base", q.base != null);
+		return m;
+	}
+
+	/** The status event's fields for the order that waits (Obtain.command without an item), null for none. */
+	static Map<String, Object> statusOf() {
+		Pending q = pending;
+		if (q == null) return null;
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("item", q.item);
+		m.put("count", q.count);
+		m.put("by", q.by);
+		m.put("what", q.what());
+		m.put("until", q.at + WAIT_MS);
+		return m;
+	}
+
+	// ---------- by whisper ----------
+
+	/**
+	 * A whisper from a trusted player that is this class's (Alt.pm): an order ("get 4 diamond blocks", also with obtain or
+	 * fetch), or a bare yes or no from the player whose whispered order waits. "get" with words that are no item is left to
+	 * the other whisper commands. Only reads: safe off the client's thread.
+	 */
+	static boolean isOrder(String from, String text) {
+		String rest = ObtainWords.afterVerb(text);
+		if (rest == null) {
+			Pending q = pending;
+			if (q == null || !"pm".equals(q.via) || !from.equalsIgnoreCase(q.from)) return false;
+			var k = ObtainWords.parse(text, from, x -> false).kind();
+			return k == ObtainWords.Kind.YES || k == ObtainWords.Kind.NO || k == ObtainWords.Kind.STOP;
+		}
+		if (!text.trim().toLowerCase(Locale.ROOT).startsWith("get")) return true;
+		var k = ObtainWords.parse(rest, from, Obtain::orderable).kind();
+		return k != ObtainWords.Kind.UNKNOWN;
+	}
+
+	/** The whisper isOrder took, on the client's thread: asked, answered and told back by whisper. */
+	static void whisper(String from, String text) {
+		lapse(System.currentTimeMillis());
+		String rest = ObtainWords.afterVerb(text);
+		boolean bare = rest == null;
+		ObtainWords.Said s = ObtainWords.parse(bare ? text : rest, from, Obtain::orderable);
+		Pending q = pending;
+		switch (s.kind()) {
+			case ORDER -> {
+				JsonObject o = cmd();
+				o.addProperty("item", s.item());
+				o.addProperty("count", s.count());
+				o.addProperty("by", s.to() != null ? s.to() : from);
+				Pending a = ask(o, from, "pm");
+				tell(from, a == null ? "I can't work that order out now." : askLine(a.what(), chanceWords(a.chance), a.notes));
+			}
+			case YES -> {
+				// a bare yes only from the asker; "obtain yes" from any trusted player
+				if (q == null || bare && !from.equalsIgnoreCase(q.from)) { tell(from, "No order waits for a yes."); return; }
+				boolean armed = "pm".equals(q.via) && from.equalsIgnoreCase(q.from);
+				confirm();
+				// the asker of a whispered order hears of the start from its event; anyone else here
+				if (!q.item.equals(Obtain.item())) tell(from, "That order could not start.");
+				else if (!armed) tell(from, "On my way: " + q.what() + ".");
+			}
+			case NO, STOP -> {
+				// the asker's own stop needs no second line from the order's end
+				Told t = told;
+				if (t != null && t.to.equalsIgnoreCase(from)) told = null;
+				boolean dropped = drop(bare || s.kind() == ObtainWords.Kind.NO ? "cancelled" : "stopped");
+				boolean stopped = false;
+				if ((s.kind() == ObtainWords.Kind.STOP || !dropped) && Obtain.on()) {
+					String was = Obtain.item() == null ? null : ObtainWords.said(Obtain.item(), Obtain.count());
+					Obtain.stop("stopped");
+					stopped = true;
+					tell(from, was == null ? "Stopped." : "Stopped: " + was + ".");
+				}
+				if (dropped && !stopped) tell(from, "OK, I'm not going.");
+				if (!dropped && !stopped) tell(from, "No order to stop.");
+			}
+			case STATUS -> tell(from, statusLine());
+			case COUNT -> tell(from, "Say a count from 1 to " + ObtainWords.MAX + ".");
+			default -> tell(from, "I know no way to get " + (s.rest().isEmpty() ? (bare ? text : rest) : s.rest().replace('_', ' ')) + ".");
+		}
+	}
+
+	/** How things stand, for a whisper of "obtain" alone. */
+	private static String statusLine() {
+		Pending q = pending;
+		String wait = q == null ? "" : " Waiting for a yes: " + q.what() + ".";
+		if (Obtain.item() == null) return (q == null ? "No order under way." : wait.trim());
+		LocalPlayer p = AfkHelperClient.mc().player;
+		Map<String, Object> d = p == null ? null : Obtain.details(p);
+		Object have = d == null ? null : d.get("have");
+		return "Fetching " + ObtainWords.said(Obtain.item(), Obtain.count()) + (have == null ? "" : ", " + have + " so far") + "." + wait;
+	}
+
+	/**
+	 * The question by whisper, one line: "4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or
+	 * no.", with the notes in between as far as the line has room.
+	 */
+	static String askLine(String what, String chance, List<String> notes) {
+		String end = " Shall I go? Say yes or no.";
+		StringBuilder b = new StringBuilder(Character.toUpperCase(what.charAt(0)) + what.substring(1));
+		b.append(chance == null ? "." : ": " + chance + ".");
+		for (String n : notes) if (b.length() + 1 + n.length() + end.length() <= LINE) b.append(' ').append(n);
+		return b + end;
+	}
+
+	/** The estimate in a player's words: "about 9 in 10 such orders come home", a guess said so, deaths when over 1 in 20. */
+	static String chanceWords(ObtainChance.Est e) {
+		if (e == null) return null;
+		String s = "about " + e.in10() + " in 10 such orders come home";
+		if (e.from().startsWith("group:") || e.from().equals("all")) s += " (a guess)";
+		if (e.runs() > 0 && e.died() * 20 > e.runs()) s += "; 1 in " + Math.round((double) e.runs() / e.died()) + " ended in a death";
+		return s;
+	}
+
+	// ---------- the whispers after the yes ----------
+
+	/** The asker of a whispered order, told when it starts and ends; started once its start event came. */
+	static final class Told {
+		final String to, item, by;
+		final int count;
+		boolean started;
+
+		Told(String to, String item, int count, String by) {
+			this.to = to;
+			this.item = item;
+			this.count = count;
+			this.by = by;
+		}
+	}
+
+	private static volatile Told told;
+
+	/** Every event of type obtain (Exchange.emit): the whispers to the asker of an order asked by whisper. */
+	static void event(Map<String, Object> f) {
+		Told t = told;
+		if (t == null || f == null) return;
+		Object a = f.get("action");
+		boolean ours = t.item.equals(f.get("item"));
+		String what = ObtainWords.said(t.item, t.count);
+		if ("start".equals(a)) {
+			if (!t.started && ours) {
+				t.started = true;
+				tell(t.to, "On my way: " + what + ".");
+			}
+			return;
+		}
+		if (!t.started) return;
+		if ("done".equals(a)) {
+			told = null;
+			tell(t.to, doneLine(what, f.get("stored") instanceof Number n && n.intValue() > 0, t.by, t.to));
+		} else if ("died".equals(a)) {
+			told = null;
+			String where = f.get("x") instanceof Number x && f.get("y") instanceof Number y && f.get("z") instanceof Number z
+				? " My things lie at " + x + " " + y + " " + z + dimWords(String.valueOf(f.get("world"))) + "." : "";
+			tell(t.to, "I died fetching " + what + ", so the order is off." + where);
+		} else if ("stop".equals(a)) {
+			told = null;
+			Object why = f.get("why");
+			tell(t.to, "stopped".equals(why) ? "Stopped: " + what + "."
+				: "a new order".equals(why) ? "Another order came first, so " + what + " stopped."
+				: "I gave up on " + what + ": " + why + ".");
+		}
+	}
+
+	/** The done whisper, with where the goods are: the base's chests, on their way to the receiver, or in the bag. */
+	private static String doneLine(String what, boolean stored, String by, String to) {
+		if (stored) return "Done: " + what + ", in the base's chests.";
+		var conn = AfkHelperClient.mc().getConnection();
+		if (by != null && conn != null && conn.getPlayerInfo(by) != null)
+			return "Done: " + what + ". Bringing them to " + (by.equalsIgnoreCase(to) ? "you" : by) + " now.";
+		LocalPlayer p = AfkHelperClient.mc().player;
+		return "Done: " + what + (p == null ? ", in my bag." : ", in my bag at " + p.getBlockX() + " " + p.getBlockY() + " " + p.getBlockZ() + ".");
+	}
+
+	private static String dimWords(String world) {
+		return switch (world) {
+			case "the_nether" -> " in the nether";
+			case "the_end" -> " in the End";
+			default -> "";
+		};
+	}
+
+	/**
+	 * A whisper to that player by the profile's msg command, after a second or two as typed; never a line in public chat
+	 * (a msg command that is no command is not sent).
+	 */
+	static void tell(String to, String text) {
+		String send = Profiles.cmd("msg", to, text);
+		if (send == null || !send.startsWith("/")) {
+			Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain", "reason", "no msg command in the profile");
+			return;
+		}
+		AfkHelperClient.later(ThreadLocalRandom.current().nextDouble(1, 2.5),
+			() -> AfkHelperClient.sendTyped(send, AfkHelperClient.nearbyPlayer(to)));
+		Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain");
+	}
+
+	// ---------- fields ----------
+
+	private static String str(JsonObject o, String k) {
+		return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : null;
+	}
+
+	private static boolean bool(JsonObject o, String k) {
+		try {
+			return o.has(k) && o.get(k).isJsonPrimitive() && o.get(k).getAsBoolean();
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+}
