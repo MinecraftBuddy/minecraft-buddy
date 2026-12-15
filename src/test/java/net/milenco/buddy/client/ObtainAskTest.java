@@ -260,6 +260,15 @@ class ObtainAskTest {
 	}
 
 	@Test
+	void aDeathEndsAnAskedOrderAsADeathInThePanelToo() {
+		// state.json's last order says the end its stop event says
+		assertEquals(ObtainAsk.endSaid(Obtain.DIED_WHY, false, 4).get("end"), Obtain.diedEnd(true));
+		assertEquals("died", Obtain.diedEnd(true));
+		// a plain command's, the practice rig's: as it always was
+		assertEquals("gave up", Obtain.diedEnd(false));
+	}
+
+	@Test
 	void theWhisperAtTheEndSaysTheSameInTheFirstPerson() {
 		assertEquals("Stopped: 4 diamond blocks.", ObtainAsk.stopLine("4 diamond blocks", 4, ObtainAsk.endSaid("stopped", false, 4)));
 		assertEquals("Another order came first, so I stopped fetching 4 diamond blocks.",

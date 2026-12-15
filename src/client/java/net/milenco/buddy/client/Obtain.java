@@ -658,8 +658,8 @@ final class Obtain {
 			Exchange.emit("obtain", "action", "died", "item", it, "count", n, "world", p.level().dimension().identifier().getPath(),
 				"x", at == null ? null : (int) Math.floor(at.x), "y", at == null ? null : (int) Math.floor(at.y),
 				"z", at == null ? null : (int) Math.floor(at.z));
-			stop("died: an order from a base ends at a death (no second go)", false);
-			if (last != null) last.put("end", "gave up");
+			stop(DIED_WHY, false);
+			if (last != null) last.put("end", diedEnd(asked));
 			if (rest != null) { rest.stop(); rest = null; }
 			return;
 		}
@@ -672,6 +672,17 @@ final class Obtain {
 		exec = null;
 		step = null;
 		HeldKeys.releaseAll();
+	}
+
+	/** The stop's reason when a death ends an order from a base (newLife). */
+	static final String DIED_WHY = "died: an order from a base ends at a death (no second go)";
+
+	/**
+	 * How the last order's end reads in state.json (the panel's last order) after a death: for an asked order as its stop
+	 * event says it (ObtainAsk.endSaid: died); for a plain command, the practice rig's, as it always was (gave up).
+	 */
+	static String diedEnd(boolean asked) {
+		return asked ? "died" : "gave up";
 	}
 
 	// ---------- junk out of a nearly full bag ----------
