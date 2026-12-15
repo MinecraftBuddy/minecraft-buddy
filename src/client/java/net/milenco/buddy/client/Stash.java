@@ -200,6 +200,25 @@ final class Stash {
 		for (Chest c : chests) if (mine(c) && c.pos.equals(pos)) { c.items.merge(id, -n, Integer::sum); if (c.items.getOrDefault(id, 0) <= 0) c.items.remove(id); }
 	}
 
+	/**
+	 * (order-ui) How many of these items the known chests on this server held at the last look, in this dimension and within
+	 * r blocks each way of at (the base's chests, for the note at an asked order); a chest known for two players counts once.
+	 */
+	static int heldNear(java.util.Set<String> ids, String dim, BlockPos at, int r) {
+		load();
+		Map<BlockPos, Integer> per = new HashMap<>();
+		for (Chest c : chests) {
+			if (!server().equals(c.server) || !dim.equals(c.dim) || c.free < 0) continue;
+			if (Math.abs(c.pos.getX() - at.getX()) > r || Math.abs(c.pos.getY() - at.getY()) > r || Math.abs(c.pos.getZ() - at.getZ()) > r) continue;
+			int n = 0;
+			for (String id : ids) n += c.items.getOrDefault(id, 0);
+			per.merge(c.pos, n, Math::max);
+		}
+		int n = 0;
+		for (int v : per.values()) n += v;
+		return n;
+	}
+
 	/** How many of this item the owner's known chests hold, on this server. */
 	static int inChests(String id) {
 		load();

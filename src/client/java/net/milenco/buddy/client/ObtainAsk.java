@@ -225,6 +225,13 @@ final class ObtainAsk {
 		}
 		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, dy, q.chance != null);
 		if (b != null) n.add(b);
+		// what the base's chests already hold of it, as the buddy last saw them (its own chest records, the autopilot's)
+		if (q.base != null) {
+			java.util.Set<String> kinds = ObtainSteps.kinds(q.item);
+			int held = Math.max(Stash.heldNear(kinds, "minecraft:overworld", q.base, Obtain.PACK_NEAR), Alto.heldNear(kinds, q.base, Obtain.PACK_NEAR));
+			String h = heldNote(q.item, held);
+			if (h != null) n.add(h);
+		}
 		// (places_known) the place known for an order that needs a far biome; a place given with the order wins
 		if (!q.extra.has("place")) {
 			String pl = Places.note(q.item, q.base);
@@ -335,6 +342,11 @@ final class ObtainAsk {
 		if (Obtain.homeFirstDue(dist, dy)) return "First goes home to the base, " + Math.abs(dy) + " blocks " + (dy < 0 ? "up" : "down")
 			+ ", to take armour, tools and food from its chests.";
 		return null;
+	}
+
+	/** The note when the base's chests already hold some of the item, as last seen; null for none. */
+	static String heldNote(String item, int held) {
+		return held <= 0 ? null : "The base's chests already hold " + ObtainWords.said(item, held) + ".";
 	}
 
 	/** The note with AFK mode on. */

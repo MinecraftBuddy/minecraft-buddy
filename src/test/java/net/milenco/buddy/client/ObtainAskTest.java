@@ -74,6 +74,10 @@ class ObtainAskTest {
 		assertEquals("An order for this item does not use the base yet: nothing comes from its chests, only what is in the bag now "
 			+ "is used. Expect less than the estimate.", ObtainAsk.baseNote(true, false, 1200, 0, true));
 		assertEquals("A yes stops the order under way (4 diamond blocks) and starts this one.", ObtainAsk.replaceNote("4 diamond blocks"));
+		// what the base's chests already hold, as last seen: said, and nothing else changes
+		assertEquals("The base's chests already hold 64 cobblestone.", ObtainAsk.heldNote("cobblestone", 64));
+		assertEquals("The base's chests already hold a diamond pickaxe.", ObtainAsk.heldNote("diamond_pickaxe", 1));
+		assertNull(ObtainAsk.heldNote("cobblestone", 0));
 	}
 
 	@Test
