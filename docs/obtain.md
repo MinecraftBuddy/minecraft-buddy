@@ -227,6 +227,8 @@ An order that was asked first says where the goods are when it is done, and clai
   away, the buddy was told to stay or keeps a base, or AFK mode comes back on at the end of the order: "Done: 8 oak logs.
   Alex isn't online, so they're in my bag at 120 64 -30."
 - A player who has left gets no whisper; Telegram and the panel still show the end.
+- A whisper waits while the buddy is dead and goes a moment after the respawn, so the line of a death arrives (to a
+  player still online then).
 
 An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
 the list of what can be ordered, written once at every start. The places the buddy has seen are kept in

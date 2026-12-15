@@ -149,6 +149,21 @@ class ObtainAskTest {
 	}
 
 	@Test
+	void aWhisperWaitsWhileTheBuddyIsDeadAndGoesAfterTheRespawn() {
+		// the death's whisper is made at the death: held, never sent to a server that drops it
+		assertEquals(ObtainAsk.Pump.HOLD, ObtainAsk.pumpStep(true, true, -1, true));
+		assertEquals(ObtainAsk.Pump.HOLD, ObtainAsk.pumpStep(true, true, 7_000, true));
+		// out of the world (the death screen of a reconnect, a kick) the same
+		assertEquals(ObtainAsk.Pump.HOLD, ObtainAsk.pumpStep(false, false, 7_000, false));
+		// alive again: a moment as a player takes, then sent; to a player who left meanwhile, not
+		assertEquals(ObtainAsk.Pump.AFTER_RESPAWN, ObtainAsk.pumpStep(true, false, 7_000, true));
+		assertEquals(ObtainAsk.Pump.SEND, ObtainAsk.pumpStep(true, false, -1, true));
+		assertEquals(ObtainAsk.Pump.NOT_ONLINE, ObtainAsk.pumpStep(true, false, -1, false));
+		// dead for longer than any respawn: given up, not sent much later
+		assertEquals(ObtainAsk.Pump.GIVE_UP, ObtainAsk.pumpStep(true, true, ObtainAsk.HOLD_MS, true));
+	}
+
+	@Test
 	void theRoomOfAWhisperIsTheChatLimitLessTheCommand() {
 		assertEquals(256 - "/msg Steve ".length(), ObtainAsk.roomBy("/msg Steve x", "/msg Steve xy"));
 		assertEquals(256 - "/tell Alex ".length(), ObtainAsk.roomBy("/tell Alex x", "/tell Alex xy"));

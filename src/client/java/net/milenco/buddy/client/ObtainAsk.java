@@ -874,10 +874,10 @@ final class ObtainAsk {
 
 	/**
 	 * Whispers to that player in this order: the first after a second or two, each next one a few seconds after the one
-	 * before (more while a job types slowly, AfkHelperClient.sendTyped), so that a server sees no burst of lines.
+	 * before (more while a job types slowly, AfkHelperClient.sendTyped), so that a server sees no burst of lines. The lines
+	 * wait in the outbox behind any still unsent, and while the buddy is dead (pump).
 	 */
 	static void tell(String to, List<String> lines) {
-		double at = ThreadLocalRandom.current().nextDouble(1, 2.5);
 		// a player who left hears nothing (the server would answer the whisper with an error); Telegram and the panel read
 		// the end from the events
 		if (!lines.isEmpty() && !Alt.online(to)) {
@@ -892,11 +892,81 @@ final class ObtainAsk {
 			String send = Profiles.cmd("msg", to, text);
 			if (send == null || !send.startsWith("/")) {
 				Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain", "reason", "no msg command in the profile");
-				return;
+				break;
 			}
-			AfkHelperClient.later(at, () -> AfkHelperClient.sendTyped(send, AfkHelperClient.nearbyPlayer(to)));
+			OUTBOX.add(new Out(to, text, send));
 			Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain");
-			at += gap(send.length(), Lumberjack.isOn() || Grinder.active());
+		}
+		if (!OUTBOX.isEmpty() && PUMPING.compareAndSet(false, true)) AfkHelperClient.later(ThreadLocalRandom.current().nextDouble(1, 2.5), ObtainAsk::pump);
+	}
+
+	/** A whisper line waiting its turn: to whom, its text, and the command that sends it. */
+	private record Out(String to, String text, String send) {}
+
+	/** The whisper lines not sent yet, in their order; the pump sends the first. */
+	private static final java.util.concurrent.ConcurrentLinkedQueue<Out> OUTBOX = new java.util.concurrent.ConcurrentLinkedQueue<>();
+	/** The pump is due (scheduled): one at a time keeps the lines in order and spaced. */
+	private static final java.util.concurrent.atomic.AtomicBoolean PUMPING = new java.util.concurrent.atomic.AtomicBoolean();
+	/** Since when the first line waits for the buddy to live again (System.currentTimeMillis); 0 while it does not. */
+	private static volatile long heldSince;
+
+	/** How long a whisper waits for the buddy to live again before it is dropped (the mod respawns at once; a kick may not). */
+	static final long HOLD_MS = 5 * 60_000L;
+
+	/** What the pump does with the first line now. */
+	enum Pump { SEND, HOLD, AFTER_RESPAWN, NOT_ONLINE, GIVE_UP }
+
+	/**
+	 * The first line's turn. A line sent while the buddy is dead never reaches the server, as the whisper of a death did
+	 * (made at the death, before the respawn): it waits while the buddy is dead or in no world, and once alive again a
+	 * moment more, as a player takes after the respawn; after HOLD_MS of waiting the lines are given up. Sent only to a
+	 * player online at that moment. {@code inWorld}, {@code dead}: the buddy now; {@code heldFor}: ms the line has waited
+	 * for that, -1 when it has not.
+	 */
+	static Pump pumpStep(boolean inWorld, boolean dead, long heldFor, boolean online) {
+		if (!inWorld || dead) return heldFor >= HOLD_MS ? Pump.GIVE_UP : Pump.HOLD;
+		if (heldFor >= 0) return Pump.AFTER_RESPAWN;
+		return online ? Pump.SEND : Pump.NOT_ONLINE;
+	}
+
+	/** Sends the outbox's first line when its turn has come (pumpStep), and schedules itself for the next. */
+	static void pump() {
+		Out o = OUTBOX.peek();
+		if (o == null) {
+			PUMPING.set(false);
+			// a line added between the peek and the reset: the pump goes on for it
+			if (!OUTBOX.isEmpty() && PUMPING.compareAndSet(false, true)) AfkHelperClient.later(ThreadLocalRandom.current().nextDouble(1, 2.5), ObtainAsk::pump);
+			return;
+		}
+		LocalPlayer p = AfkHelperClient.mc().player;
+		long now = System.currentTimeMillis();
+		boolean inWorld = p != null, dead = p != null && p.isDeadOrDying();
+		Pump step = pumpStep(inWorld, dead, heldSince == 0 ? -1 : now - heldSince, inWorld && !dead && Alt.online(o.to()));
+		switch (step) {
+			case HOLD -> {
+				if (heldSince == 0) heldSince = now;
+				AfkHelperClient.later(0.5, ObtainAsk::pump);
+			}
+			case GIVE_UP -> {
+				heldSince = 0;
+				for (Out x; (x = OUTBOX.poll()) != null; )
+					Exchange.emit("alt_cmd", "from", x.to(), "answer", x.text(), "cmd", "obtain", "reason", "not sent: the buddy was dead or out of the game");
+				PUMPING.set(false);
+			}
+			case AFTER_RESPAWN -> {
+				heldSince = 0;
+				AfkHelperClient.later(ThreadLocalRandom.current().nextDouble(1.5, 3), ObtainAsk::pump);
+			}
+			case NOT_ONLINE -> {
+				OUTBOX.poll();
+				Exchange.emit("alt_cmd", "from", o.to(), "answer", o.text(), "cmd", "obtain", "reason", "not online");
+				AfkHelperClient.later(0.05, ObtainAsk::pump);
+			}
+			case SEND -> {
+				OUTBOX.poll();
+				AfkHelperClient.sendTyped(o.send(), AfkHelperClient.nearbyPlayer(o.to()));
+				AfkHelperClient.later(gap(o.send().length(), Lumberjack.isOn() || Grinder.active()), ObtainAsk::pump);
+			}
 		}
 	}
 

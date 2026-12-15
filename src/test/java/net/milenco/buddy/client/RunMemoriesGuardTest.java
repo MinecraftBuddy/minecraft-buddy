@@ -75,6 +75,8 @@ class RunMemoriesGuardTest {
 		Map.entry("Obtain#asked", "the order under way was asked (where its goods go at done), reset by Obtain.start and at done"),
 		Map.entry("ObtainAsk#pending,told,starting", "the order asked and waiting for a yes, and the askers to tell of the order under "
 			+ "way and the one a yes starts: what a player said, not knowledge of the world"),
+		Map.entry("ObtainAsk#OUTBOX,PUMPING,heldSince", "the whisper lines not sent yet and their pump: what a player is to hear, not "
+			+ "knowledge of the world"),
 		Map.entry("ObtainAsk#DIAMOND_PICK", "whether the planner's way to an item takes a diamond pickaxe: a table of the game's data, filled at first use"),
 		Map.entry("Obtain#leavePending,leaveSaid", "the leave at home of the order under way (costly things), reset by Obtain.start"),
 		Map.entry("Alto#leaveTask", "the leave at home under way or last run, for its outcome; forgotten by Obtain.start (Alto.leaveForget)"),
