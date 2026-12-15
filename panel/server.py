@@ -548,8 +548,8 @@ class Panel(BaseHTTPRequestHandler):
             # what can be ordered, as the mod worked it out from the game's own data (obtain-items.json)
             return self.answer(200, self.file("obtain-items.json") or {"items": []})
         if path == "/api/places":
-            # the places the buddy remembers that an order can use (places.json, written by the mod's Places once a minute
-            # at most): read-only, for the Places fold of Obtain items
+            # the places and the structures the buddy remembers (places.json, written by the mod's Places once a minute at
+            # most): read-only, for the Places fold of Obtain items
             data = (self.file("places.json") or b"").strip()
             return self.answer(200, data if data.startswith(b"{") else {"places": []})
         if path == "/api/drills":
