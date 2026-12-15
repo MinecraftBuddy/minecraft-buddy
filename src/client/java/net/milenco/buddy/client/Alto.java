@@ -875,8 +875,8 @@ final class Alto {
 	// AutopilotLinkTest, RunMemoriesGuardTest. The same for portalTask, brewTask and storeTask; each is cast where it is read)
 	private static Object packTask;
 
-	/** (the costly things) The leave at home under way or last run, for its outcome (leaveResult). */
-	private static adris.altoclef.tasks.container.LeaveAtBaseTask leaveTask;
+	/** (the costly things) The leave at home under way or last run, for its outcome (leaveResult); Object as packTask. */
+	private static Object leaveTask;
 
 	/** (the costly things) The buddy wears or carries a piece the switches leave at the base; false without the autopilot. */
 	static boolean leavesAny(net.minecraft.client.player.LocalPlayer p) {
@@ -902,7 +902,7 @@ final class Alto {
 	static java.util.Map<String, Object> leaveResult(net.minecraft.client.player.LocalPlayer p) {
 		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
 		if (!present()) return out;
-		var t = leaveTask;
+		var t = (adris.altoclef.tasks.container.LeaveAtBaseTask) leaveTask;
 		if (t != null) out.put("left", t.left());
 		out.put("along", adris.altoclef.tasks.container.LeaveAtBaseTask.along(p));
 		if (t != null && t.why() != null) out.put("left_why", t.why());
