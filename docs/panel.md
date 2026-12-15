@@ -55,7 +55,8 @@ it. The circle again closes it. Another mode ends the one that was on.
 - **Obtain items** fetches an item. Search it by name (the list holds what the buddy knows a way to from nothing,
   worked out from the game's own recipes and drops), type how many and who gets it, and click **Fetch**. The order then
   shows under the search with how likely it is to come home and what to know about it: **Start** sends the buddy,
-  **Cancel** drops it, and without an answer it drops after 5 minutes. Under it stands the order's progress: how many
+  **Cancel** drops it, and without an answer it drops after 5 minutes. A line under **Fetch** says what the buddy
+  answered: started or dropped, or why not ("No order waits for a yes"). Under it stands the order's progress: how many
   the buddy has, the current step and for how long, or that the buddy is dug in for the night or to heal. **Stop** ends
   the order. Once the order is over, the line says how it ended. **Places** opens the far biomes the buddy knows: how
   far from the base, and what an order can fetch there. **Costly things on an order** opens nine switches (the elytra,

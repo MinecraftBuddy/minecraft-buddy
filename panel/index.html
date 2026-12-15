@@ -140,6 +140,8 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .obprog { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
 /* an order asked and waiting for Start: in place above the progress, never over the page */
 #ob-ask:empty { display: none; }
+/* the mod's answer to Fetch, Start or Cancel, a line in place for a while */
+#ob-answer:empty { display: none; }
 .obask { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 8px; }
 .obask b { color: var(--text); font-size: 13px; }
 .obask .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
@@ -1256,7 +1258,7 @@ function modes(s) {
       '<div class="obtain"><div class="obq"><input id="ob-q" class="q" placeholder="Search an item" autocomplete="off" aria-label="Item to fetch" value="' + esc(obQ) + '">' +
         '<input id="ob-n" class="n" type="number" min="1" max="2304" step="1" inputmode="numeric" value="' + esc(String(obN)) + '" aria-label="How many">' +
         '<input id="ob-to" class="to" list="names" placeholder="Deliver to" value="' + esc(obTo !== null ? obTo : known[0] || '') + '" aria-label="Deliver to">' +
-        '<button type="button" class="btn small" data-obgo>Fetch</button></div><div id="ob-ask" class="obprog"></div>' +
+        '<button type="button" class="btn small" data-obgo>Fetch</button></div><div id="ob-answer" class="obprog">' + esc(obAnswerNow()) + '</div><div id="ob-ask" class="obprog"></div>' +
         '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div>' + placesHtml() + '</div>' + swHtml(s, SW.obtain) + costlyHtml(s), 'obtain');
   obList();
   obtainProgress(s);
@@ -1266,6 +1268,19 @@ function modes(s) {
 }
 /* the obtain mode (docs/obtain.md): the list of what can be ordered is the mod's, from the game's own recipes and drops */
 let OB = null, obPick = '', obQ = '', obN = 1, obTo = null;
+/* the mod's answer to the last Fetch, Start or Cancel (the panel waits for it): shown in the card for 15 seconds */
+let obAns = {t: '', until: 0}, obAskWas = '';
+const obAnswerNow = () => Date.now() < obAns.until ? obAns.t : '';
+function obAnswer(t) {
+  obAns = {t, until: Date.now() + 15000};
+  const el = $('ob-answer'); if (el) el.textContent = t;
+}
+/* what the mod answered (panel/server.py, obtain_answer): its error, or the order asked, started or dropped; null: none */
+function obAnswerText(a, done) {
+  if (!a) return nm('No answer from {n}.');
+  if (a.type === 'error') return upFirst(String(a.msg || '').replace(/^obtain:\s*/, '')) + '.';
+  return a.action === 'asked' ? '' : done + ': ' + a.count + ' ' + obName(a.item) + (a.by ? ' for ' + a.by : '') + '.';
+}
 const obName = id => (N.item && N.item[id]) || cap(id);
 async function obtainItems() {
   try { const j = await (await fetch('/api/obtain-items')).json(); OB = j.items || []; } catch (e) { OB = []; }
@@ -1518,6 +1533,10 @@ function obtainProgress(s) {
   // pointer stays the same button while the progress below moves
   const ask = $('ob-ask'), a = obAskHtml(o && o.pending);
   if (ask && ask.dataset.h !== a) { ask.innerHTML = a; ask.dataset.h = a; }
+  // (another order that waits answers for itself: the line of an answer before it goes)
+  if (a !== obAskWas) { if (a) obAns.until = 0; obAskWas = a; }
+  const ans = $('ob-answer'), at = obAnswerNow();
+  if (ans && ans.textContent !== at) ans.textContent = at;
   if (!o) { el.innerHTML = ''; return; }
   if (o.on) {
     const pct = Math.min(100, Math.round(100 * o.have / Math.max(1, o.count)));
@@ -1569,9 +1588,9 @@ async function obtainOrder() {
   const n = Math.round(Number(obN));
   if (!Number.isFinite(n) || n < 1 || n > 2304) { note('A count from 1 to 2304'); return; }
   const to = (obTo !== null ? obTo : ($('ob-to') && $('ob-to').value) || '').trim();
-  // asked first: the order shows above the progress with its estimate, and Start sends it
-  try { await post('/api/obtain', {item: obPick, count: n, to, ask: true}); modeKey = ''; quick(); }
-  catch (e) { note('Not ordered: ' + e.message); }
+  // asked first: the order shows above the progress with its estimate, and Start sends it; a refusal shows in its place
+  try { const j = await post('/api/obtain', {item: obPick, count: n, to, ask: true}); obAnswer(obAnswerText(j.answer, '')); modeKey = ''; quick(); }
+  catch (e) { obAnswer('Not ordered: ' + e.message); }
 }
 function followButtons() {
   if (!$('fgo') || !S) return;
@@ -3737,7 +3756,9 @@ document.addEventListener('click', async ev => {
   if (b.dataset.obstop !== undefined) { try { await post('/api/obtain', {stop: true}); note('Order stopped'); quick(); } catch (e) { note('Not stopped: ' + e.message); } return; }
   if (b.dataset.obyes !== undefined || b.dataset.obno !== undefined) {
     const yes = b.dataset.obyes !== undefined;
-    try { await post('/api/obtain', {confirm: yes}); note(yes ? 'Order started' : 'Order dropped'); modeKey = ''; quick(); } catch (e) { note('Not sent: ' + e.message); }
+    // what the mod answered, in place: started or dropped, or why not
+    try { const j = await post('/api/obtain', {confirm: yes}); obAnswer(obAnswerText(j.answer, yes ? 'Started' : 'Dropped')); modeKey = ''; quick(); }
+    catch (e) { obAnswer('Not sent: ' + e.message); }
     return;
   }
   if (b.dataset.cmd) {

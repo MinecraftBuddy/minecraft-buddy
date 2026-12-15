@@ -1343,8 +1343,8 @@ class Panel(BaseHTTPRequestHandler):
                 self.send_cmd({"cmd": "obtain", "stop": True})
                 return self.ok()
             if isinstance(body.get("confirm"), bool):
-                self.send_cmd({"cmd": "obtain", "confirm": body["confirm"]})
-                return self.ok()
+                # (a yes may stop the order under way first: its stop is no answer)
+                return self.obtain_answer({"cmd": "obtain", "confirm": body["confirm"]}, ("start",) if body["confirm"] else ("dropped",))
             item = str(body.get("item", "")).strip().lower()
             if item.startswith("minecraft:"):
                 item = item[10:]
@@ -1361,6 +1361,8 @@ class Panel(BaseHTTPRequestHandler):
                 cmd["by"] = to
             if body.get("ask") is True:
                 cmd["ask"] = True
+                # (an ask drops the order that waited before it: that drop is no answer)
+                return self.obtain_answer(cmd, ("asked",))
             self.send_cmd(cmd)
             return self.ok()
         if path in ("/api/leave", "/api/join"):
@@ -1436,14 +1438,39 @@ class Panel(BaseHTTPRequestHandler):
         """What Tab offers after a command typed in the chat box: the mod asks the game, and the server where it fills them
         in, and writes a `tab` event with this question's id; this waits for it, two seconds at most. `start` is where in
         the text the suggestions begin: what they replace runs from there to the end."""
-        events = os.path.join(self.exchange, "events.jsonl")
-        try:
-            pos = os.path.getsize(events)
-        except OSError:
-            pos = 0
+        pos = self.events_end()
         qid = os.urandom(6).hex()
         self.send_cmd({"cmd": "tab", "text": text, "id": qid})
-        until, rest = time.time() + 2.0, b""
+        e = self.event_after(pos, lambda e: e.get("type") == "tab" and e.get("id") == qid, 2.0, qid.encode())
+        if e is None:
+            return self.answer(200, {"start": len(text), "suggestions": [], "late": True})
+        found = [str(x) for x in (e.get("suggestions") or [])][:200]
+        start = e.get("start") if isinstance(e.get("start"), int) else len(text)
+        return self.answer(200, {"start": max(0, min(len(text), start)), "suggestions": found})
+
+    def obtain_answer(self, cmd, actions):
+        """An order asked, started or dropped from the page: the mod's answer, three seconds at most, so that the page says
+        what came of it: the `obtain` event with one of these actions, or the mod's error about the order. `answer` is null
+        when none came (the buddy not in the game, or slow)."""
+        pos = self.events_end()
+        self.send_cmd(cmd)
+        e = self.event_after(pos, lambda e: e.get("type") == "error" and str(e.get("msg", "")).startswith("obtain")
+                             or e.get("type") == "obtain" and e.get("action") in actions, 3.0, b"obtain")
+        keep = ("type", "action", "msg", "item", "count", "by", "what")
+        return self.answer(200, {"ok": True, "answer": None if e is None else {k: e[k] for k in keep if e.get(k) is not None}})
+
+    def events_end(self):
+        """Where events.jsonl ends now: what the mod writes after a command comes after this."""
+        try:
+            return os.path.getsize(os.path.join(self.exchange, "events.jsonl"))
+        except OSError:
+            return 0
+
+    def event_after(self, pos, want, wait, hint):
+        """The first event after `pos` (events_end before a command) that `want` takes, waiting `wait` seconds at most;
+        None when none came. Only a line that holds `hint` is read."""
+        events = os.path.join(self.exchange, "events.jsonl")
+        until, rest = time.time() + wait, b""
         while time.time() < until:
             time.sleep(0.05)
             try:
@@ -1460,17 +1487,15 @@ class Panel(BaseHTTPRequestHandler):
                 continue
             *lines, rest = rest.split(b"\n")
             for line in lines:
-                if b'"tab"' not in line or qid.encode() not in line:
+                if hint not in line:
                     continue
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
-                if e.get("type") == "tab" and e.get("id") == qid:
-                    found = [str(x) for x in (e.get("suggestions") or [])][:200]
-                    start = e.get("start") if isinstance(e.get("start"), int) else len(text)
-                    return self.answer(200, {"start": max(0, min(len(text), start)), "suggestions": found})
-        return self.answer(200, {"start": len(text), "suggestions": [], "late": True})
+                if want(e):
+                    return e
+        return None
 
     def small_body(self):
         n = int(self.headers.get("Content-Length") or 0)
