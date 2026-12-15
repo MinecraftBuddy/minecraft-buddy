@@ -72,6 +72,16 @@ public final class BiomeWant {
             Map.entry("pale_oak_log", PALE_OAK),
             Map.entry("pale_oak_leaves", PALE_OAK));
 
+    /**
+     * (the buddy's Places) Every biome-bound block of MAP (id without the namespace) and the biomes it grows in, read-only:
+     * what a place the buddy remembers offers an order, and which orders need one.
+     */
+    public static Map<String, Set<String>> biomesByBlock() {
+        Map<String, Set<String>> out = new java.util.TreeMap<>();
+        for (Map.Entry<String, Where> e : MAP.entrySet()) out.put(e.getKey(), e.getValue().biomes());
+        return java.util.Collections.unmodifiableMap(out);
+    }
+
     /** Where any of these blocks grows (the union), null when none of them is biome-bound. Pure, for the test. */
     public static Where of(String... blockIds) {
         Set<String> biomes = new LinkedHashSet<>(), signs = new LinkedHashSet<>();
