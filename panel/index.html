@@ -115,6 +115,8 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .mode.pick .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .mode.pick .subs > :not(.pendnote) { filter: grayscale(1); opacity: .5; }
 .mode.pick .subs > :not(.pendnote):focus-within { opacity: .7; }
+/* Obtain items: an order asked from the grey card, and the buddy's answer, are no preview: Start is what to press */
+.mode.pick .subs > .obtain:has(.obask, #ob-answer:not(:empty)) { filter: none; opacity: 1; }
 .pendnote { margin-bottom: 4px; }
 .mode .t { display: contents; }
 .mode .t b { grid-area: t; font-weight: 600; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
