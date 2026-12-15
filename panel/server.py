@@ -50,11 +50,14 @@ import game  # noqa: E402
 import owner  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# when the panel started, and with it the container and the game (after an update or a restart): the page tells a buddy
+# who is not in the game yet in the first minutes from one who left or whose game stopped
+STARTED = time.time()
 # what the chat log shows: what was said and done, and what the mod reports of its jobs (the mod writes English names)
 LOG_TYPES = {"chat", "chat_sent", "follow", "corpse guard", "carrier", "tap", "base", "torch", "furnaces", "helper", "drop",
              "forget", "profile", "error", "connection", "player_join", "player_leave", "death_cause", "teleport",
              "steer", "placement", "build", "buildstatus", "switch", "doing", "chore", "goto", "guard",
-             "mode", "setting", "pen", "obtain", "alto", "damage"}
+             "mode", "setting", "pen", "obtain", "alto", "damage", "mod_started"}
 # a hit's line in events.jsonl holds what stood round the buddy (for the story of a death); an order's timeline in the panel
 # needs only who or what hit and how much
 DAMAGE_KEEP = ("t", "type", "kind", "by", "from", "to", "x", "y", "z")
@@ -214,9 +217,22 @@ def parsed(raw):
 CHAT_FEED = {"chat", "chat_sent", "sent", "telegram"}
 
 
-def in_feed(e):
-    """Which of the page's two feeds a line of the history goes to, as the page sorts them (take() in index.html)."""
-    return "chat" if e.get("type") in CHAT_FEED else "act"
+def comes_or_goes(e):
+    """The buddy's own coming and going: the game started, joined, left, kicked or the connection lost (the first try to
+    get back only, not every one while the server is down). As joinLine() in index.html."""
+    if e.get("type") == "mod_started":
+        return True
+    a = e.get("action")
+    return e.get("type") == "connection" and (a in ("connected", "logged out", "quitting for a new session")
+                                              or (a == "try again" and e.get("attempt") == 1))
+
+
+def in_feeds(e):
+    """Which of the page's two feeds a line of the history goes to, as the page sorts them (take() in index.html): the
+    buddy's own coming and going to both."""
+    if e.get("type") in CHAT_FEED:
+        return ("chat",)
+    return ("chat", "act") if comes_or_goes(e) else ("act",)
 
 
 def shown(line):
@@ -565,8 +581,16 @@ class Panel(BaseHTTPRequestHandler):
             data = (self.file("state.json") or b"").strip()
             if not data.startswith(b"{"):
                 return self.answer(200, {"empty": True})
-            # who is playing, beside the buddy's state (the file is passed on as it is, with this in front)
-            ctl = json.dumps({"control": self.control_info(self.page((q.get("page") or [""])[0]))}).encode("utf-8")
+            # who is playing and how many seconds the panel has run, beside the buddy's state (the file is passed on as it
+            # is, with this in front); in the panel's first minutes also whether the state is from before it started:
+            # the game has not written one since
+            ctl = {"control": self.control_info(self.page((q.get("page") or [""])[0])), "up": int(time.time() - STARTED)}
+            if ctl["up"] < 300:
+                try:
+                    ctl["old"] = float(json.loads(data).get("t") or 0) < STARTED * 1000
+                except (ValueError, TypeError, AttributeError):
+                    pass
+            ctl = json.dumps(ctl).encode("utf-8")
             rest = data[1:].lstrip()
             return self.answer(200, ctl[:-1] + (b"}" if rest.startswith(b"}") else b",") + (rest[1:] if rest.startswith(b"}") else rest))
         if path == "/api/map":
@@ -1222,7 +1246,7 @@ class Panel(BaseHTTPRequestHandler):
                                 e = json.loads(l)
                             except ValueError:
                                 e = None
-                            if isinstance(e, dict) and (feed is None or in_feed(e) == feed):
+                            if isinstance(e, dict) and (feed is None or feed in in_feeds(e)):
                                 got.append((pos, e))
                         pos += len(l) + 1
                     if len(got) > need - len(out):

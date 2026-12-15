@@ -29,6 +29,9 @@ at the base. These are the switches under Obtain items in the panel, so a change
 Only the admins are heard: the Telegram user ids in Trusted players (Settings, Access). A message from anyone else gets
 no answer, but the panel's chat says so, with that person's Telegram user id; in a group only a line with `!` counts.
 
+Telegram is sometimes unreachable for minutes at a time. The game's lines then wait and come in once it answers again,
+under a line that says how long it was gone.
+
 ## Setting it up
 
 In the panel, Settings, Telegram:
@@ -48,7 +51,8 @@ Every buddy needs a separate bot: Telegram lets one program at a time read a bot
 ## What comes in
 
 Seven kinds, each on or off, in Settings, Telegram or with `!show` in the chat (`!show` lists them, `!show joins off`,
-`!show all on`). A change counts at once.
+`!show all on`). A change counts at once. What the server answers right after a line typed in the chat, such as a
+command's reply or a refusal, always comes in, also with `server` off.
 
 | Kind | What |
 |---|---|

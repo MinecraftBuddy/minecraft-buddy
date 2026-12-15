@@ -3,6 +3,37 @@
 What is new and what changed in each version. Each section is also the text of that version's
 [release](https://github.com/MinecraftBuddy/minecraft-buddy/releases).
 
+## 0.5.29
+
+- Chat keeps working in a game that runs for days. After two days the server refused everything the buddy said ("Chat
+  disabled due to expired profile public key"), and joining again did not help. The game now starts anew by itself
+  before then, at a quiet moment: about a minute off the server, once every two days.
+- Telegram: what the server answers to a line you typed, such as a refusal or a command's reply, always comes in, also
+  with server lines off.
+
+## 0.5.28
+
+- The buddy joins again after a server restart, also when the server's machine cannot be reached for a while. Before,
+  one such attempt could leave the game waiting for good, and Join did nothing then.
+
+## 0.5.27
+
+- After an update the panel says that this is why the view is grey: "Updated to 0.5.27: … is back in a minute or two",
+  from the moment the page is back until the buddy is in the game again. The same after a restart of the container.
+- Telegram: the game's chat is no longer lost when Telegram cannot be reached for a few minutes. It comes in once
+  Telegram is back, under a line that says how long it was gone.
+
+## 0.5.26
+
+- Take control: a buddy that crouched along with you (**Crouch**) no longer stays crouched, at a sneak's pace, while
+  you play. Only your keys count, and the buddy crouches again when you stop.
+- While the buddy is not in the game, the map, the 3D view and the chat say why and turn grey: off the server, the game
+  starting or stopped, or no connection to the panel (as during an update). A chat line typed then is not sent and
+  stays in the box, and Take control waits until the buddy is back.
+- The chat shows the buddy's own coming and going in yellow: the game started, joined, left, or off the server after a
+  kick or a lost connection, with what the server said.
+- A buddy that leaves the server shows as offline in the panel within a few seconds, not up to ten.
+
 ## 0.5.25
 
 - Settings, Status shows the version on one line: an update link when a newer one is out, and the release notes.
