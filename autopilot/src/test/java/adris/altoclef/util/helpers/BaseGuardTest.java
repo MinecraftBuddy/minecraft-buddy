@@ -294,4 +294,35 @@ public class BaseGuardTest {
             assertFalse(kept, BaseGuard.gives(2, true, null, kept));
         }
     }
+
+    // (base_grounds) the grounds: a column of GROUNDS round the bed at every height, outside the box
+    @Test
+    public void theGroundsAreAColumnRoundTheBoxAtEveryHeight() {
+        BaseGuard.Box box = new BaseGuard.Box(100, 110, 200, 16);
+        assertFalse(box.inGrounds(100, 110, 200));
+        assertFalse(box.inGrounds(116, 126, 216));
+        assertTrue(box.inGrounds(117, 110, 200));
+        assertTrue(box.inGrounds(100 - 53, 95, 200 - 40));
+        assertTrue(box.inGrounds(100, 110 - 60, 200));
+        assertTrue(box.inGrounds(100, 319, 200));
+        assertTrue(box.inGrounds(100 + BaseGuard.GROUNDS, 70, 200 - BaseGuard.GROUNDS));
+        assertFalse(box.inGrounds(100 + BaseGuard.GROUNDS + 1, 70, 200));
+        assertFalse(box.inGrounds(100, 70, 200 - BaseGuard.GROUNDS - 1));
+    }
+
+    // (base_grounds) in the grounds only ground, small plants, a tree's leaves and the order's ore are broken
+    @Test
+    public void theGroundsKeepAPlayersBlocks() {
+        for (String ground : new String[]{"stone", "dirt", "grass_block", "sand", "gravel", "deepslate", "coal_ore",
+                "short_grass", "tall_grass", "dandelion", "snow", "vine"}) {
+            assertTrue(ground, BaseGuard.groundsBreak(null, ground, false));
+        }
+        assertTrue(BaseGuard.groundsBreak("iron", "deepslate_iron_ore", false));
+        for (String kept : new String[]{"white_wool", "oak_log", "oak_planks", "glass", "cobblestone", "stone_bricks", "wheat",
+                "hay_block", "oak_fence", "oak_sapling", "chest", "crafting_table", "torch", "cocoa", "farmland"}) {
+            assertFalse(kept, BaseGuard.groundsBreak(null, kept, false));
+        }
+        assertFalse(BaseGuard.groundsBreak(null, "oak_leaves", false));
+        assertTrue(BaseGuard.groundsBreak(null, "oak_leaves", true));
+    }
 }

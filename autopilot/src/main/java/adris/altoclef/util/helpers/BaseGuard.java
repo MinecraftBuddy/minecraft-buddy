@@ -66,7 +66,29 @@ public final class BaseGuard {
         public boolean contains(int px, int py, int pz) {
             return Math.abs(px - x) <= r && Math.abs(py - y) <= r && Math.abs(pz - z) <= r;
         }
+
+        // (base_grounds) the base's grounds: GROUNDS round the bed on x and z, at every height, outside the box
+        public boolean inGrounds(int px, int py, int pz) {
+            return Math.abs(px - x) <= GROUNDS && Math.abs(pz - z) <= GROUNDS && !contains(px, py, pz);
+        }
     }
+
+    // (Tuning base_grounds, 15 Dec 2026, off: a candidate, the critic's "change, then build" of 15 Dec) the base's grounds round
+    // the box, during an order: a column of GROUNDS round the bed at every height (a box's height edge left a shaft under a base
+    // free, steering 239.1), where nothing but ground is broken: natural() blocks, small plants, a tree's own leaves (not a
+    // player's: PERSISTENT) on a way, and the ore of the order; never logs, planks, wool, glass, crops, fences or any other block
+    // a player puts. places stay free there (a pillar, a bridge). leaves and wool are never a mining target of the order in the
+    // grounds, and wool blocks nowhere (refusesTarget: sheep only). in a copy of a real base 144 wide the 16 of the box left
+    // the order to mine 8 wool from the player's build 53 from the bed, 487 leaves of the trees round it for 2 apples, and 32
+    // logs from the trees inside the base (realfort-tcbasis5-proef r1, r3, r6). 64 covers those; a server's view distance is 160
+    public static final int GROUNDS = 64;
+
+    public static boolean groundsOn() {
+        return Tuning.get("base_grounds", 0) > 0;
+    }
+
+    // (base_grounds) the switch as it stood at the order's start: the pather asks for every cell, and Tuning.get is synchronized
+    private static volatile boolean _grounds;
 
     // the box of the order under way, null for none
     private static volatile Box _box;
@@ -91,11 +113,13 @@ public final class BaseGuard {
             _give = 0;
         }
         _box = box;
+        _grounds = groundsOn();
         AltoClefSettings.getInstance().guardOrder(pos -> guards(box, pos, ore, true), pos -> guards(box, pos, ore, false));
     }
 
     public static void clear() {
         _box = null;
+        _grounds = false;
         _own.clear();
         WATCH.startOver();
         _give = 0;
@@ -328,7 +352,7 @@ public final class BaseGuard {
 
     // the cell is the buddy's own when it lies in the box; true when it was taken in
     static boolean own(Box box, int x, int y, int z) {
-        if (box == null || !box.contains(x, y, z)) return false;
+        if (box == null || !box.contains(x, y, z) && !(_grounds && box.inGrounds(x, y, z))) return false;
         _own.add(pack(x, y, z));
         return true;
     }
@@ -381,7 +405,19 @@ public final class BaseGuard {
     // for the pather's thread as much as the game's: the box first (no world read outside it), then the dimension, then for a
     // break the block's kind
     private static boolean guards(Box box, BlockPos pos, String ore, boolean breaking) {
-        if (!box.contains(pos.getX(), pos.getY(), pos.getZ()) || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return false;
+        if (!box.contains(pos.getX(), pos.getY(), pos.getZ())) {
+            // (base_grounds) round the box: a break of what is not ground
+            if (!breaking || !_grounds || !box.inGrounds(pos.getX(), pos.getY(), pos.getZ())
+                    || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return false;
+            if (ownCell(pos.getX(), pos.getY(), pos.getZ())) return false;
+            ClientLevel level = Minecraft.getInstance().level;
+            if (level == null) return false;
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir()) return false;
+            String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+            return !groundsBreak(ore, id, wildLeaves(state));
+        }
+        if (WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return false;
         // (base_own_cells) a cell the buddy dug out or built in during this order is no part of the base
         if (ownCell(pos.getX(), pos.getY(), pos.getZ())) return false;
         int give = _give;
@@ -390,6 +426,48 @@ public final class BaseGuard {
         if (level == null) return true;
         String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).getPath();
         return !gives(give, breaking, ore, id);
+    }
+
+    // (base_grounds) the block (by its id) may be broken in the grounds: the order's ore, ground, a small plant, a tree's leaves
+    static boolean groundsBreak(String ore, String block, boolean wildLeaves) {
+        if (block == null) return false;
+        return mineable(ore, block) || natural(block) || smallPlant(block) || wildLeaves;
+    }
+
+    // (base_grounds) a plant a player walks through or tramples: grass, ferns, flowers, snow, vines; not crops or saplings
+    static boolean smallPlant(String block) {
+        if (block == null) return false;
+        String b = BasePack.plain(block);
+        return switch (b) {
+            case "short_grass", "tall_grass", "fern", "large_fern", "dead_bush", "snow", "vine", "glow_lichen", "seagrass",
+                 "tall_seagrass", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip",
+                 "white_tulip", "pink_tulip", "oxeye_daisy", "cornflower", "lily_of_the_valley", "sunflower", "lilac",
+                 "rose_bush", "peony", "short_dry_grass", "tall_dry_grass", "bush", "firefly_bush", "leaf_litter", "wildflowers",
+                 "pink_petals", "moss_carpet" -> true;
+            default -> false;
+        };
+    }
+
+    // (base_grounds) a tree's own leaves: the game marks the leaves a player puts PERSISTENT (LeavesBlock)
+    static boolean wildLeaves(BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
+                && state.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
+                && !state.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT);
+    }
+
+    /**
+     * (base_grounds) the cell is no target for an order's own mining: with an order from a base under way, wool blocks
+     * anywhere (on a server nearly always someone's build: sheep are the order's wool), and leaves in the base's grounds or box
+     * (a base's trees are not stripped for apples). the pather may still break a tree's leaves on a way (guards).
+     */
+    public static boolean refusesTarget(Level level, BlockPos pos) {
+        Box box = _box;
+        if (box == null || !_grounds || level == null || pos == null || !Level.OVERWORLD.equals(level.dimension())) return false;
+        BlockState state = level.getBlockState(pos);
+        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        if (id.endsWith("_wool")) return true;
+        boolean near = box.contains(pos.getX(), pos.getY(), pos.getZ()) || box.inGrounds(pos.getX(), pos.getY(), pos.getZ());
+        return near && state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock;
     }
 
     // the block (by its id) may be broken (breaking) or a block put into its cell, as the guard stands: the ore of the order

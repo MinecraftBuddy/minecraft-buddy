@@ -111,7 +111,10 @@ public class CollectWoolTask extends ResourceTask {
         // that task's wander went underground into the deep dark beside the city and met the warden (realfort-wol-proef2 r1)
         ClientLevel level = mod.getWorld();
         if (tracker.anyFound(p -> !tracker.unreachable(p) && p.closerToCenterThan(me, WOOL_REACH)
-                && !DeepDarkRules.cityWoolCell(level, p) && mod.getChunkTracker().isChunkLoaded(p), woolBlocks)) {
+                && !DeepDarkRules.cityWoolCell(level, p) && mod.getChunkTracker().isChunkLoaded(p)
+                // (Tuning base_grounds) with an order from a base, no wool block is a source (sheep are), and none the guard keeps
+                && !adris.altoclef.util.helpers.BaseGuard.refusesTarget(level, p)
+                && !mod.getExtraBaritoneSettings().shouldAvoidBreaking(p), woolBlocks)) {
             return new MineAndCollectTask(new ItemTarget(_wools), woolBlocks, MiningRequirement.HAND);
         }
 
