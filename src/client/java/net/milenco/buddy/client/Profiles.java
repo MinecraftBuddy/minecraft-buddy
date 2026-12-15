@@ -24,7 +24,8 @@ import java.util.regex.PatternSyntaxException;
  * is recognised, which commands
  * it has for teleporting, a home and the AFK zone, what its lines for those look like, what to type after joining
  * (the hop from a proxy's lobby to the server itself) and whether to take its resource pack. A command or a text
- * left empty is not there: the mod then does that part on foot, or not at all.
+ * left empty is not there: the mod then does that part on foot, or not at all. The whisper is the one exception: left
+ * out of a profile, it is the game's own (GAME_COMMANDS, GAME_TEXTS).
  *
  * <p>A server is recognised when its command tree arrives: by its address, and where two servers share one address
  * behind a proxy, by a command that only one of them has. The first profile that fits wins, so the stricter one goes
@@ -219,8 +220,22 @@ public final class Profiles {
 		return t > 0 ? t : 12523;
 	}
 
+	/**
+	 * The game's own whisper, for a profile that does not name it: the vanilla /msg, and its lines as the client shows them
+	 * (commands.message.display.incoming and outgoing). As sleepFrom's 0 is the game's own moment: a key the profile leaves
+	 * out is the game's, a key set blank is none, and with no profile at all there is none.
+	 */
+	static final Map<String, String> GAME_COMMANDS = Map.of("msg", "/msg {player} {text}");
+	static final Map<String, String> GAME_TEXTS = Map.of("pm", "^{player} whispers to you: (.*)$", "pmOut", "^You whisper to {player}: (.*)$");
+
+	/** A profile's command or text for this: its own, else the game's where it leaves the key out; null for none. */
+	static String entry(Profile p, Map<String, String> own, Map<String, String> game, String which) {
+		if (own != null && own.containsKey(which)) return own.get(which);
+		return p == NONE ? null : game.get(which);
+	}
+
 	static String cmd(String which, String player, String text) {
-		String t = active().commands == null ? null : active().commands.get(which);
+		String t = entry(active(), active().commands, GAME_COMMANDS, which);
 		if (t == null || t.isBlank()) return null;
 		boolean named = t.contains("{player}");
 		if (named) { if (player == null) return null; t = t.replace("{player}", player); }
@@ -250,7 +265,7 @@ public final class Profiles {
 
 	/** The profile's line for this, read against a line of chat; {player} the given player, or any name. */
 	static Matcher match(String which, String line, String player) {
-		String t = active().texts == null ? null : active().texts.get(which);
+		String t = entry(active(), active().texts, GAME_TEXTS, which);
 		if (t == null || t.isBlank()) return NOTHING.matcher(line);
 		String re = t.contains("{player}") ? t.replace("{player}", player == null ? "(\\.?[A-Za-z0-9_]{2,16})" : Pattern.quote(player)) : t;
 		Pattern p = compiled.computeIfAbsent(re, r -> {
@@ -266,7 +281,7 @@ public final class Profiles {
 
 	/** Does the profile know this line at all: where it does not, a click in chat may do instead. */
 	static boolean knowsText(String which) {
-		String t = active().texts == null ? null : active().texts.get(which);
+		String t = entry(active(), active().texts, GAME_TEXTS, which);
 		return t != null && !t.isBlank();
 	}
 

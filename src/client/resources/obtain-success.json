@@ -1,0 +1,2009 @@
+{
+ "far_items": [
+  "red_sand",
+  "red_sandstone",
+  "smooth_red_sandstone",
+  "cut_red_sandstone",
+  "chiseled_red_sandstone",
+  "red_sandstone_stairs",
+  "red_sandstone_slab",
+  "red_sandstone_wall",
+  "smooth_red_sandstone_stairs",
+  "smooth_red_sandstone_slab",
+  "cut_red_sandstone_slab",
+  "cactus",
+  "green_dye",
+  "cocoa_beans",
+  "bamboo"
+ ],
+ "far_prefix": [
+  "acacia_",
+  "cherry_",
+  "jungle_",
+  "mangrove_",
+  "dark_oak_",
+  "pale_oak_",
+  "poplar_"
+ ],
+ "groups": {
+  "acacia_boat": "wide-raw",
+  "acacia_button": "wide-made",
+  "acacia_door": "wide-made",
+  "acacia_fence": "wide-made",
+  "acacia_fence_gate": "wide-made",
+  "acacia_hanging_sign": "wide-raw",
+  "acacia_leaves": "wide-raw",
+  "acacia_log": "wide-raw",
+  "acacia_planks": "wide-raw",
+  "acacia_pressure_plate": "wide-made",
+  "acacia_sapling": "wide-raw",
+  "acacia_sign": "wide-made",
+  "acacia_slab": "wide-made",
+  "acacia_stairs": "wide-made",
+  "acacia_trapdoor": "wide-made",
+  "acacia_wood": "wide-made",
+  "activator_rail": "wide-made",
+  "allium": "wide-raw",
+  "amethyst_block": "wide-raw",
+  "amethyst_shard": "wide-raw",
+  "ancient_debris": "wide-nether",
+  "andesite": "wide-raw",
+  "andesite_slab": "wide-made",
+  "andesite_stairs": "wide-made",
+  "andesite_wall": "wide-made",
+  "anvil": "wide-made",
+  "apple": "wide-raw",
+  "armor_stand": "wide-made",
+  "arrow": "wide-made",
+  "azure_bluet": "wide-raw",
+  "baked_potato": "wide-made",
+  "bamboo": "wide-raw",
+  "bamboo_block": "wide-made",
+  "bamboo_button": "wide-made",
+  "bamboo_door": "wide-raw",
+  "bamboo_fence": "wide-raw",
+  "bamboo_fence_gate": "wide-raw",
+  "bamboo_hanging_sign": "wide-raw",
+  "bamboo_planks": "wide-made",
+  "bamboo_pressure_plate": "wide-raw",
+  "bamboo_sign": "wide-raw",
+  "bamboo_slab": "wide-raw",
+  "bamboo_stairs": "wide-raw",
+  "bamboo_trapdoor": "wide-raw",
+  "barrel": "wide-made",
+  "basalt": "wide-nether",
+  "beef": "wide-raw",
+  "beehive": "wide-made",
+  "beetroot": "wide-raw",
+  "beetroot_seeds": "wide-raw",
+  "beetroot_soup": "wide-made",
+  "bell": "wide-raw",
+  "birch_boat": "wide-raw",
+  "birch_button": "wide-made",
+  "birch_door": "wide-made",
+  "birch_fence": "wide-made",
+  "birch_fence_gate": "wide-made",
+  "birch_hanging_sign": "wide-raw",
+  "birch_leaves": "wide-raw",
+  "birch_log": "wide-raw",
+  "birch_planks": "wide-raw",
+  "birch_pressure_plate": "wide-made",
+  "birch_sapling": "wide-raw",
+  "birch_sign": "wide-made",
+  "birch_slab": "wide-made",
+  "birch_stairs": "wide-made",
+  "birch_trapdoor": "wide-made",
+  "birch_wood": "wide-made",
+  "black_bed": "wide-raw",
+  "black_carpet": "wide-made",
+  "black_wool": "wide-raw",
+  "blackstone": "wide-nether",
+  "blackstone_slab": "wide-nether",
+  "blackstone_stairs": "wide-nether",
+  "blackstone_wall": "wide-nether",
+  "blast_furnace": "wide-made",
+  "blaze_powder": "wide-nether",
+  "blaze_rod": "wide-nether",
+  "blue_bed": "wide-raw",
+  "blue_carpet": "wide-made",
+  "blue_dye": "wide-made",
+  "blue_glazed_terracotta": "wide-raw",
+  "blue_orchid": "wide-raw",
+  "blue_stained_glass": "wide-made",
+  "blue_stained_glass_pane": "wide-made",
+  "blue_terracotta": "wide-made",
+  "blue_wool": "wide-raw",
+  "bone": "mobs",
+  "bone_meal": "wide-made",
+  "book": "wide-made",
+  "bookshelf": "wide-made",
+  "bow": "wide-made",
+  "bowl": "wide-made",
+  "bread": "wide-made",
+  "brewing_stand": "made",
+  "brick": "wide-raw",
+  "brick_slab": "wide-made",
+  "brick_stairs": "wide-made",
+  "brick_wall": "wide-made",
+  "bricks": "wide-made",
+  "brown_bed": "wide-raw",
+  "brown_carpet": "wide-made",
+  "brown_mushroom": "wide-raw",
+  "brown_wool": "wide-raw",
+  "brush": "wide-made",
+  "bucket": "wide-made",
+  "cactus": "wide-raw",
+  "cake": "wide-made",
+  "calcite": "wide-raw",
+  "campfire": "wide-made",
+  "candle": "wide-made",
+  "carrot": "wide-raw",
+  "carrot_on_a_stick": "wide-made",
+  "cartography_table": "wide-made",
+  "carved_pumpkin": "wide-raw",
+  "cauldron": "wide-made",
+  "charcoal": "wide-raw",
+  "cherry_boat": "wide-raw",
+  "cherry_button": "wide-made",
+  "cherry_door": "wide-made",
+  "cherry_fence": "wide-made",
+  "cherry_fence_gate": "wide-made",
+  "cherry_hanging_sign": "wide-raw",
+  "cherry_leaves": "wide-raw",
+  "cherry_log": "wide-raw",
+  "cherry_planks": "wide-raw",
+  "cherry_pressure_plate": "wide-made",
+  "cherry_sapling": "wide-raw",
+  "cherry_sign": "wide-made",
+  "cherry_slab": "wide-made",
+  "cherry_stairs": "wide-made",
+  "cherry_trapdoor": "wide-made",
+  "cherry_wood": "wide-made",
+  "chest": "wide-made",
+  "chest_minecart": "wide-made",
+  "chicken": "wide-raw",
+  "chiseled_bookshelf": "wide-made",
+  "chiseled_deepslate": "wide-made",
+  "chiseled_nether_bricks": "wide-nether",
+  "chiseled_quartz_block": "wide-nether",
+  "chiseled_red_sandstone": "wide-made",
+  "chiseled_sandstone": "wide-made",
+  "chiseled_stone_bricks": "wide-made",
+  "clay": "wide-made",
+  "clay_ball": "wide-raw",
+  "clock": "wide-made",
+  "coal": "surface",
+  "coal_block": "wide-made",
+  "coarse_dirt": "wide-raw",
+  "cobbled_deepslate": "wide-raw",
+  "cobbled_deepslate_slab": "wide-made",
+  "cobbled_deepslate_stairs": "wide-made",
+  "cobbled_deepslate_wall": "wide-made",
+  "cobblestone": "surface",
+  "cobblestone_slab": "wide-made",
+  "cobblestone_stairs": "wide-made",
+  "cobblestone_wall": "wide-made",
+  "cobweb": "wide-raw",
+  "cocoa_beans": "wide-raw",
+  "cod": "wide-raw",
+  "comparator": "wide-nether",
+  "compass": "wide-made",
+  "composter": "wide-made",
+  "cooked_beef": "wide-raw",
+  "cooked_chicken": "wide-raw",
+  "cooked_cod": "wide-raw",
+  "cooked_mutton": "wide-raw",
+  "cooked_porkchop": "wide-raw",
+  "cooked_rabbit": "wide-raw",
+  "cooked_salmon": "wide-raw",
+  "cookie": "wide-made",
+  "copper_axe": "wide-made",
+  "copper_block": "wide-made",
+  "copper_boots": "wide-made",
+  "copper_chestplate": "wide-made",
+  "copper_helmet": "wide-made",
+  "copper_hoe": "wide-made",
+  "copper_ingot": "wide-raw",
+  "copper_leggings": "wide-made",
+  "copper_pickaxe": "wide-made",
+  "copper_shovel": "wide-made",
+  "copper_sword": "wide-made",
+  "cornflower": "wide-raw",
+  "cracked_deepslate_bricks": "wide-raw",
+  "cracked_deepslate_tiles": "wide-raw",
+  "cracked_nether_bricks": "wide-nether",
+  "cracked_polished_blackstone_bricks": "wide-nether",
+  "cracked_stone_bricks": "wide-raw",
+  "crafting_table": "wide-made",
+  "crimson_button": "wide-nether",
+  "crimson_door": "wide-nether",
+  "crimson_fence": "wide-nether",
+  "crimson_fence_gate": "wide-nether",
+  "crimson_fungus": "wide-nether",
+  "crimson_hanging_sign": "wide-nether",
+  "crimson_hyphae": "wide-nether",
+  "crimson_planks": "wide-nether",
+  "crimson_pressure_plate": "wide-nether",
+  "crimson_roots": "wide-nether",
+  "crimson_sign": "wide-nether",
+  "crimson_slab": "wide-nether",
+  "crimson_stairs": "wide-nether",
+  "crimson_trapdoor": "wide-nether",
+  "crossbow": "wide-made",
+  "cut_copper": "wide-made",
+  "cut_copper_slab": "wide-made",
+  "cut_copper_stairs": "wide-made",
+  "cut_red_sandstone": "wide-made",
+  "cut_red_sandstone_slab": "wide-made",
+  "cut_sandstone": "wide-made",
+  "cut_sandstone_slab": "wide-made",
+  "cyan_bed": "wide-raw",
+  "cyan_carpet": "wide-made",
+  "cyan_dye": "wide-made",
+  "cyan_glazed_terracotta": "wide-raw",
+  "cyan_stained_glass": "wide-made",
+  "cyan_stained_glass_pane": "wide-made",
+  "cyan_terracotta": "wide-made",
+  "cyan_wool": "wide-raw",
+  "dandelion": "wide-raw",
+  "dark_oak_boat": "wide-raw",
+  "dark_oak_button": "wide-made",
+  "dark_oak_door": "wide-made",
+  "dark_oak_fence": "wide-made",
+  "dark_oak_fence_gate": "wide-made",
+  "dark_oak_hanging_sign": "wide-raw",
+  "dark_oak_leaves": "wide-raw",
+  "dark_oak_log": "wide-raw",
+  "dark_oak_planks": "wide-raw",
+  "dark_oak_pressure_plate": "wide-made",
+  "dark_oak_sapling": "wide-raw",
+  "dark_oak_sign": "wide-made",
+  "dark_oak_slab": "wide-made",
+  "dark_oak_stairs": "wide-made",
+  "dark_oak_trapdoor": "wide-made",
+  "dark_oak_wood": "wide-made",
+  "daylight_detector": "wide-nether",
+  "dead_bush": "wide-raw",
+  "decorated_pot": "wide-made",
+  "deepslate": "wide-raw",
+  "deepslate_brick_slab": "wide-made",
+  "deepslate_brick_stairs": "wide-made",
+  "deepslate_brick_wall": "wide-made",
+  "deepslate_bricks": "wide-made",
+  "deepslate_tile_slab": "wide-made",
+  "deepslate_tile_stairs": "wide-made",
+  "deepslate_tile_wall": "wide-made",
+  "deepslate_tiles": "wide-made",
+  "detector_rail": "wide-made",
+  "diamond": "deep",
+  "diamond_axe": "wide-made",
+  "diamond_block": "wide-made",
+  "diamond_boots": "wide-made",
+  "diamond_chestplate": "wide-made",
+  "diamond_helmet": "wide-made",
+  "diamond_hoe": "wide-made",
+  "diamond_leggings": "wide-made",
+  "diamond_pickaxe": "wide-made",
+  "diamond_shovel": "wide-made",
+  "diamond_sword": "wide-made",
+  "diorite": "wide-raw",
+  "diorite_slab": "wide-made",
+  "diorite_stairs": "wide-made",
+  "diorite_wall": "wide-made",
+  "dirt": "wide-raw",
+  "dispenser": "wide-made",
+  "dried_kelp": "wide-raw",
+  "dripstone_block": "wide-raw",
+  "dropper": "wide-made",
+  "egg": "wide-raw",
+  "emerald": "wide-raw",
+  "emerald_block": "wide-made",
+  "enchanting_table": "wide-made",
+  "ender_eye": "wide-nether",
+  "ender_pearl": "mobs",
+  "feather": "wide-raw",
+  "fermented_spider_eye": "wide-made",
+  "fern": "wide-raw",
+  "fire_charge": "wide-nether",
+  "fishing_rod": "wide-made",
+  "fletching_table": "wide-made",
+  "flint": "wide-raw",
+  "flint_and_steel": "wide-made",
+  "flower_banner_pattern": "wide-made",
+  "flower_pot": "wide-made",
+  "furnace": "wide-made",
+  "furnace_minecart": "wide-made",
+  "gilded_blackstone": "wide-nether",
+  "glass": "wide-raw",
+  "glass_bottle": "wide-made",
+  "glass_pane": "wide-made",
+  "glistering_melon_slice": "wide-made",
+  "glow_ink_sac": "wide-raw",
+  "glow_item_frame": "wide-made",
+  "glow_lichen": "wide-raw",
+  "glowstone": "wide-nether",
+  "glowstone_dust": "nether",
+  "gold_block": "wide-made",
+  "gold_ingot": "deep",
+  "gold_nugget": "wide-raw",
+  "golden_apple": "made",
+  "golden_axe": "wide-made",
+  "golden_boots": "wide-made",
+  "golden_carrot": "wide-made",
+  "golden_chestplate": "wide-made",
+  "golden_helmet": "wide-made",
+  "golden_hoe": "wide-made",
+  "golden_leggings": "wide-made",
+  "golden_pickaxe": "wide-made",
+  "golden_shovel": "wide-made",
+  "golden_sword": "wide-made",
+  "granite": "wide-raw",
+  "granite_slab": "wide-made",
+  "granite_stairs": "wide-made",
+  "granite_wall": "wide-made",
+  "gravel": "wide-raw",
+  "gray_bed": "wide-raw",
+  "gray_carpet": "wide-made",
+  "gray_wool": "wide-raw",
+  "green_bed": "wide-raw",
+  "green_carpet": "wide-made",
+  "green_dye": "wide-raw",
+  "green_glazed_terracotta": "wide-raw",
+  "green_stained_glass": "wide-made",
+  "green_stained_glass_pane": "wide-made",
+  "green_terracotta": "wide-made",
+  "green_wool": "wide-raw",
+  "grindstone": "wide-made",
+  "gunpowder": "mobs",
+  "hay_block": "wide-raw",
+  "heavy_weighted_pressure_plate": "wide-made",
+  "honeycomb": "wide-raw",
+  "honeycomb_block": "wide-made",
+  "hopper": "made",
+  "hopper_minecart": "wide-made",
+  "ink_sac": "wide-raw",
+  "iron_axe": "wide-made",
+  "iron_bars": "wide-made",
+  "iron_block": "wide-made",
+  "iron_boots": "wide-made",
+  "iron_chain": "wide-made",
+  "iron_chestplate": "wide-made",
+  "iron_door": "wide-made",
+  "iron_helmet": "wide-made",
+  "iron_hoe": "wide-made",
+  "iron_ingot": "surface",
+  "iron_leggings": "wide-made",
+  "iron_nugget": "wide-made",
+  "iron_pickaxe": "wide-made",
+  "iron_shovel": "wide-made",
+  "iron_sword": "wide-made",
+  "iron_trapdoor": "wide-made",
+  "item_frame": "wide-made",
+  "jack_o_lantern": "wide-made",
+  "jukebox": "wide-made",
+  "jungle_boat": "wide-raw",
+  "jungle_button": "wide-made",
+  "jungle_door": "wide-made",
+  "jungle_fence": "wide-made",
+  "jungle_fence_gate": "wide-made",
+  "jungle_hanging_sign": "wide-raw",
+  "jungle_leaves": "wide-raw",
+  "jungle_log": "wide-raw",
+  "jungle_planks": "wide-raw",
+  "jungle_pressure_plate": "wide-made",
+  "jungle_sapling": "wide-raw",
+  "jungle_sign": "wide-made",
+  "jungle_slab": "wide-made",
+  "jungle_stairs": "wide-made",
+  "jungle_trapdoor": "wide-made",
+  "jungle_wood": "wide-made",
+  "kelp": "wide-raw",
+  "ladder": "wide-made",
+  "lantern": "wide-made",
+  "lapis_block": "wide-made",
+  "lapis_lazuli": "deep",
+  "large_fern": "wide-raw",
+  "lava_bucket": "wide-raw",
+  "lead": "wide-made",
+  "leather": "surface",
+  "leather_boots": "wide-made",
+  "leather_chestplate": "wide-made",
+  "leather_helmet": "wide-made",
+  "leather_horse_armor": "wide-made",
+  "leather_leggings": "wide-made",
+  "lectern": "wide-made",
+  "lever": "wide-made",
+  "light_blue_bed": "wide-raw",
+  "light_blue_carpet": "wide-made",
+  "light_blue_dye": "wide-made",
+  "light_blue_glazed_terracotta": "wide-raw",
+  "light_blue_stained_glass": "wide-made",
+  "light_blue_stained_glass_pane": "wide-made",
+  "light_blue_terracotta": "wide-made",
+  "light_blue_wool": "wide-raw",
+  "light_gray_bed": "wide-raw",
+  "light_gray_carpet": "wide-made",
+  "light_gray_dye": "wide-made",
+  "light_gray_glazed_terracotta": "wide-raw",
+  "light_gray_stained_glass": "wide-made",
+  "light_gray_stained_glass_pane": "wide-made",
+  "light_gray_terracotta": "wide-made",
+  "light_gray_wool": "wide-raw",
+  "light_weighted_pressure_plate": "wide-made",
+  "lightning_rod": "wide-made",
+  "lilac": "wide-raw",
+  "lily_of_the_valley": "wide-raw",
+  "lily_pad": "wide-raw",
+  "lime_bed": "wide-raw",
+  "lime_carpet": "wide-made",
+  "lime_dye": "wide-made",
+  "lime_glazed_terracotta": "wide-raw",
+  "lime_stained_glass": "wide-made",
+  "lime_stained_glass_pane": "wide-made",
+  "lime_terracotta": "wide-made",
+  "lime_wool": "wide-raw",
+  "lodestone": "wide-made",
+  "log": "surface",
+  "loom": "wide-made",
+  "magenta_bed": "wide-raw",
+  "magenta_carpet": "wide-made",
+  "magenta_dye": "wide-made",
+  "magenta_glazed_terracotta": "wide-raw",
+  "magenta_stained_glass": "wide-made",
+  "magenta_stained_glass_pane": "wide-made",
+  "magenta_terracotta": "wide-made",
+  "magenta_wool": "wide-raw",
+  "magma_block": "wide-nether",
+  "magma_cream": "nether",
+  "mangrove_boat": "wide-raw",
+  "mangrove_button": "wide-made",
+  "mangrove_door": "wide-made",
+  "mangrove_fence": "wide-made",
+  "mangrove_fence_gate": "wide-made",
+  "mangrove_hanging_sign": "wide-raw",
+  "mangrove_leaves": "wide-raw",
+  "mangrove_log": "wide-raw",
+  "mangrove_planks": "wide-raw",
+  "mangrove_pressure_plate": "wide-made",
+  "mangrove_propagule": "wide-raw",
+  "mangrove_sign": "wide-made",
+  "mangrove_slab": "wide-made",
+  "mangrove_stairs": "wide-made",
+  "mangrove_trapdoor": "wide-made",
+  "mangrove_wood": "wide-made",
+  "map": "wide-made",
+  "melon": "wide-made",
+  "melon_seeds": "wide-made",
+  "melon_slice": "wide-raw",
+  "minecart": "wide-made",
+  "mossy_cobblestone": "wide-made",
+  "mossy_cobblestone_slab": "wide-made",
+  "mossy_cobblestone_stairs": "wide-made",
+  "mossy_cobblestone_wall": "wide-made",
+  "mossy_stone_brick_slab": "wide-made",
+  "mossy_stone_brick_stairs": "wide-made",
+  "mossy_stone_brick_wall": "wide-made",
+  "mossy_stone_bricks": "wide-made",
+  "mushroom_stew": "wide-made",
+  "mutton": "wide-raw",
+  "nether_brick": "wide-nether",
+  "nether_brick_fence": "wide-nether",
+  "nether_brick_slab": "wide-nether",
+  "nether_brick_stairs": "wide-nether",
+  "nether_brick_wall": "wide-nether",
+  "nether_bricks": "nether",
+  "nether_wart": "nether",
+  "nether_wart_block": "wide-nether",
+  "netherite_axe": "wide-nether",
+  "netherite_boots": "wide-nether",
+  "netherite_chestplate": "wide-nether",
+  "netherite_helmet": "wide-nether",
+  "netherite_hoe": "wide-nether",
+  "netherite_ingot": "wide-nether",
+  "netherite_leggings": "wide-nether",
+  "netherite_pickaxe": "wide-nether",
+  "netherite_scrap": "wide-nether",
+  "netherite_shovel": "wide-nether",
+  "netherite_sword": "wide-made",
+  "netherite_upgrade_smithing_template": "wide-raw",
+  "netherrack": "wide-nether",
+  "note_block": "wide-made",
+  "oak_boat": "wide-raw",
+  "oak_button": "wide-made",
+  "oak_door": "wide-made",
+  "oak_fence": "wide-made",
+  "oak_fence_gate": "wide-made",
+  "oak_hanging_sign": "wide-raw",
+  "oak_leaves": "wide-raw",
+  "oak_log": "wide-raw",
+  "oak_planks": "wide-raw",
+  "oak_pressure_plate": "wide-made",
+  "oak_sapling": "wide-raw",
+  "oak_sign": "wide-made",
+  "oak_slab": "wide-made",
+  "oak_stairs": "wide-made",
+  "oak_trapdoor": "wide-made",
+  "oak_wood": "wide-made",
+  "observer": "wide-nether",
+  "obsidian": "deep",
+  "orange_bed": "wide-raw",
+  "orange_carpet": "wide-made",
+  "orange_dye": "wide-made",
+  "orange_glazed_terracotta": "wide-raw",
+  "orange_stained_glass": "wide-made",
+  "orange_stained_glass_pane": "wide-made",
+  "orange_terracotta": "wide-made",
+  "orange_tulip": "wide-raw",
+  "orange_wool": "wide-raw",
+  "oxeye_daisy": "wide-raw",
+  "painting": "wide-made",
+  "pale_oak_boat": "wide-raw",
+  "pale_oak_button": "wide-made",
+  "pale_oak_door": "wide-made",
+  "pale_oak_fence": "wide-made",
+  "pale_oak_fence_gate": "wide-made",
+  "pale_oak_hanging_sign": "wide-raw",
+  "pale_oak_leaves": "wide-raw",
+  "pale_oak_log": "wide-raw",
+  "pale_oak_planks": "wide-raw",
+  "pale_oak_pressure_plate": "wide-made",
+  "pale_oak_sapling": "wide-raw",
+  "pale_oak_sign": "wide-made",
+  "pale_oak_slab": "wide-made",
+  "pale_oak_stairs": "wide-made",
+  "pale_oak_trapdoor": "wide-made",
+  "pale_oak_wood": "wide-made",
+  "paper": "wide-made",
+  "peony": "wide-raw",
+  "pink_bed": "wide-raw",
+  "pink_carpet": "wide-made",
+  "pink_dye": "wide-made",
+  "pink_glazed_terracotta": "wide-raw",
+  "pink_stained_glass": "wide-made",
+  "pink_stained_glass_pane": "wide-made",
+  "pink_terracotta": "wide-made",
+  "pink_tulip": "wide-raw",
+  "pink_wool": "wide-raw",
+  "piston": "made",
+  "pointed_dripstone": "wide-raw",
+  "poisonous_potato": "wide-raw",
+  "polished_andesite": "wide-made",
+  "polished_andesite_slab": "wide-made",
+  "polished_andesite_stairs": "wide-made",
+  "polished_basalt": "wide-nether",
+  "polished_blackstone": "wide-nether",
+  "polished_blackstone_brick_slab": "wide-nether",
+  "polished_blackstone_brick_stairs": "wide-nether",
+  "polished_blackstone_brick_wall": "wide-nether",
+  "polished_blackstone_bricks": "wide-nether",
+  "polished_blackstone_button": "wide-nether",
+  "polished_blackstone_pressure_plate": "wide-nether",
+  "polished_blackstone_slab": "wide-nether",
+  "polished_blackstone_stairs": "wide-nether",
+  "polished_blackstone_wall": "wide-nether",
+  "polished_deepslate": "wide-made",
+  "polished_deepslate_slab": "wide-made",
+  "polished_deepslate_stairs": "wide-made",
+  "polished_deepslate_wall": "wide-made",
+  "polished_diorite": "wide-made",
+  "polished_diorite_slab": "wide-made",
+  "polished_diorite_stairs": "wide-made",
+  "polished_granite": "wide-made",
+  "polished_granite_slab": "wide-made",
+  "polished_granite_stairs": "wide-made",
+  "poplar_boat": "wide-raw",
+  "poplar_button": "wide-made",
+  "poplar_door": "wide-made",
+  "poplar_fence": "wide-made",
+  "poplar_fence_gate": "wide-made",
+  "poplar_hanging_sign": "wide-raw",
+  "poplar_log": "wide-raw",
+  "poplar_planks": "wide-raw",
+  "poplar_pressure_plate": "wide-made",
+  "poplar_sapling": "wide-raw",
+  "poplar_sign": "wide-made",
+  "poplar_slab": "wide-made",
+  "poplar_stairs": "wide-made",
+  "poplar_trapdoor": "wide-made",
+  "poplar_wood": "wide-made",
+  "poppy": "wide-raw",
+  "porkchop": "wide-raw",
+  "potato": "wide-raw",
+  "powered_rail": "wide-made",
+  "pumpkin": "wide-raw",
+  "pumpkin_pie": "wide-made",
+  "purple_bed": "wide-raw",
+  "purple_carpet": "wide-made",
+  "purple_dye": "wide-made",
+  "purple_glazed_terracotta": "wide-raw",
+  "purple_stained_glass": "wide-made",
+  "purple_stained_glass_pane": "wide-made",
+  "purple_terracotta": "wide-made",
+  "purple_wool": "wide-raw",
+  "quartz": "nether",
+  "quartz_block": "wide-nether",
+  "quartz_bricks": "wide-nether",
+  "quartz_pillar": "wide-nether",
+  "quartz_slab": "wide-nether",
+  "quartz_stairs": "wide-nether",
+  "rabbit": "wide-raw",
+  "rabbit_foot": "wide-raw",
+  "rabbit_hide": "wide-raw",
+  "rabbit_stew": "wide-made",
+  "rail": "made",
+  "raw_copper": "wide-raw",
+  "raw_copper_block": "wide-made",
+  "raw_gold": "wide-raw",
+  "raw_gold_block": "wide-made",
+  "raw_iron": "wide-raw",
+  "raw_iron_block": "wide-made",
+  "red_bed": "wide-raw",
+  "red_carpet": "wide-made",
+  "red_dye": "wide-made",
+  "red_glazed_terracotta": "wide-raw",
+  "red_mushroom": "wide-raw",
+  "red_nether_brick_slab": "wide-nether",
+  "red_nether_brick_stairs": "wide-nether",
+  "red_nether_brick_wall": "wide-nether",
+  "red_nether_bricks": "wide-nether",
+  "red_sand": "wide-raw",
+  "red_sandstone": "wide-raw",
+  "red_sandstone_slab": "wide-made",
+  "red_sandstone_stairs": "wide-made",
+  "red_sandstone_wall": "wide-made",
+  "red_stained_glass": "wide-made",
+  "red_stained_glass_pane": "wide-made",
+  "red_terracotta": "wide-made",
+  "red_tulip": "wide-raw",
+  "red_wool": "wide-raw",
+  "redstone": "deep",
+  "redstone_block": "wide-made",
+  "redstone_lamp": "wide-nether",
+  "redstone_torch": "wide-made",
+  "repeater": "wide-made",
+  "rose_bush": "wide-raw",
+  "rotten_flesh": "wide-raw",
+  "salmon": "wide-raw",
+  "sand": "surface",
+  "sandstone": "wide-raw",
+  "sandstone_slab": "wide-made",
+  "sandstone_stairs": "wide-made",
+  "sandstone_wall": "wide-made",
+  "shears": "wide-made",
+  "shield": "wide-made",
+  "shroomlight": "wide-nether",
+  "slime_ball": "apart",
+  "slime_block": "wide-made",
+  "smithing_table": "wide-made",
+  "smoker": "wide-made",
+  "smooth_basalt": "wide-nether",
+  "smooth_quartz": "wide-nether",
+  "smooth_quartz_slab": "wide-nether",
+  "smooth_quartz_stairs": "wide-nether",
+  "smooth_red_sandstone": "wide-raw",
+  "smooth_red_sandstone_slab": "wide-made",
+  "smooth_red_sandstone_stairs": "wide-made",
+  "smooth_sandstone": "wide-raw",
+  "smooth_sandstone_slab": "wide-made",
+  "smooth_sandstone_stairs": "wide-made",
+  "smooth_stone": "wide-raw",
+  "smooth_stone_slab": "wide-made",
+  "soul_campfire": "wide-nether",
+  "soul_lantern": "wide-nether",
+  "soul_sand": "nether",
+  "soul_soil": "wide-nether",
+  "soul_torch": "wide-nether",
+  "spider_eye": "wide-raw",
+  "spruce_boat": "wide-raw",
+  "spruce_button": "wide-made",
+  "spruce_door": "wide-made",
+  "spruce_fence": "wide-made",
+  "spruce_fence_gate": "wide-made",
+  "spruce_hanging_sign": "wide-raw",
+  "spruce_leaves": "wide-raw",
+  "spruce_log": "wide-raw",
+  "spruce_planks": "wide-raw",
+  "spruce_pressure_plate": "wide-made",
+  "spruce_sapling": "wide-raw",
+  "spruce_sign": "wide-made",
+  "spruce_slab": "wide-made",
+  "spruce_stairs": "wide-made",
+  "spruce_trapdoor": "wide-made",
+  "spruce_wood": "wide-made",
+  "spyglass": "wide-made",
+  "stick": "wide-raw",
+  "sticky_piston": "wide-made",
+  "stone": "wide-raw",
+  "stone_axe": "wide-made",
+  "stone_brick_slab": "wide-made",
+  "stone_brick_stairs": "wide-made",
+  "stone_brick_wall": "wide-made",
+  "stone_bricks": "wide-made",
+  "stone_button": "wide-made",
+  "stone_hoe": "wide-made",
+  "stone_pickaxe": "wide-made",
+  "stone_pressure_plate": "wide-made",
+  "stone_shovel": "wide-made",
+  "stone_slab": "wide-made",
+  "stone_stairs": "wide-made",
+  "stone_sword": "wide-made",
+  "string": "mobs",
+  "stripped_acacia_wood": "wide-made",
+  "stripped_birch_wood": "wide-made",
+  "stripped_cherry_wood": "wide-made",
+  "stripped_dark_oak_wood": "wide-made",
+  "stripped_jungle_wood": "wide-made",
+  "stripped_mangrove_wood": "wide-made",
+  "stripped_oak_wood": "wide-made",
+  "stripped_pale_oak_wood": "wide-made",
+  "stripped_poplar_wood": "wide-made",
+  "stripped_spruce_wood": "wide-made",
+  "sugar": "wide-made",
+  "sugar_cane": "wide-raw",
+  "sunflower": "wide-raw",
+  "suspicious_stew": "wide-made",
+  "tall_grass": "wide-raw",
+  "target": "wide-made",
+  "terracotta": "wide-raw",
+  "tinted_glass": "wide-made",
+  "tnt": "made",
+  "tnt_minecart": "wide-made",
+  "torch": "wide-made",
+  "trapped_chest": "wide-made",
+  "tripwire_hook": "wide-made",
+  "tuff": "wide-raw",
+  "twisting_vines": "wide-nether",
+  "vine": "wide-raw",
+  "warped_button": "wide-nether",
+  "warped_door": "wide-nether",
+  "warped_fence": "wide-nether",
+  "warped_fence_gate": "wide-nether",
+  "warped_fungus": "wide-nether",
+  "warped_fungus_on_a_stick": "wide-nether",
+  "warped_hanging_sign": "wide-nether",
+  "warped_hyphae": "wide-nether",
+  "warped_planks": "wide-nether",
+  "warped_pressure_plate": "wide-nether",
+  "warped_roots": "wide-nether",
+  "warped_sign": "wide-nether",
+  "warped_slab": "wide-nether",
+  "warped_stairs": "wide-nether",
+  "warped_trapdoor": "wide-nether",
+  "warped_wart_block": "wide-nether",
+  "water_bucket": "wide-raw",
+  "weeping_vines": "wide-nether",
+  "wheat": "surface",
+  "wheat_seeds": "wide-raw",
+  "white_bed": "wide-raw",
+  "white_carpet": "wide-made",
+  "white_dye": "wide-made",
+  "white_glazed_terracotta": "wide-raw",
+  "white_stained_glass": "wide-made",
+  "white_stained_glass_pane": "wide-made",
+  "white_terracotta": "wide-made",
+  "white_tulip": "wide-raw",
+  "white_wool": "wide-raw",
+  "wither_skeleton_skull": "wide-nether",
+  "wooden_axe": "wide-made",
+  "wooden_hoe": "wide-made",
+  "wooden_pickaxe": "wide-made",
+  "wooden_shovel": "wide-made",
+  "wooden_sword": "wide-made",
+  "wool": "surface",
+  "writable_book": "wide-made",
+  "yellow_bed": "wide-raw",
+  "yellow_carpet": "wide-made",
+  "yellow_dye": "wide-made",
+  "yellow_glazed_terracotta": "wide-raw",
+  "yellow_stained_glass": "wide-made",
+  "yellow_stained_glass_pane": "wide-made",
+  "yellow_terracotta": "wide-made",
+  "yellow_wool": "wide-raw"
+ },
+ "kits": {
+  "elytra": {
+   "acacia_leaves": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "acacia_leaves 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "acacia_trapdoor": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "acacia_trapdoor 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "acacia_wood": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "acacia_wood 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "activator_rail": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "activator_rail 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "all": {
+    "died": 17,
+    "home": 234,
+    "runs": 325
+   },
+   "andesite_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "andesite_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "andesite_wall": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "andesite_wall 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "armor_stand": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "armor_stand 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "baked_potato": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "baked_potato 16": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "birch_hanging_sign": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "birch_hanging_sign 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "birch_wood": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "birch_wood 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "blackstone_wall": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "blackstone_wall 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "blaze_powder": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "blaze_powder 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "blaze_rod": {
+    "died": 16,
+    "home": 256,
+    "runs": 292
+   },
+   "blaze_rod 9": {
+    "died": 16,
+    "home": 256,
+    "runs": 292
+   },
+   "blue_bed": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "blue_bed 1": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "blue_glazed_terracotta": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "blue_glazed_terracotta 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "blue_terracotta": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "blue_terracotta 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "bone": {
+    "died": 4,
+    "home": 32,
+    "runs": 36
+   },
+   "bone 16": {
+    "died": 4,
+    "home": 32,
+    "runs": 36
+   },
+   "bone_meal": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "bone_meal 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "brick_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "brick_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "bucket": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "bucket 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "cherry_sapling": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "cherry_sapling 16": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "chiseled_nether_bricks": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "chiseled_nether_bricks 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "clock": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "clock 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "cobbled_deepslate": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "cobbled_deepslate 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "compass": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "compass 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "copper_axe": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "copper_axe 1": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "copper_block": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "copper_block 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "copper_helmet": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "copper_helmet 1": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "copper_ingot": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "copper_ingot 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "cracked_polished_blackstone_bricks": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "cracked_polished_blackstone_bricks 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "crimson_fence_gate": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "crimson_fence_gate 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "cyan_dye": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "cyan_dye 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "cyan_terracotta": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "cyan_terracotta 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "dark_oak_sign": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "dark_oak_sign 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "daylight_detector": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "daylight_detector 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "dead_bush": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "dead_bush 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "deepslate_tile_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "deepslate_tile_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "dispenser": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "dispenser 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "ender_pearl": {
+    "died": 2,
+    "home": 34,
+    "runs": 36
+   },
+   "ender_pearl 4": {
+    "died": 2,
+    "home": 34,
+    "runs": 36
+   },
+   "fermented_spider_eye": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "fermented_spider_eye 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "fern": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "fern 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "glass_bottle": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "glass_bottle 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "glow_ink_sac": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "glow_ink_sac 16": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "glow_lichen": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "glow_lichen 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "group:anchor": {
+    "died": 16,
+    "home": 256,
+    "runs": 292
+   },
+   "group:apart": {
+    "died": 1,
+    "home": 4,
+    "runs": 36
+   },
+   "group:far biome": {
+    "died": 0,
+    "home": 6,
+    "runs": 19
+   },
+   "group:made": {
+    "died": 3,
+    "home": 22,
+    "runs": 35
+   },
+   "group:mobs": {
+    "died": 9,
+    "home": 130,
+    "runs": 146
+   },
+   "group:wide-made": {
+    "died": 1,
+    "home": 38,
+    "runs": 43
+   },
+   "group:wide-nether": {
+    "died": 2,
+    "home": 17,
+    "runs": 23
+   },
+   "group:wide-raw": {
+    "died": 1,
+    "home": 17,
+    "runs": 23
+   },
+   "gunpowder": {
+    "died": 2,
+    "home": 28,
+    "runs": 37
+   },
+   "gunpowder 8": {
+    "died": 2,
+    "home": 28,
+    "runs": 37
+   },
+   "iron_chestplate": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "iron_chestplate 1": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "jungle_fence": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "jungle_fence 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "jungle_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "jungle_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "lapis_block": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "lapis_block 2": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "lava_bucket": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "lava_bucket 1": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "leather_boots": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "leather_boots 1": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "leather_chestplate": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "leather_chestplate 1": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "light_blue_stained_glass_pane": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "light_blue_stained_glass_pane 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "light_blue_terracotta": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "light_blue_terracotta 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "light_blue_wool": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "light_blue_wool 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "light_gray_wool": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "light_gray_wool 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "lime_bed": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "lime_bed 1": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "lime_terracotta": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "lime_terracotta 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "magenta_dye": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "magenta_dye 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "magenta_wool": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "magenta_wool 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "mangrove_fence_gate": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "mangrove_fence_gate 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "mangrove_leaves": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "mangrove_leaves 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "mangrove_slab": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "mangrove_slab 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "mangrove_stairs": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "mangrove_stairs 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "netherite_helmet": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "netherite_helmet 1": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "netherite_shovel": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "netherite_shovel 1": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "oak_fence": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "oak_fence 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "pale_oak_pressure_plate": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "pale_oak_pressure_plate 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "pale_oak_trapdoor": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "pale_oak_trapdoor 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "pink_carpet": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "pink_carpet 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "pink_wool": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "pink_wool 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_basalt": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_basalt 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_blackstone_brick_slab": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_blackstone_brick_slab 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_blackstone_slab": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_blackstone_slab 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_blackstone_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_blackstone_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_deepslate_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_deepslate_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_deepslate_wall": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_deepslate_wall 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_granite_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "polished_granite_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "poplar_fence_gate": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "poplar_fence_gate 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "poplar_sapling": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "poplar_sapling 16": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "poplar_sign": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "poplar_sign 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "porkchop": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "porkchop 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "quartz_block": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "quartz_block 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "rabbit_hide": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "rabbit_hide 16": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "raw_copper_block": {
+    "died": 1,
+    "home": 0,
+    "runs": 1
+   },
+   "raw_copper_block 4": {
+    "died": 1,
+    "home": 0,
+    "runs": 1
+   },
+   "red_mushroom": {
+    "died": 1,
+    "home": 0,
+    "runs": 1
+   },
+   "red_mushroom 16": {
+    "died": 1,
+    "home": 0,
+    "runs": 1
+   },
+   "red_sandstone": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "red_sandstone 16": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "red_sandstone_stairs": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "red_sandstone_stairs 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "red_tulip": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "red_tulip 16": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "redstone_lamp": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "redstone_lamp 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "repeater": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "repeater 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "rose_bush": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "rose_bush 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "slime_ball": {
+    "died": 1,
+    "home": 4,
+    "runs": 36
+   },
+   "slime_ball 4": {
+    "died": 1,
+    "home": 4,
+    "runs": 36
+   },
+   "smooth_quartz_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "smooth_quartz_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "smooth_red_sandstone": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "smooth_red_sandstone 16": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "smooth_sandstone_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "smooth_sandstone_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "smooth_stone": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "smooth_stone 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "soul_campfire": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "soul_campfire 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "stone_axe": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "stone_axe 1": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "stone_brick_stairs": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "stone_brick_stairs 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "stone_button": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "stone_button 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "string": {
+    "died": 1,
+    "home": 36,
+    "runs": 37
+   },
+   "string 8": {
+    "died": 1,
+    "home": 36,
+    "runs": 37
+   },
+   "tnt": {
+    "died": 3,
+    "home": 22,
+    "runs": 35
+   },
+   "tnt 2": {
+    "died": 3,
+    "home": 22,
+    "runs": 35
+   },
+   "tnt_minecart": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "tnt_minecart 1": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "tripwire_hook": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "tripwire_hook 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_fungus": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_fungus 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_fungus_on_a_stick": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_fungus_on_a_stick 1": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_hanging_sign": {
+    "died": 1,
+    "home": 0,
+    "runs": 1
+   },
+   "warped_hanging_sign 4": {
+    "died": 1,
+    "home": 0,
+    "runs": 1
+   },
+   "warped_hyphae": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "warped_hyphae 4": {
+    "died": 0,
+    "home": 0,
+    "runs": 1
+   },
+   "warped_planks": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_planks 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_pressure_plate": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_pressure_plate 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "warped_wart_block": {
+    "died": 1,
+    "home": 0,
+    "runs": 1
+   },
+   "warped_wart_block 16": {
+    "died": 1,
+    "home": 0,
+    "runs": 1
+   },
+   "white_terracotta": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "white_terracotta 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "white_wool": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "white_wool 16": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "yellow_dye": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   },
+   "yellow_dye 4": {
+    "died": 0,
+    "home": 1,
+    "runs": 1
+   }
+  }
+ },
+ "made": "2026-12-11 21:10 UTC",
+ "min_runs": 10,
+ "versions": [
+  "6dd027c1 + 0.5.25-obtain.15",
+  "1d452ea7 + 0.5.25-obtain.9"
+ ],
+ "z": 1.2816
+}

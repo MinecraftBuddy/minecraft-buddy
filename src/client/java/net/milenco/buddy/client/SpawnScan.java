@@ -43,7 +43,7 @@ public final class SpawnScan {
 			for (int z = (int) Math.floor(cz - r); z <= Math.ceil(cz + r); z++) {
 				double dx = x + 0.5 - cx, dz = z + 0.5 - cz;
 				if (dx * dx + dz * dz > r * r) continue;
-				if (!level.hasChunk(x >> 4, z >> 4)) { unloaded++; continue; }
+				if (!Glide.loaded(level, x, z)) { unloaded++; continue; }
 				for (int y = minY; y <= maxY; y++) {
 					double dy = y + 0.5 - cy;
 					if (dx * dx + dy * dy + dz * dz > r * r) continue;

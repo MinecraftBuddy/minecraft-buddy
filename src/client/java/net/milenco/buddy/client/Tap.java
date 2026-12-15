@@ -211,6 +211,22 @@ final class Tap {
 		return new BlockPos(b.get("x").getAsInt(), b.get("y").getAsInt(), b.get("z").getAsInt());
 	}
 
+	/**
+	 * (order-ui) This bed is the only base on file on this server: the buddy's own home, set at a tapped bed (setHome), is
+	 * then by it, and the profile's home command takes the buddy there.
+	 */
+	static boolean onlyBase(BlockPos bed) {
+		String prefix = Profiles.key() + "|";
+		int n = 0;
+		boolean it = false;
+		for (var e : readBase().entrySet()) {
+			if (!e.getKey().startsWith(prefix) || !(e.getValue() instanceof JsonObject b)) continue;
+			n++;
+			it |= b.get("x").getAsInt() == bed.getX() && b.get("y").getAsInt() == bed.getY() && b.get("z").getAsInt() == bed.getZ();
+		}
+		return n == 1 && it;
+	}
+
 	private static JsonObject cache;
 	private static long cacheAt;
 

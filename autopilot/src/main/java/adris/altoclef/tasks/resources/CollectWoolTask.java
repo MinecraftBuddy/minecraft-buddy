@@ -1,0 +1,198 @@
+package adris.altoclef.tasks.resources;
+
+import adris.altoclef.AltoClef;
+import adris.altoclef.tasks.ResourceTask;
+import adris.altoclef.tasks.entity.ShearSheepTask;
+import adris.altoclef.tasksystem.Task;
+import adris.altoclef.trackers.BlockTracker;
+import adris.altoclef.util.ItemTarget;
+import adris.altoclef.util.MiningRequirement;
+import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.util.helpers.WorldHelper;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+
+public class CollectWoolTask extends ResourceTask {
+
+    // wool blocks further than this are left for sheep (the buddy's fork)
+    private static final double WOOL_REACH = 64;
+
+    private final int _count;
+
+    private final HashSet<DyeColor> _colors;
+    private final Item[] _wools;
+
+    // the deep dark pass asks for a biome per tracked wool, a second apart is plenty (DangerFilter does 2 s)
+    private static final int DEEP_DARK_EVERY = 20;
+    private int _deepDarkTicks;
+    private int _deepDarkKnown = -1;
+
+    public CollectWoolTask(DyeColor[] colors, int count) {
+        super(new ItemTarget(getWoolColorItems(colors), count));
+        _colors = new HashSet<>(Arrays.asList(colors));
+        _count = count;
+        _wools = getWoolColorItems(colors);
+    }
+
+    public CollectWoolTask(DyeColor color, int count) {
+        this(new DyeColor[]{color}, count);
+    }
+
+    public CollectWoolTask(int count) {
+        this(DyeColor.values(), count);
+    }
+
+    private static Item[] getWoolColorItems(DyeColor[] colors) {
+        Item[] result = new Item[colors.length];
+        for (int i = 0; i < result.length; ++i) {
+            result[i] = ItemHelper.getColorfulItems(colors[i]).wool;
+        }
+        return result;
+    }
+
+    @Override
+    protected boolean shouldAvoidPickingUp(AltoClef mod) {
+        return false;
+    }
+
+    @Override
+    protected void onResourceStart(AltoClef mod) {
+        mod.getBlockTracker().trackBlock(ItemHelper.itemsToBlocks(_wools));
+        _deepDarkTicks = 0;
+        _deepDarkKnown = -1;
+    }
+
+    // lives here and not in DangerFilter so plain alto's wool gets it too, and this task is the only one tracking wool
+    private static void banDeepDarkWool(AltoClef mod, List<BlockPos> known) {
+        ClientLevel level = mod.getWorld();
+        // only the colours we track get looked at, but the block check is still "is this wool at all" (a stale entry that
+        // got recoloured is still city carpet)
+        Set<Block> wool = new HashSet<>(Arrays.asList(ItemHelper.itemsToBlocks(ItemHelper.WOOL)));
+        DeepDarkRules.banPass(mod.getBans(), WorldHelper.getCurrentDimension(), known,
+                pos -> mod.getChunkTracker().isChunkLoaded(pos),
+                pos -> wool.contains(level.getBlockState(pos).getBlock()),
+                pos -> level.getBiome(pos).is(Biomes.DEEP_DARK));
+    }
+
+    @Override
+    protected Task onResourceTick(AltoClef mod) {
+
+        // TODO: If we don't find good color wool blocks
+        // and we DONT find good color sheep:
+        // USE DYES + REGULAR WOOL TO CRAFT THE WOOL COLOR!!
+
+        // If we find a wool block, break it.
+        Block[] woolBlocks = ItemHelper.itemsToBlocks(_wools);
+        BlockTracker tracker = mod.getBlockTracker();
+        List<BlockPos> known = tracker.getKnownLocations(woolBlocks);
+        // also the tick a scan brings new wool in, so the mine task never gets a city block to walk at for a second
+        if (_deepDarkTicks-- <= 0 || known.size() != _deepDarkKnown) {
+            _deepDarkTicks = DEEP_DARK_EVERY;
+            _deepDarkKnown = known.size();
+            banDeepDarkWool(mod, known);
+        }
+        // the plain anyFound counts banned blocks too (getNearest skips them, the cache keeps them), so an ancient city in
+        // range would park us in a mine task with nothing to mine instead of going for sheep
+        // (the buddy's fork: and only wool within WOOL_REACH. one 430 blocks off at y -22 had the bed's wool go after it and
+        // after the sheep and a wander in turn, 186 times in five minutes, and no wool came, the runner, 2 Nov 2026, attempt 60)
+        var me = mod.getPlayer().position();
+        // (city_wool_hard) and never a city's wool, whether the ban pass has got to it yet or not, its chunk loaded or not; and only a
+        // cell whose chunk is loaded: a remembered cell the world cannot show started a mine task with nothing it could take, and
+        // that task's wander went underground into the deep dark beside the city and met the warden (realfort-wol-proef2 r1)
+        ClientLevel level = mod.getWorld();
+        if (tracker.anyFound(p -> !tracker.unreachable(p) && p.closerToCenterThan(me, WOOL_REACH)
+                && !DeepDarkRules.cityWoolCell(level, p) && mod.getChunkTracker().isChunkLoaded(p)
+                // (Tuning base_grounds) with an order from a base, no wool block is a source (sheep are), and none the guard keeps
+                && !adris.altoclef.util.helpers.BaseGuard.refusesTarget(level, p)
+                && !mod.getExtraBaritoneSettings().shouldAvoidBreaking(p), woolBlocks)) {
+            return new MineAndCollectTask(new ItemTarget(_wools), woolBlocks, MiningRequirement.HAND);
+        }
+
+        // (Tuning wool_dye_craft, a fix of 2 Dec 2026, on) one colour of wool, not white, whose dye the catalogue can get, and no
+        // sheep of that colour in sight: white wool and the dye crafted, as a player does (the TODO above). light blue wool and
+        // pink carpet stalled 40 minutes killing white sheep for wool they never dropped (realfort-verf-proef-mc1, 2 Dec 2026)
+        if (_colors.size() == 1) {
+            DyeColor colour = _colors.iterator().next();
+            String dye = ItemHelper.getColorfulItems(colour).colorName + "_dye";
+            boolean seen = mod.getEntityTracker().entityFound(e -> e instanceof Sheep sheep && sheep.getColor() == colour
+                    && !sheep.isSheared() && !sheep.isBaby(), Sheep.class);
+            if (dyeCraft(adris.altoclef.util.helpers.Tuning.get("wool_dye_craft", 0) > 0, colour == DyeColor.WHITE,
+                    adris.altoclef.TaskCatalogue.taskExists(dye), seen)) {
+                setDebugState("Dyeing white wool " + colour.getName());
+                ItemTarget white = new ItemTarget("white_wool", 1);
+                ItemTarget d = new ItemTarget(dye, 1);
+                return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(_wools[0],
+                        dyeTarget(adris.altoclef.util.helpers.Tuning.get("wool_dye_step", 0) > 0, _count, mod.getItemStorage().getItemCount(_wools[0])),
+                        adris.altoclef.util.CraftingRecipe.newShapedRecipe(colour.getName() + "_wool_dyed", new ItemTarget[]{white, d, null, null}, 1)));
+            }
+        }
+
+        // If we have shears, right click nearest sheep
+        // Otherwise, kill + loot wool.
+
+        // Dimension
+        if (isInWrongDimension(mod) && !mod.getEntityTracker().entityFound(Sheep.class)) {
+            return getToCorrectDimensionTask(mod);
+        }
+
+        // (shears and no sheep ready to shear used to park us in a shear task that can only wander, so the kill task below
+        // never got its turn)
+        if (mod.getItemStorage().hasItem(Items.SHEARS) && mod.getEntityTracker().entityFound(ShearSheepTask::readyToShear, Sheep.class)) {
+            // Shear sheep.
+            return new ShearSheepTask();
+        }
+
+        // Only option left is to Kill la Kill.
+        return new KillAndLootTask(Sheep.class, entity -> {
+            if (entity instanceof Sheep sheep) {
+                // Hunt sheep of the same color.
+                // lambs drop nothing, and with shears in hand they are all that is left once the shear task has no sheep
+                return _colors.contains(sheep.getColor()) && !sheep.isSheared() && !sheep.isBaby();
+            }
+            return false;
+        }, new ItemTarget(_wools, _count));
+    }
+
+    // (Tuning wool_dye_step, a fix of 7 Dec 2026, on) the wool dyed in one go: a bed's matching wool asks for "all of it"
+    // (CraftWithMatchingMaterialsTask, 999999), and the dyeing asked its recipe's resources for 999999 white wool, so it killed
+    // white sheep without end and never got to the dye or a craft (9 of 9 dyed bed orders of the final sweep). An endless count
+    // is dyed DYE_STEP at a time, the parent asking again for more; a real count as before
+    static final int DYE_STEP = 3;
+    static final int ENDLESS = 99999;
+
+    static int dyeTarget(boolean step, int count, int held) {
+        return step && count >= ENDLESS ? held + DYE_STEP : count;
+    }
+
+    // (wool_dye_craft) whether one colour of wool is crafted from white wool and its dye: not white, its dye gettable, no
+    // sheep of the colour in sight. pure
+    static boolean dyeCraft(boolean on, boolean white, boolean dyeGettable, boolean sheepOfColourSeen) {
+        return on && !white && dyeGettable && !sheepOfColourSeen;
+    }
+
+    @Override
+    protected void onResourceStop(AltoClef mod, Task interruptTask) {
+        mod.getBlockTracker().stopTracking(ItemHelper.itemsToBlocks(_wools));
+    }
+
+    @Override
+    protected boolean isEqualResource(ResourceTask other) {
+        return other instanceof CollectWoolTask task && task._count == _count && task._colors.equals(_colors);
+    }
+
+    @Override
+    protected String toDebugStringName() {
+        return "Collect " + _count + " wool.";
+    }
+
+}

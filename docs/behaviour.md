@@ -242,6 +242,36 @@ again.
 when it is angry or one blow kills it. The experience the mobs drop goes to the buddy, as in vanilla. By default the
 farming goes on when you go offline; `penOwnerAwayMin` in the settings ends it that many minutes after you left.
 
+## Fetching an item
+
+Order an item and a count: the panel's mode **Obtain items**, `!obtain` on Telegram, or `{"cmd":"obtain",...}`. The
+buddy works out every step from the game's own recipes and drops, and does them: from the base's chests when they are
+near, or gathered, crafted and smelted (a better pickaxe first, a furnace, fuel). The plan is made again after every
+step, so a step that brought more or less than planned changes the rest. Following stops meanwhile. The item goes to the
+player who ordered it, or stays with the buddy while that player is offline. [Obtain items](obtain.md) has the detail.
+
+Staying alive comes before the order:
+
+- **a kit before a danger**: a crafting table, wood, a sword and a spare pickaxe before going underground; iron armour, a
+  shield, food, torches, a water bucket and blocks before the deep; more for the nether and the End. All the kit lacks is
+  fetched in one go;
+- **the night in the ground** without iron armour (a thunderstorm counts as night): three blocks down under the open sky
+  and shut in, or shut in on the spot underground, out again in the morning. The same when hurt below half health with
+  no fight on, until healed;
+- **walls against what shoots, and underground against all**: from skeletons and the like the buddy goes three blocks
+  down where the ground is good, or walls in on the spot with the blocks at hand, the shooters' side first, and stays
+  until none is about. Underground, monsters on the way are walled out the same way, so no tunnel becomes a chase;
+- **fight or flight by numbers**: a fight the buddy would lose on this difficulty is run from in the open, never down a
+  tunnel and never where no way is found. A place where a pillager patrol was seen or something shot at the buddy is
+  avoided for a while;
+- **up by a dug stair**: a step only the surface has (trees, the animals of the fields), taken deep underground,
+  starts with a stair dug straight up to the sky, not a walk through the caves;
+- **tools renewed in time**: a tool or armour piece in its last tenth counts as gone, so a new one is made while the old
+  still works, and its last uses are spent only when nothing else breaks the block;
+- **never over a drop a slip does not survive**: no bridge over more than three blocks of nothing, and while crouched
+  the buddy steps back onto a block that holds before anything lets go of the crouch;
+- **rather give up than risk dying**: an order with no safe way is given up, with its reason.
+
 ## How the buddy gets about
 
 The way is planned block by block and walked with the real keys: level ground and slabs, jumps up, drops of up to three
@@ -272,20 +302,22 @@ One thing at a time gets the buddy's hands, in this order:
 1. staying alive: air under water, a fire, getting loose, a creeper swelling at the buddy at a farm
 2. a menu in use
 3. a fight
-4. the corpse guard
-5. your taps
-6. farming mobs
-7. carrying things home
-8. keeping the base
-9. staying
-10. sleeping
-11. riding
-12. working along
-13. following
+4. an order to fetch an item
+5. the corpse guard
+6. your taps
+7. farming mobs
+8. carrying things home
+9. keeping the base
+10. staying
+11. sleeping
+12. riding
+13. working along
+14. following
 
 The first that wants the moment takes it, and what was going on carries on as soon as nothing above it wants the hands.
-The panel shows which one has them now. Steering or using the inventory in the panel comes before all of it: meanwhile
-nothing else moves the buddy or clicks in that inventory.
+Air under water comes first even when the buddy has nothing else to do. The panel shows which one has the hands now.
+Steering or using the inventory in the panel comes before all of it: meanwhile nothing else moves the buddy or clicks in
+that inventory.
 
 ## What the buddy carries
 

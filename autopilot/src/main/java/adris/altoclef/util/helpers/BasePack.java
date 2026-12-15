@@ -1,0 +1,172 @@
+package adris.altoclef.util.helpers;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+import java.util.function.ToIntFunction;
+
+// the stocking pass of an order from a stocked base (steering 212, PackFromBaseTask): which line of the loadout is taken
+// next, and of which item. pure, so the choice is tested without a game. a line is met by anything of its list in the bag
+// or worn, so one diamond sword meets every sword line after it; of a line not met, the best tier the base's chests hold
+// is taken, never the list's order (the kit's helmet and boots lists end on golden pieces, after netherite). the bag and
+// the chests are counted again before each take
+public final class BasePack {
+    private BasePack() {}
+
+    // one line of the loadout: any of these items, this many in all (carried or worn). counts: items that meet the line as
+    // well but are never taken for it (the brew's second blaze powder is met by a magma cream in the bag: no cream to craft).
+    // whole: never a stock, taken whatever room the bag has left (a cast's lava buckets: emptied at home before the order
+    // sets out, and a cast short of them fetches its lava in the world)
+    public record Line(String name, List<String> any, int count, List<String> counts, boolean whole) {
+        public Line(String name, List<String> any, int count) {
+            this(name, any, count, List.of(), false);
+        }
+
+        public Line(String name, List<String> any, int count, List<String> counts) {
+            this(name, any, count, counts, false);
+        }
+
+        public static Line whole(String name, List<String> any, int count) {
+            return new Line(name, any, count, List.of(), true);
+        }
+
+        // a stock (food, blocks, torches, arrows): it waits while the bag is nearly full, and takes no upgrade
+        public boolean stock() {
+            return !whole && count >= STOCK;
+        }
+    }
+
+    // one take: of this line, this item, this many more in the bag
+    public record Take(String line, String id, int count) {}
+
+    // a line of this count or more is a stock (food, blocks, torches, arrows): those wait while the bag is nearly full
+    public static final int STOCK = 8;
+    // free bag slots under which no stock is taken: the order's junk throw starts at three free (Obtain), and a full bag
+    // would throw the loadout's own stocks out again
+    public static final int STOCK_FREE = 6;
+
+    // (base_pack, on) the pass runs only for an order that carries its base; this turns it off for a block
+    public static boolean on() {
+        return Tuning.get("base_pack", 0) > 0;
+    }
+
+    // netherite over diamond over iron over golden and copper over stone over wooden; 0 for an item of no tier
+    public static int tier(String id) {
+        String i = plain(id);
+        if (i.startsWith("netherite_")) return 6;
+        if (i.startsWith("diamond_")) return 5;
+        if (i.startsWith("iron_")) return 4;
+        if (i.startsWith("golden_") || i.startsWith("copper_") || i.startsWith("chainmail_")) return 3;
+        if (i.startsWith("stone_")) return 2;
+        if (i.startsWith("wooden_") || i.startsWith("leather_")) return 1;
+        return 0;
+    }
+
+    // the line's items, best tier first; within a tier (food, wood, blocks) the list's own order
+    public static List<String> ranked(List<String> any) {
+        List<String> out = new ArrayList<>(any);
+        out.sort(Comparator.comparingInt((String id) -> -tier(id)));
+        return out;
+    }
+
+    // how much of the line the bag and the worn pieces hold, what only counts for it included
+    public static int have(Line l, ToIntFunction<String> bag) {
+        int n = 0;
+        for (String id : l.any()) n += bag.applyAsInt(plain(id));
+        for (String id : l.counts()) n += bag.applyAsInt(plain(id));
+        return n;
+    }
+
+    // (base_pack_as_it_goes, on) the pass takes from each container as soon as it has looked into it, and passes over one that
+    // does not open: the pass that read every chest first and took only after read 12 of a house's 114 in its 8 minutes and
+    // took nothing
+    public static boolean asItGoes() {
+        return Tuning.get("base_pack_as_it_goes", 0) > 0;
+    }
+
+    // a container whose walk ran this many ticks without it opening is passed over for the rest of the pass
+    public static final long PASS_OVER_TICKS = 15 * 20;
+
+    // the container is passed over: the walk to it gave up, or it has not opened in PASS_OVER_TICKS ticks of the walk
+    public static boolean passOver(long ranTicks, boolean opened, boolean walkGaveUp) {
+        return walkGaveUp || !opened && ranTicks >= PASS_OVER_TICKS;
+    }
+
+    // the next take, or null when every line is met or has nothing left to take from. bag: carried and worn, by id; cached:
+    // what the base's chests hold, by id; tried: the pairs (key) whose take brought nothing, passed over from then on (the
+    // caller marks them; a take that brought some is asked again while the chests hold more, so a stock split over two
+    // chests is taken from both); freeSlots: the bag's empty slots now
+    public static Take next(List<Line> lines, ToIntFunction<String> bag, ToIntFunction<String> cached, Set<String> tried, int freeSlots) {
+        return next(lines, bag, cached, tried, freeSlots, false);
+    }
+
+    // upgrade: a line met already by a piece (fewer than STOCK) takes a piece of a better tier than the best the bag holds of
+    // it, when cached has one: the pass that takes as it goes meets a line with what the first chest holds, and a better piece
+    // in a later chest is taken then (the worse one may stay in the bag)
+    public static Take next(List<Line> lines, ToIntFunction<String> bag, ToIntFunction<String> cached, Set<String> tried, int freeSlots,
+                            boolean upgrade) {
+        for (Line l : lines) {
+            int have = have(l, bag);
+            if (have >= l.count()) {
+                if (!upgrade || l.stock() || l.whole()) continue;
+                int held = bestHeld(l, bag);
+                for (String id : ranked(l.any())) {
+                    String i = plain(id);
+                    if (tier(i) <= held) break;
+                    if (tried.contains(key(l.name(), i))) continue;
+                    int c = cached.applyAsInt(i);
+                    if (c <= 0) continue;
+                    return new Take(l.name(), i, Math.min(l.count(), c));
+                }
+                continue;
+            }
+            if (l.stock() && freeSlots <= STOCK_FREE) continue;
+            for (String id : ranked(l.any())) {
+                String i = plain(id);
+                if (tried.contains(key(l.name(), i))) continue;
+                int c = cached.applyAsInt(i);
+                if (c <= 0) continue;
+                return new Take(l.name(), i, Math.min(l.count() - have, c));
+            }
+        }
+        return null;
+    }
+
+    // the best tier of the line's items the bag holds, 0 for none
+    static int bestHeld(Line l, ToIntFunction<String> bag) {
+        int best = 0;
+        for (String id : l.any()) if (bag.applyAsInt(plain(id)) > 0) best = Math.max(best, tier(id));
+        return best;
+    }
+
+    // the pair a take is of, for the tried set
+    public static String key(String line, String id) {
+        return line + "|" + plain(id);
+    }
+
+    // the lines the bag does not meet: what the base did not have, for the pass's event
+    public static List<String> missing(List<Line> lines, ToIntFunction<String> bag) {
+        List<String> out = new ArrayList<>();
+        for (Line l : lines) if (have(l, bag) < l.count()) out.add(l.name());
+        return out;
+    }
+
+    // an item id without its namespace, as the bag counts it
+    public static String plain(String id) {
+        return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
+    }
+
+    // a potion of a kind: the item id and the potion in braces, "potion{fire_resistance}", "splash_potion{long_fire_resistance}"
+    // (PotionHelper.kindKey writes a stack so). the item alone says "potion" for a water bottle and a fire resistance potion
+    // alike: the fire resistance line, any "potion", took the base's three water bottles (a fix of 29 Nov 2026)
+    public static boolean kind(String id) {
+        return id.indexOf('{') > 0 && id.endsWith("}");
+    }
+
+    // the item of an id, its potion's braces left off
+    public static String kindItem(String id) {
+        String i = plain(id);
+        return kind(i) ? i.substring(0, i.indexOf('{')) : i;
+    }
+}

@@ -127,7 +127,7 @@ public class AfkHelperClient implements ClientModInitializer {
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(mc -> applySteadyFps());
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Yield.flush());
 		QuickExit.register();
-		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { if (AfkConfig.get().stayOffline) { logOut("stays away"); return; } joinedAt = System.currentTimeMillis(); newServer(); Watchdog.joined(); CropFarmer.stop("new connection"); WheatFarm.newConnection(); Builder.stop("new connection"); Builder.resumeLater(); Alt.newConnection(); Follow.newConnection(); Profiles.newConnection(); panicStopped = false; panicArmed = false; panicHomeAt = 0; panicHomeArrived = false; panicHomeTries = 0; combatUntil = 0; combatReported = false; reconnectPlanned = false; failedConnections = 0; });
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { if (AfkConfig.get().stayOffline) { logOut("stays away"); return; } joinedAt = System.currentTimeMillis(); newServer(); Watchdog.joined(); CropFarmer.stop("new connection"); WheatFarm.newConnection(); Builder.stop("new connection"); Builder.resumeLater(); Alt.newConnection(); Follow.newConnection(); Obtain.newConnection(); Profiles.newConnection(); panicStopped = false; panicArmed = false; panicHomeAt = 0; panicHomeArrived = false; panicHomeTries = 0; combatUntil = 0; combatReported = false; reconnectPlanned = false; failedConnections = 0; });
 		// the Telegram bridge shows from this how long the connection has been up
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> Exchange.emit("connection", "action", "connected", "server", serverIp()));
 		Exchange.init();
@@ -328,6 +328,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		// every line the buddy sends goes through here: nothing the server would kick for (ChatText)
 		text = ChatText.sendable(text);
 		if (text.isEmpty() || text.equals("/")) return;
+		// never a command of the autopilot's, whatever the line begins with (Bari.chatOff)
+		Bari.chatOff();
 		if (text.startsWith("/")) p.connection.sendCommand(text.substring(1)); else p.connection.sendChat(text);
 	}
 
@@ -543,6 +545,8 @@ public class AfkHelperClient implements ClientModInitializer {
 
 	private void onStartTick(Minecraft mc) {
 		HeldKeys.startTick(mc);
+		// the orders' game clock read every tick, so that a change of world loses it no more than a tick (OrderClock)
+		if (mc.player != null) OrderClock.ticks(mc.player.level());
 		// A bite or a sip the server has just ended (its event is handled before this tick): the key up before
 		// Minecraft.handleKeybinds, which with the key down and nothing in use clicks whatever the crosshair is on. Let go
 		// at the end of the tick, it was one tick late: a chest minecart ahead opened at every bite (22 Oct 2026).
@@ -574,6 +578,7 @@ public class AfkHelperClient implements ClientModInitializer {
 		Profiles.tick(mc);
 		Details.tick(mc);
 		World3d.tick(mc);
+		Sightings.tick(mc);
 
 		long now = System.currentTimeMillis();
 		// first take out the jobs that are due, only then run them:
@@ -588,6 +593,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		Yield.tick();
 
 		LocalPlayer p = mc.player;
+		// no world, the mod off: the autopilot's gate shut before the returns (Jobs.tick asks it otherwise)
+		if (p == null || mc.level == null || !AfkConfig.get().modEnabled) Jobs.autopilot(false);
 		if (p == null || mc.level == null) {
 			// Off the server for two seconds (a leave, a kick, a lost connection; a change of world on a network takes
 			// less): state.json says so now. It used to wait for the panel's next ask, up to ten seconds in which the
@@ -600,6 +607,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		outTicks = 0;
 		ChatKey.tick(mc, p);
 		if (!AfkConfig.get().modEnabled) { Jobs.stop("mod off"); return; }
+		// a line typed into the game's own chat is just chat too, with or without an order (Bari.chatOff)
+		Bari.chatOff();
 		Modules.tick();
 
 		// The mod's own movement (looking around/walking) first, and that does not count as presence
@@ -737,7 +746,8 @@ public class AfkHelperClient implements ClientModInitializer {
 
 		if (tick % 20 == 0) {
 			AfkConfig ca = AfkConfig.get();
-			if (!ca.afk && ca.autoAfk && lastInput > 0 && now - lastInput > ca.autoAfkMin * 60_000L && active()) {
+			// not during an order: its walks are the mod's own, no input, and AFK mode on would hold it where it stands (Follow)
+			if (!ca.afk && ca.autoAfk && !Obtain.on() && lastInput > 0 && now - lastInput > ca.autoAfkMin * 60_000L && active()) {
 				ca.afk = true; ca.afkAuto = true; AfkConfig.save();
 				Exchange.emit("config_set", "key", "afk", "value", true, "reason", "auto");
 			}
@@ -773,7 +783,12 @@ public class AfkHelperClient implements ClientModInitializer {
 			Switches.tick();
 			Sidebar.tick(mc);
 			hungerGuard(p, ca, now);
-			if (AfkConfig.reloadIfChanged()) Exchange.emit("config_reloaded", "afk", AfkConfig.get().afk);
+			AfkConfig was = AfkConfig.get();
+			if (AfkConfig.reloadIfChanged()) {
+				Exchange.emit("config_reloaded", "afk", AfkConfig.get().afk);
+				// a costly switch set in the file (Telegram's !set): as when the panel switches it
+				ObtainCostly.reloaded(was);
+			}
 			for (JsonObject o : Exchange.pollCommands()) handleCommand(o);
 			checkPlayers(p, AfkConfig.get());
 		}
@@ -1021,7 +1036,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		Jobs.stop("emergency stop", Jobs.Job.FOLLOW);
 		Wander.abort("emergency stop");
 		AfkConfig cfg = AfkConfig.get();
-		if (cfg.afk) { cfg.afk = false; cfg.afkAuto = false; AfkConfig.save(); }
+		// (and an asked order's AFK mode is not put back after it: the panic's off is the newest word)
+		if (cfg.afk || cfg.afkAfterOrder) { cfg.afk = false; cfg.afkAuto = false; cfg.afkAfterOrder = false; AfkConfig.save(); }
 		Exchange.emit("emergency stop", "hp", p.getHealth(), "reason", "nearly dead without a totem");
 		lastServer = mc().getCurrentServer();
 		logOut("emergency stop");
@@ -1189,14 +1205,35 @@ public class AfkHelperClient implements ClientModInitializer {
 		// Starving (food 0) a bite comes before a jump: at food 0 by the pen's fence the buddy went on jumping and lost ten hearts
 		// (the scenarios of 23 Oct 2026)
 		if (Follow.inJumps() && health > 6 && food > 0) return;
+		// Not in flight: the bite takes the hotbar slot from the rockets, the glide fires again on the next pull, and the bite
+		// itself never lands. On a fly line a bite every 4 s at food 16 doubled the rockets a block (27 blocks a rocket against
+		// 47 on the line before) and turned the line home after 794 of 4528 blocks (the smoke of 10 Dec 2026). Eat on the ground
+		if (p.isFallFlying()) return;
 		// Not with an enemy at hand: a bite takes 1.6 s without a blow back, in which a zombie hits twice (17 Oct 2026:
 		// the alt ate bread at 15.5 hearts with a zombie a block off, and died). Fight first, eat when it is over.
 		Entity foe = Guard.enemy();
 		if (foe != null && foe.distanceTo(p) < 6) return;
+		// also with no guarding on: a monster after the buddy within ten blocks, or a shooter in sight within fifteen (a
+		// drowned hit the buddy four times during two cod eaten for hearts, and killed the buddy; the distances are
+		// Soprano's: a bite is 1.6 s without a blow, and a zombie covers ten blocks in about that time running). Not when
+		// only a bite can save the buddy. On an order only: a companion at a mob farm has monsters within three blocks all
+		// day, and would eat only at four health
+		if (health > 4 && Obtain.on()) for (var m : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, p.getBoundingBox().inflate(15, 5, 15))) {
+			if (!m.isAlive()) continue;
+			// at arm's length aggressive or not: the client did not show a zombie a block off as aggressive while it hit four
+			// times, and the buddy ate through them
+			if (m.distanceTo(p) < 3 && !ObtainSafe.type(m).equals("enderman")) return;
+			if (!m.isAggressive()) continue;
+			boolean shooter = m instanceof net.minecraft.world.entity.monster.RangedAttackMob;
+			if (m.distanceTo(p) < 10 || (shooter && p.hasLineOfSight(m))) return;
+		}
 		// nor while a creeper swells at the buddy at the pen, or one is struck or walked away from: a bite takes the hand off
 		// the blow that kills it and slows the walk out of its blast to a fifth (the third review of 22 Oct 2026)
 		if (Pen.creeperDanger()) return;
 		if (p.isUsingItem() && p.getUseItem().get(DataComponents.FOOD) != null) return;   // already eating: do not get in between
+		// an order with AltoClef: its food chain eats (Alto), but not when it does not: at hunger 0 with seven cooked beef in
+		// the bag it starved for ten minutes without a bite. Then the buddy's own bite (Alto.starving)
+		if (Alto.on() && !Alto.starving(p)) return;
 		if (eatTicks == 0 && now - lastEat > 4000 && p.containerMenu == p.inventoryMenu) {
 			// no looking away from a sign, chest or door first: the buddy's own bite is a use of the item, no click on what is looked
 			// at, and the use key goes down only once the bite has begun (22 Oct 2026); in a cellar between chests no safe
@@ -1232,6 +1269,8 @@ public class AfkHelperClient implements ClientModInitializer {
 	 * Log the whole inventory as soon as something changes: hotbar, backpack, armour and off hand, with the
 	 * free slots included. Writing the same line every 5 s makes the log unreadable, so only on a difference.
 	 * That way you can see from outside whether there is still room for an axe or how much food is left.
+	 * A slot is "slot:item", then "{kind}" for what a potion holds ({@link #potionKind}), "xN" for a count above one and
+	 * "(n)" for the durability left: "0:iron_sword(246) 5:potion{water} 6:splash_potion{fire_resistance}x2".
 	 */
 	private static void inventoryCheck(LocalPlayer p) {
 		StringBuilder sb = new StringBuilder();
@@ -1246,6 +1285,8 @@ public class AfkHelperClient implements ClientModInitializer {
 			}
 			if (sb.length() > 0) sb.append(" ");
 			sb.append(i < 36 ? String.valueOf(i) : i == n - 1 ? "hand2" : "armor" + (i - 36)).append(":").append(itemId(st));
+			String kind = potionKind(st);
+			if (kind != null) sb.append("{").append(kind).append("}");
 			if (st.getCount() > 1) sb.append("x").append(st.getCount());
 			var dur = st.getMaxDamage() > 0 ? (st.getMaxDamage() - st.getDamageValue()) : -1;
 			if (dur >= 0) sb.append("(").append(dur).append(")");
@@ -1263,7 +1304,7 @@ public class AfkHelperClient implements ClientModInitializer {
 		for (int i = from; i < to; i++) {
 			ItemStack st = p.getInventory().getItem(i);
 			if (st.isEmpty() || st.get(DataComponents.FOOD) == null || BAD_FOOD.contains(itemId(st))) continue;
-			if (!allowed.isEmpty() && !mayEat(allowed, itemId(st))) continue;
+			if (!allowedFood(allowed, itemId(st))) continue;
 			n += st.getCount();
 		}
 		return n;
@@ -1331,7 +1372,7 @@ public class AfkHelperClient implements ClientModInitializer {
 		java.util.function.Predicate<ItemStack> edible = st -> {
 			var food = st.get(DataComponents.FOOD);
 			if (food == null || BAD_FOOD.contains(itemId(st))) return false;
-			return allowed.isEmpty() || mayEat(allowed, itemId(st));
+			return allowedFood(allowed, itemId(st));
 		};
 		return toHotbar(p, mc, edible, java.util.Comparator.comparingInt(st -> {
 			var f = st.get(DataComponents.FOOD);
@@ -1342,8 +1383,15 @@ public class AfkHelperClient implements ClientModInitializer {
 	/** Food the eating function would eat: not on the bad list, and allowed by the setting when it names any. */
 	static boolean eatable(ItemStack st) {
 		if (st.isEmpty() || st.get(DataComponents.FOOD) == null || BAD_FOOD.contains(itemId(st))) return false;
-		var allowed = AfkConfig.get().eatItems;
-		return allowed.isEmpty() || mayEat(allowed, itemId(st));
+		return allowedFood(AfkConfig.get().eatItems, itemId(st));
+	}
+
+	/**
+	 * A food the settings let the buddy eat; on an order whatever feeds it, raw meat too: with the list's three foods only
+	 * it sat four minutes at half health with a porkchop in its bag.
+	 */
+	static boolean allowedFood(java.util.List<String> allowed, String id) {
+		return allowed.isEmpty() || mayEat(allowed, id) || (Obtain.on() && ObtainKit.ANY_FOOD.contains(id));
 	}
 
 	// golden apples are for healing in a fight (Follow.heal, 24 Oct 2026): never eaten for hunger, never counted as food
@@ -1368,7 +1416,7 @@ public class AfkHelperClient implements ClientModInitializer {
 			if (st.isEmpty()) continue;
 			var food = st.get(DataComponents.FOOD);
 			if (food == null || BAD_FOOD.contains(itemId(st))) continue;
-			if (!allowed.isEmpty() && !mayEat(allowed, itemId(st))) continue;
+			if (!allowedFood(allowed, itemId(st))) continue;
 			int val = food.nutrition();
 			if (val > bestVal) { bestVal = val; best = i; }
 		}
@@ -1407,6 +1455,21 @@ public class AfkHelperClient implements ClientModInitializer {
 
 	static String itemId(ItemStack st) { return BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(); }
 
+	/**
+	 * What a potion, a splash or lingering potion or a tipped arrow holds: its potion's id without the namespace ("water",
+	 * "fire_resistance", "long_fire_resistance"), "custom" for effects of its own only, or null when it holds nothing.
+	 * The item id alone says "potion" for a water bottle and a potion of fire resistance alike.
+	 */
+	static String potionKind(ItemStack st) {
+		var contents = st.get(DataComponents.POTION_CONTENTS);
+		if (contents == null) return null;
+		if (contents.potion().isPresent()) {
+			var potion = contents.potion().get();
+			return potion.unwrapKey().map(k -> k.identifier().getPath()).orElseGet(() -> potion.value().name());
+		}
+		return contents.customEffects().isEmpty() ? null : "custom";
+	}
+
 	// ---------- commands from the watcher ----------
 	private void handleCommand(JsonObject o) {
 		String cmd = o.has("cmd") ? o.get("cmd").getAsString() : "";
@@ -1420,7 +1483,7 @@ public class AfkHelperClient implements ClientModInitializer {
 				String key = o.get("key").getAsString(); var v = o.get("value");
 				AfkConfig c = AfkConfig.get();
 				switch (key) {
-					case "afk" -> { c.afk = v.getAsBoolean(); c.afkAuto = false; }
+					case "afk" -> { c.afk = v.getAsBoolean(); c.afkAuto = false; c.afkAfterOrder = false; }
 					case "playerAlerts" -> c.playerAlerts = v.getAsBoolean();
 					// the alt remotely: crouching and jumping are set from Telegram with this
 					case "altCrouched" -> c.altCrouched = v.getAsBoolean();
@@ -1505,6 +1568,7 @@ public class AfkHelperClient implements ClientModInitializer {
 			case "tab" -> CommandTree.complete(mc(), o.get("text").getAsString(), o.has("id") ? o.get("id").getAsString() : null);
 			case "menuclick", "menuclose" -> MenuLog.command(o);
 			case "follow" -> Follow.command(o);
+			case "obtain" -> Obtain.command(o);
 			case "pen" -> Pen.command(o);
 			case "goto" -> Follow.gotoCommand(o);
 			case "homewalk" -> HomeWalks.command(o);

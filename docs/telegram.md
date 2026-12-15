@@ -12,6 +12,20 @@ One Telegram chat is the buddy's. The buddy's game chat shows up there, and in t
   `!follow`, `!guard`, `!assist`, `!chests`, `!fields`, `!forget`, `!profile`, `!goto`, `!dump`, `!status`,
   `!cmd /command` and `!say text`.
 
+Fetch an item: `!obtain 4 diamond blocks` asks first. The reply says how likely the order is to come home and what to
+know about it; `!obtain yes` sends the buddy, `!obtain no` drops it, and without an answer it drops after 5 minutes. The
+count goes first or last, the item as in the game (`diamond_block`) or in words, and `for Alex` at the end brings it to
+another player instead of you. `!obtain` alone shows the order under way and the one that waits, `!obtain stop` ends
+both. A line in the chat says when the item is there or the order ends without it: given up (with why, where a player
+would know the reason: no safe way, the place not found, no slimes), stopped, or stopped for something else. Another
+line says when a costly piece switched off comes along all the same because the base's chests are full.
+
+Keep costly things at home: `!obtain exclude elytra` keeps your elytra and its rockets at the base on every order, and
+`!obtain include elytra` lets them come along again. The same for `totems`, `potions`, `shulkers`, `enchanted` (Mending
+or Unbreaking), `diamond armour`, `netherite armour`, `diamond tools` and `netherite tools`; `diamond` or `netherite`
+alone means armour and tools both, and `elytra and totems` names two at once. `!obtain exclude` alone lists what stays
+at the base. These are the switches under Obtain items in the panel, so a change shows in both.
+
 Only the admins are heard: the Telegram user ids in Trusted players (Settings, Access). A message from anyone else gets
 no answer, but the panel's chat says so, with that person's Telegram user id; in a group only a line with `!` counts.
 

@@ -29,9 +29,9 @@ the chat stays in view while the rest of the page scrolls.
 
 ### Priorities
 
-The steps in the order they get the buddy's hands: stay safe, your instructions, fight, save a player's things, bring
-things home, tend the base, sleep, help you work, follow. The step in charge is lit, with what the buddy is doing; the
-ones below it wait.
+The steps in the order they get the buddy's hands: stay safe, your instructions, fight, fetch an order, save a
+player's things, bring things home, tend the base, sleep, help you work, follow. The step in charge is lit, with what
+the buddy is doing; the ones below it wait.
 
 ### Modes
 
@@ -58,6 +58,17 @@ it. The circle again closes it. Another mode ends the one that was on.
   - **Material list**: what the build takes per item, as Litematica counts it: in all, still missing where the area is
     loaded, what the buddy carries, and what the building chests held. Tick **ignore** to leave an item out.
   - **Remove** takes the placement away; the file stays.
+- **Obtain items** fetches an item. Search it by name (the list holds what the buddy knows a way to from nothing,
+  worked out from the game's own recipes and drops), type how many and who gets it, and click **Fetch**. The order then
+  shows under the search with how likely it is to come home and what to know about it: **Start** sends the buddy,
+  **Cancel** drops it, and without an answer it drops after 5 minutes. A line under **Fetch** says what the buddy
+  answered: started or dropped, or why not ("No order waits for a yes"). Under it stands the order's progress: how many
+  the buddy has, the current step and for how long, or that the buddy is dug in for the night or to heal. **Stop** ends
+  the order. Once the order is over, the line says how it ended. **Places** opens the far biomes and the structures the buddy
+  knows: how far from the base, and what an order can fetch there. **Costly things on an order** opens nine switches (the elytra,
+  diamond and netherite armour, diamond and netherite tools, enchanted gear, totems, potions, shulker boxes): switch one
+  off to keep your own pieces of it at the base. `!obtain exclude elytra` in Telegram or `obtain exclude elytra` by
+  whisper sets the same switch. [Obtain items](obtain.md) has the detail.
 
 A **?** beside a mode or switch says how it is set in the game (the bed you tap for the base, the sign to follow, the
 punch for a mob farm). A switch counts at once and is kept; the switches of a mode that is off wait for it.
@@ -94,9 +105,9 @@ day and time.
 
 ### Take control
 
-**Take control** first shows the buddy's own view (`Play`), with the keys at the top (**Hide keys** folds them away).
-Everything shows as it happens: turning, hitting, eating, breaking blocks, a chest or menu being opened. A click on the
-view takes control.
+**Take control** first shows the view around the buddy (**Around** and the buddy's name). **Play** shows the buddy's
+own view, with the keys at the top (**Hide keys** folds them away). Everything shows as it happens: turning, hitting,
+eating, breaking blocks, a chest or menu being opened. In Play, a click on the view takes control.
 
 A bar shows how far loading has got, here and on the 3D map. The first time in a browser takes longest, because the
 game's textures come from Mojang. Coming back to the page after more than 20 seconds (another tab or app in front, the
@@ -109,6 +120,10 @@ While you watch:
   and `Shift`, at 20 blocks a second (60 with `Ctrl`). The buddy stands still in both.
 - **Inventory** shows the buddy's inventory and armour small in the top right corner until you click it again. While
   you play the button is gone, and `E` opens the inventory.
+- **Plan** shows an order's timeline at the top left and its plan at the right, under the inventory, the coordinates
+  and the clock, until you click it off. The button is there only during an order.
+- **Drills** shows a practice rig's drill block above the timeline: which run is under way, how the runs ended and what
+  the block tests. The button is there only while a rig runs drills ([development](development.md#drills-on-a-practice-rig)).
 - `F5`, `F1` and `F3` work as in the game.
 
 While you play:
@@ -128,7 +143,8 @@ inventory shows over the view, and nothing you click reaches the game, nor do cl
 The view draws what the game draws: blocks, light and night, mobs, players with their skins, armour and what they hold,
 signs, beacon beams, the HUD, the line above the hotbar, the scoreboard, and a new chat line for ten seconds while the
 chat is shut. The game's screens open over it: a chest or any menu, a sign (`Enter` goes down a line, `Esc` or Done
-writes it), a book, the bed, the death screen. The coordinates and the game's day and time stand at the top left.
+writes it), a book, the bed, the death screen. The coordinates and the game's day and time stand at the top right,
+under the inventory while it shows there.
 
 - **Game**, **Bright** and **Full** set the brightness: the game's own, its brightest, or as with Night Vision so that
   dark caves can be seen into. Full is the default; the choice is kept in the browser and holds for the 3D map too.
@@ -162,7 +178,10 @@ clicked in for a minute.
   one. Nothing is sent before `Enter`. A message to the bot in Telegram from someone not in Trusted players shows here
   in red, with that person's Telegram user id. The buddy's own coming and going stands here in yellow: the game
   started, joined, left, or off the server after a kick or a lost connection, with what the server said.
-- **Activity**: everything the buddy reports.
+- **Activity**: everything the buddy reports. During an order also its steps and Soprano's lines: what Soprano starts
+  and finishes, what it does now (a line when the kind of task changes, so a staircase down is one line), and when one
+  of its chains takes over to keep the buddy alive (once it has held for a second). The order's card shows only the
+  step and what Soprano does at this moment.
 - **Problems**: what went wrong, the same trouble in one row with how often, when last and where.
 - **Players**: who is online and since when, kept across the buddy's reconnects ("at least since" for players who were
   on before the buddy came).
@@ -184,6 +203,38 @@ Scroll up for older lines.
   overview.
 - **Behavior**: the buddy's logs (download, empty, and switch the recording of menus and screens on or off), and a
   field for any [exchange command](exchange.md) as JSON, with the ones worth knowing listed.
+
+### Recording runs
+
+For practice servers: the buddy can record everything the 3D view shows, so that a run can be played back later. It
+is off unless the file `recordings/on` exists in the exchange folder; there is no setting in the panel. Create the
+file to start and delete it to stop; the buddy notices within five seconds. While it records, the world is kept up as
+if someone watched, and every minute of play becomes one file in `recordings/` with:
+
+- a copy of the world around the buddy (at the start, after a change of dimension or a teleport, and every ten
+  minutes) and every change of its blocks since;
+- where the buddy, the players and the mobs are, ten times a second;
+- a timeline: what the buddy is doing, the order's steps and plan, damage and deaths, the inventory and health when
+  they change (and again at the start of every file), and what the autopilot considered ("No path found", "let the
+  blaze go"), a line that repeats counted rather than written again.
+
+A file is written out every second, so a run can be followed while it is recorded. When the folder cannot be written,
+the buddy tries again every ten seconds. `recordings/index.jsonl` lists the finished files. The buddy never deletes a
+recording. `tools/recording.py` lists the files, shows what is in them and rebuilds the positions at a given moment.
+The format is described at the top of `RunRecorder.java`.
+
+To play a recording back, a page starts the 3D view (`panel/3d/world3d.js`) with a source instead of the panel:
+`start3d({ canvas, ids, source })`. The source tells the moment to draw (`now()`, in game ticks × 50 ms) and how fast
+it plays (`speed()`, 0 while paused), and drives the view in `run(view)`:
+
+- `view.load(copy, changes, { seek })` builds the world from a copy (a C record) and the changes after it up to the
+  moment (L records), merged before anything is built, so a seek builds once;
+- `view.change(bytes)` adds the next change, and returns false when it does not follow (load again from the copy);
+- `view.frame(json)` shows a positions frame (a K record, or a K with its D records applied).
+
+The parsers take the records' bytes as they are once ungzipped (`parseWorld`, `parseChanges`). With a source, the view
+asks the panel for no world, changes or positions; it still reads `api/state`, `api/models`, `api/skin` and
+`api/containers` beside its page. Without a source, nothing changes.
 
 ## Who may open it
 

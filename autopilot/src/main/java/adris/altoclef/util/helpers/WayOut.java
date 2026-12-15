@@ -1,0 +1,83 @@
+package adris.altoclef.util.helpers;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// (Tuning way_out_trail, 30 Nov 2026, off: the block omweg) the way the buddy walked in the nether since it came through a
+// portal: a point every STEP blocks on firm ground (on the ground, not in lava, not over the lava sea), up to MAX, loops cut (a
+// new point within LOOP of an older one drops every point after that one, so a hunt round a fortress leaves no detour in the
+// way back). Cleared on leaving the nether. Walked back (TrailBackTask) when the way to the portal gets stuck over the sea:
+// wartb6 runs 1 and 2 (box 1, 30 Nov) went round a lava sea to the fortress, and the way back bridged straight over it until
+// the blocks ran out, then 87 rounds of sea_stuck_retreat in 40 minutes. A player retraces the way survived once
+public final class WayOut {
+    static final double STEP = 6;
+    static final double LOOP = 6;
+    static final int MAX = 300;
+
+    private static final List<int[]> POINTS = new ArrayList<>();
+    private static boolean inNether;
+
+    private WayOut() {
+    }
+
+    public static boolean on() {
+        return Tuning.get("way_out_trail", 0) > 0;
+    }
+
+    // every tick: nether, whether the buddy is in the nether now; firm, whether the feet stand on firm ground there. The first
+    // firm point after coming through is the portal's end of the way
+    public static synchronized void tick(boolean nether, boolean firm, int x, int y, int z) {
+        if (!nether) {
+            if (inNether) POINTS.clear();
+            inNether = false;
+            return;
+        }
+        if (!inNether) {
+            POINTS.clear();
+            inNether = true;
+        }
+        if (firm) note(POINTS, x, y, z);
+    }
+
+    // pure, for the test: the point x y z onto the way pts (oldest first)
+    static void note(List<int[]> pts, int x, int y, int z) {
+        if (!pts.isEmpty()) {
+            if (dist(pts.get(pts.size() - 1), x, y, z) < STEP) return;
+            for (int i = 0; i < pts.size() - 1; i++) {
+                if (dist(pts.get(i), x, y, z) < LOOP) {
+                    pts.subList(i + 1, pts.size()).clear();
+                    return;
+                }
+            }
+        }
+        pts.add(new int[]{x, y, z});
+        while (pts.size() > MAX) pts.remove(0);
+    }
+
+    // the way back for TrailBackTask, newest point first and the portal's end last; null with fewer than two points
+    public static synchronized List<int[]> wayBack() {
+        if (POINTS.size() < 2) return null;
+        List<int[]> out = new ArrayList<>(POINTS.size());
+        for (int i = POINTS.size() - 1; i >= 0; i--) out.add(POINTS.get(i).clone());
+        return out;
+    }
+
+    // the portal's end of the way, null for none
+    public static synchronized int[] first() {
+        return POINTS.isEmpty() ? null : POINTS.get(0).clone();
+    }
+
+    public static synchronized int size() {
+        return POINTS.size();
+    }
+
+    public static synchronized void forget() {
+        POINTS.clear();
+        inNether = false;
+    }
+
+    private static double dist(int[] p, int x, int y, int z) {
+        double dx = p[0] - x, dy = p[1] - y, dz = p[2] - z;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+}

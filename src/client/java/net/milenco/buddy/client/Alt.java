@@ -15,7 +15,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * respawns it after a death, logs what happens to it, and listens to commands sent by PM from trusted
  * players.
  *
- * Commands by PM hang on pmCommands, which is off by default.
+ * Commands by PM hang on pmCommands, which is off by default; among them an order in words (ObtainAsk).
  */
 public final class Alt {
 	private Alt() {}
@@ -171,7 +171,10 @@ public final class Alt {
 			loggedScreen = screen;
 			var cause = ((net.milenco.buddy.mixin.client.DeathScreenAccessor) screen).buddy$causeOfDeath();
 			LocalPlayer p = client.player;
-			Exchange.emit("death_cause", "text", cause == null ? "" : cause.getString(),
+			// a death screen without a cause comes when one logs in dead (the server sends no message then): not a death of its
+			// own, and it filled the Activity tab with empty lines
+			if (cause == null || cause.getString().isBlank()) return;
+			Exchange.emit("death_cause", "text", cause.getString(),
 				"x", p == null ? 0 : p.getBlockX(), "y", p == null ? 0 : p.getBlockY(), "z", p == null ? 0 : p.getBlockZ());
 		});
 	}
@@ -232,6 +235,8 @@ public final class Alt {
 		deathTick(p);
 		jumpTick(mc);
 		crouchTick(mc);
+		// an asked order that waited five minutes for its yes is dropped
+		ObtainAsk.tick();
 	}
 
 	// ---------- commands by PM ----------
@@ -247,6 +252,13 @@ public final class Alt {
 	static boolean pm(String from, String text) {
 		AfkConfig c = AfkConfig.get();
 		if (!c.pmCommands || !c.isTrusted(from) || !AfkHelperClient.active()) return false;
+		// an order in words ("get 4 diamond blocks for Alex", also obtain or fetch), or the asker's bare yes or no to it:
+		// asked first, answered by whisper on the client's thread (ObtainAsk), never in public chat
+		if (ObtainAsk.isOrder(from, text)) {
+			AfkHelperClient.mc().execute(() -> ObtainAsk.whisper(from, text));
+			Exchange.emit("alt_cmd", "from", from, "pm", text, "cmd", "obtain");
+			return true;
+		}
 		List<String> w = List.of(text.toLowerCase(Locale.ROOT).split("[^a-z0-9_]+"));
 		String sentence = " " + String.join(" ", w) + " ";
 		// A request turns on, it does not toggle: "kan je eens hurken" turned it off, because the alt had just
@@ -350,7 +362,7 @@ public final class Alt {
 	 * Is this a player who is online right now? "tpa eens" otherwise became "/tpa eens": the word after
 	 * tpa is often just talk, and then the tpa belongs to whoever asks.
 	 */
-	private static boolean online(String name) {
+	static boolean online(String name) {
 		var con = AfkHelperClient.mc().getConnection();
 		if (name == null || con == null) return false;
 		for (var info : con.getOnlinePlayers()) if (info.getProfile().name().equalsIgnoreCase(name)) return true;

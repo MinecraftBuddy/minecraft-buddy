@@ -1,0 +1,124 @@
+package adris.altoclef.util.helpers;
+
+/**
+ * (Tuning camp_stall, a fix of 23 Nov 2026, on) A stall clock for every walk to the blaze camp. The walk had two give-ups
+ * and neither held for the fire-proof camp at a pillbox's open side: the corner give-up asks for no fire-proof camp, the
+ * near walk for no camp spot of its own. With the spawner across a lava-sea gap, 114 path searches got no further than
+ * 0-1 blocks from a ridge's tip and the walk went on for 20 minutes, until the stall ended the run (box 2 heel-226-mc2 r1,
+ * look 235). Now a walk that comes no closer to its camp for STALL_S of its own time, still farther than NEAR, drops the
+ * spawner for the run: the pick and the walk back to the spawner the rods came from both pass it over, and the search for
+ * another spawner takes over. The camp itself is not picked again: where the buddy stands is not changed here.
+ */
+public final class CampStallRules {
+
+    // the walk's own seconds with no gain of RouteRules.CAMP_PROGRESS on its best distance to the camp
+    public static final double STALL_S = 90;
+    // within this many blocks of the camp the walk goes on: the blazes come that far, the near walk and the fight take over
+    public static final double NEAR = 8;
+
+    private CampStallRules() {
+    }
+
+    public static boolean on() {
+        return Tuning.get("camp_stall", 0) > 0;
+    }
+
+    // within this many blocks a stalled walk bans the spawner for the run (the camp cut off from this side of the fortress);
+    // farther, it is a long walk that found no way from where it stands: the spawner is dropped for the ban book's 5 minutes
+    // and stays kept (spawner_keep walks back to it later), and only a second such drop of the same spawner bans it for the
+    // run. a walk back from 183 blocks after the trade dropped the only spawner known for good, with wart, cream and the
+    // potion in the bag (cascade heel-234 r4, 23 Nov)
+    public static final double RUN_RANGE = 128;
+
+    // whether the walk to the camp gives its spawner up: stalled for STALL_S, its best distance still beyond NEAR
+    public static boolean giveUp(boolean on, long stallTicks, Double best) {
+        return on && best != null && best > NEAR && stallTicks >= Math.round(STALL_S * 20);
+    }
+
+    // (Tuning camp_stall_gaps, a fix of 29 Nov 2026, on) the stall clock of the give-up counts the time between two of the
+    // walk's own ticks too, up to GAP_MAX a gap: the chases of blazes 7-12 blocks above with no path to them took the wheel
+    // from the walk again and again, the walk's own ticks added up to 90 s only after 15 minutes at the spawner, and the run
+    // stalled out there (cascade realfort-t1a r35, 29 Nov). A rod gained in between starts the clock again: the fight got
+    // somewhere without the camp
+    public static final long GAP_MAX = 1200;
+
+    public static boolean gapsOn() {
+        return Tuning.get("camp_stall_gaps", 0) > 0;
+    }
+
+    // the ticks a step of the walk adds to the give-up's clock: the step's own (RouteRules.exitTicks), or with the gaps on the
+    // whole time since the walk's last tick, at most GAP_MAX
+    public static long clockTicks(boolean gaps, long lastTick, long now) {
+        if (lastTick < 0 || now < lastTick) return 0;
+        long gap = now - lastTick;
+        if (gap <= 20) return gap;
+        return gaps ? Math.min(gap, GAP_MAX) : 0;
+    }
+
+    // whether that give-up bans the spawner for the run: near enough, or dropped so once before
+    public static boolean forRun(double best, boolean droppedBefore) {
+        return best <= RUN_RANGE || droppedBefore;
+    }
+
+    // (Tuning camp_left, a fix of 30 Nov 2026, on) a camp reached and then left behind. Once reached, the walk's best distance
+    // stays at about one block and giveUp asks for a best beyond NEAR, so a camp the buddy was driven away from was never given
+    // up: the ghast shelter took the buddy 25 blocks down onto brick ledges, chases of blazes 7-15 blocks above with no way to
+    // any of them held the wheel (62 two-minute bans over 22 blazes) and the run stood 15 minutes at rod 5 (cascade
+    // realfort-t1 r50, look 244). Now, more than LEFT from a camp whose best was within NEAR, the best starts again from where
+    // the buddy stands: the way back must gain within STALL_S or the spawner is given up. A chase that far from the camp runs
+    // the same clock and check, as the walk's own ticks were three in four minutes there
+    public static final double LEFT = 16;
+
+    public static boolean leftOn() {
+        return Tuning.get("camp_left", 0) > 0;
+    }
+
+    // whether the walk's best starts again from the distance d: the camp was reached (best within NEAR) and is LEFT behind
+    public static boolean leftAgain(boolean on, Double best, double d) {
+        return on && best != null && best <= NEAR && d > LEFT;
+    }
+
+    // whether a chase's tick runs the walk's clock and give-up: the switch on, a walk under way, the camp LEFT behind
+    public static boolean chaseCounts(boolean on, boolean walking, double d) {
+        return on && walking && d > LEFT;
+    }
+
+    // (Tuning camp_stall_rods, a fix of 10 Dec 2026, on) a chase that yields rods is progress. A rod already started the
+    // give-up's clock again (camp_stall_gaps), but the clock then ran out STALL_S after the last rod while the chases away from
+    // the camp went on with the spawner's blazes: rods 2-6 at one spawner in about 90 s, the spawner dropped for the run 90 s
+    // after the sixth, and the fortress sweep led into caves for 20 minutes, a stall at 6 rods; at another fortress the spawner
+    // dropped mid-chase gave three more rods to the buddy that went back to its blazes anyway (10 Dec, two runs). Now the clock
+    // stays at nought for STALL_S after a rod picked up or a blaze killed within PROGRESS_REACH of the spawner, and runs from
+    // there: the spawner goes only after STALL_S more with neither, and still no step nearer
+    public static final double PROGRESS_REACH = 24;
+
+    public static boolean rodsOn() {
+        return Tuning.get("camp_stall_rods", 0) > 0;
+    }
+
+    // the give-up's clock after a step of step ticks ending at now, the last rod or kill near the spawner at progressAt (game
+    // ticks, below 0 none): nought up to STALL_S after progressAt, then only the step's ticks past that point
+    public static long rodsClock(long clock, long step, long progressAt, long now) {
+        if (progressAt < 0 || now < progressAt) return clock + step;
+        long quietFrom = progressAt + Math.round(STALL_S * 20);
+        if (now <= quietFrom) return 0;
+        return clock + Math.min(step, now - quietFrom);
+    }
+
+    // (Tuning camp_takeback, a fix of 11 Dec 2026, on) a spawner dropped for the run ("no way to its blaze camp") is taken back
+    // when a rod is picked up or a blaze killed within PROGRESS_REACH of it: the drop's premise, no way there, is shown wrong.
+    // Twice in a day the ban stood while the buddy took rods 1-7 standing on the dropped spawner, or rods 1-2 just under it,
+    // and the fortress sweep then walked away to fortresses it never reached: two stalls (cascade realfort-t2b r18 and r21,
+    // 11 Dec). TAKEBACK_MAX take-backs of one spawner a run, so a camp that is dropped again and again stays dropped
+    public static final int TAKEBACK_MAX = 2;
+
+    public static boolean takeBackOn() {
+        return Tuning.get("camp_takeback", 0) > 0;
+    }
+
+    // whether a spawner dropped for the run is taken back: the switch on, a rod picked up or a blaze killed d blocks from it
+    // (within PROGRESS_REACH), and fewer than TAKEBACK_MAX take-backs of it before
+    public static boolean takeBack(boolean on, double d, int takenBefore) {
+        return on && d <= PROGRESS_REACH && takenBefore < TAKEBACK_MAX;
+    }
+}

@@ -39,6 +39,11 @@ final class Jobs {
 		 */
 		GLIDE(false, Glide::active, Glide::airborne, Glide::stop, Glide::startTick, Glide::tick),
 		/**
+		 * An order of items (Obtain): it runs in Follow's chain, after what keeps the buddy alive there, so its tick is
+		 * that chain's; here it is a job so that mod off, the panic and a farm switched on stop it too.
+		 */
+		OBTAIN(false, Obtain::on, Obtain::steering, Obtain::stop, mc -> {}, NO_TICK),
+		/**
 		 * The alt with the followed player. It gives way: a farm that is on pauses it and it carries on afterwards,
 		 * and switching a farm on does not switch it off (whom the alt follows changes only by "follow").
 		 */
@@ -127,10 +132,24 @@ final class Jobs {
 		for (Job j : ALL) j.startTick.accept(mc);
 	}
 
+	/**
+	 * The autopilot's gate, every tick before anything returns early (no world, the mod off, the panel's hands): AltoClef
+	 * and Baritone act for the buddy only with the mod on, on a server it may play on, and while the panel neither steers
+	 * nor holds the inventory. Shut, AltoClef's runner goes down (its own chains and the order's task with it) and the
+	 * buddy's Baritone walk stops; open again, the order carries on where it is. An order on is AltoClef's own condition.
+	 */
+	static void autopilot(boolean open) {
+		Alto.gate(open);
+		if (!open && AfkHelperClient.mc().player != null) Bari.stop();
+	}
+
 	/** The tick: every job moves in its turn, also when another one already moved the player. */
 	static boolean tick(Minecraft mc, LocalPlayer p, AfkConfig c) {
+		boolean steers = Steer.tick(mc, p);
+		// (fly_home) and held while the order's flight home runs: its chains would fight the flight (FlyHome.holds)
+		autopilot(!steers && !Control.panel() && AfkHelperClient.active() && !FlyHome.holds());
 		// the web panel's hands on the keys: no job moves the buddy meanwhile, and they carry on when it lets go
-		if (Steer.tick(mc, p)) { Arbiter.at("panel steers", true); Arbiter.endTick(); return true; }
+		if (steers) { Arbiter.at("panel steers", true); Arbiter.endTick(); return true; }
 		// the panel holds the buddy's inventory (an item moved on the page): the jobs wait, with their keys let go once
 		if (Control.panel()) {
 			if (!panelHeld) { panelHeld = true; HeldKeys.releaseAll(); }
@@ -139,8 +158,14 @@ final class Jobs {
 			return true;
 		}
 		panelHeld = false;
+		Alto.tick();
 		boolean moved = false;
 		for (Job j : ALL) moved |= j.tick.tick(mc, p, c);
+		// last, over whatever the jobs pressed: on an order, crouched where the ground ahead drops away (ObtainSafe.brink)
+		// a walk of Baritone's not asked for this tick is stopped; while it walks, its own rules keep it off a brink
+		if (Bari.present()) Bari.tick();
+		// (fly_home) not while the order's flight home stands still for its swap or takes off
+		if (Obtain.on() && !Bari.busy() && !Alto.delegating() && !FlyHome.holds()) ObtainSafe.brink(mc, p);
 		for (Job j : ALL) if (j != Job.FOLLOW && j.steering()) Arbiter.job(j.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '));
 		Arbiter.endTick();
 		return moved;

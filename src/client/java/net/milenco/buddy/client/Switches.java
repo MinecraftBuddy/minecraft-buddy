@@ -25,11 +25,19 @@ public class Switches {
 	// ---------- AFK ----------
 	public static void setAfk(boolean on) {
 		AfkConfig c = AfkConfig.get();
+		// set by hand (a button, a mode, a setting): the newest word, so an asked order no longer puts AFK mode back at its end
+		if (c.afkAfterOrder) { c.afkAfterOrder = false; AfkConfig.save(); }
+		setAfk(on, "button");
+	}
+
+	/** AFK mode on or off for a reason of the mod's own ("order": an asked order takes it off and puts it back, ObtainAsk). */
+	static void setAfk(boolean on, String reason) {
+		AfkConfig c = AfkConfig.get();
 		if (c.afk == on) return;
 		c.afk = on;
 		c.afkAuto = false;   // set by hand: then it does not go off by itself on movement
 		AfkConfig.save();
-		Exchange.emit("config_set", "key", "afk", "value", on, "reason", "button");
+		Exchange.emit("config_set", "key", "afk", "value", on, "reason", reason);
 	}
 
 	// ---------- mob farming ----------

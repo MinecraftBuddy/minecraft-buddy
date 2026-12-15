@@ -166,6 +166,8 @@ final class Details {
 		LocalPlayer p = mc.player;
 		MiniMap.tick(mc, now <= wantedUntil);
 		MapMemory.tick(mc);
+		Places.tick(mc);
+		Structures.tick(mc);
 		if (p == null || now > wantedUntil || now < nextWrite) return;
 		// four times a second while the buddy is played or watched by a Take control window (an opened chest shows live there)
 		nextWrite = now + (Steer.active() || World3d.watched() ? 250 : 1000);
@@ -269,6 +271,9 @@ final class Details {
 		// the pen being farmed, for the panel's follow card (0.4.80)
 		Map<String, Object> pen = Pen.details(p);
 		if (pen != null) s.put("pen", pen);
+		// the order it fetches, or how the last one ended
+		Map<String, Object> ob = Obtain.details(p);
+		if (ob != null) s.put("obtain", ob);
 		String json = GSON.toJson(s);
 		// Unchanged: written again every two seconds all the same, and the state says so (beat). Its time then tells the
 		// panel that the game is alive: a buddy standing still where the time of day stands still wrote nothing between

@@ -183,6 +183,34 @@ final class Stash {
 
 	// ---------- for Chores: what the chests hold ----------
 
+	/** The buddy's known chests in this dimension that held this item at the last look, nearest first (Obtain's take). */
+	static List<BlockPos> chestsWith(String id, String dim, BlockPos from) {
+		load();
+		List<Chest> l = new ArrayList<>();
+		for (Chest c : chests) if (mine(c) && dim.equals(c.dim) && c.items.getOrDefault(id, 0) > 0) l.add(c);
+		l.sort(java.util.Comparator.comparingDouble(c -> c.pos.distSqr(from)));
+		List<BlockPos> out = new ArrayList<>();
+		for (Chest c : l) out.add(c.pos);
+		return out;
+	}
+
+	/** Obtain took this many out of the chest there: its record follows, until the next look inside. */
+	static void took(BlockPos pos, String id, int n) {
+		load();
+		for (Chest c : chests) if (mine(c) && c.pos.equals(pos)) { c.items.merge(id, -n, Integer::sum); if (c.items.getOrDefault(id, 0) <= 0) c.items.remove(id); }
+	}
+
+	/**
+	 * (order-ui) The buddy's looks into the known chests, on every server, one per record (a chest known for two players comes
+	 * twice): their times show when the buddy last had each open (ObtainAsk.heldInBase).
+	 */
+	static List<Containers.Look> looks() {
+		load();
+		List<Containers.Look> out = new ArrayList<>();
+		for (Chest c : chests) if (c.seen > 0) out.add(new Containers.Look(c.server, c.dim, c.pos, c.seen, c.size, Map.copyOf(c.items)));
+		return out;
+	}
+
 	/** How many of this item the owner's known chests hold, on this server. */
 	static int inChests(String id) {
 		load();
@@ -283,6 +311,18 @@ final class Stash {
 			if (e != null && e.slot() == slot && armour(st, slot) >= atLeast) return true;
 		}
 		return false;
+	}
+
+	/**
+	 * A piece of gold where piglins would otherwise attack: on an order in the nether, or on its way there (Obtain), one
+	 * golden piece is worth more than the iron it replaces, the cheapest slot for it the helmet's, where gold protects as
+	 * much as iron. Only while no other slot has gold on.
+	 */
+	private static double gold(LocalPlayer p, ItemStack st, EquipmentSlot slot) {
+		if (st.isEmpty() || !Obtain.wantsGold(p) || !AfkHelperClient.itemId(st).startsWith("golden_")) return 0;
+		for (EquipmentSlot o : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET })
+			if (o != slot && AfkHelperClient.itemId(p.getItemBySlot(o)).startsWith("golden_")) return 0;
+		return 6;
 	}
 
 	/** The best worn or carried for that slot. */
@@ -641,10 +681,6 @@ final class Stash {
 		lastRun = System.currentTimeMillis();
 	}
 
-	/**
-	 * A chest the game will not open: a solid block on top of it, or a cat sitting on it (vanilla's
-	 * ChestBlock.isChestBlockedAt). A barrel and a shulker box have their own rules and are never taken for blocked here.
-	 */
 	/** A chest (or its other half) with a hopper above it: what a farm collects. */
 	static boolean collects(Level level, BlockPos pos) {
 		if (level.getBlockEntity(pos.above()) instanceof net.minecraft.world.level.block.entity.HopperBlockEntity) return true;
@@ -659,8 +695,19 @@ final class Stash {
 		return other != null && level.getBlockEntity(other.below()) instanceof net.minecraft.world.level.block.entity.HopperBlockEntity;
 	}
 
-	static boolean blocked(Level level, BlockPos pos) {
-		if (!(level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ChestBlock)) return false;
+	/**
+	 * The half of a chest the game will not open, null when it opens: a solid block on top of it, or a cat sitting on it
+	 * (vanilla's ChestBlock.isChestBlockedAt), on this half or on a double chest's other half (DoubleBlockCombiner gives no
+	 * menu when either half is blocked). A barrel and a shulker box have their own rules and are never taken for blocked here.
+	 */
+	static BlockPos shutHalf(Level level, BlockPos pos) {
+		if (!(level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ChestBlock)) return null;
+		if (lidShut(level, pos)) return pos;
+		BlockPos other = otherHalf(level, pos);
+		return other != null && lidShut(level, other) ? other : null;
+	}
+
+	private static boolean lidShut(Level level, BlockPos pos) {
 		BlockPos up = pos.above();
 		if (level.getBlockState(up).isRedstoneConductor(level, up)) return true;
 		return !level.getEntitiesOfClass(net.minecraft.world.entity.animal.feline.Cat.class, new net.minecraft.world.phys.AABB(up)).isEmpty();
@@ -704,11 +751,12 @@ final class Stash {
 		var home = t == p ? Tap.baseAt(dim, p.position(), Base.RADIUS) : null;
 		for (Chest c : chests) {
 			if (!mine(c) || !c.dim.equals(dim) || skip.containsKey(c.pos)) continue;
-			if (blocked(level, c.pos)) {
+			BlockPos shut = shutHalf(level, c.pos);
+			if (shut != null) {
 				// the game itself keeps such a chest shut: no walk and three clicks for nothing every few seconds
 				skip.put(c.pos, now + 300_000);
 				Exchange.emit("helper", "action", "chest blocked", "x", c.pos.getX(), "y", c.pos.getY(), "z", c.pos.getZ(),
-					"above", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(c.pos.above()).getBlock()).getPath());
+					"above", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(shut.above()).getBlock()).getPath());
 				continue;
 			}
 			// a chest that empties into a hopper (on a composter, a furnace, a sorter) is no store: what goes in is gone
@@ -1084,8 +1132,9 @@ final class Stash {
 	/** How much this piece protects in that slot: its armour points, toughness at half. */
 	static double armour(ItemStack st, EquipmentSlot slot) {
 		if (st.isEmpty()) return 0;
-		// the elytra stays on: the buddy flies after the followed player
-		if (slot == EquipmentSlot.CHEST && LivingEntity.canGlideUsing(st, slot)) return 100;
+		// the elytra stays on: the buddy flies after the followed player. (fly_home) on an order only while a flight wants it:
+		// the chestplate is worn and the packed elytra stays in the bag until the flight home (FlyHome)
+		if (slot == EquipmentSlot.CHEST && LivingEntity.canGlideUsing(st, slot)) return FlyHome.elytraCounts() ? 100 : 0;
 		double a = 0;
 		for (ItemAttributeModifiers.Entry e : st.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers()) {
 			if (!e.slot().test(slot)) continue;
@@ -1093,6 +1142,27 @@ final class Stash {
 			else if (e.attribute().value() == Attributes.ARMOR_TOUGHNESS.value()) a += e.modifier().amount() / 2;
 		}
 		return a;
+	}
+
+	private static final ArmourSync SYNC = new ArmourSync();
+
+	/** The armour points of the pieces the client shows worn (an elytra none). */
+	private static int shownArmour(LocalPlayer p) {
+		double a = 0;
+		for (EquipmentSlot slot : new EquipmentSlot[] { EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET })
+			for (ItemAttributeModifiers.Entry e : p.getItemBySlot(slot).getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY).modifiers())
+				if (e.slot().test(slot) && e.attribute().value() == Attributes.ARMOR.value()) a += e.modifier().amount();
+		return (int) Math.floor(a);
+	}
+
+	/**
+	 * The whole inventory from the server again: a click outside the window with nothing carried (nothing moves), sent with a
+	 * state the server does not have, which it answers with every slot, the armour slots too.
+	 */
+	private static void resyncInventory(Minecraft mc, LocalPlayer p) {
+		p.inventoryMenu.incrementStateId();
+		Game.click(mc.gameMode, p.inventoryMenu.containerId, -999, p);
+		Exchange.emit("helper", "action", "armour resync", "shown", shownArmour(p), "armor", p.getArmorValue());
 	}
 
 	/** The best worn or carried for that slot. */
@@ -1111,10 +1181,24 @@ final class Stash {
 	 * takes clicks without one). A worse piece that is worn comes off first, into the inventory.
 	 */
 	static void wearBest(Minecraft mc, LocalPlayer p) {
+		long now = System.currentTimeMillis();
+		// not in bed, nor just after: the server drops a sleeper's clicks while the client shows the piece worn (ArmourSync)
+		boolean awake = SYNC.mayWear(p.isSleeping(), now);
+		boolean resync = SYNC.resyncDue(shownArmour(p), p.getArmorValue(), awake, now);
+		if (!awake) return;
 		// not while carrying a dead player's things: one of them would go on
 		if (Corpse.holding()) return;
-		long now = System.currentTimeMillis();
+		// nor during an order's pass of the base's chests: a piece put on leaves the bag, and the pass would take another; nor
+		// while its goods go into them: a piece of the goods put on would stay out of the chest
+		if (Obtain.packing() || Obtain.storing()) return;
 		if (now < nextWear || mc.gameMode == null || p.containerMenu != p.inventoryMenu || AfkHelperClient.isEating()) return;
+		// armour shown worn that the server does not count: the whole inventory again, then wearBest sees the bag as it is
+		if (resync && p.inventoryMenu.getCarried().isEmpty()) {
+			SYNC.resynced(now);
+			resyncInventory(mc, p);
+			nextWear = now + 1000;
+			return;
+		}
 		// a chest or a crafting table clicked a moment ago may open any tick: a click on the armour now would be lost
 		if (now - Recorder.lastUseAt < 1500) return;
 		// a person takes a moment between two pieces, never the same moment (21 Oct 2026, after SoulFire's random min-max delays)
@@ -1128,7 +1212,7 @@ final class Stash {
 			ItemStack st = inv.getItem(i);
 			Equippable e = st.get(DataComponents.EQUIPPABLE);
 			if (e == null || e.slot().getType() != EquipmentSlot.Type.HUMANOID_ARMOR || Work.nearlyBroken(st)) continue;
-			double g = armour(st, e.slot()) - armour(p.getItemBySlot(e.slot()), e.slot());
+			double g = armour(st, e.slot()) + gold(p, st, e.slot()) - armour(p.getItemBySlot(e.slot()), e.slot()) - gold(p, p.getItemBySlot(e.slot()), e.slot());
 			// as good, and fresh where the one worn is nearly worn out (a new piece the buddy made: baseRenew)
 			if (g == 0 && Work.lowWear(p.getItemBySlot(e.slot())) && !Work.lowWear(st) && !p.getItemBySlot(e.slot()).isEmpty()) g = 0.01;
 			// a nearly worn-out piece loses a tie to a fresh one: with the slot empty the first one found went on, came

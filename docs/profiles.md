@@ -77,7 +77,7 @@ does only what needs no command or server line.
 | `afk` | go to the server's AFK place when nothing needs doing |
 | `sethome` | set home, at the bed you tap |
 | `home`, `homes` | go home; the list of homes (a menu or a chat list) |
-| `msg` | a private message (`{player}`, `{text}`). Colour codes and control characters are taken out of every line the buddy sends, and a line stops at 256 characters, so a plugin line passed on as an answer cannot get the buddy kicked |
+| `msg` | a private message (`{player}`, `{text}`): also the buddy's answers to an order whispered by a player. Left out, the game's own `/msg {player} {text}`; set blank (`msg =` in the panel) for none. Colour codes and control characters are taken out of every line the buddy sends, and a line stops at 256 characters, so a plugin line passed on as an answer cannot get the buddy kicked |
 | `eventLeave` | leave a minigame |
 
 ### Lines the server sends
@@ -91,7 +91,7 @@ does only what needs no command or server line.
 | `join`, `leave` | the server's own line when a player comes online or goes offline: kept out of Telegram, which takes joins and leaves from the player list |
 | `death` | a death line a plugin writes in place of the game's (`{player}` the one who died), as in `^☠ {player} (.*)$`: Telegram shows it with deaths. The game's own death messages need no text |
 | `advancement` | an advancement line a plugin writes in place of the game's (`{player}` the one who made it): Telegram shows it with advancements. The game's own need no text |
-| `pm`, `pmOut` | a private message to the buddy (`{player}` and the text); the buddy's own as the server shows it. Both count only from the start of a line, so a player cannot type one in public chat |
+| `pm`, `pmOut` | a private message to the buddy (`{player}` and the text); the buddy's own as the server shows it. Both count only from the start of a line, so a player cannot type one in public chat. Left out, the game's own lines: `^{player} whispers to you: (.*)$` and `^You whisper to {player}: (.*)$`; set blank for none. A server whose plugin shows whispers otherwise sets both |
 | `accepted`, `declined`, `expired` | the buddy's teleport request was accepted, refused, or ran out |
 | `teleportComing`, `teleported` | a teleport is about to happen; the teleport took place |
 | `afkAlready` | already AFK |

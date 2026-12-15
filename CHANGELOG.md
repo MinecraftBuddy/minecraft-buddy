@@ -3,6 +3,27 @@
 What is new and what changed in each version. Each section is also the text of that version's
 [release](https://github.com/MinecraftBuddy/minecraft-buddy/releases).
 
+## 0.5.30
+
+- **Obtain items**: the buddy fetches what you order and brings it home. Name an item and a count in the panel (the mode
+  **Obtain items**), in Telegram (`!obtain 4 diamond blocks`) or, for a trusted player with whisper commands on, by
+  whisper in the game, also inside a sentence ("can you obtain 4 diamond blocks please?"). The buddy first says how often
+  such an order came home in practice and what to know about this one, and goes only after a yes: **Start** in the
+  panel, `!obtain yes` in Telegram, "yes" by whisper. The docs' page Obtain items has the detail.
+- An order starts at the buddy's base: armour, tools and food come from its chests, and the goods go into them. Away from
+  the base the buddy goes home first. AFK mode goes off for the order and comes back when it ends.
+- **An order takes what it needs where it stands, also out of a build.** Only the 16 blocks round the base's bed are left
+  whole. Every order says so before the yes: order only where that is fine. The docs name the other limits, such as a
+  base the buddy cannot walk back to and a server's anti-cheat.
+- Costly things can stay at home. Switches in the panel under Obtain items (the elytra, diamond and netherite armour and
+  tools, enchanted gear, a totem, potions, shulker boxes), or `obtain exclude elytra` by whisper and
+  `!obtain exclude elytra` in Telegram. What is switched off stays in the base's chests, and the next best is taken.
+- Places: the buddy remembers the biomes and the structures it sees (a village, a nether fortress, a spawner, portals and
+  more), on every server. An order for something of a far biome heads straight for a place the buddy knows: going there
+  together once is enough. The panel lists them under **Places**.
+- The image now holds the autopilot that plays an order, with its licences: an update brings it along. With it the game
+  uses about 0.4 GB more memory.
+
 ## 0.5.29
 
 - Chat keeps working in a game that runs for days. After two days the server refused everything the buddy said ("Chat

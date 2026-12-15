@@ -115,6 +115,8 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .mode.pick .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .mode.pick .subs > :not(.pendnote) { filter: grayscale(1); opacity: .5; }
 .mode.pick .subs > :not(.pendnote):focus-within { opacity: .7; }
+/* Obtain items: an order asked from the grey card, and the buddy's answer, are no preview: Start is what to press */
+.mode.pick .subs > .obtain:has(.obask, #ob-answer:not(:empty)) { filter: none; opacity: 1; }
 .pendnote { margin-bottom: 4px; }
 .mode .t { display: contents; }
 .mode .t b { grid-area: t; font-weight: 600; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -125,6 +127,75 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .mode .head .btn { white-space: nowrap; }
 .mode .head .mbtns { grid-area: b; display: flex; align-items: center; gap: 6px; }
 .subs { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 0 26px; }
+/* the obtain mode: an item searched for, its count and who gets it, and the order's progress */
+.obtain { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+.obq { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.obq input { padding: 5px 8px; border-radius: 6px; }
+.obq input.q { flex: 1 1 12em; min-width: 0; }
+.obq input.n { width: 5.5em; }
+.obq input.to { width: 9em; }
+.oblist { max-height: 228px; overflow: auto; border: 1px solid var(--line2); border-radius: 8px; display: flex; flex-direction: column; }
+.oblist button { display: flex; align-items: center; gap: 8px; background: none; border: 0; text-align: left; padding: 4px 8px; color: inherit; font-size: 13px; }
+.oblist button:hover, .oblist button.sel { background: var(--accent-soft); }
+.oblist img, .oblist .noimg { width: 20px; height: 20px; image-rendering: pixelated; flex: none; }
+.oblist .id { color: var(--muted); font-size: 11px; margin-left: auto; }
+.obprog { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+/* an order asked and waiting for Start: in place above the progress, never over the page */
+#ob-ask:empty { display: none; }
+/* the mod's answer to Fetch, Start or Cancel, a line in place for a while */
+#ob-answer:empty { display: none; }
+.obask { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 8px; }
+.obask b { color: var(--text); font-size: 13px; }
+.obask .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
+.obbar { height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden; }
+.obbar i { display: block; height: 100%; background: var(--accent); }
+.oblog { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.oblog .obnow { color: inherit; }
+.obplaces summary { cursor: pointer; font-size: 13px; color: var(--soft); }
+.obplaces .obprog { padding-top: 6px; gap: 6px; }
+.obplaces .plrow { display: flex; flex-direction: column; gap: 1px; }
+.obplaces .plrow b { color: var(--text); font-weight: 600; }
+.obplaces .plhead { color: var(--soft); font-weight: 600; font-size: 12px; margin-top: 4px; }
+/* watching an order (Plan on): a timeline of the order at the top left, ending above the chat, with a drill block (Drills
+   on) above it; the order's plan, task by task, at the right, under the inventory, the coordinates and the clock (--ptop) */
+.obside, .obright { position: absolute; top: 56px; bottom: 160px; z-index: 3; width: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.45; pointer-events: none; }
+.obside { left: 12px; }
+.obright { right: 12px; top: var(--ptop, 56px); }
+.obside > section, .obright > section { background: rgba(14,17,20,.82); border-radius: 8px; padding: 8px 10px; pointer-events: auto; min-height: 0; }
+.obside h3, .obright h3 { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.obplan { flex: 0 1 auto; overflow: auto; }
+.obdrill { flex: 0 0 auto; max-height: 50%; overflow: auto; }
+.obdrill .drabout { color: var(--soft); margin: 0 0 6px; }
+.obdrill ul.drabout { padding-left: 1.2em; }
+.obdrill .drruns { display: grid; grid-template-columns: 1.6em 1fr auto; column-gap: 8px; color: var(--soft); margin-bottom: 6px; }
+.obdrill .drruns > * { min-width: 0; }
+.obdrill .drruns b { font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
+.obdrill .drruns time { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.obdrill .drruns .ok { color: var(--text); }
+.obdrill .drruns .warn { color: var(--accent-text); }
+.obdrill .drruns .bad { color: var(--bad-text); }
+.obdrill .drruns .now { color: var(--muted); font-style: italic; }
+.obdrill .drprev { border-top: 1px solid var(--line2); padding-top: 6px; }
+.obdrill .drprev .obhead b { font-weight: 500; color: var(--soft); }
+.obdrill .drq { color: var(--muted); }
+.obhead { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.obhead span { color: var(--muted); white-space: nowrap; }
+.obtree { list-style: none; margin: 0; padding: 0; color: var(--soft); }
+.obtree li { position: relative; padding-left: calc(var(--d, 0) * 10px + 12px); overflow-wrap: anywhere; }
+.obtree li::before { content: ''; position: absolute; left: calc(var(--d, 0) * 10px + 2px); top: .6em; width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
+.obtree li.cur { color: var(--text); }
+.obtree li.cur::before { background: var(--accent); }
+.obtree .st { color: var(--muted); }
+.obplan.held > .obtree { opacity: .5; }
+.obby { border-left: 2px solid var(--accent); padding: 2px 0 2px 8px; margin: 2px 0 6px; }
+.obby > b { color: var(--accent-text); font-weight: 600; }
+.obtime { flex: 0 1 auto; overflow: auto; }
+.obtime > div > div { display: grid; grid-template-columns: 4.6em 1fr; gap: 6px; color: var(--soft); }
+.obtime time { color: var(--faint); font-variant-numeric: tabular-nums; }
+.obtime .plan { color: var(--text); }
+.obtime .warn { color: var(--accent-text); }
+.obtime .bad { color: var(--bad-text); }
+.drive:not(.watching) .obside, .drive:not(.watching) .obright, .drive.play3d.nohud .obside, .drive.play3d.nohud .obright { display: none !important; }
 .sw { display: flex; align-items: center; gap: 10px; min-height: 34px; width: 100%; text-align: left; border: 0; background: none; padding: 2px 0; color: inherit; }
 .sw .tx { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .sw .tx b { font-weight: 500; font-size: 13.5px; }
@@ -472,7 +543,9 @@ kbd { font: 11px/1 var(--mono); border: 1px solid var(--line3); border-bottom-wi
 /* watching with Inventory on: the inventory small in the top right corner, the view free (playSync) */
 .playui.peek[data-what="inv"] { left: auto; right: 12px; top: 56px; transform: none; width: min(320px, calc(100vw - 24px)); }
 .playui.peek .side { display: none; }
-.drive:not(.watching) #invpeek { display: none; }
+.drive:not(.watching) #invpeek, .drive:not(.watching) #obpeek, .drive:not(.watching) #drpeek { display: none; }
+/* the keys' explanation, centred at the top, keeps clear of the plan at the left and the inventory at the right */
+@media (min-width: 901px) { .drive.play3d.obshown #pad .hint { max-width: min(46em, calc(100vw - 688px)); } }
 .playui[data-what="chat"], .playui[data-what="players"] { left: 12px; bottom: 70px; top: auto; transform: none; width: min(560px, calc(100vw - 24px)); }
 .gscreen { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 90; width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow: auto; }
 .gscreen h3 { margin: 0 0 10px; font-size: 16px; }
@@ -483,11 +556,12 @@ kbd { font: 11px/1 var(--mono); border: 1px solid var(--line3); border-bottom-wi
 .gscreen .page { white-space: pre-wrap; background: #f3ecd8; color: #2b2b2b; border-radius: 6px; padding: 14px; min-height: 200px; font-size: 14px; line-height: 1.45; }
 .gscreen.death { background: rgba(80,0,0,.88); text-align: center; }
 .w3debug { position: absolute; left: 12px; top: 56px; z-index: 3; background: rgba(14,17,20,.72); color: #e6e9ec; padding: 6px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, monospace; white-space: pre; pointer-events: none; }
-/* the buddy's coordinates at the top left, always (F3 has them with more) */
-.w3xyz { position: absolute; left: 12px; top: 56px; z-index: 3; background: rgba(14,17,20,.72); color: #e6e9ec; padding: 4px 10px; border-radius: 8px; font: 13px/1.4 ui-monospace, monospace; cursor: copy; }
+/* the coordinates and the clock at the top right, under the inventory while it is shown small there (--rtop, playSync);
+   F3 has them with more */
+.w3xyz { position: absolute; right: 12px; top: var(--rtop, 56px); z-index: 3; background: rgba(14,17,20,.72); color: #e6e9ec; padding: 4px 10px; border-radius: 8px; font: 13px/1.4 ui-monospace, monospace; cursor: copy; }
 /* not steering (no pointer lock), a click copies the coordinates or the data under the mouse */
 .w3hover { cursor: copy; }
-.w3clock { position: absolute; left: 12px; top: 88px; z-index: 3; background: rgba(14,17,20,.72); color: #e6e9ec; padding: 4px 10px; border-radius: 8px; font: 13px/1.4 ui-monospace, monospace; pointer-events: none; }
+.w3clock { position: absolute; right: 12px; top: calc(var(--rtop, 56px) + 32px); z-index: 3; background: rgba(14,17,20,.72); color: #e6e9ec; padding: 4px 10px; border-radius: 8px; font: 13px/1.4 ui-monospace, monospace; pointer-events: none; }
 .w3xyz:empty, .w3debug:not([hidden]) ~ .w3xyz, .w3clock:empty, .w3debug:not([hidden]) ~ .w3clock { display: none; }
 .drive.play3d.nohud .playchat, .drive.play3d.nohud .playhud, .drive.play3d.nohud .playside, .drive.play3d.nohud .w3hover, .drive.play3d.nohud .drivebar, .drive.play3d.nohud .cross, .drive.play3d.nohud .w3debug, .drive.play3d.nohud .w3xyz, .drive.play3d.nohud .w3clock { display: none !important; }
 .steerinfo { font-size: 13px; line-height: 1.7; color: var(--soft); min-width: 0; } .steerinfo b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -871,7 +945,7 @@ dialog#rawdlg td code { word-break: break-all; }
     <div class="row drivebar"><button class="btn small" id="backdrive" data-nm title="Hand {n} back and go to the overview">← Overview</button><h2>Control</h2><span class="w3status" id="w3status">Starting the 3D view…</span>
       <span class="seg" role="group" aria-label="View" style="margin-left:auto"><button data-look="drive" data-nm title="{N}'s own view: you watch, and a click on the view takes control">Play</button><button data-look="orbit" data-nm="html" title="Drag to turn around {n}, scroll to zoom. {N} stands still.">Around {n}</button><button data-look="fly" data-nm title="Click the view, then W A S D, Space and Shift. {N} stands still.">Fly</button></span>
       <span class="seg" role="group" aria-label="Brightness"><button data-light="game" title="As bright as the game by default: caves are dark">Game</button><button data-light="bright" title="The game's Brightness at its brightest">Bright</button><button data-light="full" title="As with Night Vision: you see into dark caves">Full</button></span>
-      <button class="btn small" id="invpeek" aria-pressed="false">Inventory</button><button class="btn small" id="closedrive">Done</button></div>
+      <button class="btn small" id="drpeek" aria-pressed="false" hidden>Drills</button><button class="btn small" id="obpeek" aria-pressed="true" hidden>Plan</button><button class="btn small" id="invpeek" aria-pressed="false">Inventory</button><button class="btn small" id="closedrive">Done</button></div>
     <div id="pad" tabindex="0"><canvas id="w3view" data-nm aria-label="The world around {n} in 3D"></canvas><canvas id="padsky" aria-hidden="true"></canvas><div class="cross"></div><div class="hint" id="padhint">
       <div class="watchline"><b id="watchline">Watching</b><button type="button" class="btn small ghost" id="keystoggle">Hide keys</button></div>
       <div class="keyhelp"><span id="watchhow">Click the view to take control.</span> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk,
@@ -886,6 +960,9 @@ dialog#rawdlg td code { word-break: break-all; }
     <div class="playside" id="pside" hidden></div>
     <div class="playchat" id="pchat"></div>
     <div class="playui" id="playui" hidden></div>
+    <div class="obside" id="obside" hidden><section class="obdrill" id="obdrill" aria-label="The drill block under way" hidden></section>
+      <section class="obtime" id="obtimebox" aria-label="What happened during the order" hidden><h3>Timeline</h3><div id="obtime"></div></section></div>
+    <div class="obright" id="obright" hidden><section class="obplan" id="obplan" aria-label="The order's plan"></section></div>
     <div class="w3debug" id="w3debug" hidden></div>
     <div class="w3xyz" id="w3xyz"></div>
     <div class="w3clock" id="w3clock"></div>
@@ -918,6 +995,7 @@ dialog#rawdlg td code { word-break: break-all; }
 <div class="tip" id="tip"></div>
 <div class="card gscreen" id="gscreen" hidden></div>
 <div class="toast" id="toast" hidden></div>
+<script src="3d/activity.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1002,13 +1080,15 @@ function doingText(s) {
     sleep: 'Sleeping', ride: 'Riding', stay: 'Staying put', air: 'Coming up for air', 'get loose': 'Getting unstuck', 'put out fire': 'Putting out a fire',
     'open door': 'Opening a door', chest: 'At a chest', furnace: 'At a furnace', chore: 'Doing a chore', 'panel steers': 'Driven from this page',
     panel: 'Waiting while you use the inventory', goto: 'Walking to a spot', unload: 'Unloading', tap: 'Answering a tap', answer: 'Answering a sign',
-    afk: 'Waiting in the AFK zone', tpahere: 'Answering a teleport request', test: 'Running a test'})[s.doing] || first(s.doing || 'idle');
+    obtain: s.obtain && s.obtain.on ? 'Fetching ' + s.obtain.count + ' ' + obName(s.obtain.item) : 'Fetching an order', flee: 'Fleeing a fight that cannot be won',
+    alto: 'Kept safe by Soprano', watch: 'Order done, waiting', afk: 'Waiting in the AFK zone', tpahere: 'Answering a teleport request', test: 'Running a test'})[s.doing] || first(s.doing || 'idle');
 }
 /* the order the buddy's steps get the tick in (Follow.tick, and this page's own jobs), with what wakes each */
 const CHAIN = [
   ['Stay safe', ['air', 'put out fire', 'get loose', 'open door', 'creeper'], 'air, fire, stuck, a creeper'],
   ['Your instructions', ['panel steers', 'panel', 'goto', 'tap', 'answer', 'tpahere', 'test'], 'a walk, a tap, driving'],
-  ['Fight', ['fight'], 'a monster nearby'],
+  ['Fight', ['fight', 'flee'], 'a monster nearby'],
+  ['Fetch an order', ['obtain', 'watch'], 'an item ordered under Obtain items'],
   ["Save a player's things", ['corpse guard'], 'after a death nearby'],
   ['Farm mobs', ['farm mobs'], 'a bare-hand punch on a mob in a pen'],
   ['Take cover', ['take cover'], 'shot at while staying put'],
@@ -1053,6 +1133,14 @@ const SW = {
     ['afkCrouch', 'Stay crouched', 'on the ground']],
   afkNum: [['wanderMaxBlocks', 'Blocks per step', 'how far a walk about goes each way, 1 to 8', 1, 8],
     ['wanderEveryMin', 'Every', 'minutes between two walks, on average', 1, 60]],
+  // an order of items (Obtain items): Soprano's detours for what the order and the kit still lack
+  obtain: [['obtainTakeAlong', 'Take things along', 'mines ores, gravel and logs in sight on the way, picks up what lies there and hunts animals for food, when the order, its kit or the food still needs them and the detour pays']],
+  // the costly things of an order (ObtainCostly in the mod): on, they may come along; off, your own pieces stay at the base
+  costly: [['obtainUseElytra', 'Elytra', 'with its rockets'], ['obtainUseDiamondArmour', 'Diamond armour', ''],
+    ['obtainUseNetheriteArmour', 'Netherite armour', ''], ['obtainUseDiamondTools', 'Diamond tools', 'tools and swords'],
+    ['obtainUseNetheriteTools', 'Netherite tools', 'tools and swords'], ['obtainUseEnchanted', 'Enchanted gear', 'any piece with Mending or Unbreaking'],
+    ['obtainUseTotem', 'Totems', ''], ['obtainUsePotions', 'Potions', 'none brewed at home for the order either'],
+    ['obtainUseShulkers', 'Shulker boxes', 'with what is in them']],
   log: [['menuLog', 'Record menus and screens', 'writes every menu a server opens (menus.jsonl) and everything the server sends (recording.jsonl)']],
 };
 /* how a mode or switch is set in the game, behind a ? (for Tend the base: the base is set by hitting a bed with an empty
@@ -1063,6 +1151,9 @@ const TIPS = {
   follow: 'In the game: look at {n} and crouch twice quickly, with empty hands or a tool. {N} follows you; the same sign again and {n} stays put. ' +
     'Only trusted players (Settings, Access) can do this. Tap a block with a bare hand to give {n} a job: stone or ore to mine, a log to chop, a field, a furnace.',
   afk: '{N} stays put and does nothing else, for example to keep a farm\'s chunks loaded. Teleport requests from trusted players are accepted. Another mode ends it.',
+  obtain: 'Pick an item and how many, then Fetch. {N} says how likely the order is to come home and what to know about it; Start sends {n}, Cancel drops it, and without an answer it drops after 5 minutes. ' +
+    'The item comes from the base chests, or is gathered, crafted and smelted with every step in between (a better pickaxe, a furnace, fuel). ' +
+    'Following stops while the order runs. When done, the items go to the player named; with nobody named they stay in the bag. Safety first: a hole in the ground at night or when hurt, and an order is given up rather than risk dying.',
   // where a schematic is uploaded, not how one is made
   build: 'Upload a .litematic file in Settings, Schematics. Place it here (the circle opens this card), then press Confirm switch: {n} builds the nearest placed schematic, with what {n} carries and the chests nearby.',
   place: 'The schematic\'s start block lands on the spot you choose: the block {n} stands in, or x y z. Turning and mirroring go around it. ' +
@@ -1140,12 +1231,13 @@ function placementsHtml(s) {
 }
 function modes(s) {
   const ae = document.activeElement;
-  if (ae && (ae.id === 'who' || ae.dataset.num || ae.dataset.mv || (ae.dataset.pf && ae.type !== 'radio'))) return; // not while a name, an amount, a start block or a place is being typed or chosen
+  if (ae && (ae.id === 'who' || ae.dataset.num || ae.dataset.mv || (ae.dataset.pf && ae.type !== 'radio') || ae.closest('.obtain'))) return; // not while a name, an amount, a start block, a place or an order is being typed or chosen
   // AFK mode is a mode of its own (0.4.164: mode afk; before that only the switch)
   const afk = s.mode === 'afk' || !!(s.settings && s.settings.afk);
   const m = afk ? 'afk' : s.mode || 'idle', following = m === 'follow' || m === 'stay';
   const pen = s.pen && s.pen.on ? s.pen : null;
-  const key = JSON.stringify([m, s.settings, s.follows, s.base, lastBuild, bedText(), pen && [pen.x1, pen.y, pen.z1, pen.killed], s.placements, s.litematica, SCH, PF.where]);
+  const ob = s.obtain && s.obtain.on ? s.obtain : null;
+  const key = JSON.stringify([m, s.settings, s.follows, s.base, lastBuild, bedText(), pen && [pen.x1, pen.y, pen.z1, pen.killed], s.placements, s.litematica, SCH, PF.where, ob && [ob.item, ob.count, ob.by]]);
   if (key === modeKey) return;
   modeKey = key;
   const known = [...new Set([s.follows, ...((M && M.players) || []).map(p => p.name)].filter(n => n && n !== s.name))];
@@ -1175,10 +1267,356 @@ function modes(s) {
       swHtml(s, SW.follow), 'follow') +
     block(m === 'build', 'Build a schematic', '<span>' + esc(m === 'build' && lastBuild ? lastBuild : buildLine(s)) + '</span>', '',
       placeFormHtml(s) + placementsHtml(s) + '<div class="row" style="padding:4px 0"><a href="#s-sch" class="btn small ghost" style="text-decoration:none">Upload</a><button class="btn small ghost" data-cmd=\'{"cmd":"buildstatus"}\'>Build status</button>' +
-      (m === 'build' ? '<button class="btn small ghost" data-cmd=\'{"cmd":"switch","what":"build","on":false}\'>Stop building</button>' : '') + '</div>', 'build');
+      (m === 'build' ? '<button class="btn small ghost" data-cmd=\'{"cmd":"switch","what":"build","on":false}\'>Stop building</button>' : '') + '</div>', 'build') +
+    block(!!ob, 'Obtain items', '<span>' + esc(ob ? 'Fetching ' + ob.count + ' ' + obName(ob.item) + (ob.by ? ' for ' + ob.by : '') : 'Gathers, crafts or smelts an item for you') + '</span>',
+      ob ? '<span class="badge">Active</span><button class="btn small ghost" data-obstop>Stop</button>' : '',
+      '<div class="obtain"><div class="obq"><input id="ob-q" class="q" placeholder="Search an item" autocomplete="off" aria-label="Item to fetch" value="' + esc(obQ) + '">' +
+        '<input id="ob-n" class="n" type="number" min="1" max="2304" step="1" inputmode="numeric" value="' + esc(String(obN)) + '" aria-label="How many">' +
+        '<input id="ob-to" class="to" list="names" placeholder="Deliver to" value="' + esc(obTo !== null ? obTo : known[0] || '') + '" aria-label="Deliver to">' +
+        '<button type="button" class="btn small" data-obgo>Fetch</button></div><div id="ob-answer" class="obprog">' + esc(obAnswerNow()) + '</div><div id="ob-ask" class="obprog"></div>' +
+        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div>' + placesHtml() + '</div>' + swHtml(s, SW.obtain) + costlyHtml(s), 'obtain');
+  obList();
+  obtainProgress(s);
   followButtons();
   $('sw-conn').innerHTML = swHtml(s, SW.conn, true);
   $('sw-log').innerHTML = swHtml(s, SW.log, true);
+}
+/* the obtain mode (docs/obtain.md): the list of what can be ordered is the mod's, from the game's own recipes and drops */
+let OB = null, obPick = '', obQ = '', obN = 1, obTo = null;
+/* the mod's answer to the last Fetch, Start or Cancel (the panel waits for it): shown in the card for 15 seconds */
+let obAns = {t: '', until: 0}, obAskWas = '';
+const obAnswerNow = () => Date.now() < obAns.until ? obAns.t : '';
+function obAnswer(t) {
+  obAns = {t, until: Date.now() + 15000};
+  const el = $('ob-answer'); if (el) el.textContent = t;
+}
+/* what the mod answered (panel/server.py, obtain_answer): its error, or the order asked, started or dropped; null: none */
+function obAnswerText(a, done) {
+  if (!a) return nm('No answer from {n}.');
+  if (a.type === 'error') return upFirst(String(a.msg || '').replace(/^obtain:\s*/, '')) + '.';
+  return a.action === 'asked' ? '' : done + ': ' + a.count + ' ' + obName(a.item) + (a.by ? ' for ' + a.by : '') + '.';
+}
+const obName = id => (N.item && N.item[id]) || cap(id);
+async function obtainItems() {
+  try { const j = await (await fetch('/api/obtain-items')).json(); OB = j.items || []; } catch (e) { OB = []; }
+  if (!OB.length) setTimeout(() => { OB = null; }, 20000);   // the game writes it once it is in: asked again a little later
+  return OB;
+}
+function obList() {
+  const box = $('ob-list'); if (!box) return;
+  if (OB === null) { box.innerHTML = '<span class="obprog" style="padding:6px 8px">Loading the list</span>'; obtainItems().then(obList); return; }
+  if (!OB.length) { box.innerHTML = '<span class="obprog" style="padding:6px 8px">' + esc(nm('The list comes once {n} has been in the game')) + '</span>'; return; }
+  const words = obQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = OB.filter(id => { const n = (obName(id) + ' ' + id.replace(/_/g, ' ')).toLowerCase(); return words.every(w => n.includes(w)); });
+  hit.sort((a, b) => (obName(a).toLowerCase().startsWith(words[0] || '') ? 0 : 1) - (obName(b).toLowerCase().startsWith(words[0] || '') ? 0 : 1) || obName(a).localeCompare(obName(b)));
+  box.innerHTML = hit.slice(0, 80).map(id => '<button type="button" role="option" data-obpick="' + esc(id) + '"' + (id === obPick ? ' class="sel" aria-selected="true"' : '') + '>' +
+    (ICONS[id] ? '<img src="' + icon(id) + '" alt="">' : '<span class="noimg"></span>') + '<span>' + esc(obName(id)) + '</span><span class="id">' + esc(id) + '</span></button>').join('') +
+    (hit.length > 80 ? '<span class="obprog" style="padding:4px 8px">' + (hit.length - 80) + ' more: search on</span>' : '') +
+    (hit.length ? '' : '<span class="obprog" style="padding:6px 8px">' + esc(nm('Nothing {n} knows a way to')) + '</span>');
+}
+const obAgo = s => s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : Math.round(s / 3600) + ' h';
+/* an order's step and what Soprano does now, in its own words; the lines with their times are in the Activity tab,
+   where a log reads well */
+function obLogHtml(o) {
+  if (!o || !o.on) return '';
+  const now = o.sheltering ? 'Dug in ' + o.sheltering : o.step ? 'Step: ' + o.step + ', ' + obAgo(o.step_s) : 'Working out the next step';
+  return '<div class="obnow">' + esc(now) + '</div>' + (o.doing ? '<div class="obnow">' + esc('Soprano: ' + o.doing) + '</div>' : '');
+}
+/* Watching an order: at the right, under the inventory, its plan task by task (the order, the step, Soprano's tasks from the
+   outer to the deepest, and what has the wheel when that is not the plan), and under it a timeline of the order: steps,
+   tasks, hits, and every time something else took over. The timeline is built from the panel's own log (/api/log), back to
+   the order's start. */
+const obTidy = s => String(s || '').replace(/BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\}/g, '$1 $2 $3')
+  .replace(/entity\.minecraft\.([a-z_]+)/g, (m, id) => id.replace(/_/g, ' ')).replace(/minecraft:/g, '').replace(/\b(\d+)\.0\b/g, '$1')
+  // Soprano's own notation: a recipe target, a block, a count of items ({gold_ingot x 5}, [[gold_ingot] x 5])
+  .replace(/\{?RecipeTarget\{_recipe=\w*Recipe\{([^}]*)\}, _item=[^}]*\}\}?/g, '$1').replace(/Block\{([a-z_]+)\}/g, '$1')
+  .replace(/\[\[([a-z_]+)\] x (\d+)\]|[[{]([a-z_]+) x (\d+)[\]}]/g, (m, a, n, b, k) => (n || k) + ' ' + (a || b))
+  .replace(/\b[a-z]+(?:_[a-z]+)+\b/g, id => (N.item && N.item[id]) || id.replace(/_/g, ' '))
+  .replace(/^([A-Za-z]+): /, (m, c) => CHAINS[c + 'Chain'] ? first(CHAINS[c + 'Chain']) + ': ' : m).replace(/\s+/g, ' ').replace(/([^.])\.$/, '$1').trim();
+// the buddy's own steps that are the order itself (Fetch an order in the chain): anything else holding the tick interrupts it
+const OB_OWN = ['obtain', 'alto', 'watch'];
+const obRow = (r, d, cur) => '<li style="--d:' + Math.min(d, 6) + '"' + (cur ? ' class="cur"' : '') + '>' + esc(obTidy(r.t)) + (r.s ? ' <span class="st">' + esc(obTidy(r.s)) + '</span>' : '') + '</li>';
+function obPlanHtml(o) {
+  const n = esc(o.count + ' ' + obName(o.item));
+  if (!o.on) return '<h3>Plan</h3><div class="obhead"><b>Last order: ' + n + '</b><span>' + esc(o.end + ', ' + obAgo(o.s)) + '</span></div>' +
+    (o.why ? '<div class="obtree">' + esc(o.why) + '</div>' : '');
+  const pl = o.plan || {}, tasks = pl.tasks || [], own = S && S.doing && !OB_OWN.includes(S.doing) ? doingText(S) : '';
+  // what has the wheel when it is not the plan: one of Soprano's other chains (monsters, food, lava), or one of the buddy's own steps
+  const by = pl.by ? first(CHAINS[pl.by] || pl.by.replace(/Chain$/, '')) : own;
+  let h = '<h3>Plan</h3><div class="obhead"><b>Fetch ' + n + '</b><span>' + esc(o.have + ' of ' + o.count + ' · ' + obAgo(Math.round((Date.now() - o.since) / 1000))) + '</span></div>';
+  if (by) h += '<div class="obby"><b>Interrupted: ' + esc(by) + '</b>' + (pl.by_tasks ? '<ul class="obtree">' + pl.by_tasks.map((r, i, a) => obRow(r, i, i === a.length - 1)).join('') + '</ul>' : '') + '</div>';
+  // the step as its line in the log names it ("the kit for the deep by Soprano: equip shield"); the state's own is the planner's
+  const said = obSaid(o);
+  const step = o.sheltering ? 'Dug in ' + o.sheltering : o.step ? 'Step ' + (o.steps + 1) + ': ' + (said ? said.step : o.step.replace(/ -> .*$/, '')) : 'Working out the next step';
+  h += '<ul class="obtree"><li' + (tasks.length || by ? '' : ' class="cur"') + '>' + esc(step) + ' <span class="st">' + esc(obAgo(o.step_s || 0)) + '</span></li>' +
+    tasks.map((r, i, a) => obRow(r, i + 1, !by && i === a.length - 1)).join('') + '</ul>';
+  return h;
+}
+/* the log's line of the order's current step, or undefined */
+const obSaid = o => OBE.findLast(e => e.type === 'obtain' && e.action === 'step' && e.t >= Math.max(o.since, Date.now() - (o.step_s || 0) * 1000) - 3000);
+/* what the buddy does within an order, in a few words (3d/activity.js): Soprano's plan, else the order's step; null while
+   one of the buddy's own steps has the wheel (doingText says that one) or with no order */
+function obNow(s) {
+  const o = s && s.obtain, A = window.buddyActivity;
+  if (!A || !o || !o.on || !OB_OWN.includes(s.doing)) return null;
+  if (o.sheltering) return {now: 'Dug in ' + o.sheltering, detail: '', goal: '', then: ''};
+  const r = A.read(o.plan);
+  if (r.now) return r;
+  const said = obSaid(o), now = A.step(said ? said.step : o.step);
+  return now ? {now, detail: '', goal: '', then: ''} : null;
+}
+/* the timeline: the log's lines of an order, kept from the order's start; rows merged where they repeat (a hit after a hit
+   by the same, Soprano's task with only its deepest part changed) */
+let OBE = [], obCur = null, obBackTo = Infinity, obBacking = false, obDirty = true, obTimeKey = '';
+const OB_TYPES = new Set(['obtain', 'alto', 'damage', 'death_cause', 'doing']);
+const obUseful = e => OB_TYPES.has(e.type) && !(e.type === 'alto' && ['up', 'down', 'timeouts', 'configured'].includes(e.action)) && !(e.type === 'obtain' && ['place click', 'status'].includes(e.action));
+function obTake(lines, older) {
+  const rel = lines.filter(obUseful);
+  if (!rel.length) return;
+  OBE = older ? rel.concat(OBE) : OBE.concat(rel);
+  if (OBE.length > 6000) OBE = OBE.slice(OBE.length - 6000);
+  obDirty = true;
+}
+/* back through the log to the order's start, two hundred lines a time, twenty times at most */
+async function obBackfill(since) {
+  if (obBacking || !obCur || obBackTo <= since) return;
+  obBacking = true;
+  try {
+    for (let i = 0; i < 20 && obCur && obBackTo > since; i++) {
+      const j = await (await fetch('/api/log?before=' + obCur)).json();
+      obCur = j.start;
+      if (!j.lines.length) break;
+      obBackTo = Math.min(obBackTo, j.lines[0].t || obBackTo);
+      obTake(j.lines, true);
+    }
+  } catch (e) { }
+  obBacking = false;
+  obSide();
+}
+const DMG = {onFire: 'Burning', inFire: 'In fire', lava: 'In lava', fall: 'A fall', magic: 'Magic', wither: 'Wither', drown: 'Drowning',
+  starve: 'Hunger', cactus: 'A cactus', hotFloor: 'A magma block', freeze: 'Freezing', inWall: 'Stuck in a block', sweetBerryBush: 'A berry bush'};
+const hearts = hp => String(Math.round(Number(hp) || 0) / 2);
+function obRows(since) {
+  const rows = [];
+  let lastArb = '';
+  for (const e of OBE) {
+    if (!e.t || e.t < since - 2000) continue;
+    const last = rows[rows.length - 1];
+    if (e.type === 'damage') {
+      const key = e.kind + '|' + (e.by || '');
+      if (last && last.key === key && e.t - last.t2 < 20000) { last.n++; last.to = e.to; last.t2 = e.t; continue; }
+      const what = e.by ? 'Hit by ' + e.by.replace(/_/g, ' ') + (e.kind === 'arrow' || e.kind === 'fireball' ? "'s " + e.kind : String(e.kind).startsWith('explosion') ? "'s blast" : '')
+        : DMG[e.kind] || first(String(e.kind).replace(/([A-Z])/g, ' $1').toLowerCase());
+      rows.push({t: e.t, t2: e.t, key, n: 1, what, from: e.from, to: e.to, cls: 'bad'});
+      continue;
+    }
+    let text, cls = '', key = '';
+    if (e.type === 'alto' && e.action === 'doing') {
+      const [outer, ...deep] = String(e.what || '').split(' › ');
+      key = 'do|' + outer;
+      text = obTidy(outer) + (deep.length ? ' › ' + obTidy(deep.join(' › ').replace(/: .*$/, '')) : '');
+      if (/^[A-Za-z]+: /.test(outer) && CHAINS[outer.split(':')[0] + 'Chain']) cls = 'warn';
+      if (last && last.key === key) { last.text = text; continue; }
+    }
+    else if (e.type === 'alto' && e.action === 'takes') { text = 'Plan paused: ' + (CHAINS[e.chain] || e.chain); cls = 'warn'; }
+    else if (e.type === 'alto' && e.action === 'lets go') text = 'Plan goes on after ' + (CHAINS[e.chain] || e.chain);
+    else if (e.type === 'doing') {
+      const own = !OB_OWN.includes(e.action);
+      if (e.action === 'idle' || !own && !lastArb) continue;   // idle: the order is over, its own line says how
+      lastArb = own ? e.action : '';
+      text = own ? 'Interrupted: ' + doingText({doing: e.action, follows: S && S.follows, base: S && S.base}).toLowerCase() : 'Back to the order';
+      if (own) cls = 'warn';
+    }
+    else if (e.type === 'death_cause') { text = 'Died: ' + e.text; cls = 'bad'; }
+    else {
+      text = obTidy(eventText(e));
+      if (e.type === 'obtain') cls = ['gives up', 'stop', 'kit unmet', 'died'].includes(e.action) ? 'bad' : ['start', 'resumed', 'step', 'done'].includes(e.action) ? 'plan' : '';
+      else if (e.action === 'task') cls = 'plan';
+    }
+    if (last && !last.key.startsWith('do|') && last.text === text) { last.n++; continue; }
+    rows.push({t: e.t, key: key || text, n: 1, text, cls});
+  }
+  return rows;
+}
+const clockS = t => new Date(t).toLocaleTimeString('en-GB');
+function obTimeHtml(o) {
+  const since = o.on ? o.since : o.at - o.s * 1000;
+  const rows = obRows(since).slice(-500).reverse();
+  if (!rows.length) return '<div>' + (obBacking ? 'Reading the log' : 'Nothing yet') + '</div>';
+  return rows.map(r => '<div class="' + r.cls + '"><time>' + clockS(r.t) + '</time><span>' +
+    esc(r.what ? r.what + (r.n > 1 ? ' ×' + r.n : '') + ': ' + hearts(r.from) + ' → ' + hearts(r.to) + ' hearts' : r.text + (r.n > 1 ? ' ×' + r.n : '')) + '</span></div>').join('');
+}
+function obSide() {
+  const box = $('obside'), right = $('obright');
+  if (!box || $('driver').hidden) return;
+  const o = S && S.online ? S.obtain : null;
+  // the Plan button only while there is an order to show, the Drills button only while the rig has a drill block to show
+  const has = !!o && (o.on || Date.now() - (o.at || 0) < 15 * 60_000), show = has && peekPlan;
+  const dr = drNow(), drShow = !!dr && peekDrill;
+  $('obpeek').hidden = !has;
+  $('drpeek').hidden = !dr;
+  box.hidden = !show && !drShow;
+  right.hidden = !show;
+  $('obtimebox').hidden = !show;
+  $('obdrill').hidden = !drShow;
+  $('driver').classList.toggle('obshown', show || drShow);
+  if (drShow) {
+    const h = drHtml(dr), de = $('obdrill');
+    if (de.dataset.h !== h) { de.dataset.h = h; de.innerHTML = h; }
+  }
+  if (box.hidden && right.hidden) return;
+  // the left column under F3's lines while they are open
+  const dbg = $('w3debug');
+  box.style.top = (dbg.hidden ? 56 : dbg.offsetTop + dbg.offsetHeight + 8) + 'px';
+  if (!show) return;
+  // the plan under what is at the top right: the inventory shown small, the coordinates, the clock
+  let ptop = 56;
+  for (const id of ['playui', 'w3xyz', 'w3clock']) {
+    const el = $(id);
+    if (el && !el.hidden && el.offsetHeight && getComputedStyle(el).display !== 'none' && (id !== 'playui' || el.classList.contains('peek')))
+      ptop = Math.max(ptop, el.offsetTop + el.offsetHeight + 8);
+  }
+  if (right.style.getPropertyValue('--ptop') !== ptop + 'px') right.style.setProperty('--ptop', ptop + 'px');
+  const plan = obPlanHtml(o), pe = $('obplan');
+  if (pe.dataset.h !== plan) { pe.dataset.h = plan; pe.innerHTML = plan; }
+  pe.classList.toggle('held', !!(o.on && ((o.plan && o.plan.by) || (S.doing && !OB_OWN.includes(S.doing)))));
+  const since = o.on ? o.since : o.at - o.s * 1000;
+  if (obBackTo > since) obBackfill(since);
+  const key = since + '|' + OBE.length + '|' + obBacking;
+  if (obDirty || key !== obTimeKey) { obDirty = false; obTimeKey = key; $('obtime').innerHTML = obTimeHtml(o); }
+}
+/* a practice rig's drill block (drills.json, docs/development.md): which run of the block is under way, how the block's runs
+   and the block before it ended, and what the block tests against the one before; read every five seconds while you watch */
+let DR = null, drOff = false;
+async function drills() {
+  if (drOff || $('driver').hidden) return;
+  try {
+    const r = await fetch('/api/drills');
+    if (!r.ok) { drOff = r.status === 404; return; }
+    const j = await r.json();
+    DR = j && !j.none ? j : null;
+  } catch (e) { return; }
+  obSide();
+}
+setInterval(drills, 5000);
+// the block to show: one under way, or one that ended in the last fifteen minutes; nothing once the rig stopped writing
+const drNow = () => DR && Date.now() - (DR.at || 0) < 5 * 60_000 && (DR.on || Date.now() - (DR.ended || 0) < 15 * 60_000) && DR.blocks && DR.blocks.length ? DR : null;
+const DR_END = {pass: 'Passed', died: 'Died', time: 'Out of time', stall: 'Stalled', setup: 'Not set up'};
+function drRuns(b, now) {
+  const rows = (b.runs || []).map(r => {
+    const cls = r.end === 'pass' ? 'ok' : r.end === 'died' || r.end === 'setup' ? 'bad' : 'warn';
+    const what = (DR_END[r.end] || first(String(r.end || ''))) + (r.end === 'died' && r.cause ? ': ' + String(r.cause).replace(/[-_]/g, ' ') : '');
+    const got = b.item && r.have != null ? r.have + ' ' + b.item + (r.have === 1 ? '' : 's') : '';
+    const tail = [r.min != null ? Number(r.min).toFixed(1) + ' min' : '', got].filter(Boolean).join(' · ');
+    return '<b>' + esc(r.n) + '</b><span class="' + cls + '">' + esc(what) + '</span><time>' + esc(tail) + '</time>';
+  });
+  if (now) rows.push('<b>' + esc(now) + '</b><span class="now">Under way</span><time></time>');
+  return rows.length ? '<div class="drruns">' + rows.join('') + '</div>' : '';
+}
+// What a block tests: one line, or a list when the note has several (one point a line)
+function drAbout(s) {
+  const pts = String(s).split('\n').map(x => x.trim()).filter(Boolean);
+  return pts.length > 1 ? '<ul class="drabout">' + pts.map(x => '<li>' + esc(first(x)) + '</li>').join('') + '</ul>'
+    : '<div class="drabout">' + esc(first(pts[0] || '')) + '</div>';
+}
+const drPassed = b => { const r = b.runs || []; return r.filter(x => x.end === 'pass').length + ' of ' + r.length + ' passed'; };
+function drHtml(d) {
+  const [cur, ...prev] = d.blocks;
+  let h = '<h3>Drill</h3><div class="obhead"><b>' + esc(cur.name) + '</b><span>' +
+    esc(d.on ? 'Run ' + d.run + ' of ' + d.runs : 'Ended ' + clockS(d.ended).slice(0, 5)) + '</span></div>';
+  h += drAbout(cur.about || 'No note on what this block tests.');
+  h += drRuns(cur, d.on ? d.run : 0);
+  for (const b of prev.slice(0, 2))
+    h += '<div class="drprev"><div class="obhead"><b>Before: ' + esc(b.name) + '</b><span>' + esc(drPassed(b)) + '</span></div>' +
+      (b.about ? drAbout(b.about) : '') + drRuns(b, 0) + '</div>';
+  if (d.queued) h += '<div class="drq">' + esc(d.queued + (d.queued === 1 ? ' block waits' : ' blocks wait') + ' in the queue') + '</div>';
+  return h;
+}
+const upFirst = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+/* an order asked and waiting for its yes (state.json's obtain.pending): the order, the estimate, the notes, Start and Cancel */
+function obAskHtml(p) {
+  if (!p) return '';
+  return '<div class="obask"><b>' + esc('Fetch ' + p.count + ' ' + obName(p.item) + (p.by ? ' for ' + p.by : '') + '?') + '</b>' +
+    (p.chance ? '<span>' + esc(upFirst(p.chance)) + '</span>' : '') + (p.notes || []).map(n => '<span>' + esc(n) + '</span>').join('') +
+    '<div class="row"><button type="button" class="btn small go" data-obyes>Start</button><button type="button" class="btn small ghost" data-obno>Cancel</button>' +
+    '<span>' + esc('Waits until ' + clock(p.until)) + '</span></div></div>';
+}
+function obtainProgress(s) {
+  const el = $('ob-prog'); if (!el) return;
+  const o = s.obtain;
+  // the order that waits, under the search where Fetch was pressed; drawn only when it changed, so Start under the
+  // pointer stays the same button while the progress below moves
+  const ask = $('ob-ask'), a = obAskHtml(o && o.pending);
+  if (ask && ask.dataset.h !== a) { ask.innerHTML = a; ask.dataset.h = a; }
+  // (another order that waits answers for itself: the line of an answer before it goes)
+  if (a !== obAskWas) { if (a) obAns.until = 0; obAskWas = a; }
+  const ans = $('ob-answer'), at = obAnswerNow();
+  if (ans && ans.textContent !== at) ans.textContent = at;
+  if (!o) { el.innerHTML = ''; return; }
+  if (o.on) {
+    const pct = Math.min(100, Math.round(100 * o.have / Math.max(1, o.count)));
+    // (steering 229) the estimated success rate said at the order, from the practice rig's table in the mod
+    el.innerHTML = '<div class="obbar"><i style="width:' + pct + '%"></i></div><span>' + esc(o.have + ' of ' + o.count + ' ' + obName(o.item) + ' · ' + o.steps + ' steps done') + '</span>' +
+      (o.chance ? '<span>' + esc(upFirst(o.chance)) + '</span>' : '') +
+      '<div class="oblog">' + obLogHtml(o) + '</div>';
+  } else el.innerHTML = o.item ? '<span>' + esc('Last order: ' + o.count + ' ' + obName(o.item) + ', ' + o.end + (o.why ? ' (' + o.why + ')' : '') + ', after ' + obAgo(o.s)) + '</span>' : '';
+}
+/* (Places) the far biomes and the structures the buddy remembers, read-only, in a fold of Obtain items: fetched when the
+   fold opens, and again at a redraw a minute later (the mod writes places.json once a minute at most) */
+/* the costly things of an order, folded: each switch off keeps the player's own pieces of that kind at the base */
+let costlyOpen = false;
+function costlyHtml(s) {
+  return '<details class="obplaces" id="ob-costly-fold"' + (costlyOpen ? ' open' : '') + '><summary>Costly things on an order</summary>' +
+    '<div class="obprog"><span>' + esc(nm('Switch a thing off to keep your own pieces of it at the base: {n} takes none from the chests and first puts what {n} wears or carries of it there. What {n} makes or finds on the way is used.')) + '</span></div>' +
+    swHtml(s, SW.costly) + '</details>';
+}
+let PL = null, plOpen = false, plAt = 0;
+function placesHtml() {
+  if (plOpen && Date.now() - plAt > 60000) setTimeout(placesLoad, 0);
+  return '<details class="obplaces" id="ob-places-fold"' + (plOpen ? ' open' : '') + '><summary>Places</summary><div id="ob-places" class="obprog">' + placesList() + '</div></details>';
+}
+function placesList() {
+  if (!PL) return '<span>Loading</span>';
+  const ps = PL.places || [], ss = PL.structures || [];
+  if (!ps.length && !ss.length) return '<span>' + esc(nm('None yet. Go to a jungle, a desert or another far biome together once and {n} remembers it.')) + '</span>';
+  const from = PL.from === 'base' ? ' blocks from the base' : ' blocks away';
+  return (ps.length ? ps.map(p => '<div class="plrow"><b>' + esc(p.name.charAt(0).toUpperCase() + p.name.slice(1)) + '</b><span>' +
+      esc((p.dist != null ? p.dist + from + (p.far ? ', too far for an order' : '') + ' · ' : '') + (p.offers || []).map(obName).join(', ')) + '</span></div>').join('') +
+    (PL.used ? '' : '<span>' + esc(nm('{N} remembers these, but orders do not head for them yet: an order still searches round the base.')) + '</span>')
+    : '<span>' + esc(nm('No far biome yet. Go to a jungle, a desert or another far biome together once and {n} remembers it.')) + '</span>') +
+    structuresList(ss);
+}
+/* the structures the buddy has seen (a fortress, a village, a spawner, a portal), read-only: where each is and what an order
+   could fetch there; the mod lists the nearest few of each kind */
+function structuresList(ss) {
+  if (!ss.length) return '';
+  const more = PL.structures_more || 0;
+  return '<b class="plhead">Structures</b>' + ss.map(s => '<div class="plrow"><b>' + esc(s.name) + '</b><span>' +
+      esc(s.where + ((s.offers || []).length ? ' · ' + s.offers.map(obName).join(', ') : '')) + '</span></div>').join('') +
+    '<span>' + esc((more ? 'And ' + more + ' more. ' : '') + 'Orders do not head for these yet.') + '</span>';
+}
+async function placesLoad() {
+  plAt = Date.now();
+  try { PL = await (await fetch('/api/places')).json(); } catch (e) { PL = PL || {places: []}; }
+  const el = $('ob-places'); if (el) el.innerHTML = placesList();
+}
+// (toggle does not bubble: caught on the way down)
+document.addEventListener('toggle', ev => { if (ev.target.id !== 'ob-places-fold') return; plOpen = ev.target.open; if (plOpen) placesLoad(); }, true);
+document.addEventListener('toggle', ev => { if (ev.target.id === 'ob-costly-fold') costlyOpen = ev.target.open; }, true);
+document.addEventListener('input', ev => {
+  if (ev.target.id === 'ob-q') { obQ = ev.target.value; obPick = ''; obList(); }
+  else if (ev.target.id === 'ob-n') obN = ev.target.value;
+  else if (ev.target.id === 'ob-to') obTo = ev.target.value;
+});
+async function obtainOrder() {
+  if (!obPick) { const one = OB && OB.find(id => obName(id).toLowerCase() === obQ.trim().toLowerCase() || id === obQ.trim().toLowerCase()); if (one) obPick = one; }
+  if (!obPick) { note('Pick an item from the list'); return; }
+  const n = Math.round(Number(obN));
+  if (!Number.isFinite(n) || n < 1 || n > 2304) { note('A count from 1 to 2304'); return; }
+  const to = (obTo !== null ? obTo : ($('ob-to') && $('ob-to').value) || '').trim();
+  // asked first: the order shows above the progress with its estimate, and Start sends it; a refusal shows in its place
+  try { const j = await post('/api/obtain', {item: obPick, count: n, to, ask: true}); obAnswer(obAnswerText(j.answer, '')); modeKey = ''; quick(); }
+  catch (e) { obAnswer('Not ordered: ' + e.message); }
 }
 function followButtons() {
   if (!$('fgo') || !S) return;
@@ -1798,16 +2236,17 @@ async function state() {
     $('leavejoin').textContent = s.online ? 'Leave server' : 'Join';
     $('leavejoin').classList.toggle('go', !s.online);
     $('leave').disabled = !s.online; $('join').disabled = !!s.online;
-    const doing = s.online ? doingText(s) : 'Offline';
+    const doing = s.online ? doingText(s) : 'Offline', ob = s.online ? obNow(s) : null;
     $('now').textContent = doing;
-    // the note only where what the buddy does is not that already (it stood twice)
-    $('nowm').textContent = s.online && s.steered && !/driven from this page/i.test(doing) ? 'driven from this page' : '';
+    // the note only where what the buddy does is not that already (it stood twice); in an order, what it does in it
+    $('nowm').textContent = s.online && s.steered && !/driven from this page/i.test(doing) ? 'driven from this page'
+      : ob ? buddyActivity.line(ob, {goal: false}) : '';
     const gt = s.online && fresh ? gameTime(s.clock) : '';
     if ($('mclock').textContent !== gt) $('mclock').textContent = gt;
     if ($('w3clock').textContent !== gt) $('w3clock').textContent = gt;
     if (!s.online) {
       $('inv').innerHTML = '<p style="padding:20px;margin:0">' + esc(nm('{N} is not on a server.')) + '</p>'; $('fx').innerHTML = ''; heldBox({}); cursor();
-      chain(s); modes(s); needs(s); return;
+      chain(s); modes(s); needs(s); obtainProgress(s); return;
     }
     if (!drag && !typingInMenu()) setInv(inventory(s));
     $('inv').classList.toggle('scrmode', !!$('inv').querySelector('.scr'));
@@ -1816,7 +2255,7 @@ async function state() {
     $('menuopen').hidden = !s.menu_open || !!s.menu;
     $('menuhint').hidden = !s.menu;
     heldBox(s); cursor();
-    chain(s); modes(s); needs(s);
+    chain(s); modes(s); needs(s); obtainProgress(s);
     $('coords').textContent = 'x ' + s.x + ' · y ' + s.y + ' · z ' + s.z + ' · ' + SHORT[facing(s.yaw || 0)] + (s.dim && s.dim !== 'minecraft:overworld' ? ' · ' + dimName(s.dim) : '');
     $('spos').textContent = s.x + ' ' + s.y + ' ' + s.z + ' · ' + dimName(s.dim);
     if (typeof s.yaw === 'number') $('sface').textContent = first(facing(s.yaw)) + ' (' + s.yaw + '°, pitch ' + s.pitch + '°)';
@@ -2287,8 +2726,34 @@ function eventText(e) {
   if (e.type === 'doing') return 'Now: ' + doingText({doing: e.action, follows: S && S.follows, base: S && S.base}).toLowerCase();
   if (e.type === 'setting') return 'Setting ' + e.name + ' ' + (e.value ? 'on' : 'off');
   if (e.type === 'mode') return 'Mode: ' + ({base: 'tend the base', follow: 'follow', build: 'build'}[e.mode] || e.mode);
+  if (e.type === 'death_cause') return 'Died: ' + e.text;
+  if (e.type === 'alto') return sopranoText(e);
+  if (e.type === 'obtain') return orderText(e);
   const rest = Object.entries(e).filter(([k]) => !SKIP.has(k)).map(([k, v]) => k.replace(/_/g, ' ') + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join(', ');
   return first(e.type) + (e.action ? ' · ' + e.action : '') + (rest ? ' · ' + rest : '');
+}
+/* Soprano's lines and an order's, in the Activity tab */
+const CHAINS = {MobDefenseChain: 'keeping monsters off', FoodChain: 'eating', WorldSurvivalChain: 'getting out of lava, fire or water',
+  MLGBucketFallChain: 'breaking a fall', DeathMenuChain: 'getting up after a death', PlayerInteractionFixChain: 'tidying the inventory'};
+function sopranoText(e) {
+  const c = CHAINS[e.chain] || e.chain;
+  return ({doing: () => 'Soprano: ' + e.what, takes: () => 'Soprano takes over: ' + c, 'lets go': () => 'Soprano lets go: ' + c,
+    task: () => 'Soprano starts: ' + e.task, 'task done': () => 'Soprano done: ' + e.task + (e.s !== undefined ? ' (' + e.s + ' s)' : ''),
+    'food off': () => 'Soprano stops looking for food for a while: ' + e.why, up: () => 'Soprano on', down: () => 'Soprano off'}[e.action] ||
+    (() => 'Soprano · ' + e.action + Object.entries(e).filter(([k]) => !SKIP.has(k)).map(([k, v]) => ', ' + k.replace(/_/g, ' ') + ' ' + v).join('')))();
+}
+function orderText(e) {
+  const n = (e.count !== undefined ? e.count + ' ' : '') + (e.item ? obName(e.item) : '');
+  const why = e.why ? ' (' + e.why + ')' : '';
+  return ({start: () => 'Order: fetch ' + n, resumed: () => 'Order picked up again: ' + n, done: () => 'Order done: ' + n,
+    'gives up': () => 'Order given up: ' + n + why, stop: () => 'Order stopped: ' + n + why, step: () => 'Step: ' + e.step,
+    died: () => 'Order given up after a death: ' + n, home: () => 'Home with the goods', store: () => 'Stored in a chest: ' + n,
+    asked: () => 'Order asked: ' + n + (e.chance_said ? ', ' + e.chance_said : ''), dropped: () => 'Order dropped: ' + n + why,
+    'home first': () => e.phase === 'begin' ? 'Home to the base first' : e.phase === 'end' ? 'At the base: the order begins'
+      : e.phase === 'try' ? 'Home to the base first, again' + why : 'No way home to the base: the order is off' + why,
+    'store failed': () => 'Goods kept in the bag' + why,
+    'step done': () => 'Step done: ' + e.step, 'order danger': () => 'The order goes deep: armour, a shield and a sword first'}[e.action] ||
+    (() => 'Order · ' + e.action + Object.entries(e).filter(([k]) => !SKIP.has(k)).map(([k, v]) => ', ' + k.replace(/_/g, ' ') + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join('')))();
 }
 const atLink = a => '<button class="at" data-x="' + a.x + '" data-z="' + a.z + '" title="Show on the map">' + a.x + ' ' + (a.y !== undefined ? a.y + ' ' : '') + a.z + '</button>';
 const AT = new Set(['x', 'y', 'z']);
@@ -2322,6 +2787,7 @@ function problems() {
 function take(lines, where, fresh, only) {
   const chat = [], act = [];
   for (const e of lines) {
+    if (e.type === 'death_cause' && !e.text) continue; // a login while dead, kept in the history by older mods
     if (e.type === 'chat' || typed(e) || e.type === 'telegram') {
       const own = said(e);
       if (own !== null) dropTyped(chat, own, e.t);
@@ -2331,12 +2797,13 @@ function take(lines, where, fresh, only) {
     else {
       const j = joinLine(e);
       if (j && only !== 'act') chat.push({e, html: joinHtml(e, j)});
-      if (only !== 'chat') act.push(actHtml(e));
+      if (only !== 'chat' && e.type !== 'damage') act.push(actHtml(e));   // a hit is for an order's timeline only
     }
     if (isProblem(e)) addProblem(e);
     if (['placement', 'build', 'buildstatus'].includes(e.type) && where === 'end') { lastBuild = eventText(e); $('schlog').textContent = clock(e.t) + '  ' + lastBuild; }
   }
   if (fresh && chat.length) playChat(chat.map(c => c.html));
+  if (where === 'end') obTake(lines);
   for (const [id, html] of [['feed-chat', chat.map(c => c.html)], ['feed-act', act]]) {
     if (!html.length) continue;
     const box = $(id), atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 30, h = box.scrollHeight;
@@ -2366,9 +2833,10 @@ async function log() {
   logBusy = true;
   try {
     const j = await (await fetch('/api/log?after=' + after)).json();
-    if (j.after < after) { for (const id of ['feed-chat', 'feed-act']) { const b = $(id); b.replaceChildren(b.firstElementChild); b.dataset.first = ''; } PROBS.clear(); oldest = {chat: null, act: null}; }
+    if (j.after < after) { for (const id of ['feed-chat', 'feed-act']) { const b = $(id); b.replaceChildren(b.firstElementChild); b.dataset.first = ''; } PROBS.clear(); oldest = {chat: null, act: null}; OBE = []; obDirty = true; }
     const fresh = after >= 0 && j.start === undefined;
-    if (after < 0 || j.start !== undefined) oldest = {chat: j.start, act: j.start};
+    // the order's timeline reads back from where this first page starts, by a cursor of its own
+    if (after < 0 || j.start !== undefined) { oldest = {chat: j.start, act: j.start}; obCur = j.start; obBackTo = j.lines.length ? j.lines[0].t : Date.now(); }
     after = j.after;
     if (j.lines.length) take(j.lines, 'end', fresh);
     if (j.start !== undefined) fill();
@@ -2538,11 +3006,10 @@ function giveBack() {
   document.querySelectorAll('.keys .down').forEach(b => b.classList.remove('down'));
   if (document.pointerLockElement) document.exitPointerLock();
 }
-/* Take control opens watching: through the buddy's eyes while the buddy works or is played, with the keys explained; a
-   click on the view takes control: so the controls' explanation is seen first, and Take control works as a spectator mode
-   too */
+/* Take control opens watching, around the buddy (Around): Play shows the buddy's own view with the keys explained, and a
+   click on that view takes control, so Take control works as a spectator mode too */
 $('drive').addEventListener('click', () => {
-  $('driver').hidden = false; $('pad').focus(); drawPad(); start3dDrive(); playHud(); watchLine(); state();
+  $('driver').hidden = false; $('pad').focus(); drawPad(); start3dDrive(); playHud(); watchLine(); state(); drills();
 });
 /* a turn from the mouse or a finger: the pitch stops at straight up and straight down, as in the game (the mod clamps the
    sum to 90 either way; a pitch past it here only had to be undone before the view moved again) */
@@ -2799,8 +3266,8 @@ const PDOC = {
   voidOk: 'Dimensions where falling into the void is part of the game (such as parkour). There, {n} does not try to stop a fall.',
   sleepFrom: 'Game time from which {n} goes to bed when others sleep. Empty is the game\'s own moment, 18:32 on this clock; change it only for a sleep plugin that starts later.',
   afterJoin: 'Commands {n} types after joining, one by one, such as /server survival to leave a proxy lobby. Usually empty.',
-  commands: 'The commands {n} uses on this server. {player} is a player name, {text} a message. Leave one out and {n} does without it (no /tpa: walking instead).',
-  texts: 'Server messages {n} reacts to, as regular expressions in the server\'s language. {player} stands for a name. Leave one out and {n} ignores that message.',
+  commands: 'The commands {n} uses on this server. {player} is a player name, {text} a message. Leave one out and {n} does without it (no /tpa: walking instead); msg left out is the game\'s own /msg, and msg = with nothing after it is none.',
+  texts: 'Server messages {n} reacts to, as regular expressions in the server\'s language. {player} stands for a name. Leave one out and {n} ignores that message; pm and pmOut left out are the game\'s own whispers, and pm = with nothing after it is none.',
   modules: 'JSON: the server modules on for this server, each with its settings (see How it works). Keys a module does not know are ignored, so a "description" key may hold a note. Empty for none.',
 };
 const PCMDS = {tpa: 'ask to teleport to the player {n} follows', tpahere: 'ask a player to come to {n}', tpaccept: 'accept a request from the player {n} follows',
@@ -3388,6 +3855,8 @@ document.addEventListener('click', async ev => {
   if (ev.target.closest('.help')) { ev.preventDefault(); return; }
   const b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.set) { setSwitch(b); return; }
+  // the obtain card's Confirm switch is the order itself: what to fetch is in its fields
+  if (b.dataset.mode === 'obtain') { obtainOrder(); return; }
   if (b.dataset.mode) { setMode(b.dataset.mode); return; }
   if (b.dataset.mpick) {
     const k = b.dataset.mpick, kept = document.activeElement === b; MPICK = MPICK === k ? '' : k; modeKey = '';
@@ -3396,6 +3865,16 @@ document.addEventListener('click', async ev => {
     return;
   }
   if (b.dataset.followStop !== undefined) { cmd({cmd: 'follow', on: false}, 'Stopped following'); return; }
+  if (b.dataset.obpick) { obPick = b.dataset.obpick; obQ = obName(obPick); if ($('ob-q')) $('ob-q').value = obQ; obList(); return; }
+  if (b.dataset.obgo !== undefined) { obtainOrder(); return; }
+  if (b.dataset.obstop !== undefined) { try { await post('/api/obtain', {stop: true}); note('Order stopped'); quick(); } catch (e) { note('Not stopped: ' + e.message); } return; }
+  if (b.dataset.obyes !== undefined || b.dataset.obno !== undefined) {
+    const yes = b.dataset.obyes !== undefined;
+    // what the mod answered, in place: started or dropped, or why not
+    try { const j = await post('/api/obtain', {confirm: yes}); obAnswer(obAnswerText(j.answer, yes ? 'Started' : 'Dropped')); modeKey = ''; quick(); }
+    catch (e) { obAnswer('Not sent: ' + e.message); }
+    return;
+  }
   if (b.dataset.cmd) {
     if (b.dataset.ask && !confirm(b.dataset.ask)) return;
     cmd(JSON.parse(b.dataset.cmd), b.textContent.trim() + ': sent');
@@ -3562,10 +4041,10 @@ function ensure3d(mode) {
 }
 async function start3dDrive() {
   bar3d($('pad'));
-  const w = await ensure3d('drive');
+  const w = await ensure3d('orbit');
   if (!w) return;
   w.moveTo($('pad'), $('driver').querySelector('.card'));
-  w.drive();
+  w.lookAround();
   lookButtons();
 }
 /* the map card: flat or in 3D (kept per browser) */
@@ -3606,7 +4085,7 @@ function placeCompass(yaw, pitch) {
 addEventListener('resize', mapButtons);
 /* the control window's views: through the buddy's eyes (you play the buddy), around the buddy, flying (the buddy stands still then) */
 function lookButtons() {
-  const m = W3 ? W3.mode() : 'drive';
+  const m = W3 ? W3.mode() : 'orbit';
   $('pad').dataset.look = m;
   // flying: one short line, in a corner
   let fh = $('flyhint');
@@ -3706,6 +4185,9 @@ function playSync() {
   if (((S.menu && !closing) || othersInv || peek) && playUi !== 'inv') showUi('inv', true);
   else if ((!S.menu || closing) && !othersInv && !peek && playUi === 'inv' && playAuto) hideUi();
   $('playui').classList.toggle('peek', peek && playUi === 'inv');
+  // the coordinates and the clock under the inventory while it is shown small in the corner, else at the top right
+  const pu = $('playui'), rtop = (peek && !pu.hidden ? pu.offsetTop + pu.offsetHeight + 8 : 56) + 'px';
+  if ($('driver').style.getPropertyValue('--rtop') !== rtop) $('driver').style.setProperty('--rtop', rtop);
   playHud();
   playSide();
   watchLine();
@@ -3725,16 +4207,45 @@ $('invpeek').addEventListener('click', () => {
   peekButton(); playSync();
 });
 peekButton();
+/* Plan, while you watch an order: its plan and timeline at the left, on until it is clicked off (kept in the browser) */
+let peekPlan = true;
+try { peekPlan = localStorage.getItem('buddy-peek-plan') !== '0'; } catch { }
+function planButton() {
+  const b = $('obpeek');
+  b.classList.toggle('copper', peekPlan); b.setAttribute('aria-pressed', peekPlan ? 'true' : 'false');
+  b.title = (peekPlan ? 'Hide' : 'Show') + ' the order\'s timeline at the left and its plan at the right';
+}
+$('obpeek').addEventListener('click', () => {
+  peekPlan = !peekPlan;
+  try { localStorage.setItem('buddy-peek-plan', peekPlan ? '1' : '0'); } catch { }
+  planButton(); obSide();
+});
+planButton();
+/* Drills, while a practice rig runs drill blocks: the block above the timeline, off until it is clicked on (kept in the browser) */
+let peekDrill = false;
+try { peekDrill = localStorage.getItem('buddy-peek-drill') === '1'; } catch { }
+function drillButton() {
+  const b = $('drpeek');
+  b.classList.toggle('copper', peekDrill); b.setAttribute('aria-pressed', peekDrill ? 'true' : 'false');
+  b.title = (peekDrill ? 'Hide' : 'Show') + ' the drill block: its run, how its runs ended and what it tests';
+}
+$('drpeek').addEventListener('click', () => {
+  peekDrill = !peekDrill;
+  try { localStorage.setItem('buddy-peek-drill', peekDrill ? '1' : '0'); } catch { }
+  drillButton(); drills(); obSide();
+});
+drillButton();
 /* the line at the top while you watch: what the buddy does, or who plays the buddy; the keys under it, folded away when asked */
 let keysShort = false;
 try { keysShort = localStorage.getItem('buddy-keys-short') === '1'; } catch { }
 function watchLine() {
   const h = $('padhint');
   if (!h || $('driver').hidden) return;
-  const n = (S && S.name) || 'the buddy', busy = someoneElse();
+  const n = (S && S.name) || 'the buddy', busy = someoneElse(), ob = S && S.online ? obNow(S) : null;
   const t = !S || !S.online ? first(n) + ' is not on a server.' : busy ? busyText()
-    : 'Watching ' + n + ': ' + (S.steered && !steer.on ? 'played from the panel' : doingText(S).replace(/^./, c => c.toLowerCase())) + '.';
+    : 'Watching ' + n + ': ' + (S.steered && !steer.on ? 'played from the panel' : (ob ? buddyActivity.line(ob) : doingText(S)).replace(/^./, c => c.toLowerCase())) + '.';
   if ($('watchline').textContent !== t) $('watchline').textContent = t;
+  obSide();
   const how = busy ? 'You can take control once the other one lets go.' : 'Click the view to take control.';
   if ($('watchhow').textContent !== how) $('watchhow').textContent = how;
   h.classList.toggle('busy', busy);
@@ -3770,7 +4281,7 @@ document.addEventListener('keydown', ev => {
   if (!steer.on && W3 && W3.mode() === 'drive' && !playUi) {
     if (ev.code === 'F5') { stop(); W3.person(((W3.person() || 0) + 1) % 3); }
     else if (ev.code === 'F1') { stop(); $('driver').classList.toggle('nohud'); }
-    else if (ev.code === 'F3') { stop(); $('w3debug').hidden = !$('w3debug').hidden; }
+    else if (ev.code === 'F3') { stop(); $('w3debug').hidden = !$('w3debug').hidden; obSide(); }
   }
   if (!steer.on) return;
   if (ev.code === 'KeyE') { stop(); if (playUi === 'inv') { if (S && S.menu) closeMenu(); backToGame(); } else showUi('inv'); return; }
@@ -3780,7 +4291,7 @@ document.addEventListener('keydown', ev => {
   if (ev.code === 'Tab') { stop(); if (!ev.repeat) showUi('players'); return; }
   if (ev.code === 'F5') { stop(); if (W3) W3.person(((W3.person() || 0) + 1) % 3); return; }
   if (ev.code === 'F1') { stop(); $('driver').classList.toggle('nohud'); return; }
-  if (ev.code === 'F3') { stop(); $('w3debug').hidden = !$('w3debug').hidden; return; }
+  if (ev.code === 'F3') { stop(); $('w3debug').hidden = !$('w3debug').hidden; obSide(); return; }
   if (ev.code === 'KeyQ' && S) { stop(); inv({mode: 'throw', slot: S.selected, button: ev.ctrlKey || ev.metaKey ? 1 : 0}); return; }
   if (ev.code === 'KeyF' && S) { stop(); inv({mode: 'swap', slot: S.selected, button: 40}); return; }
 }, true);

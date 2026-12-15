@@ -98,10 +98,20 @@ final class Water {
 	}
 
 	private static void douseTick(Minecraft mc, LocalPlayer p) {
-		if (!burning(p) || AfkHelperClient.isEating() || !canDouse(p)) return;
+		if (!burning(p) || AfkHelperClient.isEating() || !canDouse(p) || byFrame(p)) return;
 		BlockPos cell = douseCell(p);
 		// straight down: the ray from the eye meets the block stood on, and the water goes into the buddy's own cell
 		if (pour(mc, p, p.getYRot(), 90f, cell, "fire")) hpAtPour = p.getHealth();
+	}
+
+	/**
+	 * A nether portal being built, the autopilot's or an order's own: the fire is most likely the lighting that made no
+	 * portal. Water poured there floods the frame, and the build then spent two game hours clearing water (attempt 218);
+	 * the builder punches that fire out, the burn that is left is short. Obsidian about alone is no frame: a cave's lava
+	 * lake, a ruined portal and a cast have it too, and there the burn is what kills.
+	 */
+	static boolean byFrame(LocalPlayer p) {
+		return Alto.buildingPortal() || Obtain.buildingPortal();
 	}
 
 	/**

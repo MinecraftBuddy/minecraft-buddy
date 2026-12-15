@@ -66,6 +66,10 @@ public class Exchange {
 		try {
 			Files.writeString(events(), GSON.toJson(o) + "\n", StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 		} catch (IOException ignored) { }
+		// the lines a recorded run's timeline wants
+		RunRecorder.event(type, o);
+		// the whispers to the asker of an order asked by whisper (nothing without one)
+		if ("obtain".equals(type)) ObtainAsk.event(fields);
 	}
 
 	public static void emit(String type, Object... kv) {

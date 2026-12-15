@@ -45,6 +45,9 @@ Click one for the full size.
   strays back, replaces worn tools and armour, and sleeps at night.
 - **Farms mobs**: punch a monster in your farm's pen and the buddy takes the edge and kills what comes in, backing off
   when it gets dangerous.
+- **Fetches what you order**: name an item and a count. The buddy works out every step from the game's own recipes and
+  takes it from your chests, or gathers, crafts and smelts it, a better pickaxe first and staying alive before anything
+  else.
 
 **Around the game**
 
@@ -152,6 +155,13 @@ switched off (`pathDig`, `pathPlace`).
 
 The buddy stands on the work of others, and borrows ideas from more:
 
+- [AltoClef](https://github.com/gaucho-matrero/altoclef) by Adris Jautakas, and its maintained fork by
+  [MiranCZ](https://github.com/MiranCZ/altoclef) (MIT): how a bot gets any item and beats the game.
+- [Soprano](https://github.com/AverWasTaken/soprano) by AverWasTaken, Baritone with AltoClef for 26.3 (LGPL-3.0 and
+  MIT): the obtain mode runs it when it is in the mods folder. Its Baritone walks and mines, its chains fight, eat and
+  get out of lava and water, and an item its catalogue knows is got by its own `#get`. Our fork of it adds what a server
+  with an anti-xray plugin needs (only ores it can see, a branch mine at the ore's height), more food (stew, melons,
+  potatoes, beetroot, glow berries, kelp), copper tools, and the night's sleep for any task.
 - [HeadlessMC](https://github.com/3arthqu4ke/headlessmc): the launcher that runs the game without a window.
 - [Fabric](https://github.com/FabricMC): the loader, the API and Loom the mod is built with.
 - [Litematica](https://github.com/maruohon/litematica) and [MaLiLib](https://github.com/maruohon/malilib) by masa,

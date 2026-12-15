@@ -25,7 +25,9 @@
 		"ModelPartAccessor",
 		"EntityRenderersAccessor",
 		"LivingScaleInvoker",
-		"LightUpdateMixin"
+		"LightUpdateMixin",
+		"FastTicksMixin",
+		"ClientTickTimeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

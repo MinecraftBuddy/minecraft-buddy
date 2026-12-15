@@ -17,6 +17,8 @@ Everything outside the game talks to the mod through files in the exchange folde
 | `chests.json`, `fields.json`, `furnaces.json`, `base.json` | the chests, fields, furnaces and bed the buddy knows, per server and player |
 | `containers.json` | what lay in every container the buddy had open, by block, per server and dimension (the panel's 3D view shows it) |
 | `pens.json` | the pen being farmed per server and player, to take it up again after a restart |
+| `obtain.json`, `obtain-items.json` | the order under way, to take it up again after a restart; what can be ordered (written at every start) |
+| `places/`, `places.json` | the biome of every chunk the buddy has seen, per server and dimension; the panel's list of the far biomes known |
 | `pen.txt` | the buddy's reading of the last pen: its evidence, the best spot per side, its layers from above |
 | `build.json` | the builder's material chests, scaffold and progress, and per placement the items it leaves out (`ignore`) |
 | `materials.json` | the material list of the placement last asked for (`placement` with `materials`) |
@@ -54,6 +56,7 @@ Every name, key and value is English. A selection of the commands:
 | `{"cmd":"placement","action":"list"}`, `{"cmd":"placement","action":"remove"}`, `{"cmd":"placement","action":"remove","name":"house"}` | report the placements; remove every one, or one |
 | `{"cmd":"renderdistance","chunks":12}` | how far the game sees and asks the server for chunks (2 to 32), saved in its options |
 | `{"cmd":"woodscan"}` | measure the tree farm the buddy stands in: its plots and chests go into `buddy.json` |
+| `{"cmd":"obtain","item":"diamond_block","count":4,"by":"Steve"}`, `{"cmd":"obtain","stop":true}`, `{"cmd":"obtain"}` | fetch an item for that player (without `by` the buddy keeps it); stop; report the order under way (an `obtain` event, `status`). With `"plan":true` only the steps are worked out (event `plan`) |
 | `{"cmd":"leave"}`, `{"cmd":"join"}` | off the server and staying off, also when the game starts again, until `join`; back to the last server |
 | `{"cmd":"drop","slot":3}` | throw that stack |
 | `{"cmd":"ping"}` | answers `pong` |
