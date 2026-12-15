@@ -203,6 +203,23 @@ class PlaceBookTest {
 	}
 
 	@Test
+	void eachBiomesNearestInOnePassIsWhatTheLookupForItAloneFinds() {
+		PlaceBook b = new PlaceBook();
+		fill(b, 4, 0, "plains");
+		b.put(18, 1, "bamboo_jungle");
+		b.put(19, 2, "jungle");
+		fill(b, 7, 0, "jungle");
+		fill(b, -3, 5, "desert");
+		b.put(-12, 21, "river");
+		fill(b, 40, 2, "jungle");
+		for (double[] from : new double[][]{{0, 0}, {2000, 100}, {-500, 900}}) {
+			Map<String, PlaceBook.Found> each = b.nearestEach(from[0], from[1]);
+			assertEquals(b.biomes(), each.keySet());
+			for (String biome : b.biomes()) assertEquals(b.nearest(Set.of(biome), from[0], from[1]), each.get(biome), biome);
+		}
+	}
+
+	@Test
 	void aBiomeOffersTheTablesBlocksThatGrowThereAsItems() {
 		assertEquals(List.of("bamboo", "cocoa_beans", "jungle_log", "melon", "jungle_leaves"), PlaceBook.offers("minecraft:jungle", TABLE));
 		assertEquals(List.of("cocoa_beans", "jungle_log", "melon", "jungle_leaves"), PlaceBook.offers("sparse_jungle", TABLE));

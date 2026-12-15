@@ -314,9 +314,10 @@ final class Places {
 		if (t != null) {
 			PlaceBook book = book(MapMemory.folder(Profiles.key()), OVERWORLD);
 			double x = from == null ? 0 : from[0], z = from == null ? 0 : from[1];
-			for (String biome : book.biomes()) {
+			for (Map.Entry<String, PlaceBook.Found> each : book.nearestEach(x, z).entrySet()) {
+				String biome = each.getKey();
 				List<String> offers = PlaceBook.offers(biome, t);
-				PlaceBook.Found f = offers.isEmpty() ? null : book.nearest(Set.of(biome), x, z);
+				PlaceBook.Found f = offers.isEmpty() ? null : each.getValue();
 				if (f == null) continue;
 				Map<String, Object> e = new LinkedHashMap<>();
 				e.put("biome", biome);

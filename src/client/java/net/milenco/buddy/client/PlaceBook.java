@@ -148,7 +148,7 @@ final class PlaceBook {
 			short[] c = e.getValue();
 			int seen = 0, n = 0;
 			double sx = 0, sz = 0;
-			Map<String, Integer> per = new TreeMap<>();
+			Map<String, Integer> per = null;
 			for (int i = 0; i < c.length; i++) {
 				if (c[i] == 0) continue;
 				seen++;
@@ -157,6 +157,7 @@ final class PlaceBook {
 				n++;
 				sx += middle(cellX * CELL_CHUNKS + i % CELL_CHUNKS);
 				sz += middle(cellZ * CELL_CHUNKS + i / CELL_CHUNKS);
+				if (per == null) per = new TreeMap<>();
 				per.merge(b, 1, Integer::sum);
 			}
 			if (n == 0) continue;
@@ -167,6 +168,50 @@ final class PlaceBook {
 			if (inside && (in == null || d < in.dist())) in = f;
 		}
 		return in != null && in.dist() <= any.dist() + DETOUR ? in : any;
+	}
+
+	/**
+	 * Per biome the book holds, its nearest known place as {@link #nearest} finds it for that biome alone, in one pass over
+	 * the cells (the panel's list: one pass per biome took the client's thread a while once a book grew large).
+	 */
+	Map<String, Found> nearestEach(double x, double z) {
+		Map<String, Found> any = new HashMap<>(), in = new HashMap<>();
+		int[] n = new int[biomes.size()];
+		double[] sx = new double[biomes.size()], sz = new double[biomes.size()];
+		for (Map.Entry<Long, short[]> e : cells.entrySet()) {
+			int cellX = (int) (e.getKey() >> 32), cellZ = (int) (long) e.getKey();
+			short[] c = e.getValue();
+			int seen = 0;
+			for (int i = 0; i < c.length; i++) {
+				if (c[i] == 0) continue;
+				seen++;
+				int t = c[i] - 1;
+				n[t]++;
+				sx[t] += middle(cellX * CELL_CHUNKS + i % CELL_CHUNKS);
+				sz[t] += middle(cellZ * CELL_CHUNKS + i / CELL_CHUNKS);
+			}
+			for (int i = 0; i < c.length; i++) {
+				int t = c[i] - 1;
+				if (t < 0 || n[t] == 0) continue;
+				double px = sx[t] / n[t], pz = sz[t] / n[t], d = Math.hypot(px - x, pz - z);
+				boolean inside = n[t] >= INSIDE_MIN && n[t] * 4 >= seen * 3;
+				String b = biomes.get(t);
+				Found f = new Found(b, px, pz, n[t], seen, inside, d);
+				Found a = any.get(b);
+				if (a == null || d < a.dist()) any.put(b, f);
+				Found was = in.get(b);
+				if (inside && (was == null || d < was.dist())) in.put(b, f);
+				n[t] = 0;
+				sx[t] = 0;
+				sz[t] = 0;
+			}
+		}
+		Map<String, Found> out = new TreeMap<>();
+		for (Map.Entry<String, Found> e : any.entrySet()) {
+			Found i = in.get(e.getKey());
+			out.put(e.getKey(), i != null && i.dist() <= e.getValue().dist() + DETOUR ? i : e.getValue());
+		}
+		return out;
 	}
 
 	// ---------- the file ----------
