@@ -27,7 +27,8 @@ import net.minecraft.world.level.Level;
  * {@code ask}, {@code confirm} and {@code say} is no business of this class: it starts at once, as it always did.
  *
  * <p>An order asked by whisper gets its answers by whisper, to that player only: the question, and one line when the
- * order starts, is done, is given up or ends in a death.
+ * order starts, is done, is given up or ends in a death; also when it lapses, is replaced or called off before the yes, and
+ * when a costly piece could not be left at the base. Each says what happens in the player's terms, never the internals.
  */
 final class ObtainAsk {
 	private ObtainAsk() {}
