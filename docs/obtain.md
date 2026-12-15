@@ -8,8 +8,8 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 ## Ordering
 
 An order from the panel, Telegram or a whisper is asked first: the buddy works it out and says how likely it is to come
-home, with what to know about it (the notes), and starts only at a yes. Without an answer it drops after 5 minutes. One order waits at a time; a new one
-replaces it.
+home, with what to know about it (the notes), and starts only at a yes. Without an answer it drops after 5 minutes. One
+order waits at a time; a new one replaces it.
 
 - **The panel**: the mode **Obtain items**. Search an item by its name (the list shows its picture and is what the
   buddy knows a way to from nothing, worked out from the game's own recipes and drops), type how many and who gets it,
@@ -41,7 +41,7 @@ replaces it.
 - **The base comes with the order**: the base of whoever asks, else of whoever gets the goods, else the base the buddy
   keeps (a bed tapped in the game). Within 16 blocks of its bed the order packs from the base as below. Farther away, or
   in another dimension, the buddy goes home first: by the server's home command when that base is the only one, else
-  on foot (through the portal it knows), and the order begins by the bed. With no base set, the notes say that the order
+  on foot (out of the nether through a known portal), and the order begins by the bed. With no base set, the notes say that the order
   starts where the buddy stands, with what is in the bag, and that the figure is for orders from a stocked base.
 - **How likely it is**: before the order the buddy says how many in ten such orders came home with the goods in practice,
   with a range: "about 9 in 10 come home (80-90%, 292 tries)". An order tried fewer than ten times takes the figure of
@@ -144,9 +144,10 @@ from a stocked base puts them into the base's chests first.
 An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
 the list of what can be ordered, written once at every start.
 
-Events of type `obtain`: `asked`, `dropped`, `start`, `resumed`, `step` (what is being done now), `step done`, `failed` (a step that did
-not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base also `base`, `home first`
-(`phase` `begin`, `end` by the bed, or `gave up` after three ways home that ended away from it), `pack`
+Events of type `obtain`: `asked`, `dropped`, `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
+(a step that did not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base
+also `base`, `home first` (`phase` `begin`, `end` by the bed, or `gave up` after three ways home that ended away from
+it), `pack`
 (`took` and `missing`: what the pass took and the lines the base lacked), `brew home` (`phase` `begin`, then `end` with
 what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
 bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`
