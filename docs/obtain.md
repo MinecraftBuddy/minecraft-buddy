@@ -220,6 +220,7 @@ An order that was asked first says where the goods are when it is done, and clai
   buddy follows that player for it. The buddy keeps them and says where, with why, when that player is offline or too far
   away, the buddy was told to stay or keeps a base, or AFK mode comes back on at the end of the order: "Done: 8 oak logs.
   Alex isn't online, so they're in my bag at 120 64 -30."
+- A player who has left gets no whisper; Telegram and the panel still show the end.
 
 An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
 the list of what can be ordered, written once at every start. The places the buddy has seen are kept in

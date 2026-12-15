@@ -830,6 +830,12 @@ final class ObtainAsk {
 	 */
 	static void tell(String to, List<String> lines) {
 		double at = ThreadLocalRandom.current().nextDouble(1, 2.5);
+		// a player who left hears nothing (the server would answer the whisper with an error); Telegram and the panel read
+		// the end from the events
+		if (!lines.isEmpty() && !Alt.online(to)) {
+			Exchange.emit("alt_cmd", "from", to, "answer", lines.get(0), "cmd", "obtain", "reason", "not online");
+			return;
+		}
 		for (String text : lines) {
 			String send = Profiles.cmd("msg", to, text);
 			if (send == null || !send.startsWith("/")) {

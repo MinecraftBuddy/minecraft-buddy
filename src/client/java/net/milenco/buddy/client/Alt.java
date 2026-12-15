@@ -362,7 +362,7 @@ public final class Alt {
 	 * Is this a player who is online right now? "tpa eens" otherwise became "/tpa eens": the word after
 	 * tpa is often just talk, and then the tpa belongs to whoever asks.
 	 */
-	private static boolean online(String name) {
+	static boolean online(String name) {
 		var con = AfkHelperClient.mc().getConnection();
 		if (name == null || con == null) return false;
 		for (var info : con.getOnlinePlayers()) if (info.getProfile().name().equalsIgnoreCase(name)) return true;
