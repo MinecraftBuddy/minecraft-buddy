@@ -302,4 +302,12 @@ class ObtainAskTest {
 		assertEquals("I'm not at the base, so 2 totems of undying come along: a death on the way would lose them.",
 			ObtainAsk.alongLine(Map.of("totem_of_undying", 2), null, "the order began away from the base"));
 	}
+
+	@Test
+	void theNoteOnBuildsSaysWhatIsTakenAndWhatIsLeftWhole() {
+		assertTrue(ObtainAsk.BUILDS_NOTE.contains("out of a build") && ObtainAsk.BUILDS_NOTE.contains("16 blocks round the base's bed"));
+		assertTrue(ObtainAsk.BUILDS_NOTE_NO_BASE.contains("out of a build"));
+		// one whisper line each, with the command and a name in front
+		assertTrue(ObtainAsk.BUILDS_NOTE.length() <= 200 && ObtainAsk.BUILDS_NOTE_NO_BASE.length() <= 200);
+	}
 }

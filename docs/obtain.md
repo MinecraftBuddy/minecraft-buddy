@@ -629,9 +629,19 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
 
 ## Status and limits
 
-- From nothing to iron, diamonds and obsidian works, on normal difficulty so far (hard and hardcore come after it); the
-  nether (blaze rods, ender pearls) is being worked on. The stronghold, the End, the dragon and an End city are in the
-  plan and partly in the code, not yet proven in the game.
+- From a stocked base, on normal difficulty: in practice ore, wood, stone, the nether's plain things, blaze rods and most
+  mob drops come home about 9 times in 10. Something of a far biome comes home about 3 times in 10 when the buddy has to
+  search, far more often once it knows a place. Slime balls, and gunpowder by day, seldom. The estimate at the order says
+  it per item. From nothing to iron, diamonds and obsidian works too; the stronghold, the End, the dragon and an End city
+  are in the plan and partly in the code, not yet proven in the game.
+- **An order takes what it needs where it stands, also out of a build.** Only the 16 blocks round the base's bed are left
+  whole: wool, logs, leaves or glass of a build farther off, yours or another player's, count as free to take. Every
+  asked order says so before the yes. Until this is better, order only where that is fine.
+- A base the buddy cannot walk back to (high above the ground, behind a door it cannot open): the way home can fail. Home
+  first gives up after a few minutes and says so; an order under way ends with the goods in the bag.
+- The pack takes more than a small order needs, the elytra and rockets among it. What you would not lose, switch off under
+  Costly things.
+- A server's anti-cheat can flag how the autopilot turns and digs.
 - Not made yet: a way to fight wither skeletons that does not trade blows, healing during a fight, and a risk slider
   that lets an order choose a faster and riskier way where there is one (until then always the safe way).
 - A crowd of blazes is still mostly fought blow by blow; a bow does not lead a moving target.
