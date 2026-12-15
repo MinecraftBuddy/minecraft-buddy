@@ -124,17 +124,52 @@ class ObtainAskTest {
 
 	@Test
 	void anOrdersEndInThePlayersTermsNeverTheInternals() {
-		assertEquals("Stopped: 4 diamond blocks.", ObtainAsk.stopLine("4 diamond blocks", 4, "stopped", null));
-		assertEquals("Another order came first, so I stopped fetching 4 diamond blocks.", ObtainAsk.stopLine("4 diamond blocks", 4, "a new order", null));
-		assertEquals("I gave up on 9 blaze rods: every way to them was too risky, so they aren't coming.",
-			ObtainAsk.stopLine("9 blaze rods", 9, "no safe way: the kit for the nether lacks SHIELD", null));
-		assertEquals("I gave up on a jungle log: I didn't find where it is, so it isn't coming.",
-			ObtainAsk.stopLine("a jungle log", 1, "the line: no jungle seen", null));
+		// the stop's reason as the mod gives it, and whether the buddy gave the order up itself
+		assertEquals(Map.of("end", "stopped"), ObtainAsk.endSaid("stopped", false, 4));
+		assertEquals(Map.of("end", "replaced"), ObtainAsk.endSaid("a new order", false, 4));
+		assertEquals(Map.of("end", "died"), ObtainAsk.endSaid("died: an order from a base ends at a death (no second go)", false, 4));
+		assertEquals(Map.of("end", "gave up", "why_said", "every way to them was too risky"),
+			ObtainAsk.endSaid("no safe way: the kit for the nether lacks SHIELD", true, 9));
+		assertEquals(Map.of("end", "gave up", "why_said", "the buddy didn't find where it is"),
+			ObtainAsk.endSaid("the line: no jungle seen", true, 1));
+		assertEquals(Map.of("end", "gave up", "why_said", "the buddy didn't find where they are"),
+			ObtainAsk.endSaid("the line: no jungle seen; no second line: no rockets", true, 4));
+		assertEquals(Map.of("end", "gave up", "why_said", "the buddy found no slimes"), ObtainAsk.endSaid("the slime hunt: 20 minutes", true, 8));
+		assertEquals(Map.of("end", "gave up", "why_said", "the buddy had no gold to wear against the piglins"),
+			ObtainAsk.endSaid("nothing golden worn after 2 turns home for gold", true, 9));
+		assertEquals(Map.of("end", "gave up", "why_said", "the buddy found no way to get them"), ObtainAsk.endSaid("no way: obsidian", true, 2));
 		// a reason that is only the buddy's internals is not said
+		assertEquals(Map.of("end", "gave up"), ObtainAsk.endSaid("Soprano did not get blaze_rod: x", true, 9));
+		// another job switched on, the mod switched off, an emergency
+		assertEquals(Map.of("end", "interrupted"), ObtainAsk.endSaid("build on", false, 9));
+		assertEquals(Map.of("end", "interrupted"), ObtainAsk.endSaid("mod off", false, 9));
+	}
+
+	@Test
+	void theWhisperAtTheEndSaysTheSameInTheFirstPerson() {
+		assertEquals("Stopped: 4 diamond blocks.", ObtainAsk.stopLine("4 diamond blocks", 4, ObtainAsk.endSaid("stopped", false, 4)));
+		assertEquals("Another order came first, so I stopped fetching 4 diamond blocks.",
+			ObtainAsk.stopLine("4 diamond blocks", 4, ObtainAsk.endSaid("a new order", false, 4)));
+		assertEquals("I gave up on 9 blaze rods: every way to them was too risky, so they aren't coming.",
+			ObtainAsk.stopLine("9 blaze rods", 9, ObtainAsk.endSaid("no safe way: the kit for the nether lacks SHIELD", true, 9)));
+		assertEquals("I gave up on a jungle log: I didn't find where it is, so it isn't coming.",
+			ObtainAsk.stopLine("a jungle log", 1, ObtainAsk.endSaid("the line: no jungle seen", true, 1)));
+		assertEquals("I gave up on 8 slime balls: I found no slimes, so they aren't coming.",
+			ObtainAsk.stopLine("8 slime balls", 8, ObtainAsk.endSaid("the slime hunt: 20 minutes", true, 8)));
 		assertEquals("I gave up on 9 blaze rods, so they aren't coming.",
-			ObtainAsk.stopLine("9 blaze rods", 9, "Soprano did not get blaze_rod: x", "Soprano's task ended three times without it"));
-		// another job switched on
-		assertEquals("I stopped fetching 9 blaze rods: something else came first.", ObtainAsk.stopLine("9 blaze rods", 9, "build on", null));
+			ObtainAsk.stopLine("9 blaze rods", 9, ObtainAsk.endSaid("Soprano did not get blaze_rod: x", true, 9)));
+		assertEquals("I stopped fetching 9 blaze rods: something else came first.",
+			ObtainAsk.stopLine("9 blaze rods", 9, ObtainAsk.endSaid("build on", false, 9)));
+		// every reason that names the buddy starts with it, so that a whisper says I
+		for (String why : List.of("no way: x", "the line: x", "the slime hunt: x", "the wheat field: x", "nothing golden worn"))
+			assertTrue(ObtainAsk.firstPerson(ObtainAsk.gaveUpWhy(why, "them")).startsWith("I "), why);
+	}
+
+	@Test
+	void aPlainOrdersStopHasNoNewFields() {
+		// the practice rig's orders are never asked: their stop event keeps its fields as they were
+		assertNull(ObtainAsk.ended("blaze_rod", "no safe way: x", true));
+		assertNull(ObtainAsk.ended(null, "stopped", false));
 	}
 
 	@Test

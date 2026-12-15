@@ -559,8 +559,17 @@ final class Obtain {
 		if (!on()) return;
 		ended("stopped", why);
 		if (exec != null) exec.stop();
-		Exchange.emit("obtain", "action", "stop", "item", item, "count", count, "why", why, "steps", steps,
-			"s", (System.currentTimeMillis() - since) / 1000);
+		Map<String, Object> ev = new java.util.LinkedHashMap<>();
+		ev.put("action", "stop");
+		ev.put("item", item);
+		ev.put("count", count);
+		ev.put("why", why);
+		ev.put("steps", steps);
+		ev.put("s", (System.currentTimeMillis() - since) / 1000);
+		// (order-ui) an asked order's end in a player's terms, for the bridge and the whisper; a plain command's stop has none
+		Map<String, Object> said = ObtainAsk.ended(item, why, gaveUp);
+		if (said != null) ev.putAll(said);
+		Exchange.emit("obtain", ev);
 		// given up (not stopped by whoever ordered it) in the night: shut in until the morning
 		LocalPlayer me = AfkHelperClient.mc() == null ? null : AfkHelperClient.mc().player;
 		resting = gaveUp && me != null && ObtainSafe.needsShelter(me);

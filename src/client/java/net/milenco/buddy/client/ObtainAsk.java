@@ -348,10 +348,10 @@ final class ObtainAsk {
 			c.addProperty("home_first", true);
 		}
 		for (var e : q.extra.entrySet()) c.add(e.getKey(), e.getValue());
-		// (the order under way keeps its asker until its stop event: that one hears another order came first)
-		starting = "pm".equals(q.via) && q.from != null ? new Told(q.from, q.item, q.count, q.by) : null;
+		// (the order under way keeps its Told until its stop event: that one says another order came first)
+		starting = new Told("pm".equals(q.via) ? q.from : null, q.item, q.count, q.by);
 		Obtain.command(c);
-		// its start event took it, or the order could not start: no whispers for it
+		// its start event took it, or the order could not start: nothing said for it
 		starting = null;
 	}
 
@@ -497,7 +497,7 @@ final class ObtainAsk {
 					String was = Obtain.item() == null ? null : ObtainWords.said(Obtain.item(), Obtain.count());
 					// the asker's own stop needs no second line from the order's end
 					Told t = told;
-					if (t != null && t.to.equalsIgnoreCase(from)) told = null;
+					if (t != null && from.equalsIgnoreCase(t.to)) t.quiet = true;
 					Obtain.stop("stopped");
 					stopped = true;
 					tell(from, was == null ? "Stopped." : "Stopped: " + was + ".");
@@ -575,13 +575,17 @@ final class ObtainAsk {
 		return s;
 	}
 
-	// ---------- the whispers after the yes ----------
+	// ---------- after the yes ----------
 
-	/** The asker of a whispered order, told when it starts and ends; {@code gaveUp}: the reason of a give-up said before its stop. */
+	/**
+	 * An asked order under way, from its start event to its stop or done: its stop event says how it ended in a player's
+	 * terms (ended). {@code to}: the asker of a whispered order, told when it starts and ends; null for one asked from the
+	 * panel or Telegram. {@code quiet}: the asker has heard the end already (a stop by whisper, a death).
+	 */
 	static final class Told {
 		final String to, item, by;
 		final int count;
-		String gaveUp;
+		volatile boolean quiet;
 
 		Told(String to, String item, int count, String by) {
 			this.to = to;
@@ -591,67 +595,107 @@ final class ObtainAsk {
 		}
 	}
 
-	/** The asker of the whispered order under way; the one of the order the yes is starting, until its start event. */
+	/** The asked order under way; the one the yes is starting, until its start event. */
 	private static volatile Told told, starting;
 
-	/** Every event of type obtain (Exchange.emit): the whispers to the asker of an order asked by whisper. */
+	/** Every event of type obtain (Exchange.emit): which order under way was asked, and the whispers to its asker. */
 	static void event(Map<String, Object> f) {
 		if (f == null) return;
 		Object a = f.get("action");
 		if ("start".equals(a)) {
-			// the order the yes starts: its asker from now on (the order before it said its stop already)
+			// the order the yes starts is the asked one from now on (the order before it said its stop already); any other
+			// start is a plain command's
 			Told s = starting;
-			if (s != null && s.item.equals(f.get("item"))) {
+			boolean asked = s != null && s.item.equals(f.get("item"));
+			told = asked ? s : null;
+			if (asked) {
 				starting = null;
-				told = s;
-				tell(s.to, "On my way: " + ObtainWords.said(s.item, s.count) + ".");
+				if (s.to != null) tell(s.to, "On my way: " + ObtainWords.said(s.item, s.count) + ".");
 			}
 			return;
 		}
 		Told t = told;
 		if (t == null) return;
 		String what = ObtainWords.said(t.item, t.count);
-		if ("gives up".equals(a)) {
-			t.gaveUp = String.valueOf(f.get("why"));
-		} else if ("pack".equals(a) && f.get("along") instanceof Map<?, ?> along && !along.isEmpty()) {
-			tell(t.to, alongLine(along, f.get("left_why"), f.get("why")));
+		boolean whisper = t.to != null && !t.quiet;
+		if ("pack".equals(a) && f.get("along") instanceof Map<?, ?> along && !along.isEmpty()) {
+			if (whisper) tell(t.to, alongLine(along, f.get("left_why"), f.get("why")));
 		} else if ("done".equals(a)) {
 			told = null;
-			tell(t.to, doneLine(what, f.get("stored") instanceof Number n && n.intValue() > 0, t.by, t.to));
+			if (whisper) tell(t.to, doneLine(what, f.get("stored") instanceof Number n && n.intValue() > 0, t.by, t.to));
 		} else if ("died".equals(a)) {
-			told = null;
+			// the asker hears the death and where the things lie; the stop that follows says the end on its event
+			t.quiet = true;
 			String where = f.get("x") instanceof Number x && f.get("y") instanceof Number y && f.get("z") instanceof Number z
 				? " My things lie at " + x + " " + y + " " + z + dimWords(String.valueOf(f.get("world"))) + "." : "";
-			tell(t.to, "I died fetching " + what + ", so the order is off." + where);
+			if (whisper) tell(t.to, "I died fetching " + what + ", so the order is off." + where);
 		} else if ("stop".equals(a)) {
 			told = null;
-			tell(t.to, stopLine(what, t.count, String.valueOf(f.get("why")), t.gaveUp));
+			if (whisper) tell(t.to, stopLine(what, t.count, f));
 		}
 	}
 
 	/**
-	 * The whisper at an order's stop, in the asker's terms: stopped, replaced, given up (with why, where the reason is one a
-	 * player knows; never the buddy's internals) or switched to another job.
+	 * The stop event's own fields for an asked order (Obtain.stop): how it ended, in a player's terms (endSaid). Null for an
+	 * order that was not asked, such as the practice rig's plain commands: their stop event stays as it was.
 	 */
-	static String stopLine(String what, int count, String why, String gaveUp) {
-		if ("stopped".equals(why)) return "Stopped: " + what + ".";
-		if ("a new order".equals(why)) return "Another order came first, so I stopped fetching " + what + ".";
-		String reason = gaveUpWhy(gaveUp != null ? gaveUp : why, count == 1 ? "it" : "them");
-		if (gaveUp == null && reason == null) return "I stopped fetching " + what + ": something else came first.";
-		return "I gave up on " + what + (reason == null ? "" : ": " + reason) + ", so " + (count == 1 ? "it isn't" : "they aren't") + " coming.";
+	static Map<String, Object> ended(String item, String why, boolean gaveUp) {
+		Told t = told;
+		if (t == null || item == null || !t.item.equals(item)) return null;
+		return endSaid(why, gaveUp, t.count);
 	}
 
-	/** A give-up's reason in a player's words, null for one that is only the buddy's internals. */
+	/**
+	 * How an order ended, in a player's terms, from the stop's reason: {@code end} is {@code stopped} (by a player),
+	 * {@code replaced} (a new order), {@code died}, {@code gave up} or {@code interrupted} (another job, the mod switched
+	 * off, an emergency); a give-up whose reason a player knows has it in {@code why_said} (gaveUpWhy), never the buddy's
+	 * internals. The one mapping for the whisper (stopLine) and the Telegram bridge.
+	 */
+	static Map<String, Object> endSaid(String why, boolean gaveUp, int count) {
+		Map<String, Object> m = new LinkedHashMap<>();
+		String end = "stopped".equals(why) ? "stopped"
+			: "a new order".equals(why) ? "replaced"
+			: why != null && why.startsWith("died") ? "died"
+			: gaveUp ? "gave up" : "interrupted";
+		m.put("end", end);
+		String reason = gaveUp ? gaveUpWhy(why, count == 1 ? "it" : "them") : null;
+		if (reason != null) m.put("why_said", reason);
+		return m;
+	}
+
+	/**
+	 * The whisper at an order's stop, from its event's {@code end} and {@code why_said} (endSaid): stopped, replaced, given
+	 * up (with why, where a player knows the reason) or stopped for something else.
+	 */
+	static String stopLine(String what, int count, Map<?, ?> f) {
+		Object end = f.get("end"), why = f.get("why_said");
+		if ("stopped".equals(end)) return "Stopped: " + what + ".";
+		if ("replaced".equals(end)) return "Another order came first, so I stopped fetching " + what + ".";
+		if ("died".equals(end)) return "I died fetching " + what + ", so the order is off.";
+		if (!"gave up".equals(end)) return "I stopped fetching " + what + ": something else came first.";
+		return "I gave up on " + what + (why == null ? "" : ": " + firstPerson(String.valueOf(why))) + ", so "
+			+ (count == 1 ? "it isn't" : "they aren't") + " coming.";
+	}
+
+	/**
+	 * A give-up's reason in a player's words, null for one that is only the buddy's internals. Where the buddy is the
+	 * subject it says "the buddy": the bridge puts the name in (named), a whisper says I (firstPerson).
+	 */
 	static String gaveUpWhy(String why, String them) {
 		if (why == null) return null;
 		if (why.startsWith("no safe way")) return "every way to " + them + " was too risky";
-		if (why.startsWith("no way")) return "I found no way to get " + them;
-		if (why.startsWith("the line")) return "I didn't find where " + (them.equals("it") ? "it is" : "they are");
-		if (why.startsWith("the slime hunt")) return "I found no slimes";
+		if (why.startsWith("no way")) return "the buddy found no way to get " + them;
+		if (why.startsWith("the line")) return "the buddy didn't find where " + (them.equals("it") ? "it is" : "they are");
+		if (why.startsWith("the slime hunt")) return "the buddy found no slimes";
 		if (why.startsWith("the creeper hunt")) return "the creepers were too dangerous";
-		if (why.startsWith("the wheat field")) return "I couldn't get a wheat field going";
-		if (why.startsWith("nothing golden worn")) return "I had no gold to wear against the piglins";
+		if (why.startsWith("the wheat field")) return "the buddy couldn't get a wheat field going";
+		if (why.startsWith("nothing golden worn")) return "the buddy had no gold to wear against the piglins";
 		return null;
+	}
+
+	/** A reason of gaveUpWhy as a whisper says it: "the buddy found no slimes" is "I found no slimes". */
+	static String firstPerson(String reason) {
+		return reason.startsWith("the buddy ") ? "I " + reason.substring("the buddy ".length()) : reason;
 	}
 
 	/**

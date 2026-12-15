@@ -689,6 +689,22 @@ def obtain_along(e):
             + "would lose " + ("it." if one else "them.")))
 
 
+def obtain_end(e, what):
+    """The end of an asked order, from its stop event's end and why_said (the mod's words for a player, with "the buddy"
+    for the name): stopped, given up with or without a reason, or stopped for something else. None for a stop by a new
+    order (the new one answers) and a death (the died event says it)."""
+    end, why = e.get("end"), e.get("why_said")
+    if end == "stopped":
+        return f"📦 Stopped: {escape(what)}"
+    if end == "gave up" and why:
+        return "📦 " + escape(f"The order for {what} is off: " + named(str(why)) + ".")
+    if end == "gave up":
+        return "📦 " + escape(named(f"The buddy gave up on {what}."))
+    if end == "interrupted":
+        return "📦 " + escape(named(f"The buddy stopped fetching {what}: something else came first."))
+    return None
+
+
 def obtain_answered(e):
     """The mod's answer to an !obtain with words: an error, the order asked, started, dropped or stopped, the status, or
     the costly things switched. No answer: the stop of an order a new one replaces, and the drop of an order a new ask
@@ -757,6 +773,9 @@ def obtain(rest, mc, usage):
                 where = (f" The things lie at X: {d['x']}, Y: {d['y']}, Z: {d['z']}"
                          + escape(dimension_name("minecraft:" + str(d.get("world") or "overworld"))) + ".")
             return f"💀 {escape(me())} died fetching {escape(what)} and gave the order up.{where}"
+        # an asked order (every !obtain is): the end as the mod says it in a player's terms
+        if e.get("action") == "stop" and e.get("end"):
+            return obtain_end(e, what)
         if e.get("action") == "stop" and e.get("why") != "a new order":
             return f"📦 The order for {escape(what)} ended: {escape(str(e.get('why')))}"
         return None

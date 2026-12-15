@@ -190,7 +190,9 @@ both are written at most once a minute.
 Events of type `obtain`: `asked`, `dropped`, `costly` (a costly thing switched by words: `verb`, `changed`, `off`, as
 the settings' names and in words, the `unknown` words, and `waiting`, the order a change reached while it waited for its
 yes), `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
-(a step that did not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base
+(a step that did not come off, and why), `gives up` (with the reason), `stop` (for an order that was asked also `end`:
+`stopped`, `replaced`, `gave up`, `interrupted` or `died`, and for a give-up whose reason a player knows `why_said`, such
+as "the buddy found no slimes"), `done`, `status`, `plan`; from a base
 also `base`, `home first` (`phase` `begin`, `end` by the bed, or `gave up` after three ways home that ended away from
 it), `pack`
 (`took` and `missing`: what the pass took and the lines the base lacked; with a costly thing switched off also `left`,
