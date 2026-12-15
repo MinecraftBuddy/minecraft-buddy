@@ -133,10 +133,14 @@ class ObtainWordsTest {
 		assertNull(heard("don't obtain 4 diamond blocks"));
 		assertNull(heard("I will obtain it myself"));
 		assertNull(heard("thanks"));
-		// an order verb first is this grammar's whatever follows, except get with no item
+		// obtain or fetch first is this grammar's whatever follows; get first only with an item
 		assertEquals(ObtainWords.Kind.UNKNOWN, heard("obtain 4 diamnd blocks").kind());
 		assertEquals(ObtainWords.Kind.STATUS, heard("obtain please").kind());
-		assertNull(heard("get home"));
+		assertEquals(ObtainWords.Kind.YES, heard("obtain yes").kind());
+		assertEquals(ObtainWords.Kind.EXCLUDE, heard("obtain exclude elytra").kind());
+		assertEquals(ObtainWords.Kind.COUNT, heard("get 5000 diamond blocks").kind());
+		for (String talk : new String[]{"get home", "get off", "get lost", "get", "get going please", "get 0 problems", "get yes"})
+			assertNull(heard(talk), talk);
 	}
 
 	@Test

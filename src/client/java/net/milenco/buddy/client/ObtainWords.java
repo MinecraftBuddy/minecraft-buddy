@@ -123,17 +123,19 @@ final class ObtainWords {
 	record Heard(Said said, boolean bare) {}
 
 	/**
-	 * A whisper in this grammar, or null when it is none of its business. An order verb first ("get 4 diamond blocks") as
-	 * before: its words whatever they are, except "get" with words that are no item (left to the other whisper commands). An
-	 * order verb inside a sentence ("can you help me obtain 4 diamond blocks please?") only with a known item after it. Without
-	 * either, a line that starts with a yes-word, a no-word or is "stop" is a bare answer. An order's receiver is the asker
-	 * unless someone else is named.
+	 * A whisper in this grammar, or null when it is none of its business. "obtain" or "fetch" first: its words whatever they
+	 * are ("obtain" alone asks how things stand, "obtain yes" answers, "obtain exclude elytra" switches). "get" first only
+	 * with an item after it, or a known item with a count out of range: "get off", "get lost", "get home" and "get" alone are
+	 * ordinary talk, left to the other whisper commands. An order verb inside a sentence ("can you help me obtain 4 diamond
+	 * blocks please?") only with a known item after it. Without either, a line that starts with a yes-word, a no-word or is
+	 * "stop" is a bare answer. An order's receiver is the asker unless someone else is named.
 	 */
 	static Heard heard(String text, String asker, Predicate<String> known) {
 		Verb v = verb(text);
 		if (v != null) {
 			Said s = parse(v.rest(), asker, known);
-			boolean take = v.first() ? !(v.word().equals("get") && s.kind() == Kind.UNKNOWN) : s.kind() == Kind.ORDER;
+			boolean item = s.kind() == Kind.ORDER || s.kind() == Kind.COUNT && singulars(s.item()).stream().anyMatch(known);
+			boolean take = v.first() && !v.word().equals("get") || item;
 			if (take) return new Heard(s.kind() == Kind.ORDER && s.to() == null ? new Said(Kind.ORDER, s.item(), s.count(), asker, s.rest()) : s, false);
 		}
 		Kind a = answer(text);
