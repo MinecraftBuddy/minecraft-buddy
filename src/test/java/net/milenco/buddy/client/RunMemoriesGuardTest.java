@@ -52,7 +52,10 @@ class RunMemoriesGuardTest {
 		Map.entry("Obtain#flee", "the flight under way, a few seconds; it ends with no foe in sight"),
 		Map.entry("ObtainKit#AS_IT_COMES,IRON_UP,STONE_UP", "a constant table (the scan sees an array store beside a read of it)"),
 		Map.entry("ObtainKit#sopranoBrews", "whether the autopilot brews, set when it comes up"),
-		Map.entry("ObtainPlan#SPECIALS", "the planner's special ways, a table built once"));
+		Map.entry("ObtainPlan#SPECIALS", "the planner's special ways, a table built once"),
+		Map.entry("Obtain#homeFirst,homeFirstTries,homeFirstTyped,homeFirstHere", "the way home first of an asked order, reset by Obtain.start"),
+		Map.entry("ObtainAsk#pending,told", "the order asked and waiting for a yes, and the asker to tell of it: what a player said, "
+			+ "not knowledge of the world"));
 
 	private static Set<String> allowed() {
 		Set<String> out = new HashSet<>();

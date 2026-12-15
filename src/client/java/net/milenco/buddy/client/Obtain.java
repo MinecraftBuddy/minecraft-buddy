@@ -458,6 +458,7 @@ final class Obtain {
 		homeFirst = false;
 		homeFirstTries = 0;
 		homeFirstTyped = 0;
+		homeFirstHere = false;
 		Alto.storeForget();
 		sopranoEnds = 0;
 		deep = null;
