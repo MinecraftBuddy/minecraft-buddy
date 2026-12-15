@@ -223,6 +223,9 @@ public final class KnockSteer {
                         "knock steer: an explosion's push of %.2f with no hurt (velocity %.2f %.2f %.2f, %s) (knock_blast_arm)",
                         _blastSize, v.x, v.y, v.z, p.isUsingItem() && p.getUseItem().is(Items.SHIELD) ? "the shield up" : "no shield up"));
             }
+            // only while the buddy has an order under way (OrderGate): a blow with no order arms nothing, and a steer begun on
+            // the order runs to its end
+            if (!OrderGate.underWay()) _armed = 0;
             if (_armed <= 0) return;
             _armed--;
             if (_top == Integer.MIN_VALUE || p.isInWater() || p.isInLava() || p.isPassenger() || p.getAbilities().flying || p.isFallFlying()) {

@@ -51,8 +51,22 @@ final class Alto {
 			boolean p = Bari.present();
 			if (p) try { Class.forName("adris.altoclef.AltoClef"); } catch (Throwable t) { p = false; }
 			present = p;
+			if (p) orderGate();
 		}
 		return present;
+	}
+
+	/**
+	 * (the autopilot's OrderGate) The autopilot's knock steer and its edge brake's idle keys act only while an order is under
+	 * way: they were decided and measured for orders, and a companion with no order falls as it did without the autopilot.
+	 * Handed over once, as the autopilot is found; an older autopilot without the gate acts always, as before.
+	 */
+	private static void orderGate() {
+		try {
+			adris.altoclef.control.OrderGate.set(Obtain::on);
+		} catch (LinkageError e) {
+			// an autopilot before the gate
+		}
 	}
 
 	/**
