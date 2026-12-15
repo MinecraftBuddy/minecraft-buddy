@@ -33,7 +33,8 @@ public class LeaveAtBaseTask extends Task {
     private final List<BlockPos> _containers;
     private final BlockPos _bed;
     private StoreAtBaseTask _store;
-    private long _clickAt = Long.MIN_VALUE;
+    // the game tick of the last click, -1 before the first (Long.MIN_VALUE overflowed now - _clickAt, and no click ever came)
+    private long _clickAt = -1;
     private int _clicks;
     private boolean _done;
 
@@ -52,11 +53,14 @@ public class LeaveAtBaseTask extends Task {
         long now = mod.getWorld().getGameTime();
         if (_store == null) {
             PlayerSlot off = wornSlot(p);
-            if (off != null && _clicks < CLICKS && freeSlots(p) > 0) {
+            if (off != null && clicksLeft(_clicks) && freeSlots(p) > 0) {
                 PackFromBaseTask.closeContainer();
-                if (now - _clickAt >= CLICK_TICKS && mod.getSlotHandler().clickSlot(off, 0, ContainerInput.QUICK_MOVE)) {
+                // each due click counts, also one the slot handler turned down (its pause between slot actions): CLICKS of them
+                // end the take-off within CLICKS seconds, whatever happens to them
+                if (clickDue(now, _clickAt)) {
                     _clickAt = now;
                     _clicks++;
+                    mod.getSlotHandler().clickSlot(off, 0, ContainerInput.QUICK_MOVE);
                 }
                 setDebugState("Taking off what stays at the base");
                 return null;
@@ -71,6 +75,17 @@ public class LeaveAtBaseTask extends Task {
         }
         setDebugState("Leaving things at the base");
         return _store;
+    }
+
+    // a click of the take-off is due at game tick now, the last at last (-1 for none yet): the first at once, then one each
+    // CLICK_TICKS; a clock that ran back (another world's time) clicks at once
+    static boolean clickDue(long now, long last) {
+        return last < 0 || now < last || now - last >= CLICK_TICKS;
+    }
+
+    // the clicks the take-off may still make after this many
+    static boolean clicksLeft(int clicks) {
+        return clicks < CLICKS;
     }
 
     // the inventory menu's slot of a piece worn (armour or the off hand) that stays at the base, null for none
