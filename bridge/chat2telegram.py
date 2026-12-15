@@ -305,10 +305,12 @@ DOC = {
                "game: look at the buddy and crouch twice. Only !follow, !follow Name and !follow off change who is followed, "
                "also after a restart."),
     "goto": ("!goto [x y z|off]", "The buddy walks to that block; !goto off stops, !goto alone tells how far there is to go", ""),
-    "obtain": ("!obtain [item [count] [for Name]|stop]", "The buddy fetches an item: from the base chests, or gathered, crafted and smelted",
-               "!obtain diamond_block 4: the buddy works out every step to four diamond blocks (a better pickaxe, a furnace, "
-               "fuel) and brings them to you; for Name brings them to that player. Name the item as in the game, with "
-               "underscores, or in words: !obtain iron block 9. !obtain alone tells the order under way, !obtain stop ends it.\n"
+    "obtain": ("!obtain [count item [for Name]|yes|no|stop]", "The buddy fetches an item: from the base chests, or gathered, crafted and smelted",
+               "!obtain 4 diamond blocks: the buddy works the order out and says how likely it is to come home, with what to "
+               "know about it (the base, an order under way). !obtain yes sends the buddy, !obtain no drops it; without an "
+               "answer it lapses in 5 minutes. The count goes first or last, the item as in the game (diamond_block) or in "
+               "words, and for Name at the end brings it to that player instead of you. !obtain alone tells the order under "
+               "way and the one that waits, !obtain stop ends both.\n"
                "Following stops meanwhile. At night or when hurt the buddy digs in first, and gives an order up rather than "
                "risk dying. A line here says when the item is there or the order is given up."),
     "parkour": ("!parkour [off]", "The buddy joins the Parkour that players voted open and runs to the finish",
@@ -543,7 +545,7 @@ ABOUT = {'modEnabled': 'master switch: off = the mod does nothing at all',
  'buildToolMin': 'never break with a tool that has less durability left',
  'buildPickup': 'pick up the drops around the build now and then',
  'altHome': 'the home a plain !home, or a home asked for by private message, goes to (empty = plain /home)',
- 'pmCommands': 'commands by private message from trusted players (tpa, tpahere, tpaccept, home, status)',
+ 'pmCommands': 'commands by private message from trusted players (tpa, tpahere, tpaccept, home, status, and orders: get 4 diamond blocks)',
  'altName': 'the buddy\'s account name, written at every login',
  'altCrouchAlong': 'crouch and stand up when a trusted player nearby does, or on a private message "crouch"',
  'altCrouched': 'the last crouch and jump asked for, kept over a restart',
@@ -601,49 +603,88 @@ def answer_of(since_ms, kinds, wait=3.0, want=None):
     return None
 
 
+def order_words(item, count):
+    """An order in words when the mod gave none: "4 diamond blocks" from the item's id, with a plain English plural."""
+    name = str(item or "").replace("minecraft:", "").replace("_", " ")
+    if count != 1 and name and not name.endswith("s"):
+        name = (name[:-1] + "ies" if name.endswith("y") and name[-2:-1] not in "aeiou"
+                else name + "es" if name.endswith(("ch", "sh", "x")) else name + "s")
+    return f"{count} {name}"
+
+
+def obtain_status(ev):
+    """!obtain alone: the order under way and the one that waits for a yes (the mod's status event)."""
+    lines = []
+    if ev.get("item"):
+        lines.append(f"📦 {escape(me())} fetches {escape(order_words(ev.get('item'), ev.get('count')))}"
+                     + (f": now {escape(str(ev.get('step')))}" if ev.get("step") else ""))
+    waits = ev.get("pending")
+    if isinstance(waits, dict):
+        what = waits.get("what") or order_words(waits.get("item"), waits.get("count"))
+        lines.append(f"📦 Waiting for a yes: {escape(what)}. <b>!obtain yes</b> or <b>!obtain no</b>")
+    return "\n".join(lines) or f"📦 {escape(me())} has no order"
+
+
+def obtain_asked(ev):
+    """The reply to an order asked (the mod's asked event): the order and its estimate, the notes, and how to answer."""
+    what = ev.get("what") or order_words(ev.get("item"), ev.get("count"))
+    said = str(ev.get("chance_said") or "")
+    out = [f"📦 Fetch {escape(what)}?" + (f" {escape(said[:1].upper() + said[1:])}." if said else "")]
+    out += [f"• {escape(str(n))}" for n in ev.get("notes") or []]
+    minutes = max(1, round((ev.get("expires_s") or 300) / 60))
+    out.append(f"<b>!obtain yes</b> sends {escape(me(False))}, <b>!obtain no</b> drops it. "
+               f"Without an answer it lapses in {minutes} minutes.")
+    return "\n".join(out)
+
+
+def obtain_answered(e):
+    """The mod's answer to an !obtain with words: an error, the order asked, started, dropped or stopped, or the status.
+    The stop of an order a new one replaces comes before that one's start, and is no answer."""
+    if e.get("type") == "error":
+        return True
+    a = e.get("action")
+    return a in ("asked", "start", "dropped", "status") or a == "stop" and e.get("why") != "a new order"
+
+
 def obtain(rest, mc, usage):
-    """!obtain: an order for an item and a count (docs/obtain.md in the mod), its status, or stop."""
+    """!obtain: an order in words, asked first (docs/obtain.md in the mod): the reply is the estimate and the notes, and
+    !obtain yes starts it. !obtain alone tells the order under way and the one that waits, !obtain stop ends both."""
     low = rest.lower().strip()
     since = now_ms()
     if not low:
         order({"cmd": "obtain"})
         ev = answer_of(since, ("obtain",), want=lambda e: e.get("action") == "status")
-        if ev is None:
-            return "📦 " + quiet(True)
-        if not ev.get("item"):
-            return f"📦 {escape(me())} has no order"
-        return (f"📦 {escape(me())} fetches {ev.get('count')} {escape(str(ev.get('item')))}"
-                + (f": now {escape(str(ev.get('step')))}" if ev.get("step") else ""))
-    if low in OFF + ("stop", "cancel"):
+        return "📦 " + quiet(True) if ev is None else obtain_status(ev)
+    if low in ("stop", "off"):
         order({"cmd": "obtain", "stop": True})
         return "📦 Order stopped"
-    words = low.split()
-    to = mc
-    if len(words) >= 3 and words[-2] in ("for", "voor", "to", "aan"):
-        to = words[-1]
-        words = words[:-2]
-    count = 1
-    if len(words) >= 2 and words[-1].isdigit():
-        count = int(words[-1])
-        words = words[:-1]
-    item = "_".join(words).replace("minecraft:", "")
-    if not re.match(r"^[a-z0-9_]{1,64}$", item) or not 1 <= count <= 64 * 36 or (to and not PLAYER.match(to)):
-        return usage
-    line = {"cmd": "obtain", "item": item, "count": count}
-    if to:
-        line["by"] = to
+    # the words go to the mod as they are: it knows the items, and one grammar serves Telegram and the whisper
+    line = {"cmd": "obtain", "say": rest, "ask": True}
+    if mc:
+        line["from"] = mc
     order(line)
-    ev = answer_of(since, ("obtain", "error"), want=lambda e: e.get("type") == "error" or e.get("action") == "start")
+    ev = answer_of(since, ("obtain", "error"), want=obtain_answered)
     if ev is None:
         return f"📦 Sent, but {quiet()}"
     if ev.get("type") == "error":
         return f"❌ {escape(str(ev.get('msg')))}"
+    action = ev.get("action")
+    if action == "asked":
+        return obtain_asked(ev)
+    if action == "dropped":
+        return f"📦 Dropped: {escape(order_words(ev.get('item'), ev.get('count')))}"
+    if action == "stop":
+        return "📦 Order stopped"
+    if action == "status":
+        return obtain_status(ev)
+    item, count, to = ev.get("item"), ev.get("count"), ev.get("by")
+    what = order_words(item, count)
 
     def finished(e):
         if e is None:
             return None
         if e.get("action") == "done":
-            return f"📦 {escape(me())} has {e.get('have')} {escape(item)}" + (f" and brings them to {escape(to)}" if to else "")
+            return f"📦 {escape(me())} has {escape(order_words(item, e.get('have')))}" + (f" and brings them to {escape(to)}" if to else "")
         # an order from a base ends at a death (the mod's "died" event just before the stop): what was ordered and where
         # the things lie, not the mod's reason
         if e.get("action") == "stop" and str(e.get("why") or "").startswith("died"):
@@ -652,14 +693,15 @@ def obtain(rest, mc, usage):
             if d and all(isinstance(d.get(k), int) for k in ("x", "y", "z")):
                 where = (f" The things lie at X: {d['x']}, Y: {d['y']}, Z: {d['z']}"
                          + escape(dimension_name("minecraft:" + str(d.get("world") or "overworld"))) + ".")
-            return f"💀 {escape(me())} died fetching {count} {escape(item)} and gave the order up.{where}"
+            return f"💀 {escape(me())} died fetching {escape(what)} and gave the order up.{where}"
         if e.get("action") == "stop" and e.get("why") != "a new order":
-            return f"📦 The order for {escape(item)} ended: {escape(str(e.get('why')))}"
+            return f"📦 The order for {escape(what)} ended: {escape(str(e.get('why')))}"
         return None
-    later(since, ("obtain",), lambda e: e.get("action") in ("done", "stop") and e.get("item") == item, 6 * 3600, finished)
+    later(since, ("obtain",), lambda e: e.get("action") in ("done", "stop") and e.get("item") == item and e.get("t", 0) > ev.get("t", 0),
+          6 * 3600, finished)
     # (steering 229) the estimated success rate, as the mod worked it out from the practice rig's table in the jar
     chance = f": {escape(str(ev.get('chance_said')))}" if ev.get("chance_said") else ""
-    return f"📦 {escape(me())} fetches {count} {escape(item)}" + (f" for {escape(to)}" if to else "") + chance
+    return f"📦 {escape(me())} fetches {escape(what)}" + (f" for {escape(to)}" if to else "") + chance
 
 
 def later(since_ms, kinds, want, wait, tell):
