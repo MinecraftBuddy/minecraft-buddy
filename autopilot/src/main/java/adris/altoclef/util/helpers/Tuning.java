@@ -1122,6 +1122,10 @@ public final class Tuning {
             // (30 Nov 2026, a fix) a portal the way out of the nether passed over counts for no pick this run, so the way home
             // finds another or builds one from the bag (EnterNetherPortalTask.passedOver): look 247
             java.util.Map.entry("portal_passed_skip", 1.0),
+            // (15 Dec 2026, a fix of portal_passed_skip, on) a passed portal is free again once the feet stand within 3 of one of
+            // its live cells: the trail home brought the buddy to it and the pick skipped it for 11 minutes, a new frame built on
+            // top of it, a stall with 9 rods (realfort-t2f r64, look 270); EnterNetherPortalTask.clearPassedNear
+            java.util.Map.entry("portal_pass_clear", 1.0),
             // (30 Nov 2026, off: test schuilen) the ghast shelter counts only a ghast that can shoot: within 4 of the buddy's
             // height, charging, or a fireball near in the last 6 s (GhastCover.canShoot): look 248
             java.util.Map.entry("ghast_can_shoot", 0.0),

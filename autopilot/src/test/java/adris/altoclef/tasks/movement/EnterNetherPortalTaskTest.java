@@ -223,4 +223,25 @@ public class EnterNetherPortalTaskTest {
         assertTrue(EnterNetherPortalTask.lastUsedTaken(new BlockPos(14100, 60, 840)));
         EnterNetherPortalTask.forgetPassed();
     }
+
+    // (portal_pass_clear, look 270) the trail home brought the feet 2 blocks from the passed portal: its mark goes, so the pick
+    // takes it again; a passed portal further off keeps its mark
+    @Test
+    public void aPassedPortalIsFreeOnceTheFeetAreAtIt() {
+        EnterNetherPortalTask.forgetPassed();
+        BlockPos portal = new BlockPos(11473, 70, 987), other = new BlockPos(11300, 70, 900);
+        EnterNetherPortalTask.passedOverForTest(portal);
+        EnterNetherPortalTask.passedOverForTest(other);
+        Vec3 far = new Vec3(11459.5, 70, 1037.5);
+        assertFalse(EnterNetherPortalTask.clearPassedNear(far, List.of(portal.above())));
+        assertTrue(EnterNetherPortalTask.passedOver(portal));
+        Vec3 at = new Vec3(11473.5, 69, 986.5);
+        assertTrue(EnterNetherPortalTask.clearPassedNear(at, List.of(portal, other)));
+        assertFalse(EnterNetherPortalTask.passedOver(portal));
+        assertTrue(EnterNetherPortalTask.passedOver(other));
+        assertEquals(1, EnterNetherPortalTask.passedCount());
+        EnterNetherPortalTask.passedOverForTest(portal);
+        assertTrue(EnterNetherPortalTask.passedOver(portal));
+        EnterNetherPortalTask.forgetPassed();
+    }
 }

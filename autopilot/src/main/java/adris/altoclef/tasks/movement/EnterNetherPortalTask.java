@@ -141,9 +141,13 @@ public class EnterNetherPortalTask extends Task {
         if (!mod.getBlockTracker().isTracking(Blocks.NETHER_PORTAL)) {
             return Optional.empty();
         }
+        List<BlockPos> known = mod.getBlockTracker().getKnownLocations(Blocks.NETHER_PORTAL);
+        if (passedOn() && passClearOn() && !PASSED_CELLS.isEmpty()) {
+            Predicate<BlockPos> live = portalAt(mod);
+            clearPassedNear(from, known.stream().filter(live)::iterator);
+        }
         Predicate<BlockPos> skip = passedOn() ? banned.or(EnterNetherPortalTask::passedOver) : banned;
-        return pickUsable(mod.getBlockTracker().getKnownLocations(Blocks.NETHER_PORTAL), portalAt(mod),
-                standablePortal(mod, goodPortal), skip, from);
+        return pickUsable(known, portalAt(mod), standablePortal(mod, goodPortal), skip, from);
     }
 
     // (Tuning portal_passed_skip, a fix of 30 Nov 2026, on) a portal the blaze rods' way out passed over (no way to it, the
@@ -186,6 +190,36 @@ public class EnterNetherPortalTask extends Task {
     // realfort-t1z run 115, fort b6, the way back of row E1202-0305.7)
     public static boolean lastUsedTaken(BlockPos cell) {
         return !(passedOn() && passedOver(cell));
+    }
+
+    // (Tuning portal_pass_clear, a fix of 15 Dec 2026, on) a passed portal is free again once the feet stand at one of its live
+    // cells: the way out's trail brought the buddy back to the portal it had passed over, 2 blocks from it, and the pick
+    // skipped it for 11 minutes while a new frame was built on top of it, till the run stalled with 9 rods (cascade,
+    // realfort-t2f run 64, look 270). PASS_CLEAR_R from the feet to a live cell
+    static final double PASS_CLEAR_R = 3;
+
+    static boolean passClearOn() {
+        return adris.altoclef.util.helpers.Tuning.get("portal_pass_clear", 0) > 0;
+    }
+
+    // the pass marks of a portal with a live cell within PASS_CLEAR_R of the feet, removed; true when one was
+    static boolean clearPassedNear(Vec3 feet, Iterable<BlockPos> liveCells) {
+        if (feet == null || PASSED_CELLS.isEmpty()) return false;
+        boolean cleared = false;
+        for (BlockPos c : liveCells) {
+            if (c.distToCenterSqr(feet) > PASS_CLEAR_R * PASS_CLEAR_R || !passedOver(c)) continue;
+            for (BlockPos p : PASSED_CELLS) {
+                if (Math.abs(p.getX() - c.getX()) <= PASSED_R && Math.abs(p.getY() - c.getY()) <= PASSED_R
+                        && Math.abs(p.getZ() - c.getZ()) <= PASSED_R) {
+                    PASSED_CELLS.remove(p);
+                    String k = " " + p.toShortString();
+                    PASSED.removeIf(s -> s.endsWith(k));
+                    cleared = true;
+                    Debug.logMessage("portal at " + p.toShortString() + ": no longer passed over, the feet are at it");
+                }
+            }
+        }
+        return cleared;
     }
 
     public static void forgetPassed() {
