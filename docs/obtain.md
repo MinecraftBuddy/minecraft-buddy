@@ -639,5 +639,5 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
 
 ## Building
 
-The mode compiles against the autopilot's jar (`autopilot/`, built by `./gradlew build`; see the development doc) and
-does not ship it: the jar goes into the mods folder beside the mod's.
+The mode compiles against the autopilot's jar (`autopilot/`, built by `./gradlew build`; see the development doc). The
+jar is not inside the mod's: the image brings it and puts it into the mods folder beside the mod's.

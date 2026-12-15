@@ -18,7 +18,13 @@ JDK 25. A new jar works after a restart of the buddy's game.
 26.3 and changed for the buddy. It is LGPL-3.0 (its `NOTICE` says where it comes from), the rest of the
 repository AGPL-3.0. It is a Gradle build of its own, with its own wrapper; `./gradlew build` runs it first (the task
 `autopilot`) and compiles the mod against its jar, `autopilot/fabric/build/libs/soprano-unoptimized-fabric-1.1.6.jar`.
-That jar goes into the mods folder beside the mod's; without it an order uses the buddy's own planner. Its tests:
+`-PunoptimizedOnly` leaves out ProGuard's optimised jars, which nothing loads and which take minutes; the workflow and
+`docker/build.sh` build that way.
+
+The jar is not inside the mod's. The image carries it in `/opt/buddy/autopilot`, with the `LICENSE`, `COPYING`,
+`NOTICE` and the other licences of `autopilot/` beside it, and puts it into the mods folder with the buddy's jars at
+every start of the game; the release has it too. An older autopilot in the mods folder goes, also one put there by hand
+under another name. With no autopilot in the mods folder an order uses the buddy's own planner. Its tests:
 
 ```bash
 cd autopilot && ./gradlew test    # about 2,000 tests, a few minutes
@@ -52,7 +58,8 @@ put back at the next start.
 
 The folder's jars stay only while they are not older than the image's. A newer image, such as after an Update, puts its
 own jars back at the game's next start, so an update never leaves the mod behind. A jar built on the image's version
-(`0.5.22-obtain.3` beside image 0.5.22) stays.
+(`0.5.22-obtain.3` beside image 0.5.22) stays. The autopilot counts as one of the buddy's jars: the folder's stays with
+the folder's set, and the image's comes in with the image's set.
 
 Try behaviour on a server of your own first (offline mode lets a scripted player join): `game.py server <address>`
 takes the buddy there and back.
@@ -92,10 +99,10 @@ a block runs and for fifteen minutes after; a file not written for five minutes 
 
 ## Releases
 
-A push to `master` builds and tests the mod, puts the jars on the GitHub release of the version in `gradle.properties`
-(made when the version is new), and pushes the image to `ghcr.io/minecraftbuddy/minecraft-buddy` as `latest` and as that
-version. The panel compares its own version with the newest release and offers the update. So a change that should
-reach the buddies gets a new version in `gradle.properties`.
+A push to `master` builds and tests the mod, puts the jars and the autopilot's on the GitHub release of the version in
+`gradle.properties` (made when the version is new), and pushes the image to `ghcr.io/minecraftbuddy/minecraft-buddy` as
+`latest` and as that version. The panel compares its own version with the newest release and offers the update. So a
+change that should reach the buddies gets a new version in `gradle.properties`.
 
 The text of the release is the version's section in [CHANGELOG.md](../CHANGELOG.md), written in the commit that raises
 the version: one short item for each thing a user notices. Every build of master sets it again, so a correction reaches
