@@ -365,13 +365,14 @@ final class ObtainAsk {
 				else if (!armed) tell(from, "On my way: " + q.what() + ".");
 			}
 			case NO, STOP -> {
-				// the asker's own stop needs no second line from the order's end
-				Told t = told;
-				if (t != null && t.to.equalsIgnoreCase(from)) told = null;
 				boolean dropped = drop(bare || s.kind() == ObtainWords.Kind.NO ? "cancelled" : "stopped");
 				boolean stopped = false;
-				if ((s.kind() == ObtainWords.Kind.STOP || !dropped) && Obtain.on()) {
+				// (a bare answer is to the question that waits: it drops that alone)
+				if (!bare && (s.kind() == ObtainWords.Kind.STOP || !dropped) && Obtain.on()) {
 					String was = Obtain.item() == null ? null : ObtainWords.said(Obtain.item(), Obtain.count());
+					// the asker's own stop needs no second line from the order's end
+					Told t = told;
+					if (t != null && t.to.equalsIgnoreCase(from)) told = null;
 					Obtain.stop("stopped");
 					stopped = true;
 					tell(from, was == null ? "Stopped." : "Stopped: " + was + ".");
