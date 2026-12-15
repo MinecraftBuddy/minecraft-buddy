@@ -479,6 +479,7 @@ final class Obtain {
 		foodAfterHome = false;
 		nightWait = null;
 		nightWaitGaveUpAt = null;
+		deepNightTold = false;
 		stretchHoleFrom = 0;
 		Alto.orderDanger = ObtainKit.Danger.DEEP;
 		Alto.kitReset();
@@ -502,6 +503,7 @@ final class Obtain {
 		kitNoted.clear();
 		kitUnmet = 0;
 		kitRetryAt = 0;
+		kitLookAt = 0;
 		furnaceFull = null;
 		steps = 0;
 		retries = 0;
@@ -523,6 +525,8 @@ final class Obtain {
 		badStations.clear();
 		fleeFrom = standUntil = beatenAt = 0;
 		junkHeld.clear();
+		junkThrows.clear();
+		junkBrakeUntil = 0;
 		thrownId = null;
 		junkAsk = -1;
 		ObtainSafe.forget();

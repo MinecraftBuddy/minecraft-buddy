@@ -253,7 +253,7 @@ final class ObtainSafe {
 		return null;
 	}
 
-	static synchronized void forget() { DANGER.clear(); }
+	static synchronized void forget() { DANGER.clear(); Dry.GAVE_UP.clear(); }
 
 	// ---------- hurt ----------
 
