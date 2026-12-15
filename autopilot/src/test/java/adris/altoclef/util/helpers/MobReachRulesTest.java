@@ -88,6 +88,26 @@ public class MobReachRulesTest {
     }
 
     @Test
+    public void aSmallMobPassesAOneHighGap() {
+        // (enclosed_small, realfort-mobs13 r11) a cave spider walks through a 1-high gap at the feet or the head
+        assertTrue(MobReachRules.isEnclosedSmall(box(), 0, 0, 0));
+        assertFalse(MobReachRules.isEnclosedSmall(box().set(0, 0, 1, Cell.AIR), 0, 0, 0));
+        assertFalse(MobReachRules.isEnclosedSmall(box().set(1, 1, 0, Cell.AIR), 0, 0, 0));
+        assertFalse(MobReachRules.isEnclosedSmall(box().set(0, 2, 0, Cell.AIR), 0, 0, 0));
+        // a slab at the head still shuts the cell for it (the mob's 0.5 does not fit under it on a full block)
+        assertTrue(MobReachRules.isEnclosedSmall(box().set(1, 1, 0, Cell.SLAB), 0, 0, 0));
+        assertTrue(MobReachRules.fitsLowGap(0.5, 0.7));
+        assertTrue(MobReachRules.fitsLowGap(0.975, 0.6));
+        assertFalse(MobReachRules.fitsLowGap(0.9, 1.4));
+        assertFalse(MobReachRules.fitsLowGap(1.95, 0.6));
+        // a mob in the cell beside touches; one beyond a shut side stands 2 off
+        assertTrue(MobReachRules.touches(0.7, 0, 0));
+        assertTrue(MobReachRules.touches(1, 1.2, 1));
+        assertFalse(MobReachRules.touches(2, 0, 0));
+        assertFalse(MobReachRules.touches(0.5, 2.5, 0));
+    }
+
+    @Test
     public void oneHighGapAtFeetStillCounts() {
         Grid g = box().set(0, 0, 1, Cell.AIR);
         assertTrue(MobReachRules.isEnclosed(g, 0, 0, 0));

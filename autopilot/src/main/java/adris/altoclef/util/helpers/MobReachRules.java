@@ -61,6 +61,36 @@ public final class MobReachRules {
         return t.wall(x, y, z) || t.solid(x, y + 1, z);
     }
 
+    /** (Tuning enclosed_small, on) The switch of the small mob's enclosure and the touch below. */
+    public static boolean smallOn() {
+        return Tuning.get("enclosed_small", 1) > 0;
+    }
+
+    // (enclosed_small) a mob under a block high and wide (a cave spider 0.5 by 0.7, a baby zombie, a small slime) walks
+    // through a 1-high gap: for it a side is closed only with both the feet and the head cell blocked. a cave spider read
+    // "it can't reach us (enclosed)" through a pillbox shut at head height and bit for 11 s unfought (realfort-mobs13 r11)
+    public static boolean fitsLowGap(double height, double width) {
+        return height < 1.0 && width < 1.0;
+    }
+
+    public static boolean isEnclosedSmall(Terrain t, int x, int y, int z) {
+        if (!t.solid(x, y + 2, z)) return false;
+        return smallSideClosed(t, x + 1, y, z) && smallSideClosed(t, x - 1, y, z)
+                && smallSideClosed(t, x, y, z + 1) && smallSideClosed(t, x, y, z - 1);
+    }
+
+    private static boolean smallSideClosed(Terrain t, int x, int y, int z) {
+        return t.wall(x, y, z) && t.solid(x, y + 1, z);
+    }
+
+    // (enclosed_small) a mob this near across and within 2 up or down stands in a cell beside the buddy's: no enclosure
+    // keeps it out (a mob beyond a shut side stands 2 off at the least)
+    public static final double TOUCH = 1.5;
+
+    public static boolean touches(double dx, double dy, double dz) {
+        return Math.hypot(dx, dz) < TOUCH && Math.abs(dy) < 2;
+    }
+
     // a creeper inside the defuse step's trigger is never "stuck": it is the one mob that kills from standing still
     public static final double CREEPER_EXEMPT_RANGE = CreeperStep.TRIGGER;
 

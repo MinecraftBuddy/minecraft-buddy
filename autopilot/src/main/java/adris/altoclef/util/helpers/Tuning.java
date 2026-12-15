@@ -1898,6 +1898,11 @@ public final class Tuning {
             // stale movement's jump from 2 blocks off its source lifted the feet out of the edge's sneak and the knock carried the
             // body off fortress b3's rim, RimHurtReplan, PathExecutor (realfort-t2e r139, 15 Dec 2026)
             java.util.Map.entry("rim_hurt_replan", 1.0),
+            // a mob under a block high and wide (a cave spider, a baby zombie) passes a 1-high gap, so for it a side of the
+            // buddy's spot is shut only with the feet and the head cell blocked; and a mob within 1.5 that touches the buddy is
+            // never out of reach for an enclosure: a cave spider ruled 'enclosed' bit 11 s unfought, MobReachRules.isEnclosedSmall
+            // (realfort-mobs13 r11, 15 Dec 2026)
+            java.util.Map.entry("enclosed_small", 1.0),
             // a parked fortress (sweep_walk_park) is offered again after 4 minutes with no other fortress known, a cell finished
             // or not: b8's walk, broken three times by skeletons, was parked and the sweep spent 17 minutes on two cells it never
             // finished, NetherSweepPlanner (realfort-t2e r164, 15 Dec 2026)

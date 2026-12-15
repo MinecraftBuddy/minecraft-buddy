@@ -137,11 +137,17 @@ public class MobReachability {
         _stall.clear();
         _logged.clear();
         _enclosedTick = Long.MIN_VALUE;
+        _smallTick = Long.MIN_VALUE;
     }
 
     private Verdict evaluate(AltoClef mod, Mob mob, long now) {
         LocalPlayer player = mod.getPlayer();
-        if (isEnclosed(mod, now)) return Verdict.ENCLOSED;
+        if (MobReachRules.smallOn()) {
+            // (enclosed_small) a small mob's own enclosure, and none against a mob that touches the buddy
+            boolean touches = MobReachRules.touches(mob.getX() - player.getX(), mob.getY() - player.getY(), mob.getZ() - player.getZ());
+            if (!touches && (MobReachRules.fitsLowGap(mob.getBbHeight(), mob.getBbWidth()) ? isEnclosedSmall(mod, now) : isEnclosed(mod, now)))
+                return Verdict.ENCLOSED;
+        } else if (isEnclosed(mod, now)) return Verdict.ENCLOSED;
         // spiders go up walls, everything else has to walk
         if (!(mob instanceof Spider) && MobReachRules.isVerticallyOut(mob.getX() - player.getX(), mob.getY() - player.getY(), mob.getZ() - player.getZ(), gapFor(mob))) {
             return Verdict.VERTICAL_GAP;
@@ -178,6 +184,20 @@ public class MobReachability {
                     mob.getId(), cube.getSize(), below, side));
         }
         return true;
+    }
+
+    private long _smallTick = Long.MIN_VALUE;
+    private long _smallPos;
+    private boolean _small;
+
+    private boolean isEnclosedSmall(AltoClef mod, long now) {
+        BlockPos at = mod.getPlayer().blockPosition();
+        if (now != _smallTick || at.asLong() != _smallPos) {
+            _small = MobReachRules.isEnclosedSmall(terrain(mod.getWorld()), at.getX(), at.getY(), at.getZ());
+            _smallTick = now;
+            _smallPos = at.asLong();
+        }
+        return _small;
     }
 
     private boolean isEnclosed(AltoClef mod, long now) {
