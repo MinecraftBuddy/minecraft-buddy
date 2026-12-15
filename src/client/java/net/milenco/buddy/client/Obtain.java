@@ -491,6 +491,8 @@ final class Obtain {
 		homeFirstTries = 0;
 		homeFirstTyped = 0;
 		homeFirstHere = false;
+		homeFirstBest = homeFirstTryBest = -1;
+		homeFirstStill = homeFirstTryStill = 0;
 		asked = false;
 		Alto.storeForget();
 		sopranoEnds = 0;
@@ -2240,12 +2242,18 @@ final class Obtain {
 	 * Never set on an order without {@code home_first}.
 	 */
 	private static boolean homeFirst;
-	/** Ways home first that ended away from the bed; HOME_TRIES of them and the order begins where the buddy is. */
+	/** Ways home first that ended away from the bed; HOME_TRIES of them and the order is given up (homeFirstGivesUp). */
 	private static int homeFirstTries;
 	/** When the profile's home command was typed for it (wall clock); 0 not yet, -1 not to be. */
 	private static long homeFirstTyped;
 	/** The run home first under way began in the overworld: its end there away from the bed counts as a try. */
 	private static boolean homeFirstHere;
+	/**
+	 * The way home first's least distance to the bed so far, in all its tries and in the try under way (-1: none yet), and the
+	 * ticks of the way since either last got nearer (homeWay).
+	 */
+	private static double homeFirstBest = -1, homeFirstTryBest = -1;
+	private static int homeFirstStill, homeFirstTryStill;
 
 	/**
 	 * The level of home around the bed, in blocks up or down: the walk home's goal (Alto.baseHome, within 3 blocks of the bed)
@@ -2254,11 +2262,60 @@ final class Obtain {
 	static final int HOME_LEVEL = 3;
 
 	/**
+	 * Blocks above or below the bed that are still in the base: a cellar, an upper floor, the roof. Farther up or down, within
+	 * PACK_NEAR or not, the buddy is not in the base (16 blocks under the bed in a shaft, the pass found no way to the chests).
+	 */
+	static final int IN_BASE_DY = 8;
+
+	/**
 	 * An asked order begun this far from its base's bed (-1: another dimension), dy blocks above it (below: negative), goes
-	 * home first: farther than PACK_NEAR, or off the bed's level.
+	 * home first: farther than PACK_NEAR, or so far over or under the bed that the buddy is not in the base (IN_BASE_DY). In
+	 * its cellar by the chests, the order begins there.
 	 */
 	static boolean homeFirstDue(double dist, int dy) {
-		return dist < 0 || dist > PACK_NEAR || Math.abs(dy) > HOME_LEVEL;
+		return dist < 0 || dist > PACK_NEAR || Math.abs(dy) > IN_BASE_DY;
+	}
+
+	/** Blocks nearer the bed than the way's best so far that count as getting nearer: a wander's ups and downs do not. */
+	static final double NEARER = 4;
+	/** Ticks of the way home first that end a try when it got no nearer the bed in them: a wander never ends by itself. */
+	static final int TRY_STILL_TICKS = 80 * 20;
+	/** Ticks of the way home first, in all its tries, without getting nearer the bed, that give home first up: four minutes. */
+	static final int STILL_TICKS = 4 * 60 * 20;
+
+	/** What the way home first does now. */
+	enum HomeWay { GO_ON, NEW_TRY, GIVE_UP }
+
+	/**
+	 * The way home first's verdict, from the ticks since it last got nearer the bed (still, in all its tries; tryStill, in
+	 * the try under way) and the tries that ended away from it. The walk home's wander toward a base it cannot reach never
+	 * ends by itself (its run has half an hour), so no try ever counted: 4 and 6 minutes of "Wander for 20..50 blocks" below
+	 * a base 65 blocks up, one of them to a death. A try ends after TRY_STILL_TICKS without getting nearer; home first is
+	 * given up after HOME_TRIES tries or STILL_TICKS without getting nearer.
+	 */
+	static HomeWay homeWay(int still, int tryStill, int tries) {
+		if (still >= STILL_TICKS || tries >= HOME_TRIES) return HomeWay.GIVE_UP;
+		if (tryStill >= TRY_STILL_TICKS) return tries + 1 >= HOME_TRIES ? HomeWay.GIVE_UP : HomeWay.NEW_TRY;
+		return HomeWay.GO_ON;
+	}
+
+	/** This distance is nearer the bed than the best so far (-1: none yet), by NEARER blocks. */
+	static boolean nearer(double dist, double best) {
+		return best < 0 || dist <= best - NEARER;
+	}
+
+	/**
+	 * Why home first was given up, as the order's reason (gaveUpWhy says it to a player): the base's place from where the
+	 * buddy stands. {@code dist}: from the bed, -1 in another dimension; {@code flat}: along the ground; {@code up}: blocks
+	 * the bed is above the buddy (below: negative).
+	 */
+	static String noWayHome(double dist, double flat, int up) {
+		if (dist < 0) return "home first: no way back to the base in the overworld";
+		if (up > IN_BASE_DY) return "home first: no way up to the base, " + up + " blocks up"
+			+ (flat > PACK_NEAR ? " and " + Math.round(flat) + " blocks away" : "");
+		if (up < -IN_BASE_DY) return "home first: no way down to the base, " + -up + " blocks down"
+			+ (flat > PACK_NEAR ? " and " + Math.round(flat) + " blocks away" : "");
+		return "home first: no way to the base, " + Math.round(dist) + " blocks away";
 	}
 
 	/** Home first is over: by the bed (Base.HOME_NEAR) and on its level, where the walk home ends. */
@@ -2285,8 +2342,9 @@ final class Obtain {
 	 * Home to the base's bed before the order: where this base is the only one on file, the profile's home command first (the
 	 * buddy's home was set at its bed by the tap, as the carrier goes home); then, or without it, the autopilot's way home
 	 * (the walk home of an order from a base, by elytra where fly_home flies it). By the bed and on its level (homeFirstOver)
-	 * the order begins there; after HOME_TRIES ways that end away from it, where the buddy is. (It ended within PACK_NEAR of
-	 * the bed once, 16 blocks under it in a shaft, and the pass began from there.)
+	 * the order begins there; after HOME_TRIES ways that end away from it, or STILL_TICKS without getting nearer (homeWay),
+	 * the order is given up. (It ended within PACK_NEAR of the bed once, 16 blocks under it in a shaft, and the pass began
+	 * from there.)
 	 */
 	private static boolean homeFirstTick(Minecraft mc, LocalPlayer p, long now) {
 		double d = homeDist(p);
@@ -2330,6 +2388,31 @@ final class Obtain {
 				"dist", Math.round(d));
 			return true;
 		}
+		// the clock of the way in the overworld: the ticks it runs without getting nearer the bed, in all tries and in this one
+		// (counted only while it runs here, not while the night's rules above hold it)
+		HomeWay verdict = HomeWay.GO_ON;
+		if (homeFirstHere && d >= 0) {
+			if (nearer(d, homeFirstBest)) { homeFirstBest = d; homeFirstStill = 0; } else homeFirstStill++;
+			if (nearer(d, homeFirstTryBest)) { homeFirstTryBest = d; homeFirstTryStill = 0; } else homeFirstTryStill++;
+			verdict = homeWay(homeFirstStill, homeFirstTryStill, homeFirstTries);
+		}
+		if (verdict == HomeWay.GIVE_UP) {
+			homeFirstGivesUp(p, homeFirstStill >= STILL_TICKS ? "no nearer the bed in " + STILL_TICKS / 20 / 60 + " minutes"
+				: "no nearer the bed in " + TRY_STILL_TICKS / 20 + " s, the last of " + HOME_TRIES + " tries");
+			return false;
+		}
+		if (verdict == HomeWay.NEW_TRY) {
+			// the try ends away from the bed: the next tick begins the way again from here
+			exec.stop();
+			exec = null;
+			step = null;
+			homeFirstTries++;
+			homeFirstTryBest = -1;
+			homeFirstTryStill = 0;
+			Exchange.emit("obtain", "action", "home first", "phase", "try", "why", "no nearer the bed in " + TRY_STILL_TICKS / 20 + " s",
+				"dist", Math.round(d), "tries", homeFirstTries);
+			return true;
+		}
 		if (homeFirstHere && FlyHome.begins(p, homeBed, true)) return true;
 		ObtainSteps.Result hr = exec.tick(mc, p, now);
 		if (hr == ObtainSteps.Result.RUN || hr == ObtainSteps.Result.WAIT) return hr == ObtainSteps.Result.RUN;
@@ -2337,18 +2420,36 @@ final class Obtain {
 		exec.stop();
 		exec = null;
 		step = null;
+		homeFirstTryBest = -1;
+		homeFirstTryStill = 0;
 		// the way out of another dimension is no try; a walk that ended in the overworld away from the bed is (by the bed, the
 		// next tick ends home first)
 		if ((hr == ObtainSteps.Result.FAIL || homeFirstHere) && !homeFirstOver(homeDist(p), homeDy(p))) {
 			homeFirstTries++;
 			if (homeFirstTries >= HOME_TRIES) {
-				homeFirst = false;
-				save();
-				Exchange.emit("obtain", "action", "home first", "phase", "gave up", "dist", Math.round(homeDist(p)), "tries", homeFirstTries,
-					"why", why == null ? "the walk ended away from the bed" : why);
+				homeFirstGivesUp(p, why == null ? "the walk ended away from the bed" : why);
+				return false;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Home first given up: the order does not start. Without the base's kit and with no way home it could bring nothing home,
+	 * so it ends as given up (AFK mode back on where the order turned it off), with the base's place as its reason (noWayHome)
+	 * for the asker, Telegram and the panel.
+	 */
+	private static void homeFirstGivesUp(LocalPlayer p, String why) {
+		double d = homeDist(p);
+		double flat = d < 0 ? -1 : Math.hypot(p.getX() - (homeBed.getX() + 0.5), p.getZ() - (homeBed.getZ() + 0.5));
+		homeFirst = false;
+		if (exec != null) exec.stop();
+		exec = null;
+		step = null;
+		Exchange.emit("obtain", "action", "home first", "phase", "gave up", "dist", Math.round(d), "tries", homeFirstTries, "why", why);
+		String reason = noWayHome(d, flat, -homeDy(p));
+		Exchange.emit("obtain", "action", "gives up", "item", item, "why", reason);
+		giveUp(reason);
 	}
 
 	/**

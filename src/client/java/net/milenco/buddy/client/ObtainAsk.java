@@ -781,6 +781,9 @@ final class ObtainAsk {
 		if ("replaced".equals(end)) return "Another order came first, so I stopped fetching " + what + ".";
 		if ("died".equals(end)) return "I died fetching " + what + ", so the order is off.";
 		if (!"gave up".equals(end)) return "I stopped fetching " + what + ": something else came first.";
+		// no way home first: the order never began
+		if (why != null && String.valueOf(why).startsWith("the buddy can't find a way"))
+			return firstPerson(String.valueOf(why)) + ", so I'm not fetching " + what + ".";
 		return "I gave up on " + what + (why == null ? "" : ": " + firstPerson(String.valueOf(why))) + ", so "
 			+ (count == 1 ? "it isn't" : "they aren't") + " coming.";
 	}
@@ -791,6 +794,8 @@ final class ObtainAsk {
 	 */
 	static String gaveUpWhy(String why, String them) {
 		if (why == null) return null;
+		// (Obtain.noWayHome) home first found no way to the base: "the buddy can't find a way up to the base, 65 blocks up"
+		if (why.startsWith("home first: no way")) return "the buddy can't find a way" + why.substring("home first: no way".length());
 		if (why.startsWith("no safe way")) return "every way to " + them + " was too risky";
 		if (why.startsWith("no way")) return "the buddy found no way to get " + them;
 		if (why.startsWith("the line")) return "the buddy didn't find where " + (them.equals("it") ? "it is" : "they are");

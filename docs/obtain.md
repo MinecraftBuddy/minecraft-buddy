@@ -51,11 +51,14 @@ on a server it does not play on, an order is not asked.
   whisper (`/msg`, "Steve whispers to you: ..."); a server whose plugin shows whispers otherwise (EssentialsX's
   "[Steve -> me] ...") sets both. A line in public chat is never an order, and the buddy never answers there.
 - **The base comes with the order**: the base of whoever asks, else of whoever gets the goods, else the base the buddy
-  keeps (a bed tapped in the game). Within 16 blocks of its bed and at most 3 blocks above or below it, the order packs
-  from the base as below. Farther away, under or over the base, or in another dimension, the buddy goes home first: by
-  the server's home command when that base is the only one, else on foot (out of the nether through a known portal), and
-  the order begins within 6 blocks of the bed and on its level. After three ways home that end elsewhere, it begins
-  where the buddy is. With no base set, the notes say
+  keeps (a bed tapped in the game). Within 16 blocks of its bed and at most 8 blocks above or below it (its cellar, an
+  upper floor, the roof), the order packs from the base as below. Farther away, far under or over the base, or in
+  another dimension, the buddy goes home first: by the server's home command when that base is the only one, else on
+  foot (out of the nether through a known portal), and the order begins within 6 blocks of the bed and on its level. A
+  way home that gets no nearer the bed for 80 seconds is tried again. After three tries, or four minutes without getting
+  nearer, the order is given up before it starts: without the base's kit it could bring nothing home. The asker hears
+  why ("I can't find a way up to the base, 65 blocks up, so I'm not fetching 4 oak buttons."), Telegram and the panel
+  show the same end, and AFK mode comes back if the order had turned it off. With no base set, the notes say
   that nothing comes from chests, only what is in the bag, and that the figure counts on a stocked base.
 - **The notes** say what will happen and what it means for the order: "First goes home to the base, 340 blocks away, to
   take armour, tools and food from its chests.", "The base's chests already hold 64 cobblestone." (as the buddy last
@@ -244,8 +247,9 @@ yes), `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
 as "the buddy found no slimes"), `done` (for an order that was asked also `goods`: `chests`, `chests and bag`, `bag`,
 `bringing` or `unknown`, with `kept`, why goods to hand over stay in the bag, and `x` `y` `z` `world` where the bag is;
 then `keeps` with that why), `status`, `plan`; from a base
-also `base`, `home first` (`phase` `begin`, `end` by the bed, or `gave up` after three ways home that ended away from
-it), `pack`
+also `base`, `home first` (`phase` `begin`, `try` when a way home got no nearer the bed for 80 seconds and
+begins again, `end` by the bed, or `gave up` after three tries or four minutes without getting nearer; the order then
+gives up), `pack`
 (`took` and `missing`: what the pass took and the lines the base lacked; with a costly thing switched off also `left`,
 what went into the base's chests first, `along`, what of it still comes along, and `left_why`), `brew home` (`phase`
 `begin`, then `end` with what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the

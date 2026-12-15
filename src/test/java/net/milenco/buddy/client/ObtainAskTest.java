@@ -62,11 +62,14 @@ class ObtainAskTest {
 		// by the bed: as on the rig, nothing to say
 		assertNull(ObtainAsk.baseNote(true, true, 10, 0, true));
 		assertNull(ObtainAsk.baseNote(true, true, 12, -3, true));
-		// close by but under the base (or above it): home first, and said
+		// in the base's cellar by the chests, or on its roof: the order begins there, nothing to say
+		assertNull(ObtainAsk.baseNote(true, true, 7, -5, true));
+		assertNull(ObtainAsk.baseNote(true, true, 7, 5, true));
+		// close by but far under the base (or above it): home first, and said
 		assertEquals("First goes home to the base, 14 blocks up, to take armour, tools and food from its chests.",
 			ObtainAsk.baseNote(true, true, 15, -14, true));
-		assertEquals("First goes home to the base, 5 blocks down, to take armour, tools and food from its chests.",
-			ObtainAsk.baseNote(true, true, 7, 5, true));
+		assertEquals("First goes home to the base, 10 blocks down, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, 11, 10, true));
 		assertEquals("First goes home to the base, 1200 blocks away, to take armour, tools and food from its chests.",
 			ObtainAsk.baseNote(true, true, 1200.4, 0, true));
 		assertEquals("First goes home to the base in the overworld, to take armour, tools and food from its chests.",
@@ -146,6 +149,18 @@ class ObtainAskTest {
 		// a word longer than a line is split where the line ends
 		assertEquals(List.of("a".repeat(10), "a".repeat(5)), ObtainAsk.fit("a".repeat(15), 10));
 		assertEquals(List.of(), ObtainAsk.fit("  ", 10));
+	}
+
+	@Test
+	void noWayHomeFirstIsSaidInAPlayersTerms() {
+		String why = ObtainAsk.gaveUpWhy(Obtain.noWayHome(66, 7, 65), "them");
+		assertEquals("the buddy can't find a way up to the base, 65 blocks up", why);
+		java.util.Map<String, Object> f = ObtainAsk.endSaid(Obtain.noWayHome(66, 7, 65), true, 4);
+		assertEquals("gave up", f.get("end"));
+		assertEquals("I can't find a way up to the base, 65 blocks up, so I'm not fetching 4 oak buttons.",
+			ObtainAsk.stopLine("4 oak buttons", 4, f));
+		// the other give-ups as before
+		assertEquals("the buddy found no way to get them", ObtainAsk.gaveUpWhy("no way to it", "them"));
 	}
 
 	@Test

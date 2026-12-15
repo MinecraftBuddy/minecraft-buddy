@@ -2749,7 +2749,8 @@ function orderText(e) {
     'gives up': () => 'Order given up: ' + n + why, stop: () => 'Order stopped: ' + n + why, step: () => 'Step: ' + e.step,
     died: () => 'Order given up after a death: ' + n, home: () => 'Home with the goods', store: () => 'Stored in a chest: ' + n,
     asked: () => 'Order asked: ' + n + (e.chance_said ? ', ' + e.chance_said : ''), dropped: () => 'Order dropped: ' + n + why,
-    'home first': () => e.phase === 'begin' ? 'Home to the base first' : e.phase === 'end' ? 'At the base: the order begins' : 'Home first given up' + why,
+    'home first': () => e.phase === 'begin' ? 'Home to the base first' : e.phase === 'end' ? 'At the base: the order begins'
+      : e.phase === 'try' ? 'Home to the base first, again' + why : 'No way home to the base: the order is off' + why,
     'store failed': () => 'Goods kept in the bag' + why,
     'step done': () => 'Step done: ' + e.step, 'order danger': () => 'The order goes deep: armour, a shield and a sword first'}[e.action] ||
     (() => 'Order · ' + e.action + Object.entries(e).filter(([k]) => !SKIP.has(k)).map(([k, v]) => ', ' + k.replace(/_/g, ' ') + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join('')))();
