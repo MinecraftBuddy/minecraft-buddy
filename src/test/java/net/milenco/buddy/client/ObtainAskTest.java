@@ -96,12 +96,65 @@ class ObtainAskTest {
 		List<String> lines = ObtainAsk.askLines("64 jungle logs", "about 7 in 10 such orders come home (a guess)", List.of(a, b));
 		assertEquals(List.of(a, b, "64 jungle logs: about 7 in 10 such orders come home (a guess). Shall I go? Say yes or no."), lines);
 		for (String l : lines) assertTrue(l.length() <= ObtainAsk.LINE, l);
-		// short notes share a line; more than two lines of notes run into the second, cut with dots, never dropped unsaid
-		List<String> many = ObtainAsk.askLines("a bed", null, List.of("x".repeat(150), "Short note.", "y".repeat(150), "z".repeat(150)));
-		assertEquals(3, many.size());
-		assertEquals("x".repeat(150) + " Short note.", many.get(0));
-		assertTrue(many.get(1).startsWith("y".repeat(150)) && many.get(1).endsWith("...") && many.get(1).length() <= ObtainAsk.LINE, many.get(1));
-		assertEquals("A bed. Shall I go? Say yes or no.", many.get(2));
+		// short notes share a line; every note arrives whole and in order, however many lines it takes
+		List<String> many = ObtainAsk.askLines("a bed", null, List.of("x".repeat(150) + ".", "Short note.", "y".repeat(150) + ".", "z".repeat(150) + "."));
+		assertEquals(List.of("x".repeat(150) + ". Short note.", "y".repeat(150) + ".", "z".repeat(150) + ".", "A bed. Shall I go? Say yes or no."), many);
+	}
+
+	/** The longest notes an asked order can have together, as the mod words them. */
+	private static List<String> longestNotes() {
+		List<String> n = new java.util.ArrayList<>();
+		n.add(ObtainAsk.baseNote(true, true, 1234, 0, true));
+		n.add(ObtainAsk.heldNote("cobblestone", 1066));
+		n.add("Heads straight for a known dark forest, 180 blocks from the base.");
+		n.addAll(ObtainCostly.notes(java.util.EnumSet.allOf(ObtainCostly.Thing.class),
+			List.of("the diamond chestplate", "the elytra", "64 firework rockets", "2 totems of undying"), true, true, "dark forest", true, true, false));
+		n.add(ObtainAsk.AFK_NOTE);
+		n.add(ObtainAsk.replaceNote("8 raw iron"));
+		n.add("Knows a nether fortress 350 blocks from the portal.");
+		return n;
+	}
+
+	@Test
+	void everyNoteOfTheLongestAskArrivesWithinTheChatLimitTheQuestionLast() {
+		List<String> notes = longestNotes();
+		String chance = "about 7 in 10 such orders come home (a guess: this item was not practised); 1 in 19 ended in a death";
+		// the game's own /msg to a name of sixteen characters: the whole command within the chat's 256
+		String name = "Abcdefghijklmnop";
+		int room = ObtainAsk.roomBy("/msg " + name + " x", "/msg " + name + " xy");
+		assertEquals(256 - "/msg Abcdefghijklmnop ".length(), room);
+		List<String> lines = ObtainAsk.askLines("64 dark oak logs", chance, notes, room);
+		assertTrue(lines.size() >= 4, lines.toString());
+		for (String l : lines) {
+			assertTrue(("/msg " + name + " " + l).length() <= ChatText.MAX, l);
+			assertFalse(l.endsWith("..."), l);
+		}
+		// nothing left out, nothing added, in order, the question last
+		assertEquals(String.join(" ", notes) + " 64 dark oak logs: " + chance + "." + ObtainAsk.QUESTION, String.join(" ", lines));
+		assertEquals("64 dark oak logs: " + chance + "." + ObtainAsk.QUESTION, lines.get(lines.size() - 1));
+		// each line but the last that ends a sentence ends at a sentence end: no note is split while it fits a line
+		for (String l : lines) assertTrue(l.endsWith(".") || l.endsWith("?"), l);
+	}
+
+	@Test
+	void aSentenceLongerThanALineIsSplitAtAWord() {
+		String s = "word ".repeat(30).trim() + ".";
+		List<String> lines = ObtainAsk.fit("Short one. " + s + " After it.", 60);
+		assertEquals("Short one.", lines.get(0));
+		for (String l : lines) assertTrue(l.length() <= 60, l);
+		assertEquals("Short one. " + s + " After it.", String.join(" ", lines));
+		// a word longer than a line is split where the line ends
+		assertEquals(List.of("a".repeat(10), "a".repeat(5)), ObtainAsk.fit("a".repeat(15), 10));
+		assertEquals(List.of(), ObtainAsk.fit("  ", 10));
+	}
+
+	@Test
+	void theRoomOfAWhisperIsTheChatLimitLessTheCommand() {
+		assertEquals(256 - "/msg Steve ".length(), ObtainAsk.roomBy("/msg Steve x", "/msg Steve xy"));
+		assertEquals(256 - "/tell Alex ".length(), ObtainAsk.roomBy("/tell Alex x", "/tell Alex xy"));
+		// no msg command, or one without the text: the default line
+		assertEquals(ObtainAsk.LINE, ObtainAsk.roomBy(null, null));
+		assertEquals(ObtainAsk.LINE, ObtainAsk.roomBy("/r Alex", "/r Alex"));
 	}
 
 	@Test

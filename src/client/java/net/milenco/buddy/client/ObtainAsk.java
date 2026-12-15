@@ -35,7 +35,10 @@ final class ObtainAsk {
 
 	/** How long an asked order waits for its yes. */
 	static final long WAIT_MS = 5 * 60_000L;
-	/** The longest text of a whisper: the server's 256 characters less the msg command and a name. */
+	/**
+	 * The longest text of a whisper where no msg command gives its room (room): the chat's 256 characters less a msg command
+	 * and a long name.
+	 */
 	static final int LINE = 200;
 	static final String OVERWORLD = "minecraft:overworld";
 
@@ -539,7 +542,7 @@ final class ObtainAsk {
 				o.addProperty("by", s.to() != null ? s.to() : from);
 				Pending a = ask(o, from, "pm");
 				if (a == null) tell(from, "I can't work that order out now.");
-				else tell(from, askLines(a.what(), chanceWords(a.chance), a.notes));
+				else tell(from, askLines(a.what(), chanceWords(a.chance), a.notes, room(from)));
 			}
 			case YES -> {
 				// a bare yes only from the asker; "obtain yes" from any trusted player
@@ -586,45 +589,78 @@ final class ObtainAsk {
 
 	/** The question that ends the whisper of an asked order. */
 	static final String QUESTION = " Shall I go? Say yes or no.";
-	/** Whisper lines of notes before the question, at most. */
-	static final int NOTE_LINES = 2;
 
 	/**
 	 * The question by whisper: "4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or no.", with the
-	 * notes in between when the line has room for all of them. When it has not, the notes go first in lines of their own
-	 * (at most NOTE_LINES, each within LINE), and the question is the last line; a note too long for those lines is cut
-	 * with "...", never left out unsaid.
+	 * notes in between when one line of {@code max} characters has room for all of them. When it has not, every note comes
+	 * first, in order, in lines of their own (fit), and the question is the last line.
 	 */
-	static List<String> askLines(String what, String chance, List<String> notes) {
+	static List<String> askLines(String what, String chance, List<String> notes, int max) {
 		String head = Character.toUpperCase(what.charAt(0)) + what.substring(1) + (chance == null ? "." : ": " + chance + ".");
 		String all = head + (notes.isEmpty() ? "" : " " + String.join(" ", notes)) + QUESTION;
-		if (all.length() <= LINE) return List.of(all);
-		List<String> out = new ArrayList<>();
-		StringBuilder line = new StringBuilder();
-		for (String note : notes) {
-			if (line.length() > 0 && line.length() + 1 + note.length() <= LINE) {
-				line.append(' ').append(note);
-				continue;
-			}
-			if (line.length() > 0) out.add(line.toString());
-			line = new StringBuilder(note);
-		}
-		if (line.length() > 0) out.add(line.toString());
-		// within NOTE_LINES lines of LINE: a longer note cut at a word, the lines past the last one run into it and cut
-		List<String> fit = new ArrayList<>();
-		for (int i = 0; i < out.size() && fit.size() < NOTE_LINES; i++) {
-			String l = i == NOTE_LINES - 1 && out.size() > NOTE_LINES ? String.join(" ", out.subList(i, out.size())) : out.get(i);
-			fit.add(cut(l, LINE));
-		}
-		fit.add(head + QUESTION);
-		return fit;
+		if (all.length() <= max) return List.of(all);
+		List<String> out = new ArrayList<>(fit(String.join(" ", notes), max));
+		out.addAll(fit(head + QUESTION, max));
+		return out;
 	}
 
-	/** The text within max characters: cut at the last space before it, with "..." at the end. */
-	static String cut(String text, int max) {
-		if (text.length() <= max) return text;
-		int sp = text.lastIndexOf(' ', max - 3);
-		return (sp > 0 ? text.substring(0, sp) : text.substring(0, max - 3)) + "...";
+	/** As askLines, in lines of LINE characters. */
+	static List<String> askLines(String what, String chance, List<String> notes) {
+		return askLines(what, chance, notes, LINE);
+	}
+
+	/**
+	 * The text in lines of at most {@code max} characters, nothing left out and nothing added: whole sentences, as many to a
+	 * line as fit, and a sentence longer than a line split at a word (at a character only for a word longer than a line).
+	 * The whisper of an asked order cut its notes with "..." and two of them never arrived.
+	 */
+	static List<String> fit(String text, int max) {
+		List<String> out = new ArrayList<>();
+		if (text == null || text.isBlank()) return out;
+		StringBuilder line = new StringBuilder();
+		for (String sentence : text.trim().split("(?<=[.!?])\\s+")) {
+			for (String piece : words(sentence, max)) {
+				if (line.length() > 0 && line.length() + 1 + piece.length() <= max) {
+					line.append(' ').append(piece);
+					continue;
+				}
+				if (line.length() > 0) out.add(line.toString());
+				line = new StringBuilder(piece);
+			}
+		}
+		if (line.length() > 0) out.add(line.toString());
+		return out;
+	}
+
+	/** A sentence in pieces of at most max characters, split at the last space that fits; one piece when it fits whole. */
+	private static List<String> words(String sentence, int max) {
+		List<String> out = new ArrayList<>();
+		String s = sentence.trim();
+		while (s.length() > max) {
+			int sp = s.lastIndexOf(' ', max);
+			int end = sp > 0 ? sp : max;
+			out.add(s.substring(0, end).trim());
+			s = s.substring(end).trim();
+		}
+		if (!s.isEmpty()) out.add(s);
+		return out;
+	}
+
+	/**
+	 * The characters a whisper to that player has room for: the chat's limit (ChatText.MAX, the slash included) less the
+	 * profile's msg command with the name in it. LINE when there is no msg command.
+	 */
+	static int room(String to) {
+		return roomBy(Profiles.cmd("msg", to, "x"), Profiles.cmd("msg", to, "xy"));
+	}
+
+	/**
+	 * The room left by a msg command, made once with the text "x" and once with "xy" (Profiles.cmd): the command less its
+	 * text. LINE for no command, or one with no place for the text.
+	 */
+	static int roomBy(String withX, String withXy) {
+		if (withX == null || withXy == null || withXy.length() != withX.length() + 1) return LINE;
+		return Math.max(40, ChatText.MAX - (withX.length() - 1));
 	}
 
 	/** The estimate in a player's words: "about 9 in 10 such orders come home", a guess said so, deaths when over 1 in 20. */
@@ -848,7 +884,11 @@ final class ObtainAsk {
 			Exchange.emit("alt_cmd", "from", to, "answer", lines.get(0), "cmd", "obtain", "reason", "not online");
 			return;
 		}
-		for (String text : lines) {
+		// every line within what a whisper to that player has room for, at sentence ends: the game's chat cuts a longer one
+		List<String> fitted = new ArrayList<>();
+		int room = room(to);
+		for (String text : lines) fitted.addAll(fit(text, room));
+		for (String text : fitted) {
 			String send = Profiles.cmd("msg", to, text);
 			if (send == null || !send.startsWith("/")) {
 				Exchange.emit("alt_cmd", "from", to, "answer", text, "cmd", "obtain", "reason", "no msg command in the profile");

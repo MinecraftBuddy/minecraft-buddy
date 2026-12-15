@@ -40,7 +40,8 @@ on a server it does not play on, an order is not asked.
   same, while "don't get...", "get" with no item after it ("get off") or a sentence with no item after the verb ("did
   you get home?") is no order. The buddy
   whispers back: "4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or no.", with the notes;
-  when they do not fit in that line, they come first in up to two lines of their own and the question last. That
+  when they do not fit in that line, they come first in lines of their own and the question last. A line ends at the end of
+  a sentence and fits the game's chat with the whisper command in front of it; nothing is left out. That
   player's answer that starts with yes or no ("yes please", "no thanks") answers it; another trusted player answers
   with `obtain yes` or `obtain no`. The asker then gets one whisper when the order starts, when it is done (where the
   goods are, below), when it is given up (why, where a player would know the reason) and when it ends in a death (where the
