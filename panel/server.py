@@ -1329,9 +1329,13 @@ class Panel(BaseHTTPRequestHandler):
             self.keep_state()
             return self.ok()
         if path == "/api/obtain":
-            # an order: an item and a count, delivered to a player (docs/obtain.md); or stop
+            # an order: an item and a count, delivered to a player (docs/obtain.md); with ask it waits for a yes, which
+            # confirm gives (confirm false drops it); or stop
             if body.get("stop") is True:
                 self.send_cmd({"cmd": "obtain", "stop": True})
+                return self.ok()
+            if isinstance(body.get("confirm"), bool):
+                self.send_cmd({"cmd": "obtain", "confirm": body["confirm"]})
                 return self.ok()
             item = str(body.get("item", "")).strip().lower()
             if item.startswith("minecraft:"):
@@ -1347,6 +1351,8 @@ class Panel(BaseHTTPRequestHandler):
                 if not NAME.match(to):
                     return self.answer(400, {"error": "not a player name"})
                 cmd["by"] = to
+            if body.get("ask") is True:
+                cmd["ask"] = True
             self.send_cmd(cmd)
             return self.ok()
         if path in ("/api/leave", "/api/join"):

@@ -138,6 +138,11 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .oblist img, .oblist .noimg { width: 20px; height: 20px; image-rendering: pixelated; flex: none; }
 .oblist .id { color: var(--muted); font-size: 11px; margin-left: auto; }
 .obprog { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+/* an order asked and waiting for Start: in place above the progress, never over the page */
+#ob-ask:empty { display: none; }
+.obask { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 8px; }
+.obask b { color: var(--text); font-size: 13px; }
+.obask .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
 .obbar { height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden; }
 .obbar i { display: block; height: 100%; background: var(--accent); }
 .oblog { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
@@ -1119,7 +1124,8 @@ const TIPS = {
   follow: 'In the game: look at {n} and crouch twice quickly, with empty hands or a tool. {N} follows you; the same sign again and {n} stays put. ' +
     'Only trusted players (Settings, Access) can do this. Tap a block with a bare hand to give {n} a job: stone or ore to mine, a log to chop, a field, a furnace.',
   afk: '{N} stays put and does nothing else, for example to keep a farm\'s chunks loaded. Teleport requests from trusted players are accepted. Another mode ends it.',
-  obtain: 'Pick an item and how many, then Fetch. The item comes from the base chests, or is gathered, crafted and smelted with every step in between (a better pickaxe, a furnace, fuel). ' +
+  obtain: 'Pick an item and how many, then Fetch. {N} says how likely the order is to come home and what to know about it; Start sends {n}, Cancel drops it (by itself after 5 minutes). ' +
+    'The item comes from the base chests, or is gathered, crafted and smelted with every step in between (a better pickaxe, a furnace, fuel). ' +
     'Following stops while the order runs. When done, the items go to the player named; with nobody named they stay in the bag. Safety first: a hole in the ground at night or when hurt, and an order is given up rather than risk dying.',
   // where a schematic is uploaded, not how one is made
   build: 'Upload a .litematic file in Settings, Schematics. Place it here (the circle opens this card), then press Confirm switch: {n} builds the nearest placed schematic, with what {n} carries and the chests nearby.',
@@ -1240,7 +1246,7 @@ function modes(s) {
       '<div class="obtain"><div class="obq"><input id="ob-q" class="q" placeholder="Search an item" autocomplete="off" aria-label="Item to fetch" value="' + esc(obQ) + '">' +
         '<input id="ob-n" class="n" type="number" min="1" max="2304" step="1" inputmode="numeric" value="' + esc(String(obN)) + '" aria-label="How many">' +
         '<input id="ob-to" class="to" list="names" placeholder="Deliver to" value="' + esc(obTo !== null ? obTo : known[0] || '') + '" aria-label="Deliver to">' +
-        '<button type="button" class="btn small" data-obgo>Fetch</button></div>' +
+        '<button type="button" class="btn small" data-obgo>Fetch</button></div><div id="ob-ask" class="obprog"></div>' +
         '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div></div>' + swHtml(s, SW.obtain), 'obtain');
   obList();
   obtainProgress(s);
@@ -1486,17 +1492,30 @@ function drHtml(d) {
   if (d.queued) h += '<div class="drq">' + esc(d.queued + (d.queued === 1 ? ' block waits' : ' blocks wait') + ' in the queue') + '</div>';
   return h;
 }
+const upFirst = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+/* an order asked and waiting for its yes (state.json's obtain.pending): the order, the estimate, the notes, Start and Cancel */
+function obAskHtml(p) {
+  if (!p) return '';
+  return '<div class="obask"><b>' + esc('Fetch ' + p.count + ' ' + obName(p.item) + (p.by ? ' for ' + p.by : '') + '?') + '</b>' +
+    (p.chance ? '<span>' + esc(upFirst(p.chance)) + '</span>' : '') + (p.notes || []).map(n => '<span>' + esc(n) + '</span>').join('') +
+    '<div class="row"><button type="button" class="btn small go" data-obyes>Start</button><button type="button" class="btn small ghost" data-obno>Cancel</button>' +
+    '<span>' + esc('Waits until ' + clock(p.until)) + '</span></div></div>';
+}
 function obtainProgress(s) {
   const el = $('ob-prog'); if (!el) return;
   const o = s.obtain;
+  // the order that waits, under the search where Fetch was pressed; drawn only when it changed, so Start under the
+  // pointer stays the same button while the progress below moves
+  const ask = $('ob-ask'), a = obAskHtml(o && o.pending);
+  if (ask && ask.dataset.h !== a) { ask.innerHTML = a; ask.dataset.h = a; }
   if (!o) { el.innerHTML = ''; return; }
   if (o.on) {
     const pct = Math.min(100, Math.round(100 * o.have / Math.max(1, o.count)));
     // (steering 229) the estimated success rate said at the order, from the practice rig's table in the mod
     el.innerHTML = '<div class="obbar"><i style="width:' + pct + '%"></i></div><span>' + esc(o.have + ' of ' + o.count + ' ' + obName(o.item) + ' · ' + o.steps + ' steps done') + '</span>' +
-      (o.chance ? '<span>' + esc(o.chance.charAt(0).toUpperCase() + o.chance.slice(1)) + '</span>' : '') +
+      (o.chance ? '<span>' + esc(upFirst(o.chance)) + '</span>' : '') +
       '<div class="oblog">' + obLogHtml(o) + '</div>';
-  } else el.innerHTML = '<span>' + esc('Last order: ' + o.count + ' ' + obName(o.item) + ', ' + o.end + (o.why ? ' (' + o.why + ')' : '') + ', after ' + obAgo(o.s)) + '</span>';
+  } else el.innerHTML = o.item ? '<span>' + esc('Last order: ' + o.count + ' ' + obName(o.item) + ', ' + o.end + (o.why ? ' (' + o.why + ')' : '') + ', after ' + obAgo(o.s)) + '</span>' : '';
 }
 document.addEventListener('input', ev => {
   if (ev.target.id === 'ob-q') { obQ = ev.target.value; obPick = ''; obList(); }
@@ -1509,7 +1528,8 @@ async function obtainOrder() {
   const n = Math.round(Number(obN));
   if (!Number.isFinite(n) || n < 1 || n > 2304) { note('A count from 1 to 2304'); return; }
   const to = (obTo !== null ? obTo : ($('ob-to') && $('ob-to').value) || '').trim();
-  try { await post('/api/obtain', {item: obPick, count: n, to}); note('Fetching ' + n + ' ' + obName(obPick) + (to ? ' for ' + to : '')); modeKey = ''; quick(); }
+  // asked first: the order shows above the progress with its estimate, and Start sends it
+  try { await post('/api/obtain', {item: obPick, count: n, to, ask: true}); modeKey = ''; quick(); }
   catch (e) { note('Not ordered: ' + e.message); }
 }
 function followButtons() {
@@ -2570,6 +2590,8 @@ function orderText(e) {
   return ({start: () => 'Order: fetch ' + n, resumed: () => 'Order picked up again: ' + n, done: () => 'Order done: ' + n,
     'gives up': () => 'Order given up: ' + n + why, stop: () => 'Order stopped: ' + n + why, step: () => 'Step: ' + e.step,
     died: () => 'Order given up after a death: ' + n, home: () => 'Home with the goods', store: () => 'Stored in a chest: ' + n,
+    asked: () => 'Order asked: ' + n + (e.chance_said ? ', ' + e.chance_said : ''), dropped: () => 'Order dropped: ' + n + why,
+    'home first': () => e.phase === 'begin' ? 'Home to the base first' : e.phase === 'end' ? 'At the base: the order begins' : 'Home first given up' + why,
     'store failed': () => 'Goods kept in the bag' + why,
     'step done': () => 'Step done: ' + e.step, 'order danger': () => 'The order goes deep: armour, a shield and a sword first'}[e.action] ||
     (() => 'Order · ' + e.action + Object.entries(e).filter(([k]) => !SKIP.has(k)).map(([k, v]) => ', ' + k.replace(/_/g, ' ') + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join('')))();
@@ -3672,6 +3694,11 @@ document.addEventListener('click', async ev => {
   if (b.dataset.obpick) { obPick = b.dataset.obpick; obQ = obName(obPick); if ($('ob-q')) $('ob-q').value = obQ; obList(); return; }
   if (b.dataset.obgo !== undefined) { obtainOrder(); return; }
   if (b.dataset.obstop !== undefined) { try { await post('/api/obtain', {stop: true}); note('Order stopped'); quick(); } catch (e) { note('Not stopped: ' + e.message); } return; }
+  if (b.dataset.obyes !== undefined || b.dataset.obno !== undefined) {
+    const yes = b.dataset.obyes !== undefined;
+    try { await post('/api/obtain', {confirm: yes}); note(yes ? 'Order started' : 'Order dropped'); modeKey = ''; quick(); } catch (e) { note('Not sent: ' + e.message); }
+    return;
+  }
   if (b.dataset.cmd) {
     if (b.dataset.ask && !confirm(b.dataset.ask)) return;
     cmd(JSON.parse(b.dataset.cmd), b.textContent.trim() + ': sent');

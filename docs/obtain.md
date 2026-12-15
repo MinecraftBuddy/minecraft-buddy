@@ -7,9 +7,14 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 
 ## Ordering
 
+An order from the panel, Telegram or a whisper is asked first: the buddy works it out and says how likely it is to come
+home, with what to know about it (the notes), and starts only at a yes. Without an answer it drops after 5 minutes. One order waits at a time; a new one
+replaces it.
+
 - **The panel**: the mode **Obtain items**. Search an item by its name (the list shows its picture and is what the
   buddy knows a way to from nothing, worked out from the game's own recipes and drops), type how many and who gets it,
-  and **Fetch**. Under it the progress: how many are gathered so far, the current step and for how long, or that the
+  and **Fetch**. The order shows under the search with its estimate and notes: **Start** sends the buddy, **Cancel**
+  drops it. Under it the progress: how many are gathered so far, the current step and for how long, or that the
   buddy is dug in for the night or to heal. **Stop** ends it; once it is over the panel says how it ended.
 - **What the buddy does**, in a few words, on the line above the view while watching and under **Now** on the overview:
   the stage of the plan ("Going to the blaze spawner", "Bartering with piglins for fire resistance"), the detail under it
@@ -21,18 +26,37 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
   and the plan under it waits. Under the plan a timeline of the order, newest on top: every step and task, every hit
   with the hearts before and after, every interruption and the return to the plan, a death. Hits show only here, not in
   the Activity tab.
-- **Telegram**: `!obtain diamond_block 4` fetches four diamond blocks for you, `!obtain iron block 9` works too (the
-  name in words), `for Name` at the end brings them to another player. `!obtain` alone shows the current order,
-  `!obtain stop` ends it. A line comes when the order is done or given up.
-- **How likely it is**: at the order the buddy says how many in ten such orders came home with the goods in practice,
+- **Telegram**: `!obtain 4 diamond blocks` asks for four diamond blocks for you; the reply is the order, its estimate
+  and the notes. `!obtain yes` sends the buddy, `!obtain no` drops it. The count goes first or last, the name as in the
+  game (`!obtain diamond_block 4`) or in words (`!obtain iron block 9`), and `for Name` at the end brings them to
+  another player. `!obtain` alone shows the order under way and the one that waits, `!obtain stop` ends both. A line
+  comes when the order is done or given up.
+- **By whisper in the game**: with `pmCommands` on (`buddy.json`, or `!set pmCommands on` in Telegram), a trusted
+  player whispers the order without a `!`: `get 4 diamond blocks`, also `obtain` or `fetch`, with `for Alex` at the end
+  for another player. The buddy whispers back in one line: "4 diamond blocks: about 9 in 10 such orders come home.
+  Shall I go? Say yes or no." That player's bare `yes` or `no` answers it. The asker then gets one whisper when the
+  order starts, when it is done (where the goods are), when it is given up (why) and when it ends in a death (where the
+  things lie). The server profile's `pm` text and `msg` command are needed for it. A line in public chat is never an
+  order, and the buddy never answers there.
+- **The base comes with the order**: the base of whoever asks, else of whoever gets the goods, else the base the buddy
+  keeps (a bed tapped in the game). Within 16 blocks of its bed the order packs from the base as below. Farther away, or
+  in another dimension, the buddy goes home first: by the server's home command when that base is the only one, else
+  on foot (through the portal it knows), and the order begins by the bed. With no base set, the notes say that the order
+  starts where the buddy stands, with what is in the bag, and that the figure is for orders from a stocked base.
+- **How likely it is**: before the order the buddy says how many in ten such orders came home with the goods in practice,
   with a range: "about 9 in 10 come home (80-90%, 292 tries)". An order tried fewer than ten times takes the figure of
   its kind (gathered, crafted, mob drops, nether, far biomes) and says it is a guess. Deaths are named when more than 1
-  in 20 died. The Telegram reply says it, and the panel shows it under the order's progress. The figures come with the
+  in 20 died. The Telegram reply and the whisper say it, and the panel shows it with the order. The figures come with the
   mod, from its practice runs from a stocked base, and change with each version.
 - **The exchange file**: `{"cmd":"obtain","item":"diamond_block","count":4,"by":"Steve"}` fetches for Steve (without
   `by` the buddy keeps the items), `{"cmd":"obtain","stop":true}` stops, `{"cmd":"obtain"}` asks for the current
   order (an `obtain` event, `status`), and `"plan":true` only works the steps out (an `obtain` event, `plan`, with the
-  steps). `"base":[x,y,z]` names the bed of a stocked base (see below).
+  steps). `"base":[x,y,z]` names the bed of a stocked base (see below). Such a command starts at once. Asked first:
+  `"ask":true` holds the order (an `obtain` event, `asked`: `item`, `count`, `by`, `from`, `what` in words, the estimate
+  as on `start`, `notes`, `expires_s`, `until`, `base`), `{"cmd":"obtain","confirm":true}` starts it,
+  `"confirm":false` drops it (an `obtain` event, `dropped`, with `why`). `"say":"4 diamond blocks for Alex"` hands over
+  a player's words (an order, `yes`, `no`, `stop`, or none for the status) and `"from":"Steve"` names who asks. The order
+  that waits is `obtain.pending` in `state.json`, and in the `status` event.
 
 **Far biomes**: an order for something that grows only in a far biome (acacia, cherry, jungle, mangrove, dark oak or pale
 oak wood, cactus, red sand) is looked for on foot round the base first, for about 12 game minutes. With an elytra and
@@ -120,8 +144,9 @@ from a stocked base puts them into the base's chests first.
 An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
 the list of what can be ordered, written once at every start.
 
-Events of type `obtain`: `start`, `resumed`, `step` (what is being done now), `step done`, `failed` (a step that did
-not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base also `base`, `pack`
+Events of type `obtain`: `asked`, `dropped`, `start`, `resumed`, `step` (what is being done now), `step done`, `failed` (a step that did
+not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base also `base`, `home first`
+(`phase` `begin`, `end` by the bed, or `gave up` after three ways home that ended away from it), `pack`
 (`took` and `missing`: what the pass took and the lines the base lacked), `brew home` (`phase` `begin`, then `end` with
 what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
 bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`

@@ -53,8 +53,9 @@ it. The circle again closes it. Another mode ends the one that was on.
     loaded, what the buddy carries, and what the building chests held. Tick **ignore** to leave an item out.
   - **Remove** takes the placement away; the file stays.
 - **Obtain items** fetches an item. Search it by name (the list holds what the buddy knows a way to from nothing,
-  worked out from the game's own recipes and drops), type how many and who gets it, and click **Fetch**. Under it stands
-  the order's progress: how many the buddy has, the current step and for how long, or that the buddy is dug in for the
+  worked out from the game's own recipes and drops), type how many and who gets it, and click **Fetch**. The order then
+  shows under the search with how likely it is to come home and what to know about it: **Start** sends the buddy,
+  **Cancel** drops it, and without an answer it drops after 5 minutes. Under it stands the order's progress: how many the buddy has, the current step and for how long, or that the buddy is dug in for the
   night or to heal. **Stop** ends the order. Once the order is over, the line says how it ended. [Obtain
   items](obtain.md) has the detail.
 

@@ -77,7 +77,7 @@ does only what needs no command or server line.
 | `afk` | go to the server's AFK place when nothing needs doing |
 | `sethome` | set home, at the bed you tap |
 | `home`, `homes` | go home; the list of homes (a menu or a chat list) |
-| `msg` | a private message (`{player}`, `{text}`). Colour codes and control characters are taken out of every line the buddy sends, and a line stops at 256 characters, so a plugin line passed on as an answer cannot get the buddy kicked |
+| `msg` | a private message (`{player}`, `{text}`): also the buddy's answers to an order whispered by a player. Colour codes and control characters are taken out of every line the buddy sends, and a line stops at 256 characters, so a plugin line passed on as an answer cannot get the buddy kicked |
 | `eventLeave` | leave a minigame |
 
 ### Lines the server sends

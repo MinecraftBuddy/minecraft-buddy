@@ -12,8 +12,11 @@ One Telegram chat is the buddy's. The buddy's game chat shows up there, and in t
   `!follow`, `!guard`, `!assist`, `!chests`, `!fields`, `!forget`, `!profile`, `!goto`, `!dump`, `!status`,
   `!cmd /command` and `!say text`.
 
-Fetch an item: `!obtain diamond_block 4` brings it to you, `!obtain diamond_block 4 for Alex` to another player, and
-`!obtain stop` ends the order. A line in the chat says when the item is there or the order is given up.
+Fetch an item: `!obtain 4 diamond blocks` asks first. The reply says how likely the order is to come home and what to
+know about it; `!obtain yes` sends the buddy, `!obtain no` drops it, and without an answer it drops after 5 minutes. The
+count goes first or last, the item as in the game (`diamond_block`) or in words, and `for Alex` at the end brings it to
+another player instead of you. `!obtain` alone shows the order under way and the one that waits, `!obtain stop` ends
+both. A line in the chat says when the item is there or the order is given up.
 
 Only the admins are heard: the Telegram user ids in Trusted players (Settings, Access). A message from anyone else gets
 no answer, but the panel's chat says so, with that person's Telegram user id; in a group only a line with `!` counts.
