@@ -406,6 +406,22 @@ public class NetherSweepPlannerTest {
         assertFalse(planner.canPark(far));
     }
 
+    // (sweep_park_time) a parked fortress comes back after PARK_SECONDS with no other fortress, the cell under way unfinished
+    @Test
+    public void aParkedFortressComesBackAfterFourMinutesWithNoCellFinished() {
+        RunState.Pos far = pos(5150, 40);
+        planner.report(Sight.FORTRESS, far);
+        planner.parkFortress(far);
+        assertEquals(Kind.GOTO, planner.step(Goal.FORTRESS, 0, 0, 0).kind());
+        assertEquals(Kind.GOTO, planner.step(Goal.FORTRESS, 0, 0, 200).kind());
+        assertEquals(List.of(far), planner.parked());
+        Action back = planner.step(Goal.FORTRESS, 0, 0, 241);
+        assertEquals(Kind.FOUND, back.kind());
+        assertEquals(List.of(far), state.fortress);
+        assertTrue(planner.parked().isEmpty());
+        assertFalse(planner.canPark(far));
+    }
+
     // (sweep_walk_park) a fortress seen while another is parked is the one walked; the parked one waits
     @Test
     public void aNewSightingIsWalkedBeforeTheParkedOne() {

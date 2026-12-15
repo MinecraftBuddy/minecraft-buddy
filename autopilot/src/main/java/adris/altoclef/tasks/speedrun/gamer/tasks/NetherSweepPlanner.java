@@ -395,6 +395,12 @@ public final class NetherSweepPlanner {
     private final List<RunState.Pos> parked = new ArrayList<>();
     private final List<RunState.Pos> unparked = new ArrayList<>();
     private int cellsSinceParked;
+    // (Tuning sweep_park_time, a fix of 15 Dec 2026, on) or once PARK_SECONDS went by since the parking with no other fortress
+    // known, a cell finished or not: the walk to fortress b8, sighted 144 blocks off, was broken three times by skeletons
+    // near the portal and parked; the sweep then spent 17 minutes on a lava-sea tip west and an empty cell north, finished
+    // neither, and never offered it again (realfort-t2e r164, 15 Dec 2026). NaN until the first step after the parking
+    static final double PARK_SECONDS = 240;
+    private double parkedAt = Double.NaN;
 
     public boolean canPark(RunState.Pos near) {
         return near != null && !nearAny(unparked, near, SAME_STRUCTURE_BLOCKS);
@@ -405,6 +411,7 @@ public final class NetherSweepPlanner {
         giveUpFortress(near);
         parked.addAll(state.fortressExhausted.subList(before, state.fortressExhausted.size()));
         cellsSinceParked = 0;
+        parkedAt = Double.NaN;
     }
 
     public List<RunState.Pos> parked() {
@@ -412,7 +419,7 @@ public final class NetherSweepPlanner {
     }
 
     // the parked sightings back in state.fortress: the walk starts again with a fresh clock
-    private void unpark() {
+    private void unpark(String why) {
         state.fortressExhausted.removeAll(parked);
         for (RunState.Pos p : parked) {
             if (!nearAny(state.fortress, p, SAME_STRUCTURE_BLOCKS)) state.fortress.add(p);
@@ -420,11 +427,15 @@ public final class NetherSweepPlanner {
         unparked.addAll(parked);
         if (log != null && !parked.isEmpty()) {
             RunState.Pos p = parked.get(0);
-            log.accept("fortress sweep: the fortress at " + p.x + " " + p.y + " " + p.z + " offered again after " + cellsSinceParked
-                    + " cell(s) swept with no other fortress (sweep_walk_park)");
+            log.accept("fortress sweep: the fortress at " + p.x + " " + p.y + " " + p.z + " offered again " + why);
         }
         parked.clear();
         cellsSinceParked = 0;
+        parkedAt = Double.NaN;
+    }
+
+    private String afterCells() {
+        return "after " + cellsSinceParked + " cell(s) swept with no other fortress (sweep_walk_park)";
     }
 
     private boolean unparkDue(Goal goal) {
@@ -522,18 +533,23 @@ public final class NetherSweepPlanner {
             cell = null;
             pocketDropped = false;
         }
+        if (!parked.isEmpty() && Double.isNaN(parkedAt)) parkedAt = now;
+        if (unparkDue(goal) && adris.altoclef.util.helpers.Tuning.get("sweep_park_time", 0) > 0 && now - parkedAt >= PARK_SECONDS) {
+            unpark("after " + Math.round(now - parkedAt) + " s of the sweep with no other fortress (sweep_park_time)");
+            return new Action(Kind.FOUND, px, pz, "found again (parked)");
+        }
         // every pass of this loop either returns or finishes a cell. a finished cell is visited or deferred, a deferred one is never a
         // fresh pick and its revisit ends visited, so it ends
         while (true) {
             if (cell == null) {
                 if (unparkDue(goal) && cellsSinceParked >= 1) {
-                    unpark();
+                    unpark(afterCells());
                     return new Action(Kind.FOUND, px, pz, "found again (parked)");
                 }
                 Action fail = startNextCell(goal, px, pz, now);
                 if (fail != null) {
                     if (unparkDue(goal)) {
-                        unpark();
+                        unpark(afterCells());
                         return new Action(Kind.FOUND, px, pz, "found again (parked)");
                     }
                     return fail;
