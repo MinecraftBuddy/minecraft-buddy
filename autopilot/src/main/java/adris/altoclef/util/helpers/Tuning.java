@@ -1893,6 +1893,10 @@ public final class Tuning {
             // in the flow box, water at the feet's or the head's height no longer stops a dig beside it: a one-cell pocket
             // with a current at the feet had no first move for 35 game minutes, FlowEscape.digPasses (realfort-mobs12 r47, 14 Dec 2026)
             java.util.Map.entry("flow_escape_dig", 1.0),
+            // a hurt that leaves the feet on none of the path's movements, on a rim over a drop of 4 or lava, ends the path: the
+            // stale movement's jump from 2 blocks off its source lifted the feet out of the edge's sneak and the knock carried the
+            // body off fortress b3's rim, RimHurtReplan, PathExecutor (realfort-t2e r139, 15 Dec 2026)
+            java.util.Map.entry("rim_hurt_replan", 1.0),
             // a night trip that gave up (the night did not pass) leaves its bed out of the buddy's count for the night's hole:
             // NightSleepHook.bedGaveUpTonight, Obtain.holeNight (21 Nov 2026)
             java.util.Map.entry("bed_failed_hole", 1.0),

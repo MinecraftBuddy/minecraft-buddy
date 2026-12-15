@@ -346,6 +346,20 @@ public class PathExecutor implements IPathExecutor, Helper {
                     return false;
                 }
             }
+            // (Tuning rim_hurt_replan, a fix of 15 Dec 2026, on) the feet on none of the path's movements (the next two
+            // included) right after a hurt, on a rim over a drop of 4 or lava: the path ends and the next starts from the
+            // feet, never the stale movement's keys from where the body no longer is (RimHurtReplan, realfort-t2e r139)
+            boolean onNext = false;
+            for (int i = pathPosition + 1; i <= pathPosition + 2 && i < path.length() - 1; i++) {
+                onNext |= ((Movement) path.movements().get(i)).getValidPositions().contains(whereAmI);
+            }
+            if (!onNext && adris.altoclef.control.RimHurtReplan.shouldReplan(ctx.player(), ctx.world())) {
+                adris.altoclef.Debug.logInternal("rim hurt replan: a hurt put the feet at " + whereAmI + ", off the movement from "
+                        + movement.getSrc() + " to " + movement.getDest() + ", on a rim: the path ends (rim_hurt_replan)");
+                releasedWhy = "a hurt on a rim, off the movement";
+                cancel();
+                return false;
+            }
         }
         Pair<Double, BlockPos> status = closestPathPos(path);
         if (possiblyOffPath(status, MAX_DIST_FROM_PATH)) {
