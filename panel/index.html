@@ -147,6 +147,10 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .obbar i { display: block; height: 100%; background: var(--accent); }
 .oblog { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
 .oblog .obnow { color: inherit; }
+.obplaces summary { cursor: pointer; font-size: 13px; color: var(--soft); }
+.obplaces .obprog { padding-top: 6px; gap: 6px; }
+.obplaces .plrow { display: flex; flex-direction: column; gap: 1px; }
+.obplaces .plrow b { color: var(--text); font-weight: 600; }
 /* watching an order (Plan on): a timeline of the order at the top left, ending above the chat, with a drill block (Drills
    on) above it; the order's plan, task by task, at the right, under the inventory, the coordinates and the clock (--ptop) */
 .obside, .obright { position: absolute; top: 56px; bottom: 160px; z-index: 3; width: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.45; pointer-events: none; }
@@ -1247,7 +1251,7 @@ function modes(s) {
         '<input id="ob-n" class="n" type="number" min="1" max="2304" step="1" inputmode="numeric" value="' + esc(String(obN)) + '" aria-label="How many">' +
         '<input id="ob-to" class="to" list="names" placeholder="Deliver to" value="' + esc(obTo !== null ? obTo : known[0] || '') + '" aria-label="Deliver to">' +
         '<button type="button" class="btn small" data-obgo>Fetch</button></div><div id="ob-ask" class="obprog"></div>' +
-        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div></div>' + swHtml(s, SW.obtain), 'obtain');
+        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div>' + placesHtml() + '</div>' + swHtml(s, SW.obtain), 'obtain');
   obList();
   obtainProgress(s);
   followButtons();
@@ -1517,6 +1521,29 @@ function obtainProgress(s) {
       '<div class="oblog">' + obLogHtml(o) + '</div>';
   } else el.innerHTML = o.item ? '<span>' + esc('Last order: ' + o.count + ' ' + obName(o.item) + ', ' + o.end + (o.why ? ' (' + o.why + ')' : '') + ', after ' + obAgo(o.s)) + '</span>' : '';
 }
+/* (Places) the far biomes the buddy remembers that an order can use, read-only, in a fold of Obtain items: fetched when the
+   fold opens, and again at a redraw a minute later (the mod writes places.json once a minute at most) */
+let PL = null, plOpen = false, plAt = 0;
+function placesHtml() {
+  if (plOpen && Date.now() - plAt > 60000) setTimeout(placesLoad, 0);
+  return '<details class="obplaces" id="ob-places-fold"' + (plOpen ? ' open' : '') + '><summary>Places</summary><div id="ob-places" class="obprog">' + placesList() + '</div></details>';
+}
+function placesList() {
+  if (!PL) return '<span>Loading</span>';
+  const ps = PL.places || [];
+  if (!ps.length) return '<span>' + esc(nm('None yet. Go to a jungle, a desert or another far biome together once and {n} remembers it.')) + '</span>';
+  const from = PL.from === 'base' ? ' blocks from the base' : ' blocks away';
+  return ps.map(p => '<div class="plrow"><b>' + esc(p.name.charAt(0).toUpperCase() + p.name.slice(1)) + '</b><span>' +
+      esc((p.dist != null ? p.dist + from + (p.far ? ', too far for an order' : '') + ' · ' : '') + (p.offers || []).map(obName).join(', ')) + '</span></div>').join('') +
+    (PL.used ? '' : '<span>Orders do not go to these places: the switch places_known is off.</span>');
+}
+async function placesLoad() {
+  plAt = Date.now();
+  try { PL = await (await fetch('/api/places')).json(); } catch (e) { PL = PL || {places: []}; }
+  const el = $('ob-places'); if (el) el.innerHTML = placesList();
+}
+// (toggle does not bubble: caught on the way down)
+document.addEventListener('toggle', ev => { if (ev.target.id !== 'ob-places-fold') return; plOpen = ev.target.open; if (plOpen) placesLoad(); }, true);
 document.addEventListener('input', ev => {
   if (ev.target.id === 'ob-q') { obQ = ev.target.value; obPick = ''; obList(); }
   else if (ev.target.id === 'ob-n') obN = ev.target.value;

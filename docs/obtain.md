@@ -67,6 +67,14 @@ for more rockets from the base's chests. The buddy waits in the open by the base
 long enough for a whole line, then flies a second line at a right angle to the first, toward the side that showed more of the biome's kind of land.
 Only when that line sees nothing too is the order given up, with both reasons.
 
+**Places**: going to a far biome together once is enough. Whatever it is doing, the buddy remembers the biome of the land
+it sees, per server. With the switch `places_known` on (in the autopilot's `tuning.properties`, off by default), an order
+for something of a far biome skips the search: it heads straight for the nearest place the buddy knows of a biome where
+that grows, walked, or flown with an elytra and rockets from the base. A place given with the order wins. A place more
+than about 3,700 blocks from the base is not used: the flight out, on the 192 rockets taken from the base, turns before
+it, so the order searches as without one. The panel lists what the buddy knows under **Obtain items**, **Places**: each
+far biome, how far from the base (from where the buddy stands when there is none), and what an order can fetch there.
+
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
 chest and barrel within 16 blocks of the bed (a double chest once), the nearest first, and takes from each one as it
 goes what the order's deepest leg needs (a better piece found later is taken then, the worse one may stay in the bag): the
@@ -142,7 +150,9 @@ three tries). With nobody named, or a player who is not online, the buddy keeps 
 from a stocked base puts them into the base's chests first.
 
 An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
-the list of what can be ordered, written once at every start.
+the list of what can be ordered, written once at every start. The places the buddy has seen are kept in
+`places/<server>/<dimension>.json` (the format is in the code, `PlaceBook`), and the panel's list of them in `places.json`;
+both are written at most once a minute.
 
 Events of type `obtain`: `asked`, `dropped`, `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
 (a step that did not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base
@@ -153,7 +163,9 @@ what was brewed or why not, or `skip` with why), `got` (the count in the bag), `
 bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`
 (the walk given up), `store` (once per chest the goods went into: `item`, `count`, `x`, `y`, `z`), `store waits` (with
 why), `store again` and `store failed` (with why; the goods left in the bag); `done` then says how many were `stored`. The autopilot's own lines come as
-events of type `alto` and go to the panel's Activity tab.
+events of type `alto` and go to the panel's Activity tab. With `places_known` on, an order given no place says the
+place it takes from memory: `place` with `from` `memory`, the `biome`, `dist` (blocks) and `inside` (inside the biome
+rather than on its edge); a place known but too far is `place unused`.
 
 ## What the mode may use, and what it will not do
 
@@ -477,7 +489,7 @@ start in seconds) only the first order that sees the token, so a second order in
 Then the autopilot's known block positions, portals used, land and water chunks, bans, Baritone's
 cached world of that server (in memory and its region files on disk), the brewing stand and portal frame it keeps, the
 route's marks, the fortress sweep and its files, and the buddy's own marks (the portal room, the last open sky, failures,
-bad stands, a bed refused, junk thrown) are forgotten. An order left open at a disconnect is taken up within the same
+bad stands, a bed refused, junk thrown) are forgotten, and so are the places seen, their files too, unless `places_keep=1`. An order left open at a disconnect is taken up within the same
 run and dropped when it belongs to an earlier one. Off by
 default: a buddy on a real server keeps what it learnt. Every order's start writes one `run_memory` event either way:
 each memory's size before anything is cleared, the positions known of nether wart, spawners, portals, chests, brewing

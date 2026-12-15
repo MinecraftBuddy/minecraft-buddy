@@ -331,13 +331,13 @@ final class Obtain {
 		BlockPos base = baseOf(o);
 		if (base != null) Exchange.emit("obtain", "action", "base", "x", base.getX(), "y", base.getY(), "z", base.getZ());
 		// (steering 235) where the player said the block is, given with the order: the order's line heads for it (BiomeLine);
-		// an order without one clears the last
+		// an order without one gets a place the buddy remembers (Places, places_known), or clears the last
 		double[] place = placeOf(o);
 		String dim = o.has("place_dim") ? o.get("place_dim").getAsString().replace("minecraft:", "") : "overworld";
 		if (place != null) {
 			Alto.givePlace(dim, place[0], place[1]);
 			Exchange.emit("obtain", "action", "place", "dim", dim, "x", Math.round(place[0]), "z", Math.round(place[1]));
-		} else Alto.clearPlace();
+		} else if (!Places.giveKnown(it, base)) Alto.clearPlace();
 		start(it, n, who, base);
 		// (order-ui) an asked order, confirmed away from its base: home to the bed first (homeFirstTick); only ObtainAsk sends it
 		if (base != null && o.has("home_first") && o.get("home_first").getAsBoolean()) homeFirstBegins(AfkHelperClient.mc().player);

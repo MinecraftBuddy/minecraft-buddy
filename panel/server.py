@@ -544,6 +544,11 @@ class Panel(BaseHTTPRequestHandler):
         if path == "/api/obtain-items":
             # what can be ordered, as the mod worked it out from the game's own data (obtain-items.json)
             return self.answer(200, self.file("obtain-items.json") or {"items": []})
+        if path == "/api/places":
+            # the places the buddy remembers that an order can use (places.json, written by the mod's Places once a minute
+            # at most): read-only, for the Places fold of Obtain items
+            data = (self.file("places.json") or b"").strip()
+            return self.answer(200, data if data.startswith(b"{") else {"places": []})
         if path == "/api/drills":
             # a practice rig's drill block under way and its last runs (drills.json, written by the rig beside the
             # exchange's files; docs/development.md): the panel shows it while you watch, a buddy without one never has it

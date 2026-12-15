@@ -57,7 +57,8 @@ it. The circle again closes it. Another mode ends the one that was on.
   shows under the search with how likely it is to come home and what to know about it: **Start** sends the buddy,
   **Cancel** drops it, and without an answer it drops after 5 minutes. Under it stands the order's progress: how many
   the buddy has, the current step and for how long, or that the buddy is dug in for the night or to heal. **Stop** ends
-  the order. Once the order is over, the line says how it ended. [Obtain items](obtain.md) has the detail.
+  the order. Once the order is over, the line says how it ended. **Places** opens the far biomes the buddy knows: how
+  far from the base, and what an order can fetch there. [Obtain items](obtain.md) has the detail.
 
 A **?** beside a mode or switch says how it is set in the game (the bed you tap for the base, the sign to follow, the
 punch for a mob farm). A switch counts at once and is kept; the switches of a mode that is off wait for it.

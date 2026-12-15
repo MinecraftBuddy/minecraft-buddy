@@ -32,5 +32,7 @@ final class RunMemories {
 		new Memory("bad_stands", () -> Work.badStands(), () -> Work.forgetBadStands(), C + "Work#badStand"),
 		// the slimes and swamps seen on the way (Sightings), a log for the rig, this run only
 		new Memory("sightings", () -> Sightings.remembered(), () -> Sightings.forgetRun(), C + "Sightings#SEEN",
-			C + "Sightings#SWAMPS"));
+			C + "Sightings#SWAMPS"),
+		// the surface biome of every chunk seen (Places), on disk too: forgotten with its files unless places_keep is on
+		new Memory("places", () -> Places.remembered(), () -> Places.forgetRun(), C + "Places#BOOKS"));
 }
