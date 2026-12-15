@@ -210,7 +210,8 @@ final class ObtainAsk {
 	 * What to know about the order before the yes, in plain sentences without a name or a pronoun for the buddy (a whisper,
 	 * the bridge and the panel all say them as they are): each says what will happen in the player's terms, then what it
 	 * means for this order, and where there is one, what the player can do. The one place for them: the base, the place the
-	 * order heads for (Places, when none was given with it), and the order under way here.
+	 * order heads for (Places, when none was given with it), the order under way here, and last a structure known that
+	 * serves it (Structures).
 	 */
 	static List<String> notes(Pending q, LocalPlayer p) {
 		List<String> n = new ArrayList<>();
@@ -226,6 +227,10 @@ final class ObtainAsk {
 		}
 		n.addAll(costlyNotes(q, p));
 		if (Obtain.item() != null) n.add(replaceNote(ObtainWords.said(Obtain.item(), Obtain.count())));
+		// the nearest structure known that serves the item: what the buddy knows, not where the order goes; last, so a whisper
+		// too long for its lines cuts this one rather than one that changes the order
+		String st = Structures.note(q.item, q.base);
+		if (st != null) n.add(st);
 		return n;
 	}
 
