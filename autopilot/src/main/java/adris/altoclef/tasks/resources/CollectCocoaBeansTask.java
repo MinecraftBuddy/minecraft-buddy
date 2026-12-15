@@ -38,6 +38,8 @@ public class CollectCocoaBeansTask extends ResourceTask {
     protected Task onResourceTick(AltoClef mod) {
 
         Predicate<BlockPos> validCocoa = (blockPos) -> {
+            // (Tuning base_grounds) a pod the base's guard keeps (a player's cocoa farm) is none to break
+            if (mod.getExtraBaritoneSettings().shouldAvoidBreaking(blockPos)) return false;
             if (!mod.getChunkTracker().isChunkLoaded(blockPos)) {
                 return _wasFullyGrown.contains(blockPos);
             }

@@ -35,7 +35,8 @@ public class CollectHayBlockTask extends ResourceTask {
     @Override
     protected Task onResourceTick(AltoClef mod) {
 
-        if (mod.getBlockTracker().anyFound(Blocks.HAY_BLOCK)) {
+        // (Tuning base_grounds) a bale the base's guard keeps is no source: the mine task would find nothing it may take
+        if (mod.getBlockTracker().anyFound(p -> !mod.getExtraBaritoneSettings().shouldAvoidBreaking(p), Blocks.HAY_BLOCK)) {
             return new MineAndCollectTask(Items.HAY_BLOCK, _count, new Block[]{Blocks.HAY_BLOCK}, MiningRequirement.HAND);
         }
 

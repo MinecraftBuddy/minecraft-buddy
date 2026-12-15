@@ -30,7 +30,8 @@ public class CollectWheatSeedsTask extends ResourceTask {
     @Override
     protected Task onResourceTick(AltoClef mod) {
         // If wheat block found, collect wheat but don't pick up the wheat.
-        if (mod.getBlockTracker().anyFound(Blocks.WHEAT)) {
+        // (Tuning base_grounds) and not a field the base's guard keeps
+        if (mod.getBlockTracker().anyFound(p -> !mod.getExtraBaritoneSettings().shouldAvoidBreaking(p), Blocks.WHEAT)) {
             return new CollectCropTask(Items.AIR, 999, Blocks.WHEAT, Items.WHEAT_SEEDS);
         }
         // Otherwise, break grass blocks.

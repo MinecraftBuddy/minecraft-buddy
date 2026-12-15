@@ -821,6 +821,8 @@ public class MineAndCollectTask extends ResourceTask {
             if (mod.getBlockTracker().unreachable(check)) return false;
             // (Tuning city_wool_hard) an ancient city's wool is never mined, banned yet or not (DeepDarkRules.cityWool)
             if (cityWool(mod, check)) return false;
+            // (Tuning base_grounds) an order's wool blocks anywhere, and leaves round its base, are no target
+            if (adris.altoclef.util.helpers.BaseGuard.refusesTarget(mod.getWorld(), check)) return false;
             // (Tuning exposed_targets_only) a kind the anti-xray hides counts only with an open face: the local pick reads the
             // world, not the tracker, and the world is full of fakes in the rock
             if (!AntiXray.countsHere(mod.getWorld(), check)) return false;
