@@ -1901,6 +1901,9 @@ public final class Tuning {
             // or not: b8's walk, broken three times by skeletons, was parked and the sweep spent 17 minutes on two cells it never
             // finished, NetherSweepPlanner (realfort-t2e r164, 15 Dec 2026)
             java.util.Map.entry("sweep_park_time", 1.0),
+            // a danger holds back a due end of the gold step for a fold for a minute at most: magma cubes out of reach held it 19
+            // minutes with 45 nuggets, TradeGold, TradeGoldRules.endHeld (realfort-randklap-proef r1, 15 Dec 2026)
+            java.util.Map.entry("gold_end_hold_cap", 1.0),
             // a night trip that gave up (the night did not pass) leaves its bed out of the buddy's count for the night's hole:
             // NightSleepHook.bedGaveUpTonight, Obtain.holeNight (21 Nov 2026)
             java.util.Map.entry("bed_failed_hole", 1.0),

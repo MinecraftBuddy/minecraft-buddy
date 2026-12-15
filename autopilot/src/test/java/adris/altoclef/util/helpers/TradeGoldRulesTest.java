@@ -229,4 +229,17 @@ public class TradeGoldRulesTest {
         assertFalse(TradeGoldRules.noOreCleared(199));
         assertTrue(TradeGoldRules.noOreCleared(200));
     }
+
+    // (gold_end_hold_cap) a danger holds a due end back for a fold only a minute: magma cubes out of reach held it 19 minutes
+    // (realfort-randklap-proef r1)
+    @Test
+    public void aDangerHoldsADueEndAMinuteAtMost() {
+        assertTrue(TradeGoldRules.endHeld(true, true, 45, true, 0));
+        assertTrue(TradeGoldRules.endHeld(true, true, 45, true, 1199));
+        assertFalse(TradeGoldRules.endHeld(true, true, 45, true, 1200));
+        assertTrue("the cap off: held as before", TradeGoldRules.endHeld(false, true, 45, true, 20 * 60 * 19));
+        assertFalse("no danger", TradeGoldRules.endHeld(true, false, 45, true, 0));
+        assertFalse("too few nuggets for an ingot", TradeGoldRules.endHeld(true, true, 8, true, 0));
+        assertFalse("no way to fold", TradeGoldRules.endHeld(true, true, 45, false, 0));
+    }
 }

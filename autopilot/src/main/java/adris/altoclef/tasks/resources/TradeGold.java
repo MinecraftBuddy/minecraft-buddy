@@ -68,6 +68,8 @@ final class TradeGold {
     // (gold_danger_hold) when a hostile was last within DANGER_BLOCKS
     private long _dangerAt = Long.MIN_VALUE / 2;
     static final long DANGER_HOLD = 200;
+    // (gold_end_hold_cap) since when a due end has been held back by a danger for a fold after it; MIN_VALUE while none is
+    private long _endHeldSince = Long.MIN_VALUE;
     private int _bestNinths;
     // (gold_dry_step) the gold at the last restart of the dry clock, in ninths
     private int _riseNinths;
@@ -352,8 +354,15 @@ final class TradeGold {
             }, "Folding gold nuggets into ingots for the piglins");
         }
         // (gold_fold_table) a danger holds the end back only for a fold that can be made after it
-        if (end != null && (!danger || nuggets < NetherGold.NUGGETS_PER_INGOT || !foldable)) {
-            over(mod, now, end, ingots, nuggets);
+        // (Tuning gold_end_hold_cap, a fix of 15 Dec 2026, on) and for TradeGoldRules.END_HOLD_MAX at most: magma cubes of the
+        // lava sea 3 to 5 off, out of reach, held the danger for 19 minutes with 45 nuggets in the bag, the end due from the
+        // no-ore and dry clocks, the search's points all over the sea: the buddy stood on one cell to the stall
+        // (realfort-randklap-proef r1, 15 Dec 2026)
+        if (end == null) _endHeldSince = Long.MIN_VALUE;
+        else if (_endHeldSince == Long.MIN_VALUE) _endHeldSince = now;
+        if (end != null && !TradeGoldRules.endHeld(goldEndHoldCapOn(), danger, nuggets, foldable, now - _endHeldSince)) {
+            boolean capped = danger && nuggets >= NetherGold.NUGGETS_PER_INGOT && foldable;
+            over(mod, now, capped ? end + "; held back by a danger for " + (now - _endHeldSince) / 20 + " s (gold_end_hold_cap)" : end, ingots, nuggets);
             return null;
         }
         // the mine: the nearest exposed gold ore of the step's own scan (scanOres), clear of piglins and the spawner; its nuggets
@@ -562,6 +571,10 @@ final class TradeGold {
             }
         }
         return left;
+    }
+
+    static boolean goldEndHoldCapOn() {
+        return adris.altoclef.util.helpers.Tuning.get("gold_end_hold_cap", 0) > 0;
     }
 
     static boolean goldDangerHoldOn() {

@@ -121,6 +121,15 @@ public final class TradeGoldRules {
         return heldTicks >= NO_ORE_KEEP_TICKS;
     }
 
+    // (gold_end_hold_cap) the longest a danger holds back a due end for a fold after it (ticks)
+    public static final long END_HOLD_MAX = 1200;
+
+    // (gold_fold_table, gold_end_hold_cap) whether a due end waits: a danger with a fold to make after it (nuggets for an
+    // ingot, a table or wood), and with the cap on for END_HOLD_MAX at most
+    public static boolean endHeld(boolean capOn, boolean danger, int nuggets, boolean foldable, long heldFor) {
+        return danger && nuggets >= NUGGETS_PER_INGOT && foldable && (!capOn || heldFor < END_HOLD_MAX);
+    }
+
     public static boolean foldable(boolean tableNow, long goneFor) {
         return tableNow || goneFor < TABLE_GONE_TICKS;
     }
