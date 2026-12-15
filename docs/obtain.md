@@ -57,7 +57,9 @@ on a server it does not play on, an order is not asked.
 - **The notes** say what will happen and what it means for the order: "First goes home to the base, 340 blocks away, to
   take armour, tools and food from its chests.", "A yes stops the order under way (4 diamond blocks) and starts this
   one.", with `places_known` on the place the order heads for, and last the nearest structure the buddy knows that
-  serves the order, said as knowledge only: "Knows a nether fortress 310 blocks from the portal."
+  serves the order, said as knowledge only: "Knows a nether fortress 350 blocks from the portal." The distances of
+  places and structures, here and in the panel's lists, are rounded to ten blocks under 300, to fifty under 1000, then
+  to a hundred.
 - **How likely it is**: before the order the buddy says how many in ten such orders came home with the goods in practice,
   with a range: "about 9 in 10 come home (80-90%, 292 tries)". An order tried fewer than ten times takes the figure of
   its kind (gathered, crafted, mob drops, nether, far biomes) and says it is a guess. Deaths are named when more than 1

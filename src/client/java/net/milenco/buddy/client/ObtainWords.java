@@ -263,7 +263,18 @@ final class ObtainWords {
 
 	/** The name as said, then without a plural ending: "blocks" "block", "torches" "torch", "berries" "berry". */
 	static List<String> singulars(String name) {
+		// "hearts of the sea": the words before the joint without their plural, the rest as said
+		for (String j : JOINTS) {
+			int at = name.indexOf(j);
+			if (at > 0) {
+				List<String> out = new ArrayList<>();
+				for (String head : singulars(name.substring(0, at))) out.add(head + name.substring(at));
+				return out;
+			}
+		}
 		List<String> out = new ArrayList<>(List.of(name));
+		if (name.endsWith("feet")) out.add(name.substring(0, name.length() - 4) + "foot");
+		if (name.endsWith("shelves")) out.add(name.substring(0, name.length() - 3) + "f");
 		if (name.endsWith("ies") && name.length() > 4) out.add(name.substring(0, name.length() - 3) + "y");
 		if (name.endsWith("es") && name.length() > 3) out.add(name.substring(0, name.length() - 2));
 		if (name.endsWith("s") && !name.endsWith("ss") && name.length() > 2) out.add(name.substring(0, name.length() - 1));
@@ -271,28 +282,53 @@ final class ObtainWords {
 	}
 
 	/**
-	 * An item and count in words, for the buddy's whisper: "4 diamond blocks", "a diamond pickaxe", "64 cobblestone".
-	 * The id's words with a plain English plural on the last one; a name that is already plural, or stuff such as
-	 * cobblestone, stays as it is.
+	 * An item and count in words, for the buddy's whisper: "4 diamond blocks", "a diamond pickaxe", "64 cobblestone". The
+	 * id's words with a plain English plural on the last one (plural); stuff such as raw iron or bread, or a name that is
+	 * plural already, stays as it is, and one of it is "1 bread", not "a bread".
 	 */
 	static String said(String item, int count) {
 		String name = (item.startsWith("minecraft:") ? item.substring(10) : item).replace('_', ' ');
-		if (count == 1) return (name.matches("[aeiou].*") ? "an " : "a ") + name;
+		if (count == 1) return plural(name).equals(name) ? "1 " + name : (name.matches("[aeiou].*") ? "an " : "a ") + name;
 		return count + " " + plural(name);
 	}
 
-	/** Names that read as stuff or are plural already: no -s. */
+	/**
+	 * Last words that read as stuff (a mass noun) or are plural already: no -s. "raw iron", "white wool", "oak wood",
+	 * "bone meal", "rotten flesh" stay as they are; "iron ingot", "glass pane", "wool carpet" do not end in one.
+	 */
 	private static final Set<String> AS_IS = Set.of("cobblestone", "stone", "dirt", "sand", "gravel", "glass", "netherrack",
 		"obsidian", "deepslate", "redstone", "gunpowder", "string", "leather", "wool", "clay", "snow", "ice", "coal",
-		"charcoal", "glowstone", "quartz", "lapis lazuli", "sugar", "wheat", "bread", "flint", "basalt", "blackstone",
-		"tuff", "calcite", "andesite", "diorite", "granite", "mud", "kelp", "bamboo", "sugar cane", "cactus",
-		"glow lichen", "scaffolding", "honeycomb", "beef", "pork", "porkchop", "mutton", "cod", "salmon", "rabbit", "chicken");
+		"charcoal", "glowstone", "quartz", "lazuli", "sugar", "wheat", "bread", "flint", "basalt", "blackstone",
+		"tuff", "calcite", "andesite", "diorite", "granite", "mud", "kelp", "bamboo", "cane", "cactus",
+		"lichen", "scaffolding", "honeycomb", "beef", "pork", "porkchop", "mutton", "cod", "salmon", "rabbit", "chicken",
+		// metals raw and as such, and the rest of the stuff in the game's item names
+		"iron", "gold", "copper", "netherite", "scrap", "sandstone", "prismarine", "terracotta", "concrete", "powder", "meal",
+		"dust", "paper", "wood", "hyphae", "cream", "sculk", "tnt", "dripstone", "soil", "mycelium", "podzol", "nylium",
+		"flesh", "fruit", "seagrass", "grass", "farmland", "moss", "honey", "purpur", "amethyst", "fish", "pufferfish",
+		"steel", "slime", "lava", "water", "milk");
 
+	/** The joints after which a name's words are no longer the thing: "heart of the sea", "carrot on a stick". */
+	private static final List<String> JOINTS = List.of(" of ", " on a ");
+
+	/**
+	 * A name's plural: the last word's (before a joint such as "of", which keeps the rest: "hearts of the sea"), unless that
+	 * reads as stuff or is plural already; a name with "and" ("flint and steel") stays as it is.
+	 */
 	static String plural(String name) {
-		if (AS_IS.contains(name) || name.endsWith("s") && !name.endsWith("ss")) return name;
-		for (String stuff : AS_IS) if (name.endsWith(" " + stuff) && !stuff.contains(" ") && !name.endsWith("block")) return name;
-		if (name.endsWith("y") && name.length() > 1 && "aeiou".indexOf(name.charAt(name.length() - 2)) < 0) return name.substring(0, name.length() - 1) + "ies";
-		if (name.endsWith("ch") || name.endsWith("sh") || name.endsWith("x") || name.endsWith("ss")) return name + "es";
+		for (String j : JOINTS) {
+			int at = name.indexOf(j);
+			if (at > 0) return plural(name.substring(0, at)) + name.substring(at);
+		}
+		if (name.contains(" and ")) return name;
+		String last = name.substring(name.lastIndexOf(' ') + 1);
+		if (AS_IS.contains(last) || last.endsWith("s") && !last.endsWith("ss")) return name;
+		String head = name.substring(0, name.length() - last.length());
+		if (last.equals("foot")) return head + "feet";
+		if (last.endsWith("shelf")) return head + last.substring(0, last.length() - 1) + "ves";
+		if (last.endsWith("y") && last.length() > 1 && "aeiou".indexOf(last.charAt(last.length() - 2)) < 0)
+			return head + last.substring(0, last.length() - 1) + "ies";
+		if (last.endsWith("ch") || last.endsWith("sh") || last.endsWith("x") || last.endsWith("ss") || last.endsWith("potato")
+			|| last.endsWith("tomato")) return name + "es";
 		return name + "s";
 	}
 }

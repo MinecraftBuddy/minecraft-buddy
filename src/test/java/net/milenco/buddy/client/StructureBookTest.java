@@ -369,7 +369,7 @@ class StructureBookTest {
 		blaze.mob = "blaze";
 		assertEquals("Knows a blaze spawner in the nether at 130, -330.", StructureBook.note(blaze, Dim.NETHER, 130, -330, 0, null));
 		Structure village = new Structure(Kind.VILLAGE);
-		assertEquals("Knows a village 600 blocks from the base.", StructureBook.note(village, Dim.OVERWORLD, 600, 200, 642, "base"));
+		assertEquals("Knows a village 650 blocks from the base.", StructureBook.note(village, Dim.OVERWORLD, 600, 200, 642, "base"));
 		assertEquals("Knows a village at -600, 200.", StructureBook.note(village, Dim.OVERWORLD, -600, 200, 0, null));
 		assertEquals("Knows an ocean monument 1200 blocks away.", StructureBook.note(new Structure(Kind.MONUMENT), Dim.OVERWORLD, 0, 0, 1234, "here"));
 		assertEquals("Knows an End city at 1200, 300.", StructureBook.note(new Structure(Kind.END_CITY), Dim.END, 1200, 300, 0, null));
@@ -377,7 +377,7 @@ class StructureBookTest {
 		assertEquals("In the nether, 300 blocks from the portal", StructureBook.upFirst(StructureBook.where(Dim.NETHER, 0, 0, 312, "portal")));
 		assertEquals("In the nether at 120, -340", StructureBook.upFirst(StructureBook.where(Dim.NETHER, 120, -340, 0, null)));
 		assertEquals("In the End at 1200, 300", StructureBook.upFirst(StructureBook.where(Dim.END, 1200, 300, 0, null)));
-		assertEquals("600 blocks from the base", StructureBook.where(Dim.OVERWORLD, 0, 0, 642, "base"));
+		assertEquals("650 blocks from the base", StructureBook.where(Dim.OVERWORLD, 0, 0, 642, "base"));
 		assertEquals("Cave spider spawner", StructureBook.upFirst(spawner("cave_spider").words()));
 		assertEquals("Bastion remnant", StructureBook.upFirst(new Structure(Kind.BASTION).words()));
 		assertEquals("an ancient city", StructureBook.withArticle("ancient city"));

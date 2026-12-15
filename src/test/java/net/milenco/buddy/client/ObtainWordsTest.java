@@ -179,4 +179,38 @@ class ObtainWordsTest {
 		assertEquals("9 blaze rods", ObtainWords.said("blaze_rod", 9));
 		assertEquals("3 lily pads", ObtainWords.said("lily_pad", 3));
 	}
+
+	// the plural on real item ids: stuff (a mass noun) and names plural already stay as they are, one of them is "1 ..."
+	@Test
+	void stuffHasNoPlural() {
+		String[][] cases = {
+			{"raw_iron", "8 raw iron"}, {"raw_gold", "8 raw gold"}, {"raw_copper", "8 raw copper"}, {"iron_ingot", "8 iron ingots"},
+			{"gold_nugget", "8 gold nuggets"}, {"netherite_scrap", "8 netherite scrap"}, {"dirt", "8 dirt"}, {"coarse_dirt", "8 coarse dirt"},
+			{"sand", "8 sand"}, {"red_sand", "8 red sand"}, {"gravel", "8 gravel"}, {"white_wool", "8 white wool"},
+			{"white_carpet", "8 white carpets"}, {"glass", "8 glass"}, {"glass_pane", "8 glass panes"}, {"leather", "8 leather"},
+			{"string", "8 string"}, {"gunpowder", "8 gunpowder"}, {"wheat", "8 wheat"}, {"wheat_seeds", "8 wheat seeds"},
+			{"bread", "8 bread"}, {"oak_log", "8 oak logs"}, {"oak_planks", "8 oak planks"}, {"oak_wood", "8 oak wood"},
+			{"sandstone", "8 sandstone"}, {"white_concrete_powder", "8 white concrete powder"}, {"terracotta", "8 terracotta"},
+			{"bone_meal", "8 bone meal"}, {"blaze_powder", "8 blaze powder"}, {"glowstone_dust", "8 glowstone dust"},
+			{"rotten_flesh", "8 rotten flesh"}, {"magma_cream", "8 magma cream"}, {"paper", "8 paper"}, {"tnt", "8 tnt"},
+			{"tropical_fish", "8 tropical fish"}, {"cooked_beef", "8 cooked beef"}, {"baked_potato", "8 baked potatoes"},
+			{"potato", "8 potatoes"}, {"bookshelf", "8 bookshelves"}, {"rabbit_foot", "8 rabbit feet"},
+			{"heart_of_the_sea", "8 hearts of the sea"}, {"lily_of_the_valley", "8 lilies of the valley"},
+			{"carrot_on_a_stick", "8 carrots on a stick"}, {"flint_and_steel", "8 flint and steel"}, {"snow_block", "8 snow blocks"},
+			{"slime_ball", "8 slime balls"}, {"ender_pearl", "8 ender pearls"}, {"ancient_debris", "8 ancient debris"},
+			{"lapis_lazuli", "8 lapis lazuli"}, {"sugar_cane", "8 sugar cane"}, {"redstone_torch", "8 redstone torches"},
+			{"emerald", "8 emeralds"}, {"chorus_fruit", "8 chorus fruit"}, {"amethyst_shard", "8 amethyst shards"},
+		};
+		for (String[] c : cases) assertEquals(c[1], ObtainWords.said(c[0], 8), c[0]);
+		assertEquals("1 bread", ObtainWords.said("bread", 1));
+		assertEquals("1 raw iron", ObtainWords.said("raw_iron", 1));
+		assertEquals("1 oak planks", ObtainWords.said("oak_planks", 1));
+		assertEquals("a heart of the sea", ObtainWords.said("heart_of_the_sea", 1));
+		assertEquals("an emerald", ObtainWords.said("emerald", 1));
+		// and back from a player's words
+		assertTrue(ObtainWords.singulars("hearts of the sea").contains("heart of the sea"));
+		assertTrue(ObtainWords.singulars("rabbit feet").contains("rabbit foot"));
+		assertTrue(ObtainWords.singulars("bookshelves").contains("bookshelf"));
+		assertTrue(ObtainWords.singulars("potatoes").contains("potato"));
+	}
 }

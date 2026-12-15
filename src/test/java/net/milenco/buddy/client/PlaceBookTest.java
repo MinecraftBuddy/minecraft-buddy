@@ -304,5 +304,12 @@ class PlaceBookTest {
 		assertEquals("an old growth birch forest", PlaceBook.withArticle("old growth birch forest"));
 		assertEquals(2100, PlaceBook.roundDist(2093));
 		assertEquals(60, PlaceBook.roundDist(57));
+		// to ten under 300, to fifty under 1000, then to a hundred
+		assertEquals(240, PlaceBook.roundDist(237));
+		assertEquals(290, PlaceBook.roundDist(294));
+		assertEquals(300, PlaceBook.roundDist(312));
+		assertEquals(650, PlaceBook.roundDist(642));
+		assertEquals(1000, PlaceBook.roundDist(990));
+		assertEquals(1300, PlaceBook.roundDist(1260));
 	}
 }

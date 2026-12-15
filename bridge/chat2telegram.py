@@ -633,13 +633,44 @@ def answer_of(since_ms, kinds, wait=3.0, want=None):
     return None
 
 
+# last words that read as stuff (a mass noun): no plural, as the mod's own words (ObtainWords.plural)
+AS_IS = set("""cobblestone stone dirt sand gravel glass netherrack obsidian deepslate redstone gunpowder string leather wool
+clay snow ice coal charcoal glowstone quartz lazuli sugar wheat bread flint basalt blackstone tuff calcite andesite diorite
+granite mud kelp bamboo cane cactus lichen scaffolding honeycomb beef pork porkchop mutton cod salmon rabbit chicken iron gold
+copper netherite scrap sandstone prismarine terracotta concrete powder meal dust paper wood hyphae cream sculk tnt dripstone
+soil mycelium podzol nylium flesh fruit seagrass grass farmland moss honey purpur amethyst fish pufferfish steel slime lava
+water milk""".split())
+
+
+def plural(name):
+    """A name's plural as the mod makes it: the last word's (before "of" or "on a", which keep the rest), unless that reads
+    as stuff or is plural already; a name with "and" stays as it is."""
+    for joint in (" of ", " on a "):
+        if joint in name:
+            head, _, rest = name.partition(joint)
+            if head:
+                return plural(head) + joint + rest
+    if " and " in name:
+        return name
+    head, _, last = name.rpartition(" ")
+    head = head + " " if head else ""
+    if not last or last in AS_IS or last.endswith("s") and not last.endswith("ss"):
+        return name
+    if last == "foot":
+        return head + "feet"
+    if last.endswith("shelf"):
+        return head + last[:-1] + "ves"
+    if last.endswith("y") and last[-2:-1] not in "aeiou":
+        return head + last[:-1] + "ies"
+    if last.endswith(("ch", "sh", "x", "ss", "potato", "tomato")):
+        return name + "es"
+    return name + "s"
+
+
 def order_words(item, count):
-    """An order in words when the mod gave none: "4 diamond blocks" from the item's id, with a plain English plural."""
+    """An order in words when the mod gave none: "4 diamond blocks" from the item's id, with the mod's plural."""
     name = str(item or "").replace("minecraft:", "").replace("_", " ")
-    if count != 1 and name and not name.endswith("s"):
-        name = (name[:-1] + "ies" if name.endswith("y") and name[-2:-1] not in "aeiou"
-                else name + "es" if name.endswith(("ch", "sh", "x")) else name + "s")
-    return f"{count} {name}"
+    return f"{count} {plural(name) if count != 1 and name else name}"
 
 
 def obtain_status(ev):

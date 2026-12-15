@@ -378,9 +378,9 @@ final class PlaceBook {
 		return ("aeiou".indexOf(words.charAt(0)) >= 0 ? "an " : "a ") + words;
 	}
 
-	/** A distance as a player reads it: to ten blocks under a hundred, else to a hundred. */
+	/** A distance as a player reads it: to ten blocks under 300, to fifty under 1000, else to a hundred. */
 	static long roundDist(double d) {
-		return d < 100 ? Math.round(d / 10) * 10 : Math.round(d / 100) * 100;
+		return d < 300 ? Math.round(d / 10) * 10 : d < 1000 ? Math.round(d / 50) * 50 : Math.round(d / 100) * 100;
 	}
 
 	/**
