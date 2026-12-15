@@ -93,8 +93,8 @@ long enough for a whole line, then flies a second line at a right angle to the f
 Only when that line sees nothing too is the order given up, with both reasons.
 
 **Places**: going to a far biome together once is enough. Whatever it is doing, the buddy remembers the biome of the land
-it sees, per server. With the switch `places_known` on (in the autopilot's `tuning.properties`, off by default), an order
-for something of a far biome skips the search: it heads straight for the nearest place the buddy knows of a biome where
+it sees, per server. An order for something of a far biome then skips the search (the switch `places_known` in the
+autopilot's `tuning.properties`, on by default): it heads straight for the nearest place the buddy knows of a biome where
 that grows, walked, or flown with an elytra and rockets from the base. A place given with the order wins. A place more
 than about 3,700 blocks from the base is not used: the flight out, on the 192 rockets taken from the base, turns before
 it, so the order searches as without one. The panel lists what the buddy knows under **Obtain items**, **Places**: each

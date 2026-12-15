@@ -1095,12 +1095,13 @@ public final class Tuning {
             // Obtain). Offline on the rig's seed a second line so turned reached the biome in 45% of 421 cases against one
             // line's 35% (P7b, BiomeSearchPatternDryCheck); it needs a base with rockets for both lines (192 each)
             java.util.Map.entry("fly_second_line", 0.0),
-            // (off: steering 235's places, 15 Dec 2026) an order given no place, for a block that grows in some biomes only
+            // (on: the places, 15 Dec 2026; a place given with an order brought 29 of 30 far-biome orders home against 14
+            // of 30 searched) an order given no place, for a block that grows in some biomes only
             // (BiomeWant), heads for the nearest place of such a biome the buddy has seen (the buddy's Places: the surface biome
             // of every chunk loaded, whatever the buddy does, kept per server and dimension), through the same seam as a place
             // given with the order (BiomeLine.give), which always wins. Only within about 3750 blocks of the order's base: the
             // line flown with the pass's 192 rockets reaches about 4050 out with the way home kept, and goes 300 past a place
-            java.util.Map.entry("places_known", 0.0),
+            java.util.Map.entry("places_known", 1.0),
             // (off) with fresh_run on, the places the buddy has seen are kept from run to run, not forgotten with the run's
             // other memories at its first order: a second visit to a world put back as it was
             java.util.Map.entry("places_keep", 0.0),

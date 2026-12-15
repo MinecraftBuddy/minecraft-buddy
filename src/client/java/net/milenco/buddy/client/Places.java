@@ -28,7 +28,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * (PlaceBook says the format), written at most once a minute and only when it changed. A dimension with a roof (the nether)
  * has no surface and is not kept.
  * <p>
- * (the autopilot's places_known, off) An order with no place given, for a block that grows in some biomes only, gets the
+ * (the autopilot's places_known, on) An order with no place given, for a block that grows in some biomes only, gets the
  * nearest known place of such a biome through the order's one seam for a place (Alto.givePlace), when it lies within
  * PlaceBook.reach of where the order begins. (places_keep, off) The memory is one of the run memories: with fresh_run on
  * (the practice rig) it is forgotten at a run's first order, its files too, unless places_keep is on.
@@ -65,9 +65,9 @@ final class Places {
 
 	// ---------- the switches (the autopilot's tuning.properties) ----------
 
-	/** (places_known, off) Orders use the places known. Off without the autopilot. */
+	/** (places_known, on) Orders use the places known. Off without the autopilot. */
 	static boolean used() {
-		return Alto.present() && adris.altoclef.util.helpers.Tuning.get("places_known", 0) > 0;
+		return Alto.present() && adris.altoclef.util.helpers.Tuning.get("places_known", 1) > 0;
 	}
 
 	/** (places_keep, off) A fresh run keeps the places known. */
