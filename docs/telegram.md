@@ -16,7 +16,8 @@ Fetch an item: `!obtain 4 diamond blocks` asks first. The reply says how likely 
 know about it; `!obtain yes` sends the buddy, `!obtain no` drops it, and without an answer it drops after 5 minutes. The
 count goes first or last, the item as in the game (`diamond_block`) or in words, and `for Alex` at the end brings it to
 another player instead of you. `!obtain` alone shows the order under way and the one that waits, `!obtain stop` ends
-both. A line in the chat says when the item is there or the order is given up.
+both. A line in the chat says when the item is there or the order is given up, and when a costly piece switched off
+comes along all the same because the base's chests are full.
 
 Keep costly things at home: `!obtain exclude elytra` keeps your elytra and its rockets at the base on every order, and
 `!obtain include elytra` lets them come along again. The same for `totems`, `potions`, `shulkers`, `enchanted` (Mending

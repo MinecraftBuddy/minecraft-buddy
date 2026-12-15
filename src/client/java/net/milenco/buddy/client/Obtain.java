@@ -1918,7 +1918,7 @@ final class Obtain {
 				step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:leave", 1, null, 0, List.of(), "leave at the base");
 				stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
 				exec = Alto.leave(chests, homeBed);
-				Exchange.emit("obtain", "action", "step", "step", "what stays at the base into its chests", "way", "soprano:leave",
+				Exchange.emit("obtain", "action", "step", "step", "put what stays at home into the base's chests", "way", "soprano:leave",
 					"chests", chests.size(), "pieces", Alto.leaveResult(p).get("along"));
 				return true;
 			}

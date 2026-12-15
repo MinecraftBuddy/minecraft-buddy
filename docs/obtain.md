@@ -34,13 +34,16 @@ order waits at a time; a new one replaces it.
 - **By whisper in the game**: with `pmCommands` on (`buddy.json`, or `!set pmCommands on` in Telegram), a trusted
   player whispers the order without a `!`: `get 4 diamond blocks`, also `obtain` or `fetch`, with `for Alex` at the end
   for another player. The order may sit in a sentence: "can you help me obtain 4 diamond blocks please?" asks for the
-  same, while "don't get..." or a sentence with no item after the verb ("did you get home?") is no order. The buddy
+  same, while "don't get...", "get" with no item after it ("get off") or a sentence with no item after the verb ("did
+  you get home?") is no order. The buddy
   whispers back: "4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or no.", with the notes;
   when they do not fit in that line, they come first in up to two lines of their own and the question last. That
-  player's answer that starts with yes or no ("yes please", "no thanks") answers it. The asker then gets one whisper
-  when the order starts, when it is done (where the goods are), when it is given up (why) and when it ends in a death
-  (where the things lie). The server profile's `pm` text and `msg` command are needed for it. A line in public chat is
-  never an order, and the buddy never answers there.
+  player's answer that starts with yes or no ("yes please", "no thanks") answers it; another trusted player answers
+  with `obtain yes` or `obtain no`. The asker then gets one whisper when the order starts, when it is done (where the
+  goods are), when it is given up (why, where a player would know the reason) and when it ends in a death (where the
+  things lie); also when the order lapses unanswered, is replaced by another one or is called off from the panel or
+  Telegram, and when a costly piece could not be left at the base. The server profile's `pm` text and `msg` command are
+  needed for it. A line in public chat is never an order, and the buddy never answers there.
 - **The base comes with the order**: the base of whoever asks, else of whoever gets the goods, else the base the buddy
   keeps (a bed tapped in the game). Within 16 blocks of its bed the order packs from the base as below. Farther away, or
   in another dimension, the buddy goes home first: by the server's home command when that base is the only one, else
@@ -156,8 +159,9 @@ in them). Switch one off and the player's own pieces of that kind stay at the ba
 - with potions off, no fire resistance is taken or brewed at home for the order;
 - with the elytra off, an order for a far biome walks instead of flying.
 
-What the buddy makes or finds on the way is its own and is used. With no room in the chests, or a chest that will not
-open, the piece comes along. With no base set nothing can be left behind: the notes of the order say what comes along,
+What the buddy makes or finds on the way is its own and is used: an order that needs a diamond pickaxe (obsidian) with
+diamond tools off makes a new one on the way, and its notes say so. With no room in the chests, or a chest that will not
+open, the piece comes along, and the Telegram reply or the whisper says so. With no base set nothing can be left behind: the notes of the order say what comes along,
 and a no keeps it at home. The notes also say what a switch off means for that order ("The elytra is switched off: walks
 to the jungle instead of flying, which takes longer and comes home less often.") and that the estimate is for orders
 with the full kit. A mace or a trident needs no switch: the kit takes neither.
@@ -184,7 +188,8 @@ the list of what can be ordered, written once at every start. The places the bud
 both are written at most once a minute.
 
 Events of type `obtain`: `asked`, `dropped`, `costly` (a costly thing switched by words: `verb`, `changed`, `off`, as
-the settings' names and in words, and the `unknown` words), `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
+the settings' names and in words, the `unknown` words, and `waiting`, the order a change reached while it waited for its
+yes), `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
 (a step that did not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base
 also `base`, `home first` (`phase` `begin`, `end` by the bed, or `gave up` after three ways home that ended away from
 it), `pack`
