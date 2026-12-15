@@ -662,18 +662,20 @@ final class Glide {
 	 * Null when there is none: then the plan lands where it can.
 	 */
 	private static Vec3 spotNear(Level level, Vec3 around, int radius, List<LandingSafety.Mob> mobs) {
-		Vec3[] near = spots(level, around, radius, false, mobs);
+		// (land_open_sky) only a landing from the air asks for the open sky over the spot's five by five
+		boolean openSky = Alto.landOpenSkyOn();
+		Vec3[] near = spots(level, around, radius, false, mobs, openSky);
 		if (near[0] != null) return near[0];
 		if (radius < DRY_REACH) {
 			// a lake under the goal: dry ground a little further off before the water
-			Vec3 dry = spots(level, around, DRY_REACH, false, mobs)[0];
+			Vec3 dry = spots(level, around, DRY_REACH, false, mobs, openSky)[0];
 			if (dry != null) return dry;
 		}
 		if (radius < DRY_FAR) {
 			// (1 Dec 2026) a sea under the goal: the nearest dry shore further off still beats the water, which nothing takes
 			// off from. The five misses of the vlieg4 smoke were points at sea with no dry ground within 32; one scan of the
 			// wider square, only when the nearer ones found no dry ground
-			Vec3 dry = spots(level, around, DRY_FAR, false, mobs)[0];
+			Vec3 dry = spots(level, around, DRY_FAR, false, mobs, openSky)[0];
 			if (dry != null) return dry;
 		}
 		if (near[1] != null || mobs.isEmpty()) return near[1];
@@ -693,10 +695,14 @@ final class Glide {
 	 * creeper near it (LandingSafety.clear) is left out.
 	 */
 	private static Vec3[] spots(Level level, Vec3 around, int radius, boolean walking, List<LandingSafety.Mob> mobs) {
+		return spots(level, around, radius, walking, mobs, false);
+	}
+
+	/** spots, and with {@code openSky} (a landing from the air, land_open_sky) only spots with the sky open round them (openOverhead). */
+	private static Vec3[] spots(Level level, Vec3 around, int radius, boolean walking, List<LandingSafety.Mob> mobs, boolean openSky) {
 		int cx = Mth.floor(around.x), cz = Mth.floor(around.z);
 		Vec3 best = null, wet = null;
 		double bestD = Double.MAX_VALUE, wetD = Double.MAX_VALUE;
-		boolean openSky = !walking && Alto.landOpenSkyOn();
 		IntBinaryOperator top = (tx, tz) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING, tx, tz);
 		for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
 			int x = cx + dx, z = cz + dz;
