@@ -55,8 +55,9 @@ it. The circle again closes it. Another mode ends the one that was on.
 - **Obtain items** fetches an item. Search it by name (the list holds what the buddy knows a way to from nothing,
   worked out from the game's own recipes and drops), type how many and who gets it, and click **Fetch**. Under it stands
   the order's progress: how many the buddy has, the current step and for how long, or that the buddy is dug in for the
-  night or to heal. **Stop** ends the order. Once the order is over, the line says how it ended. [Obtain
-  items](obtain.md) has the detail.
+  night or to heal. **Stop** ends the order. Once the order is over, the line says how it ended. **Places** opens the
+  far biomes the buddy knows: how far from the base, and what an order can fetch there. [Obtain items](obtain.md) has
+  the detail.
 
 A **?** beside a mode or switch says how it is set in the game (the bed you tap for the base, the sign to follow, the
 punch for a mob farm). A switch counts at once and is kept; the switches of a mode that is off wait for it.
