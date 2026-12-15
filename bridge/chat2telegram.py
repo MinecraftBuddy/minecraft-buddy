@@ -305,12 +305,16 @@ DOC = {
                "game: look at the buddy and crouch twice. Only !follow, !follow Name and !follow off change who is followed, "
                "also after a restart."),
     "goto": ("!goto [x y z|off]", "The buddy walks to that block; !goto off stops, !goto alone tells how far there is to go", ""),
-    "obtain": ("!obtain [count item [for Name]|yes|no|stop]", "The buddy fetches an item: from the base chests, or gathered, crafted and smelted",
+    "obtain": ("!obtain [count item [for Name]|yes|no|stop|exclude thing|include thing]", "The buddy fetches an item: from the base chests, or gathered, crafted and smelted",
                "!obtain 4 diamond blocks: the buddy works the order out and says how likely it is to come home, with what to "
                "know about it (the base, an order under way). !obtain yes sends the buddy, !obtain no drops it; without an "
                "answer it lapses in 5 minutes. The count goes first or last, the item as in the game (diamond_block) or in "
                "words, and for Name at the end brings it to that player instead of you. !obtain alone tells the order under "
                "way and the one that waits, !obtain stop ends both.\n"
+               "!obtain exclude elytra keeps your elytra and its rockets at the base on every order; !obtain include elytra "
+               "lets them come along again. Also totems, potions, shulkers, enchanted (Mending or Unbreaking), diamond "
+               "armour, netherite armour, diamond tools, netherite tools; diamond or netherite alone is armour and tools. "
+               "!obtain exclude alone lists what stays at the base.\n"
                "Following stops meanwhile. At night or when hurt the buddy digs in first, and gives an order up rather than "
                "risk dying. A line here says when the item is there or the order is given up."),
     "parkour": ("!parkour [off]", "The buddy joins the Parkour that players voted open and runs to the finish",
@@ -637,13 +641,38 @@ def obtain_asked(ev):
     return "\n".join(out)
 
 
+def and_list(words):
+    """"a, b and c"."""
+    words = [str(w) for w in words]
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1] if words else ""
+
+
+def obtain_costly(ev):
+    """The reply to !obtain exclude, include or exclude alone (the mod's costly event): what changed, and what stays at
+    the base on an order now."""
+    changed, off, unknown = ev.get("changed_said") or [], ev.get("off_said") or [], ev.get("unknown") or []
+    out = []
+    if unknown:
+        out.append("❓ Not known: " + escape(", ".join(str(u) for u in unknown)) + ". Say elytra, totems, potions, shulkers, "
+                   "enchanted, diamond or netherite (armour, tools).")
+    if changed and ev.get("verb") == "exclude":
+        out.append("📦 " + escape(named(f"On an order the buddy leaves {and_list(changed)} at the base.")))
+    elif changed:
+        out.append("📦 " + escape(named(f"The buddy takes {and_list(changed)} along again.")))
+    if off:
+        out.append("📦 Left at the base on an order: " + escape(and_list(off)) + ".")
+    else:
+        out.append("📦 " + escape(named("Nothing is switched off: the buddy takes what an order needs.")))
+    return "\n".join(out)
+
+
 def obtain_answered(e):
-    """The mod's answer to an !obtain with words: an error, the order asked, started, dropped or stopped, or the status.
-    The stop of an order a new one replaces comes before that one's start, and is no answer."""
+    """The mod's answer to an !obtain with words: an error, the order asked, started, dropped or stopped, the status, or
+    the costly things switched. The stop of an order a new one replaces comes before that one's start, and is no answer."""
     if e.get("type") == "error":
         return True
     a = e.get("action")
-    return a in ("asked", "start", "dropped", "status") or a == "stop" and e.get("why") != "a new order"
+    return a in ("asked", "start", "dropped", "status", "costly") or a == "stop" and e.get("why") != "a new order"
 
 
 def obtain(rest, mc, usage):
@@ -671,6 +700,8 @@ def obtain(rest, mc, usage):
     action = ev.get("action")
     if action == "asked":
         return obtain_asked(ev)
+    if action == "costly":
+        return obtain_costly(ev)
     if action == "dropped":
         return f"📦 Dropped: {escape(order_words(ev.get('item'), ev.get('count')))}"
     if action == "stop":
