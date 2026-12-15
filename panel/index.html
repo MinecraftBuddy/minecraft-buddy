@@ -1118,6 +1118,12 @@ const SW = {
     ['wanderEveryMin', 'Every', 'minutes between two walks, on average', 1, 60]],
   // an order of items (Obtain items): Soprano's detours for what the order and the kit still lack
   obtain: [['obtainTakeAlong', 'Take things along', 'mines ores, gravel and logs in sight on the way, picks up what lies there and hunts animals for food, when the order, its kit or the food still needs them and the detour pays']],
+  // the costly things of an order (ObtainCostly in the mod): on, they may come along; off, your own pieces stay at the base
+  costly: [['obtainUseElytra', 'Elytra', 'with its rockets'], ['obtainUseDiamondArmour', 'Diamond armour', ''],
+    ['obtainUseNetheriteArmour', 'Netherite armour', ''], ['obtainUseDiamondTools', 'Diamond tools', 'tools and swords'],
+    ['obtainUseNetheriteTools', 'Netherite tools', 'tools and swords'], ['obtainUseEnchanted', 'Enchanted gear', 'any piece with Mending or Unbreaking'],
+    ['obtainUseTotem', 'Totems', ''], ['obtainUsePotions', 'Potions', 'none brewed at home for the order either'],
+    ['obtainUseShulkers', 'Shulker boxes', 'with what is in them']],
   log: [['menuLog', 'Record menus and screens', 'writes every menu a server opens (menus.jsonl) and everything the server sends (recording.jsonl)']],
 };
 /* how a mode or switch is set in the game, behind a ? (for Tend the base: the base is set by hitting a bed with an empty
@@ -1251,7 +1257,7 @@ function modes(s) {
         '<input id="ob-n" class="n" type="number" min="1" max="2304" step="1" inputmode="numeric" value="' + esc(String(obN)) + '" aria-label="How many">' +
         '<input id="ob-to" class="to" list="names" placeholder="Deliver to" value="' + esc(obTo !== null ? obTo : known[0] || '') + '" aria-label="Deliver to">' +
         '<button type="button" class="btn small" data-obgo>Fetch</button></div><div id="ob-ask" class="obprog"></div>' +
-        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div>' + placesHtml() + '</div>' + swHtml(s, SW.obtain), 'obtain');
+        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div>' + placesHtml() + '</div>' + swHtml(s, SW.obtain) + costlyHtml(s), 'obtain');
   obList();
   obtainProgress(s);
   followButtons();
@@ -1523,6 +1529,13 @@ function obtainProgress(s) {
 }
 /* (Places) the far biomes the buddy remembers that an order can use, read-only, in a fold of Obtain items: fetched when the
    fold opens, and again at a redraw a minute later (the mod writes places.json once a minute at most) */
+/* the costly things of an order, folded: each switch off keeps the player's own pieces of that kind at the base */
+let costlyOpen = false;
+function costlyHtml(s) {
+  return '<details class="obplaces" id="ob-costly-fold"' + (costlyOpen ? ' open' : '') + '><summary>Costly things on an order</summary>' +
+    '<div class="obprog"><span>' + esc(nm('Switch a thing off to keep your own pieces of it at the base: {n} takes none from the chests and first puts what {n} wears or carries of it there. What {n} makes or finds on the way is used.')) + '</span></div>' +
+    swHtml(s, SW.costly) + '</details>';
+}
 let PL = null, plOpen = false, plAt = 0;
 function placesHtml() {
   if (plOpen && Date.now() - plAt > 60000) setTimeout(placesLoad, 0);
@@ -1544,6 +1557,7 @@ async function placesLoad() {
 }
 // (toggle does not bubble: caught on the way down)
 document.addEventListener('toggle', ev => { if (ev.target.id !== 'ob-places-fold') return; plOpen = ev.target.open; if (plOpen) placesLoad(); }, true);
+document.addEventListener('toggle', ev => { if (ev.target.id === 'ob-costly-fold') costlyOpen = ev.target.open; }, true);
 document.addEventListener('input', ev => {
   if (ev.target.id === 'ob-q') { obQ = ev.target.value; obPick = ''; obList(); }
   else if (ev.target.id === 'ob-n') obN = ev.target.value;
