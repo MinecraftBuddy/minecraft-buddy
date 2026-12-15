@@ -45,8 +45,10 @@ on a server it does not play on, an order is not asked.
   with `obtain yes` or `obtain no`. The asker then gets one whisper when the order starts, when it is done (where the
   goods are, below), when it is given up (why, where a player would know the reason) and when it ends in a death (where the
   things lie); also when the order lapses unanswered, is replaced by another one or is called off from the panel or
-  Telegram, and when a costly piece could not be left at the base. The server profile's `pm` text and `msg` command are
-  needed for it. A line in public chat is never an order, and the buddy never answers there.
+  Telegram, and when a costly piece could not be left at the base. A whisper needs a server profile for the server (any
+  that fits its address): its `pm` text to hear one and its `msg` command to answer. Left out, they are the game's own
+  whisper (`/msg`, "Steve whispers to you: ..."); a server whose plugin shows whispers otherwise (EssentialsX's
+  "[Steve -> me] ...") sets both. A line in public chat is never an order, and the buddy never answers there.
 - **The base comes with the order**: the base of whoever asks, else of whoever gets the goods, else the base the buddy
   keeps (a bed tapped in the game). Within 16 blocks of its bed and at most 3 blocks above or below it, the order packs
   from the base as below. Farther away, under or over the base, or in another dimension, the buddy goes home first: by

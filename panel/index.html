@@ -3265,8 +3265,8 @@ const PDOC = {
   voidOk: 'Dimensions where falling into the void is part of the game (such as parkour). There, {n} does not try to stop a fall.',
   sleepFrom: 'Game time from which {n} goes to bed when others sleep. Empty is the game\'s own moment, 18:32 on this clock; change it only for a sleep plugin that starts later.',
   afterJoin: 'Commands {n} types after joining, one by one, such as /server survival to leave a proxy lobby. Usually empty.',
-  commands: 'The commands {n} uses on this server. {player} is a player name, {text} a message. Leave one out and {n} does without it (no /tpa: walking instead).',
-  texts: 'Server messages {n} reacts to, as regular expressions in the server\'s language. {player} stands for a name. Leave one out and {n} ignores that message.',
+  commands: 'The commands {n} uses on this server. {player} is a player name, {text} a message. Leave one out and {n} does without it (no /tpa: walking instead); msg left out is the game\'s own /msg, and msg = with nothing after it is none.',
+  texts: 'Server messages {n} reacts to, as regular expressions in the server\'s language. {player} stands for a name. Leave one out and {n} ignores that message; pm and pmOut left out are the game\'s own whispers, and pm = with nothing after it is none.',
   modules: 'JSON: the server modules on for this server, each with its settings (see How it works). Keys a module does not know are ignored, so a "description" key may hold a note. Empty for none.',
 };
 const PCMDS = {tpa: 'ask to teleport to the player {n} follows', tpahere: 'ask a player to come to {n}', tpaccept: 'accept a request from the player {n} follows',
