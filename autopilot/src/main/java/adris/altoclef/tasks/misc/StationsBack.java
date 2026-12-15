@@ -332,6 +332,32 @@ public final class StationsBack {
         }
     }
 
+    // (Tuning order_end_stations, a fix of 16 Dec 2026, on) the walk home after an order (KeepGoodsTask, the buddy's walk with
+    // the order's goods kept) takes the station the order's last craft or smelt put down back in the bag first, as the night's
+    // wrapper does before each tick of a side step. the order ended the moment its item was in the bag, the walk home ran
+    // without that wrapper, and a tnt order's crafting table stayed standing in the base 17 blocks from the bed, a gold
+    // order's furnace 46 blocks out (realfort-tcbasis5-proef, realfort-grond-proef r4 and r8)
+    public static boolean orderEndOn() {
+        return adris.altoclef.util.helpers.Tuning.get("order_end_stations", 0) > 0;
+    }
+
+    /**
+     * (Tuning order_end_stations) a take-back under way, or a done station of the buddy's own ready for one now (in time, within
+     * NEAR, still standing, this dimension): a wrapper that asks task() first does not end before it. reads only
+     */
+    public static synchronized boolean busy(AltoClef mod) {
+        if (current != null) return true;
+        if (LEFT.isEmpty() || mod.getPlayer() == null || mod.getWorld() == null || !GarbageRules.keepStationsOn()) return false;
+        long now = mod.getWorld().getGameTime() - paused;
+        String dimension = WorldHelper.getCurrentDimension().name();
+        for (Left l : LEFT) {
+            if (l.cut() || !l.dimension().equals(dimension)) continue;
+            double d = Math.sqrt(l.pos().distToCenterSqr(mod.getPlayer().position()));
+            if (due(l.tick(), now, d) && stands(mod, l)) return true;
+        }
+        return false;
+    }
+
     private static boolean stands(AltoClef mod, Left l) {
         return l.item() instanceof BlockItem b && mod.getWorld().getBlockState(l.pos()).is(b.getBlock());
     }

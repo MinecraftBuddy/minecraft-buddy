@@ -40,6 +40,14 @@ public class KeepGoodsTask extends Task {
 
     @Override
     protected Task onTick(AltoClef mod) {
+        // (Tuning order_end_stations) the station the order's last craft or smelt put down, back in the bag before the walk
+        if (adris.altoclef.tasks.misc.StationsBack.orderEndOn()) {
+            Task back = adris.altoclef.tasks.misc.StationsBack.task(mod);
+            if (back != null) {
+                setDebugState("A station it put down, back in the bag");
+                return back;
+            }
+        }
         return _inner;
     }
 
@@ -58,7 +66,8 @@ public class KeepGoodsTask extends Task {
 
     @Override
     public boolean isFinished(AltoClef mod) {
-        return _inner.isFinished(mod);
+        return _inner.isFinished(mod)
+                && !(adris.altoclef.tasks.misc.StationsBack.orderEndOn() && adris.altoclef.tasks.misc.StationsBack.busy(mod));
     }
 
     @Override
