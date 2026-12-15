@@ -1,6 +1,7 @@
 package adris.altoclef.tasks.container;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.construction.DestroyBlockTask;
 import adris.altoclef.tasks.movement.TimeoutWanderTask;
@@ -8,6 +9,8 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.trackers.storage.ContainerType;
 import adris.altoclef.util.helpers.BaseStand;
+import adris.altoclef.util.helpers.StorageHelper;
+import adris.altoclef.util.helpers.Tuning;
 import adris.altoclef.util.helpers.WorldHelper;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -27,6 +30,12 @@ public abstract class AbstractDoToStorageContainerTask extends Task {
     private ContainerStand _stand;
     private InteractWithBlockTask _open;
     private BlockPos _openFor;
+    // (container_menu_match) the other container whose open menu was last logged as not the target's
+    private BlockPos _toldMismatch;
+
+    static boolean menuMatchOn() {
+        return Tuning.get("container_menu_match", 0) > 0;
+    }
 
     public AbstractDoToStorageContainerTask fromWhereAPlayerStands() {
         _anySide = true;
@@ -54,13 +63,32 @@ public abstract class AbstractDoToStorageContainerTask extends Task {
         // We're open
         if (_currentContainerType != null && ContainerType.screenHandlerMatches(_currentContainerType)) {
 
-            // Optional<BlockPos> lastInteracted = mod.getItemStorage().getLastBlockPosInteraction();
-            //if (lastInteracted.isPresent() && lastInteracted.get().equals(targetPos)) {
+            // (Tuning container_menu_match, 15 Dec 2026, off: a candidate) the open menu is the target's only when the click that
+            // opened it went to the target (either half of a double chest); the stock check was left commented out. a fetch from
+            // a chest with item frames sat 60 s at a time for 5 minutes with a menu open and nothing taken (a round in a
+            // copy of a base), read as the chest below opened by an aim 0.03 above the face's bottom edge; unproven, and the
+            // round's branch had a filter fault of its own. so the mismatch is logged always, and acted on with the switch on:
+            // the menu shut, its aim not used again for this container, the open counted as given up (ContainerSkip)
+            Optional<BlockPos> lastInteracted = mod.getItemStorage().getLastBlockPosInteraction();
+            boolean another = lastInteracted.isPresent() && mod.getWorld() != null
+                    && !WorldHelper.containerKey(mod.getWorld(), lastInteracted.get()).equals(WorldHelper.containerKey(mod.getWorld(), targetPos));
+            if (another && !lastInteracted.get().equals(_toldMismatch)) {
+                _toldMismatch = lastInteracted.get().immutable();
+                Debug.logInternal("container: the menu open is " + lastInteracted.get().toShortString() + "'s, not "
+                        + targetPos.toShortString() + "'s" + (menuMatchOn() ? ": shut, another aim" : "") + " (container_menu_match)");
+            }
+            if (another && menuMatchOn()) {
+                _toldMismatch = null;
+                adris.altoclef.tasks.ClearAim.openedAnother(targetPos);
+                adris.altoclef.util.helpers.ContainerSkip.gaveUp(targetPos.asLong(), mod.getWorld().getGameTime());
+                StorageHelper.closeScreen();
+                _open = null;
+                return null;
+            }
             Optional<ContainerCache> cache = mod.getItemStorage().getContainerAtPosition(targetPos);
             if (cache.isPresent()) {
                 return onContainerOpenSubtask(mod, cache.get());
             }
-            //}
         }
 
         // Get to the container

@@ -70,6 +70,9 @@ final class RunMemoryFork {
         // (container_given_up_skip) the containers whose open was given up lately: the base's chests are the same cells next run
         RunMemory.register("container_skip", () -> ContainerSkip.size(), () -> ContainerSkip.forget(),
                 P + "util.helpers.ContainerSkip#COUNTS");
+        // (container_menu_match) the aims that opened another container's menu, and the last aim given out
+        RunMemory.register("container_wrong_aim", () -> adris.altoclef.tasks.ClearAim.wrongSize(), () -> adris.altoclef.tasks.ClearAim.forgetWrong(),
+                P + "tasks.ClearAim#WRONG", P + "tasks.ClearAim#WRONG_STOCK", P + "tasks.ClearAim#_lastAimFor", P + "tasks.ClearAim#_lastAimPoint");
         // the order's mine state in BranchMineTask's static fields, and the spots any mine gave its depth up at
         RunMemory.register("mine_order", () -> adris.altoclef.tasks.movement.BranchMineTask.orderStateKept(),
                 () -> adris.altoclef.tasks.movement.BranchMineTask.forgetOrderState(),

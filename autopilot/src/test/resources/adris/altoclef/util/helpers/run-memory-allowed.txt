@@ -130,3 +130,5 @@ adris.altoclef.chains.DangerForceChain#_hand whether the forced fight holds the 
 adris.altoclef.util.helpers.DangerShadow#detail the forced drills' look at the last reading, made again at every reading (danger_force on only)
 adris.altoclef.util.helpers.FleeWay#TURNS a constant table of headings (the scan sees an array beside a read of it)
 adris.altoclef.util.helpers.RouteRules#awayWallLive set by the rods task every tick from its switch and the phase it is in; no memory of the world
+adris.altoclef.control.KnockSteer#_blasts a count of explosion pushes the steer compares with its own last look each tick; only a change of it arms, so an old count carries nothing into the next order
+adris.altoclef.control.KnockSteer#_blastSize the size of the last explosion push, read only in the log line of the tick it arms

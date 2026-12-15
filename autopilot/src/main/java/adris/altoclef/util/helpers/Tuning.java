@@ -1192,6 +1192,11 @@ public final class Tuning {
             // was given up twice in ten game minutes; the item is crafted or mined instead (ContainerSkip, ResourceTask): a
             // furnace in a chest out of reach was walked back to 21 times, during its ban too, never crafted from the cobblestone
             java.util.Map.entry("container_given_up_skip", 1.0),
+            // (15 Dec 2026, off: a candidate, the mismatch logged always) an open menu is the target container's only when the click
+            // went to it; another's is shut, its aim not used again for the target, and the open counts as given up: a fetch from a
+            // chest with item frames sat 60 s at a time for 5 minutes, read as the chest below opened; unproven, the round's branch
+            // had a filter fault of its own (AbstractDoToStorageContainerTask, ClearAim.openedAnother)
+            java.util.Map.entry("container_menu_match", 0.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes
