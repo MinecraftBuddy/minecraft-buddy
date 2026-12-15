@@ -1292,6 +1292,9 @@ final class CombatBrain {
             // (Tuning shield_takeover, a fix of 3 Dec 2026, on: a blow the shield took counts as a hit for the takeover)
             _commit.shieldTakeover(shieldTakeoverOn());
             _commit.witherBeforeCube(adris.altoclef.util.helpers.CubeReach.witherFirstOn());
+            // (Tuning cornered_line, off) the foes in reach with no line to us, the ray only for those in reach
+            boolean cornerLine = adris.altoclef.util.helpers.Tuning.get("cornered_line", 0) > 0;
+            _commit.lineFacts(cornerLine, cornerLine ? noLineInReach(player, mobs, foes) : Set.of());
             CombatCommit.Tick tick = new CombatCommit.Tick(now, player.getHealth(), player.getX(), player.getZ(), foes, target,
                     way(mod, mobs, foes).withRim(rim).withLavaClose(lavaClose), armed(mod, foes), tryingToMove(mod, player), creeperRepeat, body(mod, dimension),
                     boxedIn(mod, player, mobs, foes), 0, _commit.recovering() && (freshShot || blazeWatching(mod, player)), lingering(player));
@@ -1650,6 +1653,19 @@ final class CombatBrain {
     }
 
     // (cover_melee_hold) the ids of the melee foes that are adult zombie kinds (SkelCoverTask.adultZombie)
+    // (cornered_line) the foes in reach (eye to box, the three block number) that have no line to us: behind a block a mob's own
+    // swing cannot land either (MeleeAttackGoal.canPerformAttack asks the same ray), so it is no foe in reach for the cornered picks
+    private static Set<Integer> noLineInReach(LocalPlayer player, List<Mob> mobs, List<Foe> foes) {
+        Set<Integer> out = new HashSet<>();
+        for (int i = 0; i < mobs.size() && i < foes.size(); i++) {
+            Mob mob = mobs.get(i);
+            Foe foe = foes.get(i);
+            if (foe.id() != mob.getId() || foe.creeper() || !foe.inReach()) continue;
+            if (!mob.hasLineOfSight(player)) out.add(mob.getId());
+        }
+        return out;
+    }
+
     private static Set<Integer> adultZombieIds(List<Mob> mobs, List<Foe> foes) {
         Set<Integer> out = new HashSet<>();
         for (int i = 0; i < mobs.size() && i < foes.size(); i++) {

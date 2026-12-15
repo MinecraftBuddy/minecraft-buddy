@@ -805,6 +805,10 @@ public final class Tuning {
             // (14 Dec 2026, off: for an A/B block, the critic's "change, then go") a blow that throws the buddy off a narrow stand over a
             // drop or lava: the move keys that land it back on the stand, held in the air (KnockSteer; brug-proef r1, ghastvloer-proef r4)
             java.util.Map.entry("knock_air_steer", 0.0),
+            // (15 Dec 2026, off: the critic's change of 15 Dec) the cornered picks count a foe in reach only with a line to us, and a
+            // bow mob in reach with a line that hit us may be the pick; contact behind a wall is no progress (CombatCommit.lineFacts):
+            // a silverfish behind a copper block was fought through the block while a skeleton at 1.1 shot for 55 s (mobs12 r45)
+            java.util.Map.entry("cornered_line", 0.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag

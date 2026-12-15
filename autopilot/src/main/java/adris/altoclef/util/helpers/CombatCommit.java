@@ -1224,6 +1224,34 @@ public final class CombatCommit {
         return best != null ? best : pick;
     }
 
+    // (Tuning cornered_line, off: the critic's change of 15 Dec 2026) a foe in reach counts as one only with a line to us
+    // (Mob.hasLineOfSight, the ray the mob's own swing asks in MeleeAttackGoal.canPerformAttack), and a bow mob in reach with a
+    // line that hit us may be the cornered fight's or the takeover's pick. a no-room run fought a silverfish behind a waxed
+    // copper block, mining the block with the sword, while a skeleton 1.1 blocks off shot every 3 s for 55 s: reach was eye to
+    // box with no line, both picks took melee foes only, and contact by distance alone never let the fight stall
+    // (realfort-mobs12 r45, 14 Dec 2026, a death on the way home through a trial chamber). the ids come from the world each
+    // tick (CombatBrain: the foes in reach with no line), none with the switch off
+    private boolean corneredLine;
+    private Set<Integer> noLine = Set.of();
+
+    public void lineFacts(boolean on, Set<Integer> noLine) {
+        corneredLine = on;
+        this.noLine = on && noLine != null ? noLine : Set.of();
+    }
+
+    // in reach, and with cornered_line on, with a line to us
+    private boolean reachable(Foe foe) {
+        return foe.inReach() && !noLine.contains(foe.id());
+    }
+
+    // (cornered_line) a plain shooter (the skeleton kinds, a pillager) in reach with a line, that hit us or whose blow the shield
+    // took: it may take a cornered pick. never from a shooter target, so two shooters never take turns
+    private boolean bowInReach(Tick t, Foe foe) {
+        return corneredLine && foe.ranged() && !foe.creeper() && foe.kind() == Kind.NORMAL && reachable(foe)
+                && hitOrBlocked(shieldTakeover, foe.sinceHit(), sinceShieldBlock(foe.id(), t.now()))
+                && !gaveUpOn(foe, t.now()) && !stillIgnored(foe, t.now());
+    }
+
     public void shieldBlocked(int id, long now) {
         shieldBlocks.put(id, now);
         if (shieldBlocks.size() > 32) shieldBlocks.values().removeIf(at -> now - at > HIT_MEMORY || at > now);
@@ -3605,7 +3633,8 @@ public final class CombatCommit {
         // (a walker only: with blazes in it too the fight let go of every blaze hanging by the box, 53 killed against 90,
         // realfort-a-bent-l)
         boolean byTheBox = BlazeShelter.boxStands(t.now(), 40) && target.kind() != Kind.FLYER && target.sinceHit() > STALL_TICKS;
-        if (d <= CONTACT && !byTheBox) {
+        // (cornered_line) a target behind a wall is no contact, however near: the stall rule may let it go
+        if (d <= CONTACT && !byTheBox && !noLine.contains(target.id())) {
             contacted = true;
             bestDistance = d;
             progressAt = t.now();
@@ -3664,7 +3693,7 @@ public final class CombatCommit {
             return null;
         }
         if (!shooter) {
-            if (target.inReach()) {
+            if (reachable(target)) {
                 outReachSince = -1;
                 return null;
             }
@@ -3673,12 +3702,14 @@ public final class CombatCommit {
         }
         Foe best = null;
         for (Foe foe : t.foes()) {
-            if (foe.id() == target.id() || !foe.melee() || foe.kind() == Kind.UNTOUCHABLE || foe.mustRun(t.guardHealth())) continue;
+            // (cornered_line) from a melee target, a bow mob in reach with a line that hit us is a candidate too
+            boolean bow = !shooter && bowInReach(t, foe);
+            if (foe.id() == target.id() || !foe.melee() && !bow || foe.kind() == Kind.UNTOUCHABLE || foe.mustRun(t.guardHealth())) continue;
             // (same wither rule as the other enderman paths)
             if (foe.standsAndFights() && witherOnFloor(t)) continue;
             // (shield_takeover: a blow the shield took counts as a hit)
             if (!hitOrBlocked(shieldTakeover, foe.sinceHit(), sinceShieldBlock(foe.id(), t.now()))) continue;
-            if (!foe.inReach() || gaveUpOn(foe, t.now()) || stillIgnored(foe, t.now())) continue;
+            if (!reachable(foe) || gaveUpOn(foe, t.now()) || stillIgnored(foe, t.now())) continue;
             if (best == null || foe.reachGap() < best.reachGap()) best = foe;
         }
         if (best != null && !best.hitUs()) shieldTurned = best.id();
@@ -3991,7 +4022,13 @@ public final class CombatCommit {
     private Event noRoomFight(Tick t) {
         Foe onUs = null;
         for (Foe foe : t.foes()) {
-            if (foe.melee() && foe.kind() != Kind.UNTOUCHABLE && foe.inReach() && (onUs == null || foe.distance() < onUs.distance())) onUs = foe;
+            if (foe.melee() && foe.kind() != Kind.UNTOUCHABLE && reachable(foe) && (onUs == null || foe.distance() < onUs.distance())) onUs = foe;
+        }
+        // (cornered_line) no melee foe in reach with a line: a bow mob in reach with one that hit us is the fight
+        if (onUs == null) {
+            for (Foe foe : t.foes()) {
+                if (bowInReach(t, foe) && (onUs == null || foe.distance() < onUs.distance())) onUs = foe;
+            }
         }
         if (onUs == null) {
             noRoomSince = -1;
