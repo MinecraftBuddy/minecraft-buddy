@@ -165,6 +165,7 @@ final class Details {
 		MiniMap.tick(mc, now <= wantedUntil);
 		MapMemory.tick(mc);
 		Places.tick(mc);
+		Structures.tick(mc);
 		if (p == null || now > wantedUntil || now < nextWrite) return;
 		// four times a second while the buddy is played or watched by a Take control window (an opened chest shows live there)
 		nextWrite = now + (Steer.active() || World3d.watched() ? 250 : 1000);
