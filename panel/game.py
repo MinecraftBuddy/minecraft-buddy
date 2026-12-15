@@ -5,14 +5,15 @@ the container (python3 game.py <command>; on the machine: docker exec <container
 A buddy can be set up from nothing through the web panel. Docker is the one way to run it; the way without Docker is
 gone.
 
-The game is HeadlessMC (a Minecraft launcher without a window) in one folder, game_dir, with Minecraft and its loader, the
-mods of setup/mods.json and the buddy's own jars, which come with the image (/opt/buddy/jars) and are put in the mods folder
-at every start of the game, so a new image is a new buddy; with BUDDY_JARS=folder (compose.yaml) the mods folder's
-own jars stay while they are not older than the image's. The game is a child of setup/supervise.py, the container's own process, which runs it while
-game-want.json in the state folder says so and writes what it does to game-runs.json; start, stop and restart here write
-the first and wait for the second. An update is asking Watchtower for the newest image (image_update). A job (install,
-login) is a process of its own that outlives the panel: its lines go to ~/.local/state/buddy/job.log and its state to
-job.json beside it. The panel's pictures of the game go to BUDDY_PANEL_DATA, as the panel's own folder is the image's.
+The game is HeadlessMC (a Minecraft launcher without a window) in one folder, game_dir, with Minecraft and its loader,
+the mods of setup/mods.json and the buddy's own jars with the autopilot's, which come with the image (/opt/buddy/jars,
+/opt/buddy/autopilot) and are put in the mods folder at every start of the game, so a new image is a new buddy; with
+BUDDY_JARS=folder (compose.yaml) the mods folder's own jars stay while they are not older than the image's. The game is
+a child of setup/supervise.py, the container's own process, which runs it while game-want.json in the state folder says
+so and writes what it does to game-runs.json; start, stop and restart here write the first and wait for the second. An
+update is asking Watchtower for the newest image (image_update). A job (install, login) is a process of its own that
+outlives the panel: its lines go to ~/.local/state/buddy/job.log and its state to job.json beside it. The panel's
+pictures of the game go to BUDDY_PANEL_DATA, as the panel's own folder is the image's.
 
 The settings are ~/buddy-game.json (600): game_dir, headlessmc, minecraft, loader, server, memory, language, modules, render_distance,
 exchange, offline. What the mod needs to know of the account and the server (altName, servers in buddy.json) is written
@@ -416,7 +417,7 @@ def status():
         "game_dir": d, "headlessmc": hmc_version, "java": shutil.which("java") is not None,
         "minecraft": loader_ok, "instance": os.path.isdir(inst),
         "mods": mods, "mods_missing": [m["file"] for m in pinned if m["file"] not in mods],
-        "buddy": ver, "buddy_jars": buddy, "accounts": accounts(cfg),
+        "buddy": ver, "buddy_jars": buddy, "autopilot": [f for f in mods if AUTOPILOT.match(f)], "accounts": accounts(cfg),
         "options": os.path.exists(os.path.join(inst, "options.txt")),
         "service": service(), "job": job_state(),
         "docker": {"version": image_version(), "updater": bool(watchtower()[0] and watchtower()[1]), "update": last_image_update(),
@@ -705,6 +706,23 @@ def image_jars(cfg):
     return v, have, [n for n in want if n not in have]
 
 
+# The autopilot's jar (autopilot/ in the source, LGPL-3.0), and the names it or another build of the same mod (mod id
+# baritone) has had in a mods folder: soprano-unoptimized-fabric-1.1.6.jar from the image, one put there by hand under
+# an older name, Baritone's own jars. Fabric refuses two jars of one mod id: the game would not start.
+AUTOPILOT = re.compile(r"^(soprano|baritone)-(buddy-)?(api-|standalone-|unoptimized-)?fabric-\d[\w.+-]*\.jar$")
+
+
+def image_autopilot():
+    """The image's autopilot jar, in /opt/buddy/autopilot with its licences: (name, path), or None for an image without
+    one. Its file name can stay the same from one build to the next: install_buddy compares the content."""
+    d = os.path.join(IMAGE, "autopilot")
+    try:
+        names = sorted(f for f in os.listdir(d) if AUTOPILOT.match(f))
+    except OSError:
+        return None
+    return (names[0], os.path.join(d, names[0])) if names else None
+
+
 def own_jars():
     """BUDDY_JARS=folder (in compose.yaml): the buddy's jars are what lies in the mods folder, put there by hand or by a
     script: for a machine where new versions are tried before they are released. Only while they are not older than the
@@ -738,6 +756,13 @@ def install_buddy(cfg):
     elif missing:
         raise RuntimeError("the image %s lacks %s" % (v, ", ".join(missing)))
     os.makedirs(md, exist_ok=True)
+    # the autopilot goes in with the buddy's jars; an image without it leaves the mods folder's own autopilot alone
+    ap = image_autopilot()
+    if ap:
+        jars = {**jars, ap[0]: ap[1]}
+    else:
+        mine = [f for f in os.listdir(md) if AUTOPILOT.match(f)]
+        say("  no autopilot in the image: " + ("the mods folder's %s stays" % ", ".join(mine) if mine else "an order uses the buddy's own planner"))
     for name, src in jars.items():
         dest = os.path.join(md, name)
         if os.path.exists(dest) and open(dest, "rb").read() == open(src, "rb").read():
@@ -746,7 +771,7 @@ def install_buddy(cfg):
         os.replace(dest + ".part", dest)
         say("  %s" % name)
     for f in os.listdir(md):
-        if f.startswith(("minecraft-buddy-", "afkhelper-")) and f.endswith(".jar") and f not in jars:
+        if f.endswith(".jar") and f not in jars and (f.startswith(("minecraft-buddy-", "afkhelper-")) or (ap and AUTOPILOT.match(f))):
             os.remove(os.path.join(md, f))
             say("  removed the older " + f)
     retire_mods(md)
