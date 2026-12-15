@@ -2,7 +2,8 @@
 # Only master and a pull request to it are built; a branch is built locally (docs/development.md), or by hand from the
 # Actions tab (workflow_dispatch). A push that changes only text (the root's .md files, docs/) builds nothing; the
 # privacy check (privacy.yml) runs for every push all the same. Gradle's downloads and the image's layers are cached
-# between runs.
+# between runs. The build makes the autopilot's jar too (autopilot/, a Gradle build of its own, run by the task
+# autopilot): the image and the release carry it beside the buddy's jars.
 
 name: build
 on:
@@ -38,12 +39,15 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
-          # Gradle's and Loom's downloads (Minecraft, the mappings, the libraries) between runs
+          # Gradle's and Loom's downloads (Minecraft, the mappings, the libraries) between runs; the autopilot's build
+          # shares that Gradle home (its wrapper, its plugins and Minecraft for it), and its build files are in the key
           cache: gradle
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
+      # -PunoptimizedOnly: the autopilot as the one jar the mod is compiled against and the games load, without
+      # ProGuard's optimised jars (minutes more, and shipped nowhere)
       - name: build
-        run: ./gradlew build -Pmc=${{ matrix.mc }}
+        run: ./gradlew build -Pmc=${{ matrix.mc }} -PunoptimizedOnly
       - name: capture build artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -51,10 +55,13 @@ jobs:
           path: |
             build/libs/
             modules/*/build/libs/
+            autopilot/fabric/build/libs/soprano-unoptimized-fabric-*.jar
           # the jars are on the release as well; this copy is only for looking at a run
           retention-days: 7
       # The Docker image is the way to install the buddy (Dockerfile, docker/).
       # Every push to master pushes ghcr.io/<owner>/minecraft-buddy as latest and as the version, for amd64 and arm64.
+      # docker/stage.sh puts the buddy's jars in build/image/jars and the autopilot's jar with its licences in
+      # build/image/autopilot; it fails when one is missing.
       - name: image jars
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         id: image
@@ -92,11 +99,12 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.image.outputs.version }}
-      # Last, once the image is in the registry: the release of the version in gradle.properties, with the jars (made
-      # when the version is new, its files replaced when it stayed the same). The panel takes a new release as the sign
-      # that an update is out, so it may only appear when the image with that version can be pulled. Its text is the
-      # version's section of CHANGELOG.md (the commit's first line when there is none), set again at every build. GitHub
-      # breaks a release's text at every newline, so a list item's wrapped lines are joined.
+      # Last, once the image is in the registry: the release of the version in gradle.properties, with the jars, the
+      # autopilot's as staged for the image (made when the version is new, its files replaced when it stayed the same).
+      # The panel takes a new release as the sign that an update is out, so it may only appear when the image with that
+      # version can be pulled. Its text is the version's section of CHANGELOG.md (the commit's first line when there is
+      # none), set again at every build. GitHub breaks a release's text at every newline, so a list item's wrapped lines
+      # are joined.
       - name: release
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         env:
@@ -108,6 +116,7 @@ jobs:
             > build/notes.md
           grep -q '[^[:space:]]' build/notes.md || git log -1 --format=%s > build/notes.md
           files=$(ls build/libs/minecraft-buddy-*+mc${{ matrix.mc }}.jar modules/*/build/libs/minecraft-buddy-*+mc${{ matrix.mc }}.jar)
+          files="$files $(ls build/image/autopilot/*.jar 2>/dev/null || true)"
           if gh release view "v$v" >/dev/null 2>&1; then
             gh release upload "v$v" $files --clobber
             gh release edit "v$v" --notes-file build/notes.md
