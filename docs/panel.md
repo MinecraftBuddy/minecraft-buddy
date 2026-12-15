@@ -58,8 +58,8 @@ it. The circle again closes it. Another mode ends the one that was on.
   **Cancel** drops it, and without an answer it drops after 5 minutes. A line under **Fetch** says what the buddy
   answered: started or dropped, or why not ("No order waits for a yes"). Under it stands the order's progress: how many
   the buddy has, the current step and for how long, or that the buddy is dug in for the night or to heal. **Stop** ends
-  the order. Once the order is over, the line says how it ended. **Places** opens the far biomes the buddy knows: how
-  far from the base, and what an order can fetch there. **Costly things on an order** opens nine switches (the elytra,
+  the order. Once the order is over, the line says how it ended. **Places** opens the far biomes and the structures the buddy
+  knows: how far from the base, and what an order can fetch there. **Costly things on an order** opens nine switches (the elytra,
   diamond and netherite armour, diamond and netherite tools, enchanted gear, totems, potions, shulker boxes): switch one
   off to keep your own pieces of it at the base. `!obtain exclude elytra` in Telegram or `obtain exclude elytra` by
   whisper sets the same switch. [Obtain items](obtain.md) has the detail.

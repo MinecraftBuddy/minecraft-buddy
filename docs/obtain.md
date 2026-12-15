@@ -51,7 +51,8 @@ order waits at a time; a new one replaces it.
   that nothing comes from chests, only what is in the bag, and that the figure counts on a stocked base.
 - **The notes** say what will happen and what it means for the order: "First goes home to the base, 340 blocks away, to
   take armour, tools and food from its chests.", "A yes stops the order under way (4 diamond blocks) and starts this
-  one.", and with `places_known` on the place the order heads for.
+  one.", with `places_known` on the place the order heads for, and last the nearest structure the buddy knows that
+  serves the order, said as knowledge only: "Knows a nether fortress 310 blocks from the portal."
 - **How likely it is**: before the order the buddy says how many in ten such orders came home with the goods in practice,
   with a range: "about 9 in 10 come home (80-90%, 292 tries)". An order tried fewer than ten times takes the figure of
   its kind (gathered, crafted, mob drops, nether, far biomes) and says it is a guess. Deaths are named when more than 1
@@ -83,6 +84,27 @@ that grows, walked, or flown with an elytra and rockets from the base. A place g
 than about 3,700 blocks from the base is not used: the flight out, on the 192 rockets taken from the base, turns before
 it, so the order searches as without one. The panel lists what the buddy knows under **Obtain items**, **Places**: each
 far biome, how far from the base (from where the buddy stands when there is none), and what an order can fetch there.
+
+**Structures**: the buddy also remembers the structures it sees, in every dimension, by blocks that hardly occur
+elsewhere:
+
+- a nether fortress: its nether brick fences and stairs, or a blaze spawner (not its bricks: a server's anti-xray sends
+  fake ones inside the netherrack);
+- a bastion remnant: many cracked polished blackstone bricks, or a magma cube spawner;
+- a village: its bell; the crops of the fields round it say what it grows;
+- a spawner, as one block, with the mob it spawns;
+- a nether portal, where it is stepped into;
+- a ruined portal: obsidian beside netherrack in the overworld, obsidian with no portal in it in the nether;
+- a stronghold: an end portal frame, or a silverfish spawner;
+- a desert pyramid (blue and orange terracotta with TNT), a jungle temple (mossy cobblestone with its trip wires or
+  levers), an ocean monument (prismarine), a trial chamber (a trial spawner or a vault), an ancient city (reinforced
+  deepslate) and an End city (purpur with end rods).
+
+A structure is one entry however far it reaches. A spawner or a portal that is gone is forgotten the next time its chunk
+is seen. No order heads for a remembered structure yet. An order that is asked gets a note of the nearest one that
+serves it, and the panel lists them under **Places**: of each kind the nearest three in each dimension, where each is and what an order
+can fetch there. In the overworld that is how far from the base; in the nether, how far from the portal by the base's
+place there (its coordinates divided by eight), else the coordinates.
 
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
 chest and barrel within 16 blocks of the bed (a double chest once), the nearest first, and takes from each one as it
@@ -186,8 +208,9 @@ from a stocked base puts them into the base's chests first.
 
 An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
 the list of what can be ordered, written once at every start. The places the buddy has seen are kept in
-`places/<server>/<dimension>.json` (the format is in the code, `PlaceBook`), and the panel's list of them in `places.json`;
-both are written at most once a minute.
+`places/<server>/<dimension>.json` (the format is in the code, `PlaceBook`), the structures in
+`places/<server>/<dimension>.structures.json` (`StructureBook`), and the panel's list of both in `places.json`; each is
+written at most once a minute.
 
 Events of type `obtain`: `asked`, `dropped`, `costly` (a costly thing switched by words: `verb`, `changed`, `off`, as
 the settings' names and in words, the `unknown` words, and `waiting`, the order a change reached while it waited for its
@@ -530,7 +553,7 @@ start in seconds) only the first order that sees the token, so a second order in
 Then the autopilot's known block positions, portals used, land and water chunks, bans, Baritone's
 cached world of that server (in memory and its region files on disk), the brewing stand and portal frame it keeps, the
 route's marks, the fortress sweep and its files, and the buddy's own marks (the portal room, the last open sky, failures,
-bad stands, a bed refused, junk thrown) are forgotten, and so are the places seen, their files too, unless `places_keep=1`. An order left open at a disconnect is taken up within the same
+bad stands, a bed refused, junk thrown) are forgotten, and so are the places and structures seen, their files too, unless `places_keep=1`. An order left open at a disconnect is taken up within the same
 run and dropped when it belongs to an earlier one. Off by
 default: a buddy on a real server keeps what it learnt. Every order's start writes one `run_memory` event either way:
 each memory's size before anything is cleared, the positions known of nether wart, spawners, portals, chests, brewing
