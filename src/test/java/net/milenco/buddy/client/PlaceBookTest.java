@@ -264,6 +264,16 @@ class PlaceBookTest {
 		assertTrue(java.lang.reflect.Modifier.isStatic(Places.class.getDeclaredField("BOOKS").getModifiers()));
 	}
 
+	/** Places is ticked whatever the buddy does: it links without the autopilot's jar (not on the test classpath). */
+	@Test
+	void placesLinksWithoutTheAutopilot() throws Exception {
+		boolean autopilot;
+		try { Class.forName("adris.altoclef.AltoClef", false, getClass().getClassLoader()); autopilot = true; }
+		catch (ClassNotFoundException e) { autopilot = false; }
+		org.junit.jupiter.api.Assumptions.assumeFalse(autopilot, "the autopilot is on the test classpath");
+		Class.forName("net.milenco.buddy.client.Places", true, getClass().getClassLoader());
+	}
+
 	@Test
 	void aBiomesNameAndKind() {
 		assertEquals("cherry grove", PlaceBook.name("minecraft:cherry_grove"));
