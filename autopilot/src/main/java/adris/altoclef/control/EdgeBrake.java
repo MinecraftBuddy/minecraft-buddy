@@ -62,7 +62,9 @@ public final class EdgeBrake {
         // as long as no move key is down, ours or Baritone's: a cube's blow in a fight on the buddy's own one-wide bridge put
         // the body on a corner-only edge, MobDefenseChain had the wheel and its path was paused, so the brake stayed off and
         // the push left over slid the body off 2 ticks later, a fall of 51 blocks into the lava sea (realfort-t2d r81)
-        if (idleKeysOn()) {
+        // (16 Dec 2026) only while the buddy has an order under way (OrderGate); with none the brake is AltoClef's own again,
+        // on a user task only
+        if (idleKeysOn() && OrderGate.underWay()) {
             baritone.api.utils.IInputOverrideHandler bk = mod.getClientBaritone().getInputOverrideHandler();
             boolean baritoneMoveKey = bk.isInputForcedDown(Input.MOVE_FORWARD) || bk.isInputForcedDown(Input.MOVE_BACK)
                     || bk.isInputForcedDown(Input.MOVE_LEFT) || bk.isInputForcedDown(Input.MOVE_RIGHT);
