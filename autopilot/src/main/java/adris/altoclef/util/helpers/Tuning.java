@@ -802,9 +802,10 @@ public final class Tuning {
             // mob defense keeps its hands off: no sword, no swing, no shield (a raised shield breaks nothing); a cube hit the buddy's back
             // nine times while one brick stood 40 ticks unbroken (realfort-ghastvloer-proef r4), LavaDig
             java.util.Map.entry("lava_dig_keep_tool", 1.0),
-            // (14 Dec 2026, off: for an A/B block, the critic's "change, then go") a blow that throws the buddy off a narrow stand over a
-            // drop or lava: the move keys that land it back on the stand, held in the air (KnockSteer; brug-proef r1, ghastvloer-proef r4)
-            java.util.Map.entry("knock_air_steer", 0.0),
+            // (14 Dec 2026; on since 15 Dec 2026 by the maintainer's word, with the shield down while it steers) a blow that throws the
+            // buddy off a narrow stand over a drop or lava: the move keys that land it back on the stand, held in the air (KnockSteer;
+            // brug-proef r1, ghastvloer-proef r4)
+            java.util.Map.entry("knock_air_steer", 1.0),
             // (15 Dec 2026, off: the critic's change of 15 Dec) the cornered picks count a foe in reach only with a line to us, and a
             // bow mob in reach with a line that hit us may be the pick; contact behind a wall is no progress (CombatCommit.lineFacts):
             // a silverfish behind a copper block was fought through the block while a skeleton at 1.1 shot for 55 s (mobs12 r45)
@@ -1904,6 +1905,9 @@ public final class Tuning {
             // a danger holds back a due end of the gold step for a fold for a minute at most: magma cubes out of reach held it 19
             // minutes with 45 nuggets, TradeGold, TradeGoldRules.endHeld (realfort-randklap-proef r1, 15 Dec 2026)
             java.util.Map.entry("gold_end_hold_cap", 1.0),
+            // (the maintainer's word, 15 Dec 2026) in the overworld a water bucket stays on the hotbar while a path runs, so a fall is
+            // caught without a swap from the bag first, InventoryBehavior (realfort-parel-proef r3, 13 Dec 2026)
+            java.util.Map.entry("water_bucket_hotbar", 1.0),
             // a night trip that gave up (the night did not pass) leaves its bed out of the buddy's count for the night's hole:
             // NightSleepHook.bedGaveUpTonight, Obtain.holeNight (21 Nov 2026)
             java.util.Map.entry("bed_failed_hole", 1.0),

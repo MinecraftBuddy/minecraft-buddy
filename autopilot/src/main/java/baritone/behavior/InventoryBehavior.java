@@ -82,7 +82,8 @@ public final class InventoryBehavior extends Behavior implements Helper {
         // the clutch item only works from the hotbar (nobody shuffles the inventory mid fall), so that one move is allowed
         // even when the user keeps allowInventory off
         boolean clutch = ExperimentalMovement.allowLadderClutch();
-        if (!(shuffle || clutch) || AltoClefSettings.getInstance().isInteractionPaused()) {
+        boolean bucket = waterBucketHotbar();
+        if (!(shuffle || clutch || bucket) || AltoClefSettings.getInstance().isInteractionPaused()) {
             return; // paused means the hotbar is somebody else's problem right now
         }
         if (event.getType() == TickEvent.Type.OUT) {
@@ -96,6 +97,9 @@ public final class InventoryBehavior extends Behavior implements Helper {
         boolean creativeBuild = creativeBuild();
         if (clutch && !creativeBuild && baritone.getPathingBehavior().isPathing()) {
             keepClutchItemOnHotbar();
+        }
+        if (bucket && !creativeBuild && baritone.getPathingBehavior().isPathing()) {
+            keepWaterBucketOnHotbar();
         }
         if (shuffle && !creativeBuild && baritone.getPathingBehavior().isPathing()) {
             if (firstValidThrowaway() >= 9) { // aka there are none on the hotbar, but there are some in main inventory
@@ -143,6 +147,32 @@ public final class InventoryBehavior extends Behavior implements Helper {
             if (inv.get(i).is(Items.VINE) || inv.get(i).is(Items.LADDER)) {
                 // fetchClutchItemNow is the one for an actual fall, this is the calm version
                 attemptToPutOnHotbar(i, slot -> false, "clutch");
+                return;
+            }
+        }
+    }
+
+    // (Tuning water_bucket_hotbar, a default of 15 Dec 2026 by the maintainer's word, on) in the overworld a water bucket
+    // stays on the hotbar while a path runs, so a fall is caught without a swap from the bag first: a creeper's blast on a
+    // cave rim threw the buddy 24 blocks with the bucket in slot 13 and a full hotbar (realfort-parel-proef r3, 13 Dec
+    // 2026). in the nether water boils away, so there it may stay in the bag
+    static boolean waterBucketHotbar() {
+        return adris.altoclef.util.helpers.Tuning.get("water_bucket_hotbar", 0) > 0;
+    }
+
+    private void keepWaterBucketOnHotbar() {
+        if (ctx.world() == null || ctx.world().dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            return;
+        }
+        NonNullList<ItemStack> inv = ctx.player().getInventory().getNonEquipmentItems();
+        for (int i = 0; i < 9; i++) {
+            if (inv.get(i).is(Items.WATER_BUCKET)) {
+                return;
+            }
+        }
+        for (int i = 9; i < 36; i++) {
+            if (inv.get(i).is(Items.WATER_BUCKET)) {
+                attemptToPutOnHotbar(i, slot -> false, "water bucket");
                 return;
             }
         }
