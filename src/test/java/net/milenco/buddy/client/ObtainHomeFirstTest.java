@@ -79,7 +79,9 @@ class ObtainHomeFirstTest {
 	@Test
 	void theReasonSaysWhereTheBaseIs() {
 		assertEquals("home first: no way up to the base, 65 blocks up", Obtain.noWayHome(66, 7, 65));
-		assertEquals("home first: no way up to the base, 65 blocks up and 142 blocks away", Obtain.noWayHome(156, 142, 65));
+		assertEquals("home first: no way up to the base, 65 blocks up and 142 away", Obtain.noWayHome(156, 142, 65));
+		// a climb that is little of a long way: the distance
+		assertEquals("home first: no way to the base, 1200 blocks away", Obtain.noWayHome(1200.2, 1200, 20));
 		assertEquals("home first: no way down to the base, 20 blocks down", Obtain.noWayHome(21, 5, -20));
 		assertEquals("home first: no way to the base, 86 blocks away", Obtain.noWayHome(86.2, 86, 0));
 		assertEquals("home first: no way back to the base in the overworld", Obtain.noWayHome(-1, -1, 0));

@@ -56,26 +56,43 @@ class ObtainAskTest {
 	@Test
 	void theBasesNoteSaysWhatHappensAndWhatItMeans() {
 		assertEquals("No base is set: nothing comes from chests, only what is in the bag now is used. The estimate counts on a stocked "
-			+ "base, so expect less. A base is set by tapping a bed with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, 0, true));
+			+ "base, so expect less. A base is set by tapping a bed with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, -1, 0, true));
 		assertEquals("No base is set: nothing comes from chests, only what is in the bag now is used. A base is set by tapping a bed "
-			+ "with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, 0, false));
+			+ "with an empty hand close by.", ObtainAsk.baseNote(false, true, -1, -1, 0, false));
 		// by the bed: as on the rig, nothing to say
-		assertNull(ObtainAsk.baseNote(true, true, 10, 0, true));
-		assertNull(ObtainAsk.baseNote(true, true, 12, -3, true));
+		assertNull(ObtainAsk.baseNote(true, true, 10, 10, 0, true));
+		assertNull(ObtainAsk.baseNote(true, true, 12, 11.6, -3, true));
 		// in the base's cellar by the chests, or on its roof: the order begins there, nothing to say
-		assertNull(ObtainAsk.baseNote(true, true, 7, -5, true));
-		assertNull(ObtainAsk.baseNote(true, true, 7, 5, true));
+		assertNull(ObtainAsk.baseNote(true, true, 7, 5, -5, true));
+		assertNull(ObtainAsk.baseNote(true, true, 7, 5, 5, true));
 		// close by but far under the base (or above it): home first, and said
 		assertEquals("First goes home to the base, 14 blocks up, to take armour, tools and food from its chests.",
-			ObtainAsk.baseNote(true, true, 15, -14, true));
+			ObtainAsk.baseNote(true, true, 15, 5.4, -14, true));
 		assertEquals("First goes home to the base, 10 blocks down, to take armour, tools and food from its chests.",
-			ObtainAsk.baseNote(true, true, 11, 10, true));
+			ObtainAsk.baseNote(true, true, 11, 4.6, 10, true));
 		assertEquals("First goes home to the base, 1200 blocks away, to take armour, tools and food from its chests.",
-			ObtainAsk.baseNote(true, true, 1200.4, 0, true));
+			ObtainAsk.baseNote(true, true, 1200.4, 1200.4, 0, true));
+		// far and mostly under it: the height first, not the slant (a base 57 up and 56 along the ground, 80 in a line)
+		assertEquals("First goes home to the base, 57 blocks up and 56 away, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, 80, 56.3, -57, true));
+		assertEquals("First goes home to the base, 63 blocks up, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, 63.2, 5, -63, true));
+		assertEquals("First goes home to the base, 30 blocks down and 100 away, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, 104.4, 100, 30, true));
+		// a climb that is little of a long way: the distance
+		assertEquals("First goes home to the base, 1200 blocks away, to take armour, tools and food from its chests.",
+			ObtainAsk.baseNote(true, true, 1200.2, 1200, -20, true));
+		// the note and home first's give-up say the base's place alike
+		for (double[] c : new double[][]{{80, 56.3, -57}, {63.2, 5, -63}, {104.4, 100, 30}, {1200.2, 1200, -20}, {86.2, 86, 0}}) {
+			String note = ObtainAsk.baseNote(true, true, c[0], c[1], (int) c[2], true);
+			String why = Obtain.noWayHome(c[0], c[1], -(int) c[2]);
+			String where = why.substring(why.indexOf(", ") + 2);
+			assertEquals("First goes home to the base, " + where + ", to take armour, tools and food from its chests.", note);
+		}
 		assertEquals("First goes home to the base in the overworld, to take armour, tools and food from its chests.",
-			ObtainAsk.baseNote(true, true, -1, 0, true));
+			ObtainAsk.baseNote(true, true, -1, -1, 0, true));
 		assertEquals("An order for this item does not use the base yet: nothing comes from its chests, only what is in the bag now "
-			+ "is used. Expect less than the estimate.", ObtainAsk.baseNote(true, false, 1200, 0, true));
+			+ "is used. Expect less than the estimate.", ObtainAsk.baseNote(true, false, 1200, 1200, 0, true));
 		assertEquals("A yes stops the order under way (4 diamond blocks) and starts this one.", ObtainAsk.replaceNote("4 diamond blocks"));
 		// what the base's chests already hold, as last seen: said, and nothing else changes
 		assertEquals("The base's chests already hold 64 cobblestone.", ObtainAsk.heldNote("cobblestone", 64));
@@ -108,7 +125,7 @@ class ObtainAskTest {
 	/** The longest notes an asked order can have together, as the mod words them. */
 	private static List<String> longestNotes() {
 		List<String> n = new java.util.ArrayList<>();
-		n.add(ObtainAsk.baseNote(true, true, 1234, 0, true));
+		n.add(ObtainAsk.baseNote(true, true, 1234, 1234, 0, true));
 		n.add(ObtainAsk.heldNote("cobblestone", 1066));
 		n.add("Heads straight for a known dark forest, 180 blocks from the base.");
 		n.addAll(ObtainCostly.notes(java.util.EnumSet.allOf(ObtainCostly.Thing.class),

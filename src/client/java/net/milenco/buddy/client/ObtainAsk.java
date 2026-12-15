@@ -220,14 +220,16 @@ final class ObtainAsk {
 	 */
 	static List<String> notes(Pending q, LocalPlayer p) {
 		List<String> n = new ArrayList<>();
-		double dist = -1;
+		double dist = -1, flat = -1;
 		int dy = 0;
 		boolean overworld = p != null && p.level().dimension().equals(Level.OVERWORLD);
 		if (q.base != null && overworld) {
 			dist = p.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(q.base));
+			// along the ground, as home first's give-up measures it (Obtain.homeFirstGivesUp)
+			flat = Math.hypot(p.getX() - (q.base.getX() + 0.5), p.getZ() - (q.base.getZ() + 0.5));
 			dy = p.blockPosition().getY() - q.base.getY();
 		}
-		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, dy, q.chance != null);
+		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, flat, dy, q.chance != null);
 		if (b != null) n.add(b);
 		// what the base's chests already hold of it, as the buddy last saw them on this server (heldInBase); a container the
 		// world in view shows gone is none
@@ -335,20 +337,19 @@ final class ObtainAsk {
 
 	/**
 	 * The base's note. {@code whole}: the autopilot plays the order (only then is the base packed from and gone home to);
-	 * {@code dist}: from the bed in the overworld, -1 elsewhere; {@code figure}: an estimate is said with the order.
+	 * {@code dist}: from the bed in the overworld, -1 elsewhere; {@code flat}: the same along the ground; {@code dy}: blocks
+	 * the buddy stands above the bed (below: negative); {@code figure}: an estimate is said with the order.
 	 */
-	static String baseNote(boolean base, boolean whole, double dist, int dy, boolean figure) {
+	static String baseNote(boolean base, boolean whole, double dist, double flat, int dy, boolean figure) {
 		if (!base) return "No base is set: nothing comes from chests, only what is in the bag now is used."
 			+ (figure ? " The estimate counts on a stocked base, so expect less." : "")
 			+ " A base is set by tapping a bed with an empty hand close by.";
 		if (!whole) return "An order for this item does not use the base yet: nothing comes from its chests, only what is in the bag now is used."
 			+ (figure ? " Expect less than the estimate." : "");
 		if (dist < 0) return "First goes home to the base in the overworld, to take armour, tools and food from its chests.";
-		if (dist > Obtain.PACK_NEAR) return "First goes home to the base, " + Math.round(dist) + " blocks away, to take armour, tools and food from its chests.";
-		// close by, but above or under it (Obtain.homeFirstDue): home first all the same
-		if (Obtain.homeFirstDue(dist, dy)) return "First goes home to the base, " + Math.abs(dy) + " blocks " + (dy < 0 ? "up" : "down")
-			+ ", to take armour, tools and food from its chests.";
-		return null;
+		// far, or close by but above or under it (Obtain.homeFirstDue): home first, the base's place in the words of its give-up
+		if (!Obtain.homeFirstDue(dist, dy)) return null;
+		return "First goes home to the base, " + Obtain.baseWhere(dist, flat, -dy) + ", to take armour, tools and food from its chests.";
 	}
 
 	/** The note when the base's chests already hold some of the item, as last seen; null for none. */

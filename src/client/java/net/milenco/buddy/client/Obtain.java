@@ -2317,11 +2317,23 @@ final class Obtain {
 	 */
 	static String noWayHome(double dist, double flat, int up) {
 		if (dist < 0) return "home first: no way back to the base in the overworld";
-		if (up > IN_BASE_DY) return "home first: no way up to the base, " + up + " blocks up"
-			+ (flat > PACK_NEAR ? " and " + Math.round(flat) + " blocks away" : "");
-		if (up < -IN_BASE_DY) return "home first: no way down to the base, " + -up + " blocks down"
-			+ (flat > PACK_NEAR ? " and " + Math.round(flat) + " blocks away" : "");
-		return "home first: no way to the base, " + Math.round(dist) + " blocks away";
+		return "home first: no way" + (!heightSaid(flat, up) ? "" : up > 0 ? " up" : " down") + " to the base, " + baseWhere(dist, flat, up);
+	}
+
+	/**
+	 * Where the base is from the buddy, in a player's words, for the note before an asked order (ObtainAsk.baseNote) and the
+	 * give-up of home first (noWayHome) alike: the height where it is much of the way ("57 blocks up", "57 blocks up and 55
+	 * away"), else the distance ("80 blocks away"). {@code dist}: from the bed; {@code flat}: along the ground; {@code up}:
+	 * blocks the bed is above the buddy (below: negative).
+	 */
+	static String baseWhere(double dist, double flat, int up) {
+		if (!heightSaid(flat, up)) return Math.round(dist) + " blocks away";
+		return Math.abs(up) + " blocks " + (up > 0 ? "up" : "down") + (flat > PACK_NEAR ? " and " + Math.round(flat) + " away" : "");
+	}
+
+	/** The height is said: the bed is off the base's level (IN_BASE_DY), and the way along the ground is at most four times it. */
+	static boolean heightSaid(double flat, int up) {
+		return Math.abs(up) > IN_BASE_DY && flat <= 4.0 * Math.abs(up);
 	}
 
 	/** Home first is over: by the bed (Base.HOME_NEAR) and on its level, where the walk home ends. */
