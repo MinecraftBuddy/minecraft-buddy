@@ -52,9 +52,46 @@ public final class ClearAim {
     private BlockPos _for;
     private Vec3 _point, _eyeAt;
     private long _foundAt, _noneAt = Long.MIN_VALUE;
-    private boolean _stockBad, _entitiesNear, _toldNone, _toldAim, _toldOff;
+    private boolean _stockBad, _stockWrong, _entitiesNear, _toldNone, _toldAim, _toldOff;
     private int _off;
     private final List<Vec3> _bad = new ArrayList<>();
+
+    // (Tuning container_menu_match) the last aim given out, by the click task of any container (game thread), and the aims
+    // that opened another container's menu, per container: a new search for the same container leaves them out (only with the
+    // switch on). a point 0.03 above the face's bottom edge was read as opening the chest below it (a round in a copy of a base,
+    // 15 Dec 2026; unproven)
+    private static BlockPos _lastAimFor;
+    private static Vec3 _lastAimPoint;
+    private static final java.util.Map<BlockPos, List<Vec3>> WRONG = new java.util.HashMap<>();
+    private static final java.util.Set<BlockPos> WRONG_STOCK = new java.util.HashSet<>();
+
+    /** The menu that opened after a click on target belongs to another container: the aim that made it is not used again. */
+    public static void openedAnother(BlockPos target) {
+        if (target == null || !target.equals(_lastAimFor)) return;
+        if (_lastAimPoint == null) WRONG_STOCK.add(target.immutable());
+        else WRONG.computeIfAbsent(target.immutable(), k -> new ArrayList<>()).add(_lastAimPoint);
+    }
+
+    /** How many containers have an aim known wrong (RunMemory). */
+    public static int wrongSize() {
+        return WRONG.size() + WRONG_STOCK.size();
+    }
+
+    /** A new world or a new run: no aim is known wrong. */
+    public static void forgetWrong() {
+        WRONG.clear();
+        WRONG_STOCK.clear();
+        _lastAimFor = null;
+        _lastAimPoint = null;
+    }
+
+    private static Optional<Rotation> aimed(BlockPos target, Vec3 point, Optional<Rotation> r) {
+        if (r.isPresent()) {
+            _lastAimFor = target;
+            _lastAimPoint = point;
+        }
+        return r;
+    }
 
     /** A right click with an empty hand on a block that opens a screen, on no side asked for: the open of a container. */
     public static boolean applies(Level level, BlockPos target, Direction side, Input input, ItemTarget toUse, boolean scoop) {
@@ -98,6 +135,11 @@ public final class ClearAim {
             _toldOff = false;
             _off = 0;
             _bad.clear();
+            // (container_menu_match) the aims that opened another container's menu before
+            List<Vec3> wrong = WRONG.get(target);
+            if (wrong != null) _bad.addAll(wrong);
+            _stockWrong = WRONG_STOCK.contains(target);
+            _stockBad = _stockWrong;
         }
         LocalPlayer p = mod.getPlayer();
         Level level = mod.getWorld();
@@ -108,9 +150,9 @@ public final class ClearAim {
         List<AABB> entities = entityBoxes(level, p, span(eye, box).inflate(1.0));
         _entitiesNear = !entities.isEmpty();
         Optional<Rotation> stock = LookHelper.getReach(target, null);
-        if (!_entitiesNear) {
+        if (!_entitiesNear && !_stockWrong) {
             _point = null;
-            return stock;
+            return aimed(target, null, stock);
         }
         // (a fix of 29 Nov 2026) the stock aim only when it is steady at the narrowest bar, as a point of the search below has to
         // be first; one clear by a hair is kept for when the search finds no point at all
@@ -122,7 +164,7 @@ public final class ClearAim {
             if (stockClear && ClearClick.steady(eye, at, ClearClick.STEADY[ClearClick.STEADY.length - 1],
                     pt -> crosshair(mod, target, RotationUtils.calcRotationFromVec3d(eye, pt, look), reach), entities, reach)) {
                 _point = null;
-                return stock;
+                return aimed(target, null, stock);
             }
         }
         // out of reach of the whole box: no point of it is in reach either
@@ -138,7 +180,7 @@ public final class ClearAim {
         if (_point != null && _eyeAt != null && _eyeAt.distanceToSqr(eye) < MOVED * MOVED && now - _foundAt >= 0 && now - _foundAt < KEEP_TICKS) {
             Rotation r = RotationUtils.calcRotationFromVec3d(eye, _point, ctx.playerRotations());
             Vec3 at = crosshair(mod, target, r, reach);
-            if (at != null && !ClearClick.blocked(eye, at, entities, ClearClick.MARGIN)) return Optional.of(r);
+            if (at != null && !ClearClick.blocked(eye, at, entities, ClearClick.MARGIN)) return aimed(target, _point, Optional.of(r));
         }
         Rotation current = ctx.playerRotations();
         List<Vec3> points = ClearClick.points(box, eye);
@@ -152,7 +194,7 @@ public final class ClearAim {
         _noneAt = best == null ? now : Long.MIN_VALUE;
         if (best == null && stockClear) {
             _noneAt = Long.MIN_VALUE;
-            return stock;
+            return aimed(target, null, stock);
         }
         if (best == null) {
             if (!_toldNone) {
@@ -167,7 +209,7 @@ public final class ClearAim {
             Debug.logInternal("click: " + target.toShortString() + " has an entity in front of it, aiming at "
                     + String.format(java.util.Locale.ROOT, "%.2f, %.2f, %.2f", best.x, best.y, best.z) + " (container_click_clear)");
         }
-        return Optional.of(RotationUtils.calcRotationFromVec3d(eye, best, current));
+        return aimed(target, best, Optional.of(RotationUtils.calcRotationFromVec3d(eye, best, current)));
     }
 
     /**

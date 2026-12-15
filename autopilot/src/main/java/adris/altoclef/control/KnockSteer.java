@@ -16,7 +16,10 @@ import net.minecraft.world.phys.Vec3;
 // 0.64 short of the column (realfort-brug-proef r1); a wither skeleton's blow threw it off a fortress bridge (realfort-
 // ghastvloer-proef r4); a cube's blow off its own bridge (realfort-t2d r81). air control is vanilla input: 0.02 a tick in the
 // air, 0.1 on the knock's own tick while the feet are still down, drag 0.91 (LivingEntity.travel, Player.getFlyingSpeed).
-// - only on a fresh hurt (never on a jump: a parkour jump lands off its stand by design, a pillar-up lands on it)
+// - only on a fresh hurt or an explosion's push (never on a jump: a parkour jump lands off its stand by design, a pillar-up
+//   lands on it). the push counts apart (Tuning knock_blast_arm): a ghast ball the shield blocks hurts nothing, but the
+//   server still sends its blast's push with the explode packet (ServerExplosion.hurtEntities puts it in hitPlayers whatever
+//   the damage did), and that push threw the buddy off a rim with no hurt (realfort-t2f r48 and r63 at a2, t2e r156 at b4)
 // - no turn: the WASD mix from the current yaw whose landing is nearest the stand, "none" included, chosen again every tick
 // - only when holding nothing lands off the stand over a drop of DROP or more or lava; sneak never (it cuts air input to 0.3)
 // - over on landing, in water or lava, with the feet below the stand's top, or after CAP ticks
@@ -63,6 +66,10 @@ public final class KnockSteer {
 
     private int _standX, _standZ, _top = Integer.MIN_VALUE;
     private int _lastHurt;
+    // explosion pushes counted by the packet handler (blastPush), and the count the last tick saw
+    private static volatile int _blasts;
+    private static volatile double _blastSize;
+    private int _lastBlasts;
     private int _armed;
     private int _ticks = -1;
     private int _held = -1;
@@ -76,6 +83,22 @@ public final class KnockSteer {
 
     public static boolean on() {
         return adris.altoclef.util.helpers.Tuning.get("knock_air_steer", 0) > 0;
+    }
+
+    // the smallest explosion push (blocks a tick) that arms the steer; whether it throws the body off is offTheStand's call
+    static final double BLAST_MIN = 0.05;
+
+    // the client's explode packet carried a push for the player (ClientPacketListener.handleExplosion, the packet thread)
+    public static void blastPush(Vec3 impulse) {
+        if (impulse == null) return;
+        double size = impulse.length();
+        if (size < BLAST_MIN) return;
+        _blastSize = size;
+        _blasts++;
+    }
+
+    static boolean blastArms() {
+        return adris.altoclef.util.helpers.Tuning.get("knock_blast_arm", 0) > 0;
     }
 
     // where the feet come down to the stand's top holding one input from now ({x, z}), or null when they do not within HORIZON
@@ -170,6 +193,9 @@ public final class KnockSteer {
         }
         boolean fresh = p.hurtTime > _lastHurt && p.hurtTime > 0;
         _lastHurt = p.hurtTime;
+        int blasts = _blasts;
+        boolean blast = blasts != _lastBlasts && blastArms();
+        _lastBlasts = blasts;
         if (p.onGround() && _ticks < 0) {
             _standX = p.getBlockX();
             _standZ = p.getBlockZ();
@@ -189,8 +215,14 @@ public final class KnockSteer {
         };
         Vec3 v = p.getDeltaMovement();
         if (_ticks < 0) {
-            // the knock's tick and the next: the motion packet can land a tick after the hurt
-            if (fresh) _armed = ARMED_TICKS;
+            // the knock's tick and the next: the motion packet can land a tick after the hurt. an explosion's push comes with its
+            // own packet and is in the velocity already; with no hurt beside it (a blocked ball) it is said once, for the records
+            if (fresh || blast) _armed = ARMED_TICKS;
+            if (blast && !fresh && p.hurtTime == 0) {
+                Debug.logInternal(String.format(java.util.Locale.ROOT,
+                        "knock steer: an explosion's push of %.2f with no hurt (velocity %.2f %.2f %.2f, %s) (knock_blast_arm)",
+                        _blastSize, v.x, v.y, v.z, p.isUsingItem() && p.getUseItem().is(Items.SHIELD) ? "the shield up" : "no shield up"));
+            }
             if (_armed <= 0) return;
             _armed--;
             if (_top == Integer.MIN_VALUE || p.isInWater() || p.isInLava() || p.isPassenger() || p.getAbilities().flying || p.isFallFlying()) {

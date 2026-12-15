@@ -806,6 +806,10 @@ public final class Tuning {
             // buddy off a narrow stand over a drop or lava: the move keys that land it back on the stand, held in the air (KnockSteer;
             // brug-proef r1, ghastvloer-proef r4)
             java.util.Map.entry("knock_air_steer", 1.0),
+            // (15 Dec 2026, a fault fix of knock_air_steer, on) an explosion's push arms the steer too, not only a fresh hurt: a
+            // ghast ball blocked by the shield hurts nothing but its blast still pushes, and threw the buddy off a rim at a2 twice in
+            // one day (realfort-t2f r48 and r63, look 271) and off one at b4 (t2e r156); KnockSteer.blastPush
+            java.util.Map.entry("knock_blast_arm", 1.0),
             // (15 Dec 2026, off: the critic's change of 15 Dec) the cornered picks count a foe in reach only with a line to us, and a
             // bow mob in reach with a line that hit us may be the pick; contact behind a wall is no progress (CombatCommit.lineFacts):
             // a silverfish behind a copper block was fought through the block while a skeleton at 1.1 shot for 55 s (mobs12 r45)
@@ -1131,6 +1135,10 @@ public final class Tuning {
             // (30 Nov 2026, a fix) a portal the way out of the nether passed over counts for no pick this run, so the way home
             // finds another or builds one from the bag (EnterNetherPortalTask.passedOver): look 247
             java.util.Map.entry("portal_passed_skip", 1.0),
+            // (15 Dec 2026, a fix of portal_passed_skip, on) a passed portal is free again once the feet stand within 3 of one of
+            // its live cells: the trail home brought the buddy to it and the pick skipped it for 11 minutes, a new frame built on
+            // top of it, a stall with 9 rods (realfort-t2f r64, look 270); EnterNetherPortalTask.clearPassedNear
+            java.util.Map.entry("portal_pass_clear", 1.0),
             // (30 Nov 2026, off: test schuilen) the ghast shelter counts only a ghast that can shoot: within 4 of the buddy's
             // height, charging, or a fireball near in the last 6 s (GhastCover.canShoot): look 248
             java.util.Map.entry("ghast_can_shoot", 0.0),
@@ -1193,6 +1201,11 @@ public final class Tuning {
             // was given up twice in ten game minutes; the item is crafted or mined instead (ContainerSkip, ResourceTask): a
             // furnace in a chest out of reach was walked back to 21 times, during its ban too, never crafted from the cobblestone
             java.util.Map.entry("container_given_up_skip", 1.0),
+            // (15 Dec 2026, off: a candidate, the mismatch logged always) an open menu is the target container's only when the click
+            // went to it; another's is shut, its aim not used again for the target, and the open counts as given up: a fetch from a
+            // chest with item frames sat 60 s at a time for 5 minutes, read as the chest below opened; unproven, the round's branch
+            // had a filter fault of its own (AbstractDoToStorageContainerTask, ClearAim.openedAnother)
+            java.util.Map.entry("container_menu_match", 0.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes

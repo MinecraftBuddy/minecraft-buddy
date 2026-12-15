@@ -195,6 +195,16 @@ public abstract class MixinClientPlayNetHandler extends ClientCommonPacketListen
         ));
     }
 
+    // an explosion's push for the player (a ghast ball the shield blocked still pushes): KnockSteer arms on it as on a hurt.
+    // TAIL runs only on the packet thread (ensureRunningOnSameThread throws on the network thread before it)
+    @Inject(
+            method = "handleExplosion",
+            at = @At("TAIL")
+    )
+    private void altoclef$onExplosion(ClientboundExplodePacket packet, CallbackInfo ci) {
+        packet.playerKnockback().ifPresent(adris.altoclef.control.KnockSteer::blastPush);
+    }
+
     @Inject(
             method = "handlePlayerCombatKill",
             at = @At(

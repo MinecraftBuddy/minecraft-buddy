@@ -32,6 +32,29 @@ public class KnockSteerTest {
         }
     };
 
+    // (knock_blast_arm) a one-wide rim along x at z 0, its top at 70, nothing under it for 30 blocks
+    private static final KnockSteer.Cells RIM = new KnockSteer.Cells() {
+        public boolean solid(int x, int y, int z) {
+            return z == 0 && y < 70 && y >= 60 || y < 40;
+        }
+
+        public boolean lava(int x, int y, int z) {
+            return false;
+        }
+    };
+
+    // a blocked ghast ball's push (realfort-t2f r63: velocity +0.23 +0.28 -0.31, hurt 0) off the rim: holding nothing lands
+    // off it over the drop, and a key brings the feet back down on it
+    @Test
+    public void aBlockedBallsPushOffARimCallsForTheSteer() {
+        assertTrue(KnockSteer.offTheStand(0.5, 70, 0.5, 0.23, 0.28, -0.31, true, 0f, 70, RIM));
+        int pick = KnockSteer.best(0.5, 70, 0.5, 0.23, 0.28, -0.31, true, 0f, 70, 0.5, 0.5, RIM);
+        assertTrue(pick > 0);
+        double[] land = KnockSteer.landing(0.5, 70, 0.5, 0.23, 0.28, -0.31, true, KnockSteer.INPUTS[pick][0], KnockSteer.INPUTS[pick][1], 0f, 70);
+        assertNotNull(land);
+        assertTrue(KnockSteer.supported(land[0], land[1], 70, RIM));
+    }
+
     // a melee knock of 0.4 sideways (+z) from the pillar's centre, the feet still down: holding nothing lands off
     @Test
     public void aKnockOffAPillarCallsForTheSteer() {
