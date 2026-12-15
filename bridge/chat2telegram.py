@@ -731,6 +731,35 @@ def obtain_end(e, what):
     return None
 
 
+def obtain_done(e, what, to):
+    """The end of an asked order that is done, from its done event's goods and kept (the mod decides them before the event):
+    in the base's chests, on their way to the receiver, or in the buddy's bag at its spot and why they were not handed over.
+    None for a done event without them (an order that was not asked)."""
+    goods, kept = e.get("goods"), e.get("kept")
+    if not goods:
+        return None
+    are = "is" if e.get("count") == 1 else "are"
+    at = ""
+    if all(isinstance(e.get(k), int) for k in ("x", "y", "z")):
+        at = (f" at X: {e['x']}, Y: {e['y']}, Z: {e['z']}"
+              + dimension_name("minecraft:" + str(e.get("world") or "overworld")))
+    bag = f"in {me(False)}'s bag{at}"
+    if goods == "chests":
+        return "📦 " + escape(f"Done: {what} {are} in the chests at the base")
+    if goods == "chests and bag":
+        n = e.get("stored") or 0
+        return "📦 " + escape(f"Done: {what}. {n} {'is' if n == 1 else 'are'} in the chests at the base, the rest {bag}")
+    if goods == "bringing" and to:
+        return "📦 " + escape(f"Done: {what}. {me()} brings {'it' if are == 'is' else 'them'} to {to}")
+    if goods != "bag":
+        return "📦 " + escape(f"Done: {what}")
+    why = {"not online": f"{to} isn't online", "far": f"{to} is too far away", "told to stay": f"{me()} was told to stay",
+           "keeps the base": f"{me()} keeps the base", "afk": "AFK mode is back on"}.get(kept) if to else None
+    if why is None:
+        return "📦 " + escape(f"Done: {what} {are} {bag}")
+    return "📦 " + escape(f"Done: {what}. {why}, so {'it is' if are == 'is' else 'they are'} {bag}")
+
+
 def obtain_answered(e):
     """The mod's answer to an !obtain with words: an error, the order asked, started, dropped or stopped, the status, or
     the costly things switched. No answer: the stop of an order a new one replaces, and the drop of an order a new ask
@@ -789,6 +818,10 @@ def obtain(rest, mc, usage):
         if e is None:
             return None
         if e.get("action") == "done":
+            # where the goods are, as the mod decided it (an asked order's done event says it)
+            said = obtain_done(e, what, to)
+            if said:
+                return said
             return f"📦 {escape(me())} has {escape(order_words(item, e.get('have')))}" + (f" and brings them to {escape(to)}" if to else "")
         # an order from a base ends at a death (the mod's "died" event just before the stop): what was ordered and where
         # the things lie, not the mod's reason

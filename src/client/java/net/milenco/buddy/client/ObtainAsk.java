@@ -357,6 +357,8 @@ final class ObtainAsk {
 		c.addProperty("item", q.item);
 		c.addProperty("count", q.count);
 		if (q.by != null) c.addProperty("by", q.by);
+		// (an asked order: its goods go into the base's chests where it has one, Obtain.hand)
+		c.addProperty("asked", true);
 		if (q.base != null) {
 			JsonArray a = new JsonArray();
 			a.add(q.base.getX());
@@ -645,6 +647,17 @@ final class ObtainAsk {
 	/** The asked order under way; the one the yes is starting, until its start event. */
 	private static volatile Told told, starting;
 
+	/** Whom the asked order of this item under way whispers to (Obtain saves it for a restart); null for none. */
+	static String toldTo(String item) {
+		Told t = told;
+		return t == null || item == null || !t.item.equals(item) ? null : t.to;
+	}
+
+	/** An asked order taken up again after a restart (Obtain's file): its end is told as before. */
+	static void resumed(String item, int count, String by, String to) {
+		if (item != null) told = new Told(to, item, count, by);
+	}
+
 	/** Every event of type obtain (Exchange.emit): which order under way was asked, and the whispers to its asker. */
 	static void event(Map<String, Object> f) {
 		if (f == null) return;
@@ -669,7 +682,7 @@ final class ObtainAsk {
 			if (whisper) tell(t.to, alongLine(along, f.get("left_why"), f.get("why")));
 		} else if ("done".equals(a)) {
 			told = null;
-			if (whisper) tell(t.to, doneLine(what, f.get("stored") instanceof Number n && n.intValue() > 0, t.by, t.to));
+			if (whisper) tell(t.to, doneLine(what, t.count, f, t.by, t.to));
 		} else if ("died".equals(a)) {
 			// the asker hears the death and where the things lie; the stop that follows says the end on its event
 			t.quiet = true;
@@ -767,14 +780,32 @@ final class ObtainAsk {
 			+ (one ? "it." : "them.");
 	}
 
-	/** The done whisper, with where the goods are: the base's chests, on their way to the receiver, or in the bag. */
-	private static String doneLine(String what, boolean stored, String by, String to) {
-		if (stored) return "Done: " + what + ", in the base's chests.";
-		var conn = AfkHelperClient.mc().getConnection();
-		if (by != null && conn != null && conn.getPlayerInfo(by) != null)
-			return "Done: " + what + ". Bringing them to " + (by.equalsIgnoreCase(to) ? "you" : by) + " now.";
-		LocalPlayer p = AfkHelperClient.mc().player;
-		return "Done: " + what + (p == null ? ", in my bag." : ", in my bag at " + p.getBlockX() + " " + p.getBlockY() + " " + p.getBlockZ() + ".");
+	/**
+	 * The done whisper from the done event's {@code goods} and {@code kept} (Obtain.hand): where the goods are, in the base's
+	 * chests, on their way to the receiver, or in the bag at its spot, and why they were not handed over.
+	 */
+	static String doneLine(String what, int count, Map<?, ?> f, String by, String to) {
+		Object goods = f.get("goods"), kept = f.get("kept");
+		boolean one = count == 1;
+		String you = by == null ? null : by.equalsIgnoreCase(to) ? "you" : by;
+		String bag = "in my bag" + (f.get("x") instanceof Number x && f.get("y") instanceof Number y && f.get("z") instanceof Number z
+			? " at " + x + " " + y + " " + z + dimWords(String.valueOf(f.get("world"))) : "");
+		if ("chests".equals(goods)) return "Done: " + what + (one ? " is" : " are") + " in the chests at the base.";
+		if ("chests and bag".equals(goods)) {
+			int n = f.get("stored") instanceof Number s ? s.intValue() : 0;
+			return "Done: " + what + ". " + n + (n == 1 ? " is" : " are") + " in the chests at the base, the rest " + bag + ".";
+		}
+		if ("bringing".equals(goods) && you != null) return "Done: " + what + ". Bringing " + (one ? "it" : "them") + " to " + you + " now.";
+		if (!"bag".equals(goods)) return "Done: " + what + ".";
+		String why = you == null ? null
+			: "not online".equals(kept) ? (you.equals("you") ? "You're not" : you + " isn't") + " online"
+			: "far".equals(kept) ? (you.equals("you") ? "You're" : you + " is") + " too far away"
+			: "told to stay".equals(kept) ? "I was told to stay"
+			: "keeps the base".equals(kept) ? "I'm keeping the base"
+			: "afk".equals(kept) ? "AFK mode is back on"
+			: null;
+		if (why == null) return "Done: " + what + (one ? " is " : " are ") + bag + ".";
+		return "Done: " + what + ". " + why + ", so " + (one ? "it's " : "they're ") + bag + ".";
 	}
 
 	private static String dimWords(String world) {

@@ -43,7 +43,7 @@ on a server it does not play on, an order is not asked.
   when they do not fit in that line, they come first in up to two lines of their own and the question last. That
   player's answer that starts with yes or no ("yes please", "no thanks") answers it; another trusted player answers
   with `obtain yes` or `obtain no`. The asker then gets one whisper when the order starts, when it is done (where the
-  goods are), when it is given up (why, where a player would know the reason) and when it ends in a death (where the
+  goods are, below), when it is given up (why, where a player would know the reason) and when it ends in a death (where the
   things lie); also when the order lapses unanswered, is replaced by another one or is called off from the panel or
   Telegram, and when a costly piece could not be left at the base. The server profile's `pm` text and `msg` command are
   needed for it. A line in public chat is never an order, and the buddy never answers there.
@@ -149,7 +149,8 @@ blocks of the base's ground after 30 seconds without a way out. The base's bed, 
 the loaded world around the buddy, counts for the night's sleep in the same way (the switch `base_bed_known`, on by
 default). With the count in the bag the buddy goes back to the bed, through the portal it
 came by when needed, and the order is done once it stands within six blocks of the bed. With nobody to hand the goods to
-(nobody named, or that player not online), the buddy first puts them into the base's chests: the ordered count, every
+(nobody named, or that player not online), and always for an order that was asked first (the player who asked and the
+one who gets the goods only hear where they are), the buddy first puts them into the base's chests: the ordered count, every
 kind of a general name such as `log`, into the chests and barrels within 16 blocks of the bed, the nearest to the bed with
 room first, more than one when one is full. A chest whose contents are not known yet is opened and looked into. While a
 hostile mob is within 8 blocks, or under 10 health, the buddy shuts the chest and waits. After two stores that end short
@@ -211,6 +212,15 @@ following that player and throwing the stacks at their feet the way a dump does 
 three tries). With nobody named, or a player who is not online, the buddy keeps them and stays put, watching; an order
 from a stocked base puts them into the base's chests first.
 
+An order that was asked first says where the goods are when it is done, and claims a delivery only when one begins:
+
+- With a base it uses: "Done: 8 oak logs are in the chests at the base.", or the count in the chests and the rest in the
+  bag where the store came up short. Never handed over.
+- Without one: "Bringing them to you now." when the player who gets them is online and in the buddy's world, and the
+  buddy follows that player for it. The buddy keeps them and says where, with why, when that player is offline or too far
+  away, the buddy was told to stay or keeps a base, or AFK mode comes back on at the end of the order: "Done: 8 oak logs.
+  Alex isn't online, so they're in my bag at 120 64 -30."
+
 An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
 the list of what can be ordered, written once at every start. The places the buddy has seen are kept in
 `places/<server>/<dimension>.json` (the format is in the code, `PlaceBook`), the structures in
@@ -222,7 +232,9 @@ the settings' names and in words, the `unknown` words, and `waiting`, the order 
 yes), `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
 (a step that did not come off, and why), `gives up` (with the reason), `stop` (for an order that was asked also `end`:
 `stopped`, `replaced`, `gave up`, `interrupted` or `died`, and for a give-up whose reason a player knows `why_said`, such
-as "the buddy found no slimes"), `done`, `status`, `plan`; from a base
+as "the buddy found no slimes"), `done` (for an order that was asked also `goods`: `chests`, `chests and bag`, `bag`,
+`bringing` or `unknown`, with `kept`, why goods to hand over stay in the bag, and `x` `y` `z` `world` where the bag is;
+then `keeps` with that why), `status`, `plan`; from a base
 also `base`, `home first` (`phase` `begin`, `end` by the bed, or `gave up` after three ways home that ended away from
 it), `pack`
 (`took` and `missing`: what the pass took and the lines the base lacked; with a costly thing switched off also `left`,

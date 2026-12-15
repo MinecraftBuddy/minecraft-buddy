@@ -72,6 +72,7 @@ class RunMemoriesGuardTest {
 		Map.entry("ObtainKit#sopranoBrews", "whether the autopilot brews, set when it comes up"),
 		Map.entry("ObtainPlan#SPECIALS", "the planner's special ways, a table built once"),
 		Map.entry("Obtain#homeFirst,homeFirstTries,homeFirstTyped,homeFirstHere", "the way home first of an asked order, reset by Obtain.start"),
+		Map.entry("Obtain#asked", "the order under way was asked (where its goods go at done), reset by Obtain.start and at done"),
 		Map.entry("ObtainAsk#pending,told,starting", "the order asked and waiting for a yes, and the askers to tell of the order under "
 			+ "way and the one a yes starts: what a player said, not knowledge of the world"),
 		Map.entry("ObtainAsk#DIAMOND_PICK", "whether the planner's way to an item takes a diamond pickaxe: a table of the game's data, filled at first use"),

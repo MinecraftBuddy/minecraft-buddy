@@ -140,6 +140,12 @@ final class Obtain {
 				}
 			}
 			o.addProperty("since", since);
+			// (order-ui) an asked order stays one after a restart, and its asker by whisper hears its end
+			if (asked) {
+				o.addProperty("asked", true);
+				String to = ObtainAsk.toldTo(item);
+				if (to != null) o.addProperty("asked_to", to);
+			}
 			// the turns home for gold of this order (GOLD_TURNS), and the base's gold still to take
 			if (goldTurns > 0) o.addProperty("gold_turns", goldTurns);
 			if (goldPending) o.addProperty("gold_pending", true);
@@ -208,6 +214,8 @@ final class Obtain {
 			if (o.has("gold_turns")) goldTurns = o.get("gold_turns").getAsInt();
 			goldPending = homeBed != null && o.has("gold_pending") && o.get("gold_pending").getAsBoolean();
 			homeFirst = homeBed != null && o.has("home_first") && o.get("home_first").getAsBoolean();
+			asked = o.has("asked") && o.get("asked").getAsBoolean();
+			if (asked) ObtainAsk.resumed(item, count, by, o.has("asked_to") ? o.get("asked_to").getAsString() : null);
 			save();
 			Exchange.emit("obtain", "action", "resumed", "item", item, "count", count);
 		} catch (Exception ignored) {}
@@ -341,6 +349,11 @@ final class Obtain {
 			Exchange.emit("obtain", "action", "place", "dim", dim, "x", Math.round(place[0]), "z", Math.round(place[1]));
 		} else if (!Places.giveKnown(it, base)) Alto.clearPlace();
 		start(it, n, who, base);
+		// (order-ui) an asked order: where its goods go at done (hand); only ObtainAsk sends it
+		if (o.has("asked") && o.get("asked").getAsBoolean() && item != null) {
+			asked = true;
+			save();
+		}
 		// (order-ui) an asked order, confirmed away from its base: home to the bed first (homeFirstTick); only ObtainAsk sends it
 		if (base != null && o.has("home_first") && o.get("home_first").getAsBoolean()) homeFirstBegins(AfkHelperClient.mc().player);
 	}
@@ -440,6 +453,11 @@ final class Obtain {
 	private static boolean goldPending;
 	private static long storeWaitSaidAt;
 	private static String storeWaitWhy;
+	/**
+	 * (order-ui) The order was asked and said yes to (ObtainAsk sends {@code asked}): its goods go into the base's chests
+	 * when it has a base, the asker and the receiver hear of them (hand); never set on an order without {@code asked}.
+	 */
+	private static boolean asked;
 
 	static void start(String it, int n, String who, BlockPos base) {
 		homeBed = base;
@@ -473,6 +491,7 @@ final class Obtain {
 		homeFirstTries = 0;
 		homeFirstTyped = 0;
 		homeFirstHere = false;
+		asked = false;
 		Alto.storeForget();
 		sopranoEnds = 0;
 		deep = null;
@@ -2536,13 +2555,13 @@ final class Obtain {
 	static boolean storing() { return item != null && storePending; }
 
 	/**
-	 * (base_store_home, his rule: the goods end in a chest of the base when there is nobody to hand them to) begun by the
-	 * base's bed with the order's count, the switch on, and whoever ordered not on the server (or nobody named): the bag
-	 * keeps what it held besides the order's count. Not begun when the goods are all in the offhand, which a chest's screen
-	 * does not reach.
+	 * (base_store_home: the goods end in a chest of the base when there is nobody to hand them to) begun by the base's bed
+	 * with the order's count, the switch on, and whoever ordered not on the server (or nobody named), or for an asked order
+	 * always (its asker and receiver only hear of the goods, hand): the bag keeps what it held besides the order's count. Not
+	 * begun when the goods are all in the offhand, which a chest's screen does not reach.
 	 */
 	private static boolean storeBegins(LocalPlayer p) {
-		if (storePending || !homeWalks() || !atHome(p) || !Alto.storeOn() || handsTo() != null) return false;
+		if (storePending || !homeWalks() || !atHome(p) || !Alto.storeOn() || !asked && handsTo() != null) return false;
 		int bag = bagOfGoods(p);
 		if (bag <= 0) return false;
 		storePending = true;
@@ -2682,15 +2701,75 @@ final class Obtain {
 
 	private static void done(LocalPlayer p) {
 		ended("done", null);
+		// (order-ui) an asked order says where its goods are, decided before its done event (the whisper and the bridge read it)
+		Hand h = asked ? handOf(p) : null;
+		boolean bag = h != null && h.goods().contains("bag");
 		Exchange.emit("obtain", "action", "done", "item", item, "count", count, "have", ObtainSteps.count(p, item), "steps", steps,
-			"s", (System.currentTimeMillis() - since) / 1000, "stored", storeTotal > 0 ? storeTotal : null);
+			"s", (System.currentTimeMillis() - since) / 1000, "stored", storeTotal > 0 ? storeTotal : null,
+			"goods", h == null ? null : h.goods(), "kept", h == null ? null : h.kept(),
+			"x", bag ? p.getBlockX() : null, "y", bag ? p.getBlockY() : null, "z", bag ? p.getBlockZ() : null,
+			"world", bag ? p.level().dimension().identifier().getPath() : null);
 		String it = item, who = by;
 		item = null;
 		step = null;
 		exec = null;
+		asked = false;
 		save();
 		HeldKeys.releaseAll();
-		deliver(p, it, who);
+		if (h == null || h.goods().equals("bringing")) { deliver(p, it, who); return; }
+		// kept: the buddy watches where it is, with the goods where the done event said
+		watching = true;
+		if (h.kept() != null) Exchange.emit("obtain", "action", "keeps", "item", it, "for", who, "why", h.kept());
+	}
+
+	/**
+	 * (order-ui) Where an asked order's goods are at done. {@code goods}: {@code chests} (all in the base's chests), {@code
+	 * chests and bag}, {@code bag}, {@code bringing} (handed over now, Dump) or {@code unknown} (none in the bag and none
+	 * stored); {@code kept}: why goods that were to be handed over stay in the bag.
+	 */
+	record Hand(String goods, String kept) {}
+
+	private static Hand handOf(LocalPlayer p) {
+		boolean base = homeBed != null && Alto.playsWhole(item);
+		// the goods in the bag, every kind of a general name and the offhand too; and whether the handover (deliver) finds a
+		// stack of the item itself in the bag's 36 slots
+		int bag = 0;
+		boolean gives = false;
+		var in = p.getInventory();
+		java.util.Set<String> kinds = ObtainSteps.kinds(item);
+		for (int i = 0; i < 36; i++) {
+			if (in.getItem(i).isEmpty()) continue;
+			String id = AfkHelperClient.itemId(in.getItem(i));
+			if (kinds.contains(id)) bag += in.getItem(i).getCount();
+			if (id.equals(item)) gives = true;
+		}
+		if (!p.getOffhandItem().isEmpty() && kinds.contains(AfkHelperClient.itemId(p.getOffhandItem()))) bag += p.getOffhandItem().getCount();
+		var conn = AfkHelperClient.mc().getConnection();
+		boolean online = by != null && conn != null && conn.getPlayerInfo(by) != null;
+		boolean seen = false;
+		if (by != null) for (var o : p.level().players()) if (o != p && o.getGameProfile().name().equalsIgnoreCase(by)) seen = true;
+		String stays = Follow.staying() ? "told to stay" : Follow.target() == null && Base.keeper() != null ? "keeps the base" : null;
+		return hand(base, storeTotal, Math.max(0, bag - (storeTotal > 0 ? storeKeep : 0)), gives, by, online, seen, stays,
+			AfkConfig.get().afkAfterOrder);
+	}
+
+	/**
+	 * Where an asked order's goods go, from what the buddy knows at done. With a base the order used ({@code base}): the base's
+	 * chests (the store at home put {@code stored} there), and the bag for what it could not; never handed over, the asker
+	 * and the receiver only hear where they are. Without: to the receiver {@code to}, only where a handover can begin (Dump
+	 * needs the buddy to follow that player): online, in the buddy's world ({@code seen}), the buddy not told to stay or keeping
+	 * a base ({@code stays}: which, or null), and AFK mode not coming back on at the end of the order ({@code afk}); else kept
+	 * in the bag, and why. {@code bag}: the goods in the bag besides what it held before a store; {@code gives}: the handover
+	 * finds a stack of them to throw.
+	 */
+	static Hand hand(boolean base, int stored, int bag, boolean gives, String to, boolean online, boolean seen, String stays, boolean afk) {
+		if (base || to == null || to.isBlank() || !gives)
+			return new Hand(stored > 0 ? (bag > 0 ? "chests and bag" : "chests") : bag > 0 ? "bag" : "unknown", null);
+		if (!online) return new Hand("bag", "not online");
+		if (stays != null) return new Hand("bag", stays);
+		if (afk) return new Hand("bag", "afk");
+		if (!seen) return new Hand("bag", "far");
+		return new Hand("bringing", null);
 	}
 
 	/**
