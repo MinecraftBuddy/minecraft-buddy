@@ -30,6 +30,8 @@ public abstract class AbstractDoToStorageContainerTask extends Task {
     private ContainerStand _stand;
     private InteractWithBlockTask _open;
     private BlockPos _openFor;
+    // (pair_open_seen) the block the open clicks: the target, or the half of its pair a stand sees
+    private BlockPos _openClick;
     // (container_menu_match) the other container whose open menu was last logged as not the target's
     private BlockPos _toldMismatch;
 
@@ -98,9 +100,11 @@ public abstract class AbstractDoToStorageContainerTask extends Task {
         }
         if (_anySide && BaseStand.on()) {
             if (_stand == null) _stand = new ContainerStand(mod);
-            if (_open == null || !targetPos.equals(_openFor)) {
+            BlockPos click = _stand.seenHalf(targetPos);
+            if (_open == null || !targetPos.equals(_openFor) || !click.equals(_openClick)) {
                 _openFor = targetPos.immutable();
-                _open = new InteractWithBlockTask(targetPos).standAt(_stand);
+                _openClick = click.immutable();
+                _open = new InteractWithBlockTask(click).standAt(_stand);
             }
             _stand.watch(_open);
             setDebugState("Opening container: " + targetPos.toShortString());

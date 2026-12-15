@@ -85,6 +85,38 @@ public final class ContainerStand implements Function<BlockPos, Goal> {
         return _goal;
     }
 
+    // (Tuning pair_open_seen, a fix of 16 Dec 2026, on) the half of a double chest some stand sees: either half opens the pair.
+    // the container memory names a pair by its left half, and in a storage room that was the back half, its faces against
+    // other chests, planks, stairs and air under fences: no stand in the room saw it, the walk fell back to the lid, and the
+    // boat and gold chests were given up in every pack (realfort-tcbasis5-proef), the give-way's digging under the floor
+    // after them. the target's own half while a stand sees it, else its partner when a stand sees that; again each AGAIN_TICKS
+    private BlockPos _halfFor, _half;
+    private long _halfAt = Long.MIN_VALUE;
+
+    static boolean pairOpenSeenOn() {
+        return adris.altoclef.util.helpers.Tuning.get("pair_open_seen", 0) > 0;
+    }
+
+    /** The block to click to open the container at target: target, or the other half of its double chest that a stand sees. */
+    public BlockPos seenHalf(BlockPos target) {
+        Level level = _mod.getWorld();
+        if (!pairOpenSeenOn() || level == null || _mod.getPlayer() == null) return target;
+        BlockPos other = adris.altoclef.util.helpers.WorldHelper.doubleChestPartner(level, target);
+        if (other == null) return target;
+        long now = level.getGameTime();
+        if (_half != null && target.equals(_halfFor) && now - _halfAt < AGAIN_TICKS && now >= _halfAt) return _half;
+        _halfFor = target.immutable();
+        _halfAt = now;
+        BlockPos pick = target;
+        if (find(target).isEmpty() && !find(other).isEmpty()) {
+            pick = other;
+            Debug.logInternal("container: no stand sees " + target.toShortString() + ", its other half " + other.toShortString()
+                    + " is clicked (pair_open_seen)");
+        }
+        _half = pick;
+        return pick;
+    }
+
     /** The stands found last, nearest first; empty before the first walk or with none. */
     public List<BaseStand.Stand> stands() {
         return _stands;

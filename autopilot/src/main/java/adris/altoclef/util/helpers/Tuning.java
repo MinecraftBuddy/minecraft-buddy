@@ -1204,6 +1204,9 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) the base's item frames and paintings, their cells and their walls, kept whatever the
             // guard gives way (BaseGuard.hungCell): a table put down in the storage room knocked two frames off (grond r7)
             java.util.Map.entry("base_hung_keep", 1.0),
+            // (16 Dec 2026, a fault fix, on) a double chest is opened by the half a stand sees, not always by the memory's left
+            // half: the back half of a storage room's pairs had no stand in the room (ContainerStand.seenHalf)
+            java.util.Map.entry("pair_open_seen", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes
