@@ -584,33 +584,6 @@ final class Alto {
 		}
 	}
 
-	/**
-	 * (order-ui) How many of these items the containers the autopilot has looked into hold, in the overworld within r blocks
-	 * each way of at (the base's chests once a pass looked into them); 0 without the autopilot.
-	 */
-	static int heldNear(java.util.Set<String> ids, net.minecraft.core.BlockPos at, int r) {
-		if (!present() || ids == null || ids.isEmpty() || at == null) return 0;
-		try {
-			var mod = instance();
-			if (mod == null) return 0;
-			java.util.List<net.minecraft.world.item.Item> items = new java.util.ArrayList<>();
-			for (String id : ids)
-				net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.Identifier.withDefaultNamespace(id)).ifPresent(items::add);
-			if (items.isEmpty()) return 0;
-			net.minecraft.world.item.Item[] arr = items.toArray(new net.minecraft.world.item.Item[0]);
-			int n = 0;
-			for (var c : mod.getItemStorage().getCachedContainers()) {
-				net.minecraft.core.BlockPos q = c.getBlockPos();
-				if (c.getDimension() != baritone.api.utils.Dimension.OVERWORLD || Math.abs(q.getX() - at.getX()) > r
-					|| Math.abs(q.getY() - at.getY()) > r || Math.abs(q.getZ() - at.getZ()) > r) continue;
-				n += c.getItemCount(arr);
-			}
-			return n;
-		} catch (LinkageError e) {
-			return 0;
-		}
-	}
-
 	/** The things a step for food gathers: AltoClef's food task does that better than a hunt for one kind. */
 	private static final java.util.Set<String> FOODISH = new java.util.HashSet<>(ObtainKit.ANY_FOOD);
 	static {

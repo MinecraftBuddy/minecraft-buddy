@@ -222,16 +222,20 @@ final class ObtainAsk {
 		List<String> n = new ArrayList<>();
 		double dist = -1;
 		int dy = 0;
-		if (q.base != null && p != null && p.level().dimension().equals(Level.OVERWORLD)) {
+		boolean overworld = p != null && p.level().dimension().equals(Level.OVERWORLD);
+		if (q.base != null && overworld) {
 			dist = p.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(q.base));
 			dy = p.blockPosition().getY() - q.base.getY();
 		}
 		String b = baseNote(q.base != null, Alto.playsWhole(q.item), dist, dy, q.chance != null);
 		if (b != null) n.add(b);
-		// what the base's chests already hold of it, as the buddy last saw them (its own chest records, the autopilot's)
+		// what the base's chests already hold of it, as the buddy last saw them on this server (heldInBase); a container the
+		// world in view shows gone is none
 		if (q.base != null) {
-			java.util.Set<String> kinds = ObtainSteps.kinds(q.item);
-			int held = Math.max(Stash.heldNear(kinds, "minecraft:overworld", q.base, Obtain.PACK_NEAR), Alto.heldNear(kinds, q.base, Obtain.PACK_NEAR));
+			Level level = overworld ? p.level() : null;
+			int held = heldInBase(ObtainSteps.kinds(q.item), Profiles.key(), "minecraft:overworld", q.base, Obtain.PACK_NEAR,
+				Containers.looks(), Stash.looks(),
+				pos -> level != null && level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof net.minecraft.world.Container));
 			String h = heldNote(q.item, held);
 			if (h != null) n.add(h);
 		}
@@ -350,6 +354,59 @@ final class ObtainAsk {
 	/** The note when the base's chests already hold some of the item, as last seen; null for none. */
 	static String heldNote(String item, int held) {
 		return held <= 0 ? null : "The base's chests already hold " + ObtainWords.said(item, held) + ".";
+	}
+
+	/** The slots of a double chest's menu: a look of that size is of a double chest, kept under both halves. */
+	static final int DOUBLE_CHEST = 54;
+	/**
+	 * A chest record (Stash) this much later than the container's last look (Containers) is an open that look missed: the
+	 * buddy's own visit closes the chest within seconds of the last change it records.
+	 */
+	static final long MISSED_OPEN_MS = 60_000;
+
+	/**
+	 * How many of these items the base's containers held when the buddy last had each open, for heldNote: only containers of
+	 * {@code server} (Profiles.key) in {@code dim}, within r blocks each way of the bed. The count is {@code opened}'s
+	 * (Containers: the last look into every container the buddy had open, kept per server); one look per container, so a
+	 * double chest, kept under both halves with one time, counts once. A container is left out when its look cannot be
+	 * trusted: a double chest's look without its other half's (split since, or half of it forgotten), a later look of the
+	 * buddy's in {@code kept} (Stash's chest records) that the container's look missed, or a block {@code gone} (the world in
+	 * view has no container there now). A chest with no look on this server (a record of another server's) is none. The
+	 * autopilot's memory knows no server and no time, so it is not asked: too few said is fine, too many is not.
+	 */
+	static int heldInBase(java.util.Set<String> ids, String server, String dim, BlockPos base, int r, List<Containers.Look> opened,
+			List<Containers.Look> kept, java.util.function.Predicate<BlockPos> gone) {
+		// the looks round the base, one block farther so that a double chest across the edge finds its other half
+		Map<BlockPos, Containers.Look> here = new java.util.HashMap<>();
+		for (Containers.Look l : opened)
+			if (server.equals(l.server()) && dim.equals(l.dim()) && near(l.pos(), base, r + 1)) here.put(l.pos(), l);
+		Map<BlockPos, Long> lastKept = new java.util.HashMap<>();
+		for (Containers.Look l : kept)
+			if (server.equals(l.server()) && dim.equals(l.dim()) && here.containsKey(l.pos())) lastKept.merge(l.pos(), l.seen(), Math::max);
+		java.util.Set<BlockPos> counted = new java.util.HashSet<>();
+		int n = 0;
+		for (Containers.Look l : here.values()) {
+			if (counted.contains(l.pos())) continue;
+			// the other half: the block beside it written by the same look (one menu, one time)
+			Containers.Look twin = null;
+			for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+				Containers.Look o = here.get(l.pos().offset(d[0], 0, d[1]));
+				if (o != null && o.seen() == l.seen() && !counted.contains(o.pos())) { twin = o; break; }
+			}
+			counted.add(l.pos());
+			if (twin != null) counted.add(twin.pos());
+			if (!near(l.pos(), base, r) && (twin == null || !near(twin.pos(), base, r))) continue;
+			if (twin == null && l.size() >= DOUBLE_CHEST) continue;
+			if (gone.test(l.pos()) || twin != null && gone.test(twin.pos())) continue;
+			long later = Math.max(lastKept.getOrDefault(l.pos(), 0L), twin == null ? 0L : lastKept.getOrDefault(twin.pos(), 0L));
+			if (later > l.seen() + MISSED_OPEN_MS) continue;
+			for (String id : ids) n += l.items().getOrDefault(id, 0);
+		}
+		return n;
+	}
+
+	private static boolean near(BlockPos a, BlockPos b, int r) {
+		return Math.abs(a.getX() - b.getX()) <= r && Math.abs(a.getY() - b.getY()) <= r && Math.abs(a.getZ() - b.getZ()) <= r;
 	}
 
 	/** The note with AFK mode on. */
