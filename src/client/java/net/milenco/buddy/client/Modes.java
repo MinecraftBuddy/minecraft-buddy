@@ -62,6 +62,8 @@ final class Modes {
 		m.put("stayOffline", c.stayOffline);
 		// an order of items: Soprano takes along on the way what the order and the kit lack (docs/obtain.md)
 		m.put("obtainTakeAlong", c.obtainTakeAlong);
+		// the costly things of an order: off, the player's own pieces of that kind stay at the base (ObtainCostly)
+		for (ObtainCostly.Thing t : ObtainCostly.Thing.values()) m.put(t.setting, ObtainCostly.on(t));
 		// AFK mode and what the buddy does in it, each a switch in the panel
 		m.put("afk", c.afk);
 		m.put("lookAround", c.lookAround);
@@ -118,6 +120,8 @@ final class Modes {
 			case "pathPlace" -> c.pathPlace = v;
 			case "stayOffline" -> c.stayOffline = v;
 			case "obtainTakeAlong" -> c.obtainTakeAlong = v;
+			case "obtainUseElytra", "obtainUseDiamondArmour", "obtainUseNetheriteArmour", "obtainUseDiamondTools", "obtainUseNetheriteTools",
+				"obtainUseEnchanted", "obtainUseTotem", "obtainUsePotions", "obtainUseShulkers" -> ObtainCostly.put(ObtainCostly.Thing.of(name), v);
 			case "afk" -> Switches.setAfk(v);
 			case "lookAround" -> c.lookAround = v;
 			case "wander" -> { c.wander = v; if (!v) Wander.abort("switched off"); }
@@ -128,6 +132,8 @@ final class Modes {
 		}
 		AfkConfig.save();
 		Exchange.emit("setting", "name", name, "value", v);
+		// a costly thing switched: the autopilot's filter at once (ObtainCostly)
+		if (ObtainCostly.Thing.of(name) != null) ObtainCostly.push();
 	}
 
 	static void mode(JsonObject o, Minecraft mc) {

@@ -97,6 +97,8 @@ final class ObtainAsk {
 				case STATUS -> { Obtain.command(cmd()); return; }
 				case COUNT -> { Exchange.emit("error", "msg", "obtain: a count from 1 to " + ObtainWords.MAX); return; }
 				case UNKNOWN -> { Exchange.emit("error", "msg", "obtain: no way known to " + (s.rest().isEmpty() ? say : s.rest())); return; }
+				// the costly things: the event costly says what changed and what is off (ObtainCostly.say)
+				case EXCLUDE, INCLUDE -> { ObtainCostly.say(s.kind() == ObtainWords.Kind.EXCLUDE, s.rest()); return; }
 				case ORDER -> order = words(o, s, from);
 				default -> { Exchange.emit("error", "msg", "obtain: not understood: " + say); return; }
 			}
@@ -181,10 +183,14 @@ final class ObtainAsk {
 		return q;
 	}
 
-	/** The estimate's kit as the order's start reads it: an elytra in the bag or worn (Obtain.start). */
+	/**
+	 * The estimate's kit as the order's start reads it: an elytra in the bag or worn (Obtain.start), and the elytra not
+	 * switched off (a costly thing that stays at the base).
+	 */
 	private static boolean elytra(LocalPlayer p) {
 		return p != null && (ObtainSteps.count(p, "elytra") > 0
-			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra"));
+			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra"))
+			&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA);
 	}
 
 	/** The first of these players with a base on file, as {@code lookup} finds it; null for none. Blank names are skipped. */
@@ -215,8 +221,44 @@ final class ObtainAsk {
 			String pl = Places.note(q.item, q.base);
 			if (pl != null) n.add(pl);
 		}
+		n.addAll(costlyNotes(q, p));
 		if (Obtain.item() != null) n.add(replaceNote(ObtainWords.said(Obtain.item(), Obtain.count())));
 		return n;
+	}
+
+	/**
+	 * (the costly things, ObtainCostly) The notes for the things switched off that matter for this order: what the buddy
+	 * wears or carries of them (left at the base first, or along when there is none), what the base's chests keep back, the
+	 * fire resistance of a nether order, the elytra of a far biome, and that the estimate is for the full kit. None with
+	 * every switch on.
+	 */
+	private static List<String> costlyNotes(Pending q, LocalPlayer p) {
+		java.util.Set<ObtainCostly.Thing> off = ObtainCostly.off();
+		if (off.isEmpty()) return List.of();
+		boolean base = q.base != null && Alto.playsWhole(q.item) && Alto.packOn();
+		Map<String, Integer> carried = new java.util.TreeMap<>();
+		if (p != null) {
+			for (int i = 0; i < 36; i++) carriedAdd(carried, p.getInventory().getItem(i));
+			for (var sl : new net.minecraft.world.entity.EquipmentSlot[]{net.minecraft.world.entity.EquipmentSlot.HEAD,
+					net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
+					net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.OFFHAND})
+				carriedAdd(carried, p.getItemBySlot(sl));
+		}
+		List<String> pieces = new ArrayList<>();
+		for (var e : carried.entrySet()) pieces.add(ObtainCostly.piece(e.getKey(), e.getValue()));
+		java.util.Set<String> biomes = Places.wanted(q.item);
+		String far = null;
+		if (!biomes.isEmpty()) {
+			java.util.Set<String> kinds = new java.util.TreeSet<>();
+			for (String b : biomes) kinds.add(PlaceBook.kind(b));
+			far = String.join(" or ", kinds);
+		}
+		boolean nether = Alto.needsNether(q.item);
+		return ObtainCostly.notes(off, pieces, base, nether, far, q.chance != null, q.chance != null && "none".equals(q.chance.kit()));
+	}
+
+	private static void carriedAdd(Map<String, Integer> carried, net.minecraft.world.item.ItemStack st) {
+		if (Alto.leaves(st)) carried.merge(AfkHelperClient.itemId(st), st.getCount(), Integer::sum);
 	}
 
 	/**
@@ -397,6 +439,7 @@ final class ObtainAsk {
 			}
 			case STATUS -> tell(from, statusLine());
 			case COUNT -> tell(from, "Say a count from 1 to " + ObtainWords.MAX + ".");
+			case EXCLUDE, INCLUDE -> tell(from, ObtainCostly.whisperLine(ObtainCostly.say(s.kind() == ObtainWords.Kind.EXCLUDE, s.rest())));
 			default -> tell(from, "I know no way to get " + (s.rest().isEmpty() ? (bare ? text : rest) : s.rest().replace('_', ' ')) + ".");
 		}
 	}

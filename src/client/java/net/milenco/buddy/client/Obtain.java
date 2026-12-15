@@ -188,6 +188,8 @@ final class Obtain {
 			start(o.get("item").getAsString(), o.get("count").getAsInt(), o.has("by") ? o.get("by").getAsString() : null, baseOf(o));
 			boolean packed = o.has("packed") && o.get("packed").getAsBoolean();
 			if (packed) packPending = false;
+			// (the costly things) the leave at home is the pack leg's first step: over once packed
+			if (packed) leavePending = false;
 			// (an order saved before the brew at home: brewed once packed)
 			if (o.has("brewed") ? o.get("brewed").getAsBoolean() : packed) brewPending = false;
 			// (an order saved before the portal at home: done once brewed)
@@ -387,6 +389,13 @@ final class Obtain {
 	static boolean fromBase() { return homeBed != null && item != null; }
 
 	private static boolean packPending, gotSaid;
+	/**
+	 * (the costly things, ObtainCostly) The leave at home is still to come (or under way): with a thing switched off, the
+	 * pack leg first puts what the buddy wears or carries of it into the base's chests (Alto.leave). leaveSaid: what it came
+	 * to, for the pack event; null with nothing switched off, so the pack event is as it was.
+	 */
+	private static boolean leavePending;
+	private static Map<String, Object> leaveSaid;
 	/** (the autopilot's no_safe_way) This order's way asked after, once the stocking pass is over (whole). */
 	private static boolean safeWayAsked;
 	/** The brew at home is still to come (or under way): after the pass, before the order sets out (brewTick). */
@@ -437,6 +446,11 @@ final class Obtain {
 		// (fly_scout) a new order may scout once again
 		FlyHome.orderBegins();
 		packPending = base != null && Alto.packOn();
+		// (the costly things) the switches to the autopilot's filter; the leave at home only with one switched off
+		ObtainCostly.push();
+		leavePending = packPending && !ObtainCostly.off().isEmpty();
+		leaveSaid = null;
+		Alto.leaveForget();
 		brewPending = base != null;
 		brewTopUp = false;
 		portalPending = base != null;
@@ -515,8 +529,10 @@ final class Obtain {
 		Jobs.switchedOn(Jobs.Job.OBTAIN, "obtain");
 		save();
 		// (steering 229) the estimated success rate, said once at the order: the bridge and the panel read it from this event
+		// (the costly things) with the elytra switched off, the figure without it
 		ObtainChance.Est chance = ObtainChance.of(it, n, p != null && (ObtainSteps.count(p, "elytra") > 0
-			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra")));
+			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra"))
+			&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA));
 		chanceLine = chance == null ? null : chance.line();
 		if (chance == null) Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad);
 		else Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad,
@@ -1761,7 +1777,7 @@ final class Obtain {
 	private static long packSince;
 
 	/** The stocking pass under way: the bag's armour stays where it is meanwhile (Stash.wearBest), or a piece put on is taken twice. */
-	static boolean packing() { return item != null && exec instanceof Alto.Run r && (r.pack() || r.goldHome()); }
+	static boolean packing() { return item != null && exec instanceof Alto.Run r && (r.pack() || r.goldHome() || r.leave()); }
 
 	/**
 	 * The order names its base and the autopilot plays it whole (also while its gate is shut for a moment): the walk home
@@ -1834,6 +1850,20 @@ final class Obtain {
 	 * order began away from the base), and the order goes on.
 	 */
 	private static Boolean packTick(Minecraft mc, LocalPlayer p, long now) {
+		// (the costly things) the leave at home, under way: once over, the pass begins next tick
+		if (exec instanceof Alto.Run r && r.leave()) {
+			ObtainSteps.Result lr = exec.tick(mc, p, now);
+			if (lr == ObtainSteps.Result.RUN || lr == ObtainSteps.Result.WAIT) return lr == ObtainSteps.Result.RUN;
+			String why = lr == ObtainSteps.Result.FAIL ? exec.why() : null;
+			exec.stop();
+			exec = null;
+			step = null;
+			leavePending = false;
+			leaveSaid = Alto.leaveResult(p);
+			if (why != null && !leaveSaid.containsKey("left_why")) leaveSaid.put("left_why", why);
+			save();
+			return true;
+		}
 		if (exec instanceof Alto.Run r && r.pack()) {
 			ObtainSteps.Result pr = exec.tick(mc, p, now);
 			if (pr == ObtainSteps.Result.RUN || pr == ObtainSteps.Result.WAIT) return pr == ObtainSteps.Result.RUN;
@@ -1846,23 +1876,48 @@ final class Obtain {
 			// the route's first phase and the order's kit from the packed bag: deepOrder asked afresh
 			deep = null;
 			Map<String, Object> res = Alto.packResult(p);
-			Exchange.emit("obtain", "action", "pack", "took", res.get("took"), "missing", res.get("missing"), "looked", res.get("looked"),
-				"skipped", res.get("skipped"), "s", (now - packSince) / 1000, "why", why);
+			Map<String, Object> ev = new java.util.LinkedHashMap<>();
+			ev.put("action", "pack");
+			ev.put("took", res.get("took"));
+			ev.put("missing", res.get("missing"));
+			ev.put("looked", res.get("looked"));
+			ev.put("skipped", res.get("skipped"));
+			ev.put("s", (now - packSince) / 1000);
+			ev.put("why", why);
+			// (the costly things) what was left at the base and what came along, only with a thing switched off
+			if (leaveSaid != null) ev.putAll(leaveSaid);
+			Exchange.emit("obtain", ev);
 			return true;
 		}
 		double d = homeDist(p);
 		if (d < 0 || d > PACK_NEAR) {
 			packPending = false;
 			save();
-			Exchange.emit("obtain", "action", "pack", "took", Map.of(), "missing", List.of(), "why", "the order began away from the base", "dist", Math.round(d));
+			Exchange.emit("obtain", packAway("the order began away from the base", "dist", Math.round(d), p));
 			return null;
 		}
 		List<BlockPos> chests = Base.containers(p.level(), homeBed, PACK_NEAR);
 		if (chests.isEmpty()) {
 			packPending = false;
 			save();
-			Exchange.emit("obtain", "action", "pack", "took", Map.of(), "missing", List.of(), "why", "no chest in the base");
+			Exchange.emit("obtain", packAway("no chest in the base", null, null, p));
 			return null;
+		}
+		// (the costly things) before the pass takes anything: what the buddy wears or carries of a thing switched off goes
+		// into the base's chests (Alto.leave), so the pass takes the next best and the piece stays at home
+		if (leavePending) {
+			if (!Alto.leavesAny(p)) {
+				leavePending = false;
+				leaveSaid = Alto.leaveResult(p);
+			} else {
+				if (exec != null) exec.stop();
+				step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:leave", 1, null, 0, List.of(), "leave at the base");
+				stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+				exec = Alto.leave(chests, homeBed);
+				Exchange.emit("obtain", "action", "step", "step", "what stays at the base into its chests", "way", "soprano:leave",
+					"chests", chests.size(), "pieces", Alto.leaveResult(p).get("along"));
+				return true;
+			}
 		}
 		ObtainKit.Danger leg = orderMost(p);
 		// (base_brew_home) a way into the nether takes the brew's makings too, when the bag holds no fire resistance after the loadout
@@ -1879,6 +1934,24 @@ final class Obtain {
 		Exchange.emit("obtain", "action", "step", "step", "the loadout from the base's chests", "way", "soprano:pack", "chests", chests.size(),
 			"danger", leg.name(), "creepers", creepers);
 		return true;
+	}
+
+	/**
+	 * The pack event of a pass that did not run: nothing took, with why (and one more field when given); with a thing switched
+	 * off, also what comes along of it (nothing can be left at the base from here).
+	 */
+	private static Map<String, Object> packAway(String why, String key, Object value, LocalPlayer p) {
+		Map<String, Object> ev = new java.util.LinkedHashMap<>();
+		ev.put("action", "pack");
+		ev.put("took", Map.of());
+		ev.put("missing", List.of());
+		ev.put("why", why);
+		if (key != null) ev.put(key, value);
+		if (leavePending) {
+			leavePending = false;
+			ev.putAll(Alto.leaveResult(p));
+		}
+		return ev;
 	}
 
 	/** The order's way goes into the nether: its plan's deepest step, or the autopilot's catalogue for an item it plays whole. */
@@ -1997,6 +2070,11 @@ final class Obtain {
 		// (brewPending stays up while the brew's run is under way: whole() asks this tick only while it is, and the kit and the
 		// order's own run took the wheel from a brew begun a tick before, which never ran; box 2's smoke, 29 Nov 2026)
 		if (!intoNether(orderMost(p))) return brewOver();
+		// (the costly things) with the potions switched off nothing is brewed at home for the order
+		if (!ObtainCostly.on(ObtainCostly.Thing.POTIONS)) {
+			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", "potions switched off", "topup", brewTopUp);
+			return brewOver();
+		}
 		double d = homeDist(p);
 		// (a turn home for gold takes the chests' gold within GOLD_NEAR of the bed, so its brew walks to the stand from there)
 		if (d < 0 || d > (brewTopUp ? GOLD_NEAR : PACK_NEAR)) {
@@ -2613,9 +2691,17 @@ final class Obtain {
 		final Level level;
 		final Map<String, Integer> inv = new HashMap<>();
 
+		/** (the costly things) Only the stacks this says yes to count, in the bag and worn; null for all (Alto.packBag). */
+		final java.util.function.Predicate<ItemStack> only;
+
 		GameHave(LocalPlayer p) {
+			this(p, null);
+		}
+
+		GameHave(LocalPlayer p, java.util.function.Predicate<ItemStack> only) {
 			this.p = p;
 			this.level = p.level();
+			this.only = only;
 			var in = p.getInventory();
 			for (int i = 0; i < 36; i++) add(in.getItem(i));
 			add(p.getOffhandItem());
@@ -2625,6 +2711,7 @@ final class Obtain {
 			// a tool or armour piece near its end counts as gone already, so a new one is made while the old still works (its
 			// last two stone pickaxes wore through on the way down and left it shut in with three uses)
 			if (s.isEmpty() || Work.lowWear(s)) return;
+			if (only != null && !only.test(s)) return;
 			inv.merge(AfkHelperClient.itemId(s), s.getCount(), Integer::sum);
 		}
 
@@ -2637,7 +2724,7 @@ final class Obtain {
 					// the off hand too: the shield held there was not counted, and it made a second one of its iron
 					net.minecraft.world.entity.EquipmentSlot.OFFHAND }) {
 				ItemStack s = p.getItemBySlot(sl);
-				if (!s.isEmpty() && !Work.lowWear(s) && AfkHelperClient.itemId(s).equals(item)) n++;
+				if (!s.isEmpty() && !Work.lowWear(s) && AfkHelperClient.itemId(s).equals(item) && (only == null || only.test(s))) n++;
 			}
 			return n;
 		}

@@ -2187,6 +2187,8 @@ final class ObtainSteps {
 				for (int i = 0; i < size && left > 0; i++) {
 					ItemStack st = m.slots.get(i).getItem();
 					if (st.isEmpty() || !AfkHelperClient.itemId(st).equals(item)) continue;
+					// (the costly things, ObtainCostly) a piece of a kind switched off stays in the chest
+					if (Alto.leaves(st)) continue;
 					int slot = i;
 					queue.add(() -> Game.quickMove(mc.gameMode, id, slot, p));
 					left -= st.getCount();

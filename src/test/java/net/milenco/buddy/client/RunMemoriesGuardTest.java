@@ -55,7 +55,10 @@ class RunMemoriesGuardTest {
 		Map.entry("ObtainPlan#SPECIALS", "the planner's special ways, a table built once"),
 		Map.entry("Obtain#homeFirst,homeFirstTries,homeFirstTyped,homeFirstHere", "the way home first of an asked order, reset by Obtain.start"),
 		Map.entry("ObtainAsk#pending,told", "the order asked and waiting for a yes, and the asker to tell of it: what a player said, "
-			+ "not knowledge of the world"));
+			+ "not knowledge of the world"),
+		Map.entry("Obtain#leavePending,leaveSaid", "the leave at home of the order under way (costly things), reset by Obtain.start"),
+		Map.entry("Alto#leaveTask", "the leave at home under way or last run, for its outcome; forgotten by Obtain.start (Alto.leaveForget)"),
+		Map.entry("ObtainCostly#WORDS", "a constant table of the words that name the costly things"));
 
 	private static Set<String> allowed() {
 		Set<String> out = new HashSet<>();

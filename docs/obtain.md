@@ -145,6 +145,29 @@ natural ground, never a chest, a bed, a door, glass or what the house is built o
 after the buddy has left that spot (the switch `base_guard_give_way`, on by default). Without `base` nothing of this
 happens.
 
+**Costly things**: a death on the way loses what the buddy carries, so the costly things can stay at home. Nine switches,
+all on by default: the elytra (with its rockets), diamond armour, netherite armour, diamond tools, netherite tools (both
+with the swords), enchanted gear (any piece with Mending or Unbreaking), totems, potions and shulker boxes (with what is
+in them). Switch one off and the player's own pieces of that kind stay at the base:
+
+- the buddy takes none of them from the base's chests, also not when it sits beside a plain piece of the same item;
+- before the order packs from the base, what the buddy wears or carries of them goes into the base's chests, the
+  nearest to the bed with room first, and the next best (iron armour, an iron pickaxe) is taken instead;
+- with potions off, no fire resistance is taken or brewed at home for the order;
+- with the elytra off, an order for a far biome walks instead of flying.
+
+What the buddy makes or finds on the way is its own and is used. With no room in the chests, or a chest that will not
+open, the piece comes along. With no base set nothing can be left behind: the notes of the order say what comes along,
+and a no keeps it at home. The notes also say what a switch off means for that order ("The elytra is switched off: walks
+to the jungle instead of flying, which takes longer and comes home less often.") and that the estimate is for orders
+with the full kit. A mace or a trident needs no switch: the kit takes neither.
+
+Say it in the panel (**Obtain items**, **Costly things on an order**), in Telegram (`!obtain exclude elytra`,
+`!obtain include elytra`, `!obtain exclude` alone lists what stays) or by whisper (`obtain exclude elytra`). The things
+by name: `elytra`, `totems`, `potions`, `shulkers`, `enchanted` (or `mending`, `unbreaking`), `diamond armour`,
+`netherite armour`, `diamond tools`, `netherite tools`; `diamond` or `netherite` alone means armour and tools both, and
+`elytra and totems` names two. All of them set the same switches. The switches act on orders the autopilot plays.
+
 A chest out of reach, or one whose opening was given up twice in ten game minutes, is not walked back to for an item: the
 item is made or mined instead (the switch `container_given_up_skip`, on by default).
 
@@ -160,12 +183,14 @@ the list of what can be ordered, written once at every start. The places the bud
 `places/<server>/<dimension>.json` (the format is in the code, `PlaceBook`), and the panel's list of them in `places.json`;
 both are written at most once a minute.
 
-Events of type `obtain`: `asked`, `dropped`, `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
+Events of type `obtain`: `asked`, `dropped`, `costly` (a costly thing switched by words: `verb`, `changed`, `off`, as
+the settings' names and in words, and the `unknown` words), `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
 (a step that did not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base
 also `base`, `home first` (`phase` `begin`, `end` by the bed, or `gave up` after three ways home that ended away from
 it), `pack`
-(`took` and `missing`: what the pass took and the lines the base lacked), `brew home` (`phase` `begin`, then `end` with
-what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
+(`took` and `missing`: what the pass took and the lines the base lacked; with a costly thing switched off also `left`,
+what went into the base's chests first, `along`, what of it still comes along, and `left_why`), `brew home` (`phase`
+`begin`, then `end` with what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
 bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`
 (the walk given up), `store` (once per chest the goods went into: `item`, `count`, `x`, `y`, `z`), `store waits` (with
 why), `store again` and `store failed` (with why; the goods left in the bag); `done` then says how many were `stored`. The autopilot's own lines come as
@@ -470,6 +495,7 @@ hunted; their meat is picked up.
 | `obtainAltoSurvival` | on | the autopilot's chains fight, eat and get out of lava and water during an order |
 | `obtainTakeAlong` | on | the autopilot mines what the order and the kit lack on the way, when it is in sight and worth the detour |
 | `obtainBaritone` | on | the buddy's own steps walk and mine with Baritone when it is in the mods folder |
+| `obtainUseElytra`, `obtainUseDiamondArmour`, `obtainUseNetheriteArmour`, `obtainUseDiamondTools`, `obtainUseNetheriteTools`, `obtainUseEnchanted`, `obtainUseTotem`, `obtainUsePotions`, `obtainUseShulkers` | on | the costly things (see below): off, the player's own pieces of that kind stay at the base |
 | `practiceFastTicks` | off | for a practice server run at a raised `/tick rate`: the client ticks as fast as the server |
 
 On an order the buddy eats any food, raw meat too, not only the foods of `eatItems`.

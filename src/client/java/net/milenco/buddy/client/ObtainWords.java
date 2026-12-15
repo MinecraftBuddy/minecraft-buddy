@@ -45,7 +45,11 @@ final class ObtainWords {
 		/** An item the planner knows no way to, or words that are no item. */
 		UNKNOWN,
 		/** A count outside 1 to 2304. */
-		COUNT
+		COUNT,
+		/** "exclude elytra": a costly thing stays at the base on an order (ObtainCostly); "exclude" alone lists them. */
+		EXCLUDE,
+		/** "include elytra": it may come along again. */
+		INCLUDE
 	}
 
 	/**
@@ -71,10 +75,10 @@ final class ObtainWords {
 		"wont", "doesn't", "doesnt", "shouldn't", "shouldnt");
 
 	/**
-	 * A verb at the start of the words with a kind of its own (package C's {@code exclude}, {@code include}): the first
-	 * word to its kind, the words after it in {@link Said#rest()}. Empty for now.
+	 * A verb at the start of the words with a kind of its own: the first word to its kind, the words after it in
+	 * {@link Said#rest()}. {@code exclude} and {@code include} switch the costly things of an order (ObtainCostly).
 	 */
-	static final Map<String, Kind> VERBS = Map.of();
+	static final Map<String, Kind> VERBS = Map.of("exclude", Kind.EXCLUDE, "include", Kind.INCLUDE);
 
 	static final int MAX = 64 * 36;
 
