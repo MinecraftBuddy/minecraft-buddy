@@ -170,7 +170,9 @@ Say it in the panel (**Obtain items**, **Costly things on an order**), in Telegr
 `!obtain include elytra`, `!obtain exclude` alone lists what stays) or by whisper (`obtain exclude elytra`). The things
 by name: `elytra`, `totems`, `potions`, `shulkers`, `enchanted` (or `mending`, `unbreaking`), `diamond armour`,
 `netherite armour`, `diamond tools`, `netherite tools`; `diamond` or `netherite` alone means armour and tools both, and
-`elytra and totems` names two. All of them set the same switches. The switches act on orders the autopilot plays.
+`elytra and totems` names two. All of them set the same switches, and so does `!set obtainUseElytra off` in
+Telegram: a change reaches an order that waits for its yes at once (its estimate and notes). The switches act on
+orders the autopilot plays.
 
 A chest out of reach, or one whose opening was given up twice in ten game minutes, is not walked back to for an item: the
 item is made or mined instead (the switch `container_given_up_skip`, on by default).

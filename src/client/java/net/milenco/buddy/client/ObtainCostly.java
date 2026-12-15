@@ -49,7 +49,11 @@ final class ObtainCostly {
 
 	/** Whether the thing may come along (its switch on). */
 	static boolean on(Thing t) {
-		AfkConfig c = AfkConfig.get();
+		return on(t, AfkConfig.get());
+	}
+
+	/** Whether the thing may come along in these settings. */
+	static boolean on(Thing t, AfkConfig c) {
 		return switch (t) {
 			case ELYTRA -> c.obtainUseElytra;
 			case DIAMOND_ARMOUR -> c.obtainUseDiamondArmour;
@@ -81,14 +85,41 @@ final class ObtainCostly {
 
 	/** The things switched off, in their order; empty by default. */
 	static Set<Thing> off() {
+		return off(AfkConfig.get());
+	}
+
+	/** The things switched off in these settings. */
+	static Set<Thing> off(AfkConfig c) {
 		Set<Thing> out = EnumSet.noneOf(Thing.class);
-		for (Thing t : Thing.values()) if (!on(t)) out.add(t);
+		for (Thing t : Thing.values()) if (!on(t, c)) out.add(t);
 		return out;
 	}
 
 	/** The switches as they are, to the autopilot's filter (Costly): at an order's start and when one changes. */
 	static void push() {
 		Alto.costly(off());
+	}
+
+	/**
+	 * A switch changed, whichever way (the panel's switch, exclude and include, the settings file): the autopilot's filter
+	 * at once, and the order that waits for its yes worked out again (its estimate and notes). True when an order waits.
+	 */
+	static boolean changed() {
+		push();
+		return ObtainAsk.switched();
+	}
+
+	/** The settings file was read again: a costly switch changed in it between these settings and those. */
+	static boolean differ(AfkConfig before, AfkConfig after) {
+		return !off(before).equals(off(after));
+	}
+
+	/**
+	 * The settings file was read again (Telegram's !set writes it, and so may a hand): the same as a switch in the panel
+	 * when that changed a costly switch; nothing otherwise.
+	 */
+	static void reloaded(AfkConfig before) {
+		if (differ(before, AfkConfig.get())) changed();
 	}
 
 	// ---------- in words: exclude and include ----------
@@ -162,9 +193,8 @@ final class ObtainCostly {
 		if (!changed.isEmpty()) {
 			AfkConfig.save();
 			for (Thing t : changed) Exchange.emit("setting", "name", t.setting, "value", !exclude);
-			push();
 			// the order that waits for a yes goes by the switches as they are now
-			if (ObtainAsk.switched()) waiting = ObtainAsk.pending().what();
+			if (changed()) waiting = ObtainAsk.pending().what();
 		}
 		Said s = new Said(list ? "list" : exclude ? "exclude" : "include", changed, new ArrayList<>(off()), n.unknown(), waiting);
 		Exchange.emit("obtain", "action", "costly", "verb", s.verb(), "changed", settings(changed), "changed_said", saidOf(changed),

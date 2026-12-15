@@ -1,6 +1,7 @@
 package net.milenco.buddy.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.EnumSet;
@@ -26,6 +27,24 @@ class ObtainCostlyTest {
 		// a settings file of before keeps them all on
 		AfkConfig old = new com.google.gson.Gson().fromJson(JsonParser.parseString("{\"obtainTakeAlong\":true}"), AfkConfig.class);
 		assertTrue(old.obtainUseElytra && old.obtainUseShulkers && old.obtainUsePotions);
+	}
+
+	@Test
+	void aSwitchSetInTheSettingsFileIsAChange() {
+		// Telegram's !set writes the file and the mod reads it again: each switch's key there is that switch, and only a
+		// change of a costly switch calls for the refresh the panel's switch makes
+		AfkConfig fresh = new AfkConfig();
+		for (ObtainCostly.Thing t : ObtainCostly.Thing.values()) {
+			AfkConfig read = new com.google.gson.Gson().fromJson(JsonParser.parseString("{\"" + t.setting + "\":false}"), AfkConfig.class);
+			assertEquals(EnumSet.of(t), ObtainCostly.off(read), t.setting);
+			assertTrue(ObtainCostly.differ(fresh, read), t.setting);
+			assertTrue(ObtainCostly.differ(read, fresh), t.setting);
+		}
+		assertTrue(ObtainCostly.off(fresh).isEmpty());
+		AfkConfig other = new AfkConfig();
+		other.obtainTakeAlong = !other.obtainTakeAlong;
+		other.afk = !other.afk;
+		assertFalse(ObtainCostly.differ(fresh, other));
 	}
 
 	@Test

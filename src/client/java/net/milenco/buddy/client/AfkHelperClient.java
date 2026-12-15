@@ -764,7 +764,12 @@ public class AfkHelperClient implements ClientModInitializer {
 			Switches.tick();
 			Sidebar.tick(mc);
 			hungerGuard(p, ca, now);
-			if (AfkConfig.reloadIfChanged()) Exchange.emit("config_reloaded", "afk", AfkConfig.get().afk);
+			AfkConfig was = AfkConfig.get();
+			if (AfkConfig.reloadIfChanged()) {
+				Exchange.emit("config_reloaded", "afk", AfkConfig.get().afk);
+				// a costly switch set in the file (Telegram's !set): as when the panel switches it
+				ObtainCostly.reloaded(was);
+			}
 			for (JsonObject o : Exchange.pollCommands()) handleCommand(o);
 			checkPlayers(p, AfkConfig.get());
 		}
