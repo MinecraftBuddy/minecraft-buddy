@@ -806,6 +806,10 @@ public final class Tuning {
             // buddy off a narrow stand over a drop or lava: the move keys that land it back on the stand, held in the air (KnockSteer;
             // brug-proef r1, ghastvloer-proef r4)
             java.util.Map.entry("knock_air_steer", 1.0),
+            // (15 Dec 2026, a fault fix of knock_air_steer, on) an explosion's push arms the steer too, not only a fresh hurt: a
+            // ghast ball blocked by the shield hurts nothing but its blast still pushes, and threw the buddy off a rim at a2 twice in
+            // one day (realfort-t2f r48 and r63, look 271) and off one at b4 (t2e r156); KnockSteer.blastPush
+            java.util.Map.entry("knock_blast_arm", 1.0),
             // (15 Dec 2026, off: the critic's change of 15 Dec) the cornered picks count a foe in reach only with a line to us, and a
             // bow mob in reach with a line that hit us may be the pick; contact behind a wall is no progress (CombatCommit.lineFacts):
             // a silverfish behind a copper block was fought through the block while a skeleton at 1.1 shot for 55 s (mobs12 r45)
