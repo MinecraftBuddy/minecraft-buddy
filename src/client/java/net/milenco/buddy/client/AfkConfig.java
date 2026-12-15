@@ -24,6 +24,7 @@ public class AfkConfig {
 	public boolean modEnabled = true;     // master switch: off = the mod does nothing at all
 	public boolean afk = false;
 	public boolean afkAuto = false;       // true when AFK mode was switched on by auto-AFK (only then it goes off by itself on movement)
+	public boolean afkAfterOrder = false; // true while an asked order has AFK mode off: it goes back on when the order ends (ObtainAsk)
 	public boolean autoAfk = false;       // switch AFK mode on by itself after a while without input
 	public int autoAfkMin = 4;            // ... after this many minutes without keys/mouse
 	public boolean autoAfkOffOnMove = false;

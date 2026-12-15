@@ -742,7 +742,8 @@ public class AfkHelperClient implements ClientModInitializer {
 
 		if (tick % 20 == 0) {
 			AfkConfig ca = AfkConfig.get();
-			if (!ca.afk && ca.autoAfk && lastInput > 0 && now - lastInput > ca.autoAfkMin * 60_000L && active()) {
+			// not during an order: its walks are the mod's own, no input, and AFK mode on would hold it where it stands (Follow)
+			if (!ca.afk && ca.autoAfk && !Obtain.on() && lastInput > 0 && now - lastInput > ca.autoAfkMin * 60_000L && active()) {
 				ca.afk = true; ca.afkAuto = true; AfkConfig.save();
 				Exchange.emit("config_set", "key", "afk", "value", true, "reason", "auto");
 			}
@@ -1031,7 +1032,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		Jobs.stop("emergency stop", Jobs.Job.FOLLOW);
 		Wander.abort("emergency stop");
 		AfkConfig cfg = AfkConfig.get();
-		if (cfg.afk) { cfg.afk = false; cfg.afkAuto = false; AfkConfig.save(); }
+		// (and an asked order's AFK mode is not put back after it: the panic's off is the newest word)
+		if (cfg.afk || cfg.afkAfterOrder) { cfg.afk = false; cfg.afkAuto = false; cfg.afkAfterOrder = false; AfkConfig.save(); }
 		Exchange.emit("emergency stop", "hp", p.getHealth(), "reason", "nearly dead without a totem");
 		lastServer = mc().getCurrentServer();
 		logOut("emergency stop");
@@ -1476,7 +1478,7 @@ public class AfkHelperClient implements ClientModInitializer {
 				String key = o.get("key").getAsString(); var v = o.get("value");
 				AfkConfig c = AfkConfig.get();
 				switch (key) {
-					case "afk" -> { c.afk = v.getAsBoolean(); c.afkAuto = false; }
+					case "afk" -> { c.afk = v.getAsBoolean(); c.afkAuto = false; c.afkAfterOrder = false; }
 					case "playerAlerts" -> c.playerAlerts = v.getAsBoolean();
 					// the alt remotely: crouching and jumping are set from Telegram with this
 					case "altCrouched" -> c.altCrouched = v.getAsBoolean();

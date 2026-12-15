@@ -485,6 +485,16 @@ final class Follow {
 	 * {@code {"cmd":"goto","points":[[x,y,z],...]}}, or one spot as x, y and z: stand on each spot in turn, in the
 	 * dimension the buddy is in now, and say so at each; {@code "on":false} stops. Following a player waits meanwhile.
 	 */
+	/**
+	 * (order-ui) A walk to spots under way ends, said with why: an asked order's yes is the newest word, and the chain walks the
+	 * spots before it reaches the order. Nothing without one.
+	 */
+	static void endGoto(String why) {
+		if (spots.isEmpty()) return;
+		spots.clear(); leap = null; release(); clearRoute(); walking = false;
+		Exchange.emit("goto", "action", "stop", "reason", why);
+	}
+
 	static void gotoCommand(JsonObject o) {
 		if (o.has("on") && !o.get("on").getAsBoolean()) {
 			boolean was = !spots.isEmpty();

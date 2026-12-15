@@ -504,6 +504,7 @@ DUMP_WHY = {"all cleared": "everything stored", "nothing left to drop": "nothing
 # buddy.json key -> what it does (the comments in the mod's AfkConfig)
 ABOUT = {'modEnabled': 'master switch: off = the mod does nothing at all',
  'afkAuto': 'on when auto-AFK switched AFK mode on; only then does moving switch it off again',
+ 'afkAfterOrder': 'on while an order said yes to has AFK mode off: it goes back on when the order ends',
  'autoAfk': 'switch AFK mode on automatically after a while without input',
  'autoAfkMin': '... after this many minutes without keys or mouse',
  'eatBelow': 'eat at food points <= this (out of 20, so 16 = 8 of the 10 drumsticks)',

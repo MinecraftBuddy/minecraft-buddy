@@ -148,6 +148,8 @@ final class ObtainAsk {
 		if (it.isEmpty()) { Exchange.emit("error", "msg", "obtain: which item?"); return null; }
 		if (!VanillaData.present()) { Exchange.emit("error", "msg", "obtain: the game's data is not on the classpath"); return null; }
 		if (!Obtain.orderable(it)) { Exchange.emit("error", "msg", "obtain: no way known to " + it); return null; }
+		// the mod off or a server not on its list: the order would never run (Follow's chain waits), so it is not asked
+		if (!AfkHelperClient.active()) { Exchange.emit("error", "msg", "obtain: the mod is off, or this server is not one it plays on"); return null; }
 		String by = str(o, "by");
 		if (by == null || by.isBlank()) by = from == null || from.isBlank() ? null : from;
 		if (from != null && from.isBlank()) from = null;
@@ -226,6 +228,8 @@ final class ObtainAsk {
 			if (pl != null) n.add(pl);
 		}
 		n.addAll(costlyNotes(q, p));
+		// AFK mode holds the buddy where it stands: a yes takes it off for the order (afkOff)
+		if (AfkConfig.get().afk) n.add(AFK_NOTE);
 		if (Obtain.item() != null) n.add(replaceNote(ObtainWords.said(Obtain.item(), Obtain.count())));
 		// the nearest structure known that serves the item: what the buddy knows, not where the order goes; last, so a whisper
 		// too long for its lines cuts this one rather than one that changes the order
@@ -327,6 +331,9 @@ final class ObtainAsk {
 		return null;
 	}
 
+	/** The note with AFK mode on. */
+	static final String AFK_NOTE = "AFK mode is on: it goes off for this order and back on when the order ends.";
+
 	/** The note when an order is under way: a yes ends it. */
 	static String replaceNote(String under) {
 		return "A yes stops the order under way (" + under + ") and starts this one.";
@@ -358,6 +365,34 @@ final class ObtainAsk {
 		Obtain.command(c);
 		// its start event took it, or the order could not start: nothing said for it
 		starting = null;
+		if (!q.item.equals(Obtain.item())) return;
+		// Follow's chain, where the order runs, waits in AFK mode and walks a goto's spots first: the yes is the newest word
+		afkOff();
+		Follow.endGoto("an order");
+	}
+
+	// ---------- AFK mode for the order ----------
+
+	/**
+	 * A yes with AFK mode on: AFK mode off for the order and back on when it ends (afkBack), whatever the end (done, stopped,
+	 * given up, a death, the mod off). The hold is kept in buddy.json beside AFK mode itself (afkAfterOrder), written with it in
+	 * one save: an order resumed after a restart keeps AFK mode off, and with none resumed it is on again at the first tick.
+	 * AFK mode set by hand meanwhile drops the hold (Switches.setAfk). An order that replaces this one keeps the hold.
+	 */
+	private static void afkOff() {
+		AfkConfig c = AfkConfig.get();
+		if (!c.afk) return;
+		c.afkAfterOrder = true;
+		Switches.setAfk(false, "an order");
+	}
+
+	/** Every tick: the order that took AFK mode off is over (also its night's rest after a give-up): AFK mode on again. */
+	private static void afkBack() {
+		AfkConfig c = AfkConfig.get();
+		if (!c.afkAfterOrder || Obtain.on()) return;
+		c.afkAfterOrder = false;
+		if (c.afk) { AfkConfig.save(); return; }
+		Switches.setAfk(true, "the order is over");
 	}
 
 	/** Drops the order that waits, said with why; false when none waits. */
@@ -408,9 +443,10 @@ final class ObtainAsk {
 		if (q != null && lapsed(q.at, now)) drop("no answer in " + WAIT_MS / 60_000 + " minutes", null);
 	}
 
-	/** Every tick: an order that waited five minutes is dropped. */
+	/** Every tick: an order that waited five minutes is dropped, and AFK mode is back once an asked order that took it off is over. */
 	static void tick() {
 		if (pending != null) lapse(System.currentTimeMillis());
+		afkBack();
 	}
 
 	/** For state.json's {@code obtain.pending}: the order that waits, null for none. */

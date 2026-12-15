@@ -9,7 +9,10 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 
 An order from the panel, Telegram or a whisper is asked first: the buddy works it out and says how likely it is to come
 home, with what to know about it (the notes), and starts only at a yes. Without an answer it drops after 5 minutes. One
-order waits at a time; a new one replaces it.
+order waits at a time; a new one replaces it. With AFK mode on, the yes takes the buddy out of AFK mode for the order
+(the notes say so), and AFK mode goes back on when the order ends, however it ends, also after a restart in the middle;
+AFK mode switched by hand meanwhile stays as set. The yes also ends a walk to a spot under way. With the mod off, or
+on a server it does not play on, an order is not asked.
 
 - **The panel**: the mode **Obtain items**. Search an item by its name (the list shows its picture and is what the
   buddy knows a way to from nothing, worked out from the game's own recipes and drops), type how many and who gets it,
