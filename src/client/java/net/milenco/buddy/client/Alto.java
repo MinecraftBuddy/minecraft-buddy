@@ -703,6 +703,14 @@ final class Alto {
 	}
 
 	/**
+	 * The autopilot's land_open_sky switch (off): a spot to land on from the air needs the sky open over the five by five
+	 * round it (Glide.openOverhead), not only its own column: no landing into a gap between tree crowns.
+	 */
+	static boolean landOpenSkyOn() {
+		return present() && adris.altoclef.util.helpers.Tuning.get("land_open_sky", 0) > 0;
+	}
+
+	/**
 	 * The autopilot's fly_second_line switch (off, with fly_line): a flown line that saw nothing is followed by a second whole
 	 * line from the base, after the rockets are restocked there (FlyHome's second line), before the order is given up.
 	 * False with an older autopilot.

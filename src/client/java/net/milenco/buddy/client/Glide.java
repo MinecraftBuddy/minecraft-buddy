@@ -2,6 +2,7 @@ package net.milenco.buddy.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntBinaryOperator;
 
 import com.google.gson.JsonObject;
 
@@ -695,11 +696,14 @@ final class Glide {
 		int cx = Mth.floor(around.x), cz = Mth.floor(around.z);
 		Vec3 best = null, wet = null;
 		double bestD = Double.MAX_VALUE, wetD = Double.MAX_VALUE;
+		boolean openSky = !walking && Alto.landOpenSkyOn();
+		IntBinaryOperator top = (tx, tz) -> level.getHeight(Heightmap.Types.MOTION_BLOCKING, tx, tz);
 		for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
 			int x = cx + dx, z = cz + dz;
 			int y = standY(level, x, z);
 			if (y == Integer.MIN_VALUE) continue;
 			if (walking && !skyOver(level, x, y, z)) continue;
+			if (openSky && !openOverhead(top, x, y, z)) continue;
 			if (mobs != null && !LandingSafety.clear(mobs, x + 0.5, y, z + 0.5)) continue;
 			double d = dx * dx + dz * dz + (walking ? sq(y - around.y) * 4 : Math.abs(y - around.y) * 0.5);
 			if (level.getBlockState(new BlockPos(x, y - 1, z)).getFluidState().is(FluidTags.WATER)) {
@@ -707,6 +711,26 @@ final class Glide {
 			} else if (d < bestD) { bestD = d; best = new Vec3(x + 0.5, y, z + 0.5); }
 		}
 		return new Vec3[] { best, wet };
+	}
+
+	/**
+	 * (land_open_sky, off) How far round a spot to land on from the air the sky must be open (a five by five), and how high
+	 * the ground in that square may stand above the spot. The slow last metres of a landing circle about a block and a half
+	 * wide (0.38 a tick, a whole turn a second); the spot's own three by three is free only two blocks up (open), so a gap
+	 * in a jungle's crowns read as open ground, and the circle sank through the leaves at 0.1 to 0.26 a tick with the elytra
+	 * open: the anti-cheat's 'Elytra F' twice, in both runs that had it (13 and 15 Dec 2026, cocoa orders).
+	 */
+	static final int OPEN_SKY_REACH = 2, OPEN_SKY_RISE = 2;
+
+	/**
+	 * (land_open_sky) Nothing stands over the square round (x, z) more than OPEN_SKY_RISE above y: a step, a block or a bush
+	 * is fine, a crown or an overhang is not. {@code top} gives a column's first air above its highest blocking block (the
+	 * MOTION_BLOCKING heightmap, leaves included).
+	 */
+	static boolean openOverhead(IntBinaryOperator top, int x, int y, int z) {
+		for (int dx = -OPEN_SKY_REACH; dx <= OPEN_SKY_REACH; dx++) for (int dz = -OPEN_SKY_REACH; dz <= OPEN_SKY_REACH; dz++)
+			if (top.applyAsInt(x + dx, z + dz) > y + OPEN_SKY_RISE) return false;
+		return true;
 	}
 
 	/**
