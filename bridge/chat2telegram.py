@@ -663,16 +663,47 @@ def obtain_costly(ev):
         out.append("📦 Left at the base on an order: " + escape(and_list(off)) + ".")
     else:
         out.append("📦 " + escape(named("Nothing is switched off: the buddy takes what an order needs.")))
+    if changed and ev.get("waiting"):
+        out.append("📦 That goes for the order that waits too (" + escape(str(ev.get("waiting"))) + "), if you say <b>!obtain yes</b>.")
     return "\n".join(out)
+
+
+def obtain_along(e):
+    """The pass of an order from a base could not leave every costly piece in the base's chests (the mod's pack event with
+    along): what comes along, and that a death would lose it. None when all of it stayed."""
+    along = (e or {}).get("along")
+    if not isinstance(along, dict) or not along:
+        return None
+    pieces, total = [], 0
+    for item, n in along.items():
+        n = n if isinstance(n, int) else 1
+        total += n
+        pieces.append(("the " + str(item).replace("_", " ")) if n == 1 else order_words(item, n))
+    why, left_why = str(e.get("why") or ""), str(e.get("left_why") or "")
+    cause = ("The base's chests are full" if left_why.startswith("no room")
+             else "The order began away from the base" if "away from the base" in why
+             else "The base has no chest" if "no chest" in why
+             else "Not everything went into the base's chests")
+    one = total == 1
+    return ("📦 " + escape(cause + ", so " + named("the buddy") + " takes " + and_list(pieces) + " along: a death on the way "
+            + "would lose " + ("it." if one else "them.")))
 
 
 def obtain_answered(e):
     """The mod's answer to an !obtain with words: an error, the order asked, started, dropped or stopped, the status, or
-    the costly things switched. The stop of an order a new one replaces comes before that one's start, and is no answer."""
+    the costly things switched. No answer: the stop of an order a new one replaces, and the drop of an order a new ask
+    replaces (each comes before the new one's event), and the status an order under way writes every 5 seconds (it has
+    a pos; the answer to a question has none)."""
     if e.get("type") == "error":
         return True
     a = e.get("action")
-    return a in ("asked", "start", "dropped", "status", "costly") or a == "stop" and e.get("why") != "a new order"
+    if a == "stop":
+        return e.get("why") != "a new order"
+    if a == "dropped":
+        return e.get("why") != "another order asked"
+    if a == "status":
+        return "pos" not in e
+    return a in ("asked", "start", "costly")
 
 
 def obtain(rest, mc, usage):
@@ -682,7 +713,8 @@ def obtain(rest, mc, usage):
     since = now_ms()
     if not low:
         order({"cmd": "obtain"})
-        ev = answer_of(since, ("obtain",), want=lambda e: e.get("action") == "status")
+        # (the answer has no pos: the status an order under way writes every 5 seconds has, and holds no order that waits)
+        ev = answer_of(since, ("obtain",), want=lambda e: e.get("action") == "status" and "pos" not in e)
         return "📦 " + quiet(True) if ev is None else obtain_status(ev)
     if low in ("stop", "off"):
         order({"cmd": "obtain", "stop": True})
@@ -730,6 +762,8 @@ def obtain(rest, mc, usage):
         return None
     later(since, ("obtain",), lambda e: e.get("action") in ("done", "stop") and e.get("item") == item and e.get("t", 0) > ev.get("t", 0),
           6 * 3600, finished)
+    # (the costly things) a piece switched off that could not be left at the base comes along: said once, at the pass
+    later(since, ("obtain",), lambda e: e.get("action") == "pack" and e.get("t", 0) > ev.get("t", 0), 2 * 3600, obtain_along)
     # (steering 229) the estimated success rate, as the mod worked it out from the practice rig's table in the jar
     chance = f": {escape(str(ev.get('chance_said')))}" if ev.get("chance_said") else ""
     return f"📦 {escape(me())} fetches {escape(what)}" + (f" for {escape(to)}" if to else "") + chance
