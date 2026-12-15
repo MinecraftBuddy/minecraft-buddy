@@ -65,4 +65,17 @@ public class RimHurtReplanTest {
         assertFalse(RimHurtReplan.decide(true, true, 9, false, true));
         assertFalse(RimHurtReplan.decide(true, true, 9, true, false));
     }
+
+    @Test
+    public void oneHurtCancelsOnceAndANewBlowAgain() {
+        // nothing fired yet
+        assertTrue(RimHurtReplan.fresh(9, 0, Long.MAX_VALUE / 2));
+        // fired at hurtTime 9: the same hurt a tick later stands at 8, two ticks at 7
+        assertFalse(RimHurtReplan.fresh(8, 9, 1));
+        assertFalse(RimHurtReplan.fresh(7, 9, 2));
+        // a new blow two ticks later sets it back to 10
+        assertTrue(RimHurtReplan.fresh(10, 9, 2));
+        // a hurt long after the last one
+        assertTrue(RimHurtReplan.fresh(3, 9, 40));
+    }
 }

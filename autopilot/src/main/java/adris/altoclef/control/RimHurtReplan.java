@@ -15,9 +15,16 @@ import net.minecraft.world.level.Level;
 // - only on the ground, within the half second of a hurt (hurtTime), and only when the feet are on none of the path's
 //   movements (PathExecutor tried the earlier and later ones first)
 // - a rim: lava, or nothing to land on for 4 blocks, under a point within REACH of the body's centre on either axis
+// - once a hurt: a path that starts on the rim starts from the block that bears the body (Baritone's pathStart), a block off
+//   the feet, so its first movement has the feet off it as well; a cancel every tick of the hurt held the buddy still for the
+//   hurt's half second, eleven cancels in a row (realfort-randklap-proef r5, t6, 15 Dec 2026). A new blow resets hurtTime
+//   upward and counts as a fresh hurt
 public final class RimHurtReplan {
     // the body's half width and half a block of slide beyond it
     static final double REACH = 0.8;
+    // the game time of the last cancel and the hurtTime then
+    private static long firedAt = Long.MIN_VALUE / 2;
+    private static int firedHurt;
 
     private RimHurtReplan() {
     }
@@ -29,6 +36,12 @@ public final class RimHurtReplan {
     // pure half: every gate has to hold
     static boolean decide(boolean on, boolean onGround, int hurtTime, boolean offEveryMovement, boolean rim) {
         return on && onGround && hurtTime > 0 && offEveryMovement && rim;
+    }
+
+    // a hurt not yet answered: hurtTime counts down a tick at a time, so the one of the last cancel would stand at
+    // firedHurt - ticksSince now; above that, a new blow set it back up
+    static boolean fresh(int hurtTime, int firedHurt, long ticksSince) {
+        return hurtTime > firedHurt - ticksSince;
     }
 
     // a drop of KnockSteer.DROP or lava under one of the eight points round the centre at REACH, the feet's top at top
@@ -57,7 +70,12 @@ public final class RimHurtReplan {
                 return level.getFluidState(at).is(FluidTags.LAVA);
             }
         };
+        long now = level.getGameTime();
+        if (!fresh(p.hurtTime, firedHurt, now - firedAt)) return false;
         int top = (int) Math.floor(p.getY() + 1.0E-3);
-        return decide(true, true, p.hurtTime, true, rimBeside(p.getX(), p.getZ(), top, cells));
+        if (!decide(true, true, p.hurtTime, true, rimBeside(p.getX(), p.getZ(), top, cells))) return false;
+        firedAt = now;
+        firedHurt = p.hurtTime;
+        return true;
     }
 }
