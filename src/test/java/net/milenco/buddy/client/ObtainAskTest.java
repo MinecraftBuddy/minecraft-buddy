@@ -96,8 +96,9 @@ class ObtainAskTest {
 	void notesThatDoNotFitComeFirstInLinesOfTheirOwn() {
 		String a = "First goes home to the base, 1200 blocks away, to take armour, tools and food from its chests.";
 		String b = "The elytra is switched off: walks to the jungle instead of flying, which takes longer and comes home less often.";
-		List<String> lines = ObtainAsk.askLines("64 jungle logs", "about 7 in 10 such orders come home (a guess)", List.of(a, b));
-		assertEquals(List.of(a, b, "64 jungle logs: about 7 in 10 such orders come home (a guess). Shall I go? Say yes or no."), lines);
+		String guess = "about 7 in 10 such orders come home (a guess: this item was not practised enough)";
+		List<String> lines = ObtainAsk.askLines("64 jungle logs", guess, List.of(a, b));
+		assertEquals(List.of(a, b, "64 jungle logs: " + guess + ". Shall I go? Say yes or no."), lines);
 		for (String l : lines) assertTrue(l.length() <= ObtainAsk.LINE, l);
 		// short notes share a line; every note arrives whole and in order, however many lines it takes
 		List<String> many = ObtainAsk.askLines("a bed", null, List.of("x".repeat(150) + ".", "Short note.", "y".repeat(150) + ".", "z".repeat(150) + "."));
@@ -121,7 +122,7 @@ class ObtainAskTest {
 	@Test
 	void everyNoteOfTheLongestAskArrivesWithinTheChatLimitTheQuestionLast() {
 		List<String> notes = longestNotes();
-		String chance = "about 7 in 10 such orders come home (a guess: this item was not practised); 1 in 19 ended in a death";
+		String chance = ObtainAsk.chanceWords(new ObtainChance.Est(72, 7, 70, 80, 325, 17, "all", "elytra"));
 		// the game's own /msg to a name of sixteen characters: the whole command within the chat's 256
 		String name = "Abcdefghijklmnop";
 		int room = ObtainAsk.roomBy("/msg " + name + " x", "/msg " + name + " xy");
@@ -201,8 +202,11 @@ class ObtainAskTest {
 	void theEstimateInWords() {
 		assertEquals("about 9 in 10 such orders come home; 1 in 18 ended in a death",
 			ObtainAsk.chanceWords(new ObtainChance.Est(88, 9, 80, 90, 292, 16, "order", "elytra")));
-		assertEquals("about 8 in 10 such orders come home (a guess)",
+		// a guess says what it is: the item has too few practice runs for a figure of its own
+		assertEquals("about 8 in 10 such orders come home (a guess: this item was not practised enough)",
 			ObtainAsk.chanceWords(new ObtainChance.Est(83, 8, 80, 90, 146, 6, "group:mobs", "elytra")));
+		assertEquals("about 7 in 10 such orders come home (a guess: this item was not practised enough); 1 in 19 ended in a death",
+			ObtainAsk.chanceWords(new ObtainChance.Est(72, 7, 70, 80, 325, 17, "all", "elytra")));
 		assertNull(ObtainAsk.chanceWords(null));
 	}
 

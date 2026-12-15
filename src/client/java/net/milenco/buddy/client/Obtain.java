@@ -348,7 +348,7 @@ final class Obtain {
 			Alto.givePlace(dim, place[0], place[1]);
 			Exchange.emit("obtain", "action", "place", "dim", dim, "x", Math.round(place[0]), "z", Math.round(place[1]));
 		} else if (!Places.giveKnown(it, base)) Alto.clearPlace();
-		start(it, n, who, base);
+		start(it, n, who, base, o.has("asked") && o.get("asked").getAsBoolean());
 		// (order-ui) an asked order: where its goods go at done (hand); only ObtainAsk sends it
 		if (o.has("asked") && o.get("asked").getAsBoolean() && item != null) {
 			asked = true;
@@ -459,7 +459,13 @@ final class Obtain {
 	 */
 	private static boolean asked;
 
-	static void start(String it, int n, String who, BlockPos base) {
+	static void start(String it, int n, String who, BlockPos base) { start(it, n, who, base, false); }
+
+	/**
+	 * A new order. {@code askedWords}: a player asked it (ObtainAsk sends {@code asked}), so its estimate is said as a player
+	 * reads it (ObtainChance.Est.line(true)); a plain command's, the practice rig's, as it always was.
+	 */
+	static void start(String it, int n, String who, BlockPos base, boolean askedWords) {
 		homeBed = base;
 		// (fly_scout) a new order may scout once again
 		FlyHome.orderBegins();
@@ -558,7 +564,7 @@ final class Obtain {
 		ObtainChance.Est chance = ObtainChance.of(it, n, p != null && (ObtainSteps.count(p, "elytra") > 0
 			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra"))
 			&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA));
-		chanceLine = chance == null ? null : chance.line();
+		chanceLine = chance == null ? null : chance.line(askedWords);
 		if (chance == null) Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad);
 		else Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad,
 			"chance", chance.pct(), "chance_said", chanceLine, "chance_runs", chance.runs(), "chance_died", chance.died(),

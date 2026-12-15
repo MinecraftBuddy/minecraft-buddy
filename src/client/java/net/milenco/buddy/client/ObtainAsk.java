@@ -176,7 +176,7 @@ final class ObtainAsk {
 		ev.put("what", q.what());
 		if (chance != null) {
 			ev.put("chance", chance.pct());
-			ev.put("chance_said", chance.line());
+			ev.put("chance_said", chance.line(true));
 			ev.put("chance_runs", chance.runs());
 			ev.put("chance_died", chance.died());
 			ev.put("chance_from", chance.from());
@@ -482,7 +482,7 @@ final class ObtainAsk {
 		m.put("by", q.by == null ? "" : q.by);
 		m.put("from", q.from == null ? "" : q.from);
 		m.put("what", q.what());
-		if (q.chance != null) m.put("chance", q.chance.line());
+		if (q.chance != null) m.put("chance", q.chance.line(true));
 		m.put("notes", q.notes);
 		m.put("until", q.at + WAIT_MS);
 		m.put("base", q.base != null);
@@ -663,11 +663,14 @@ final class ObtainAsk {
 		return Math.max(40, ChatText.MAX - (withX.length() - 1));
 	}
 
-	/** The estimate in a player's words: "about 9 in 10 such orders come home", a guess said so, deaths when over 1 in 20. */
+	/**
+	 * The estimate in a player's words: "about 9 in 10 such orders come home", a guess said as what it is ("a guess: this item
+	 * was not practised enough", ObtainChance.NOT_PRACTISED), deaths when over 1 in 20.
+	 */
 	static String chanceWords(ObtainChance.Est e) {
 		if (e == null) return null;
 		String s = "about " + e.in10() + " in 10 such orders come home";
-		if (e.from().startsWith("group:") || e.from().equals("all")) s += " (a guess)";
+		if (e.guess()) s += " (a guess: " + ObtainChance.NOT_PRACTISED + ")";
 		if (e.runs() > 0 && e.died() * 20 > e.runs()) s += "; 1 in " + Math.round((double) e.runs() / e.died()) + " ended in a death";
 		return s;
 	}

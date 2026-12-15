@@ -69,8 +69,9 @@ on a server it does not play on, an order is not asked.
   to a hundred.
 - **How likely it is**: before the order the buddy says how many in ten such orders came home with the goods in practice,
   with a range: "about 9 in 10 come home (80-90%, 292 tries)". An order tried fewer than ten times takes the figure of
-  its kind (gathered, crafted, mob drops, nether, far biomes) and says it is a guess. Deaths are named when more than 1
-  in 20 died. The Telegram reply and the whisper say it, and the panel shows it with the order. The figures come with the
+  its kind (gathered, crafted, mob drops, nether, far biomes), else of all orders, and says what that means: "about 7 in
+  10 such orders come home (a guess: this item was not practised enough)". Deaths are named when more than 1 in 20
+  died. The Telegram reply and the whisper say it, and the panel shows it with the order. The figures come with the
   mod, from its practice runs from a stocked base, and change with each version.
 - **The exchange file**: `{"cmd":"obtain","item":"diamond_block","count":4,"by":"Steve"}` fetches for Steve (without
   `by` the buddy keeps the items), `{"cmd":"obtain","stop":true}` stops, `{"cmd":"obtain"}` asks for the current

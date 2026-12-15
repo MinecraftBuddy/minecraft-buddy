@@ -36,16 +36,39 @@ final class ObtainChance {
 			return runs + " tries";
 		}
 
+		/** The figure is a guess: the item was tried fewer than min_runs times (or never), so its group's or all orders' figure. */
+		boolean guess() {
+			return from.startsWith("group:") || from.equals("all");
+		}
+
+		/**
+		 * The source in words for a player who asked the order: a guess says what it is, "a guess from other gathered orders:
+		 * this item was not practised enough". "(a guess)" alone left the player to wonder at it on every plain order.
+		 */
+		String sourceExplained() {
+			if (from.startsWith("group:")) return "a guess from other " + groupWords(from.substring(6)) + " orders: " + NOT_PRACTISED;
+			if (from.equals("all")) return "a guess from all orders: " + NOT_PRACTISED;
+			return source();
+		}
+
 		/**
 		 * The line said at the order: "about 9 in 10 come home (80-90%, 292 tries; 5% died)". Deaths are named when more
-		 * than 1 in 20 died.
+		 * than 1 in 20 died. A plain command's (the practice rig's start event) as it always was.
 		 */
 		String line() {
+			return line(false);
+		}
+
+		/** The line, with a guess said as what it is ({@code explained}, sourceExplained) for an order a player asked. */
+		String line(boolean explained) {
 			String range = lo == hi ? lo + "%" : lo + "-" + hi + "%";
 			String dead = runs > 0 && died * 20 > runs ? "; " + Math.round(100.0 * died / runs) + "% died" : "";
-			return "about " + in10 + " in 10 come home (" + range + ", " + source() + dead + ")";
+			return "about " + in10 + " in 10 come home (" + range + ", " + (explained ? sourceExplained() : source()) + dead + ")";
 		}
 	}
+
+	/** Why a figure is a guess, in a player's words: the item has fewer practice runs than an estimate of its own needs. */
+	static final String NOT_PRACTISED = "this item was not practised enough";
 
 	/** A group of the rig's lists in a player's words. */
 	static String groupWords(String group) {
