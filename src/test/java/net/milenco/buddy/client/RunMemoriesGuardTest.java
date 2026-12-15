@@ -27,8 +27,16 @@ class RunMemoriesGuardTest {
 			"the order under way itself, set by start and stop"),
 		Map.entry("Obtain#blocked,tooDeep,fails,placed,kitNoted,kitUnmet,kitRetryAt,furnaceFull,badStations,sopranoEnds,deep,foodAfterHome,"
 			+ "foodTriedAt,homeTriedAt,goldTriedAt,boatTriedAt,boatLook,holeOffUntil,holeStarted,upFailedAt,dryFailedAt,armourLook,"
-			+ "wasMidFrame,armourFor,fleeFrom,standUntil,beatenAt,junkHeld,thrownId,junkAsk",
+			+ "wasMidFrame,armourFor,fleeFrom,standUntil,beatenAt,junkHeld,thrownId,junkAsk,"
+			+ "packPending,gotSaid,safeWayAsked,brewPending,brewTopUp,portalPending,homeTries,homeOff,lineHome,secondHome,secondAir,"
+			+ "storePending,storeKeep,storeFails,storeTotal,storeSaid,storeWaitWhy,storeWaitSaidAt,goldTurns,goldPending,nightWait,"
+			+ "nightWaitGaveUpAt,deepNightTold,stretchHoleFrom,kitLookAt,slimeWayNext,slimeWays,shelterGaveUpAt,junkThrows,junkBrakeUntil",
 			"reset by Obtain.start for every order"),
+		Map.entry("Obtain#homeBed,chanceLine", "set by Obtain.start for every order"),
+		Map.entry("Obtain#packSince,brewSince,portalSince,homeRunHere",
+			"of the step at home under way (the pass, the brew, the portal, the home run): set as it begins, read only while it runs or as it ends"),
+		Map.entry("Obtain#nightWaitFor,nightWaitFrom,nightWaitGaveUpTime,shelterGaveUpTime,secondWaitFrom,secondWalkAt",
+			"set beside a field Obtain.start resets (nightWait, nightWaitGaveUpAt, shelterGaveUpAt, secondHome), read only while that one is set"),
 		Map.entry("Obtain#listed", "the panel's list of items, written once per start of the game"),
 		Map.entry("Obtain#last", "the last order's end, for the panel"),
 		Map.entry("Obtain#lastPlayer,lastDim", "the player and dimension of the last tick: what the buddy is now, not what it knew"),
@@ -37,10 +45,20 @@ class RunMemoriesGuardTest {
 		Map.entry("Obtain#wantedLater", "what the order under way wants later, set by its plan"),
 		Map.entry("ObtainSafe#DANGER", "the danger marks, cleared by Obtain.start (ObtainSafe.forget) for every order"),
 		Map.entry("ObtainSafe#nextWatch,edging,braced", "a clock or a flag of the tick under way"),
-		Map.entry("Alto#KIT_FAILED", "reset by Obtain.start (Alto.kitReset) for every order"),
+		Map.entry("Alto#KIT_FAILED,goldEquipAsks,goldEquipToldAt,spareSkipSaidAt,shieldsSeen,shieldLow",
+			"reset by Obtain.start (Alto.kitReset) for every order"),
+		Map.entry("Alto#storeTask", "reset by Obtain.start (Alto.storeForget) for every order"),
+		Map.entry("Alto#packTask,brewTask,portalTask",
+			"the autopilot's task of the pass, the brew or the portal at home: set as that step begins, read for its outcome as it ends"),
+		Map.entry("Alto#KEEP", "a constant table (the scan sees an array store beside a read of it)"),
 		Map.entry("Alto#orderDanger", "set by Obtain.start for every order"),
-		Map.entry("ObtainRoute#on,overworld,through,phase,furnaceHeld,TRIED,FAILED,goldSpent,goldStopped,goldPassSaid,goldPicksWorn",
+		Map.entry("ObtainRoute#on,overworld,through,phase,furnaceHeld,TRIED,FAILED,goldSpent,goldStopped,goldPassSaid,goldPicksWorn,"
+			+ "slimeSpent,topUpDone,topUpSaid,topUpAt",
 			"reset by Obtain.start (ObtainRoute.reset) for every order"),
+		Map.entry("ObtainSafe$Dry#GAVE_UP", "the dry cells given up, cleared by Obtain.start (ObtainSafe.forget) for every order"),
+		Map.entry("ObtainChance#read,table", "the success table, read once from the jar"),
+		Map.entry("ObtainSteps#KINDS", "the ids each general name stands for, from the registry and the autopilot's catalogue: a table filled at first use"),
+		Map.entry("ObtainSteps#mealSince,mealSeen", "a clock of a few seconds: the meal under way, a new one after a second unseen"),
 		Map.entry("ObtainRoute#goldOrder", "a count of orders, read only against the count at the start of a gold try"),
 		Map.entry("Alto#present,up,holder,told,toldWait,toldSince,delegated,seenUp,gone,gateOpen,shuts,lastDoing,doingLook,scaledFor,"
 			+ "memoriesIn",

@@ -855,7 +855,9 @@ final class Alto {
 	}
 
 	/** The pass under way or last run, for its outcome (packResult). */
-	private static adris.altoclef.tasks.container.PackFromBaseTask packTask;
+	// (Object, not the task's type: reflection on Alto loads its fields' types, and the mod must link without the autopilot;
+	// AutopilotLinkTest, RunMemoriesGuardTest. The same for portalTask, brewTask and storeTask; each is cast where it is read)
+	private static Object packTask;
 
 	/**
 	 * The stocking pass (steering 212): every chest of the base looked into, then the loadout of the order's deepest leg
@@ -912,7 +914,7 @@ final class Alto {
 	 */
 	static java.util.Map<String, Object> packResult(net.minecraft.client.player.LocalPlayer p) {
 		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-		var t = packTask;
+		var t = (adris.altoclef.tasks.container.PackFromBaseTask) packTask;
 		if (t == null) return out;
 		out.put("took", new java.util.TreeMap<>(t.took()));
 		java.util.List<String> missing = t.missing();
@@ -967,7 +969,7 @@ final class Alto {
 	}
 
 	/** The portal at home under way or last run, for its outcome (basePortalResult). */
-	private static adris.altoclef.tasks.construction.compound.HomePortalTask portalTask;
+	private static Object portalTask;
 
 	/**
 	 * The portal at home (base_portal_cast): a portal standing within 48 blocks of the bed is the base's; else a frame of the
@@ -984,7 +986,7 @@ final class Alto {
 	/** What the last portal at home came to: standing, a frame of obsidian, a cast from lava buckets or none; why; where. */
 	static java.util.Map<String, Object> basePortalResult() {
 		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-		var t = portalTask;
+		var t = (adris.altoclef.tasks.construction.compound.HomePortalTask) portalTask;
 		if (t == null) return out;
 		out.put("way", t.result());
 		out.put("why", t.why());
@@ -1101,7 +1103,7 @@ final class Alto {
 	}
 
 	/** The brew at home under way or last run, for its outcome (brewResult). */
-	private static adris.altoclef.tasks.container.BrewAtHomeTask brewTask;
+	private static Object brewTask;
 
 	/**
 	 * The brew at home (base_brew_home): the round's bottles filled, then one round of the base's stand from the bag (the
@@ -1121,7 +1123,7 @@ final class Alto {
 	 */
 	static java.util.Map<String, Object> brewResult(net.minecraft.client.player.LocalPlayer p) {
 		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-		var t = brewTask;
+		var t = (adris.altoclef.tasks.container.BrewAtHomeTask) brewTask;
 		if (t == null) return out;
 		out.put("brewed", t.brewed());
 		out.put("why", t.why());
@@ -1147,7 +1149,7 @@ final class Alto {
 	}
 
 	/** The store at home under way or last run, for its puts and its outcome. */
-	private static adris.altoclef.tasks.container.StoreAtBaseTask storeTask;
+	private static Object storeTask;
 
 	/**
 	 * The store at home (base_store_home): back by the base's bed with the order's count and nobody to hand it to, the goods
@@ -1171,7 +1173,7 @@ final class Alto {
 
 	/** What the store under way or last run put into each container, in order; empty before the first. */
 	static java.util.List<StorePut> storePuts() {
-		var t = storeTask;
+		var t = (adris.altoclef.tasks.container.StoreAtBaseTask) storeTask;
 		if (t == null) return java.util.List.of();
 		java.util.List<StorePut> out = new java.util.ArrayList<>();
 		for (var put : t.puts()) out.add(new StorePut(put.pos(), put.kinds(), put.count()));
@@ -1181,7 +1183,7 @@ final class Alto {
 	/** Why the last store ended short (null when it did not), why it waits now, its waits and the chests it passed over. */
 	static java.util.Map<String, Object> storeResult() {
 		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
-		var t = storeTask;
+		var t = (adris.altoclef.tasks.container.StoreAtBaseTask) storeTask;
 		if (t == null) return out;
 		out.put("why", t.why());
 		out.put("waiting", t.waiting());
@@ -1192,7 +1194,7 @@ final class Alto {
 
 	/** Why the store under way waits now (a mob close by, low health), null when it does not. */
 	static String storeWaiting() {
-		var t = storeTask;
+		var t = (adris.altoclef.tasks.container.StoreAtBaseTask) storeTask;
 		return t == null ? null : t.waiting();
 	}
 
@@ -1209,17 +1211,19 @@ final class Alto {
 	 */
 	static Run baseHome(net.minecraft.core.BlockPos bed, boolean overworld, String goods, int count) {
 		return new Run(BASE_HOME, 30 * 60_000L, () -> {
-			adris.altoclef.tasksystem.Task walk = walkHome(bed, overworld);
+			Object walk = walkHome(bed, overworld);
 			if (goods == null || count <= 0 || adris.altoclef.util.helpers.Tuning.get("home_keeps_goods", 0) <= 0) return walk;
 			net.minecraft.world.item.Item[] items = adris.altoclef.TaskCatalogue.taskExists(goods)
 				? adris.altoclef.TaskCatalogue.getItemMatches(goods) : null;
 			if (items == null || items.length == 0) return walk;
-			return new adris.altoclef.tasks.movement.KeepGoodsTask(walk, items, count);
+			return new adris.altoclef.tasks.movement.KeepGoodsTask((adris.altoclef.tasksystem.Task) walk, items, count);
 		});
 	}
 
-	// (two returns, not one ?: of two task types: the verifier would load their common supertype to link this class)
-	private static adris.altoclef.tasksystem.Task walkHome(net.minecraft.core.BlockPos bed, boolean overworld) {
+	// (two returns, not one ?: of two task types: the verifier would load their common supertype to link this class; and
+	// Object, not Task, as the return type: a task type returned as its supertype Task made the verifier load both, so the
+	// mod no longer linked without the autopilot, AutopilotLinkTest; the cast to Task where it is used checks at run time)
+	private static Object walkHome(net.minecraft.core.BlockPos bed, boolean overworld) {
 		if (overworld) return new adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask(bed, 3);
 		return new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD);
 	}
@@ -1569,7 +1573,18 @@ final class Alto {
 	}
 
 	/** A new order: every piece may be asked again (the gold's clock is reset by ObtainRoute.reset). */
-	static void kitReset() { KIT_FAILED.clear(); }
+	/**
+	 * A new order: every piece may be asked again (the gold's clock is reset by ObtainRoute.reset); the golden piece's equips
+	 * (gold_equip_cap), the spare shield's skip line and the shield watch start afresh, as for the session's first order.
+	 */
+	static void kitReset() {
+		KIT_FAILED.clear();
+		goldEquipAsks.clear();
+		goldEquipToldAt = -GOLD_EQUIP_WINDOW_MS;
+		spareSkipSaidAt = -600_001L;
+		shieldsSeen = -1;
+		shieldLow = false;
+	}
 
 	/** The autopilot's slime_on_way switch (test bal-onderweg, 22 Nov 2026, off): a slime met at the diamonds or the obsidian (M3.1, M3.2) taken along, Obtain. */
 	static boolean slimeOnWayOn() {
