@@ -138,8 +138,11 @@ final class ObtainCostly {
 		return new Named(out, unknown);
 	}
 
-	/** What an exclude, include or plain exclude came to: the things that changed, the things off now, the words not known. */
-	record Said(String verb, List<Thing> changed, List<Thing> off, List<String> unknown) {}
+	/**
+	 * What an exclude, include or plain exclude came to: the things that changed, the things off now, the words not known,
+	 * and the order that waits for a yes when a change reached it (its notes worked out again), null for none.
+	 */
+	record Said(String verb, List<Thing> changed, List<Thing> off, List<String> unknown, String waiting) {}
 
 	/**
 	 * (ObtainAsk, by whisper or Telegram) "exclude elytra" switches the elytra off, "include elytra" on again, "exclude"
@@ -155,14 +158,17 @@ final class ObtainCostly {
 			put(t, !exclude);
 			changed.add(t);
 		}
+		String waiting = null;
 		if (!changed.isEmpty()) {
 			AfkConfig.save();
 			for (Thing t : changed) Exchange.emit("setting", "name", t.setting, "value", !exclude);
 			push();
+			// the order that waits for a yes goes by the switches as they are now
+			if (ObtainAsk.switched()) waiting = ObtainAsk.pending().what();
 		}
-		Said s = new Said(list ? "list" : exclude ? "exclude" : "include", changed, new ArrayList<>(off()), n.unknown());
+		Said s = new Said(list ? "list" : exclude ? "exclude" : "include", changed, new ArrayList<>(off()), n.unknown(), waiting);
 		Exchange.emit("obtain", "action", "costly", "verb", s.verb(), "changed", settings(changed), "changed_said", saidOf(changed),
-			"off", settings(s.off()), "off_said", saidOf(s.off()), "unknown", n.unknown());
+			"off", settings(s.off()), "off_said", saidOf(s.off()), "unknown", n.unknown(), "waiting", waiting);
 		return s;
 	}
 
@@ -192,12 +198,13 @@ final class ObtainCostly {
 	static String whisperLine(Said s) {
 		String unknown = s.unknown().isEmpty() ? "" : "I don't know " + list(quoted(s.unknown())) + ": say " + KNOWN + ". ";
 		String now = s.off().isEmpty() ? "Nothing is switched off: I take what an order needs."
-			: "Left at the base on an order: " + list(saidOf(s.off())) + ".";
+			: "On orders I leave these at the base: " + list(saidOf(s.off())) + ".";
 		if (s.verb().equals("list") || s.changed().isEmpty()) return (unknown + now).trim();
 		String done = s.verb().equals("exclude")
-			? "OK, I leave " + list(saidOf(s.changed())) + " at the base on an order."
-			: "OK, I take " + list(saidOf(s.changed())) + " along again.";
-		return (unknown + done + (s.verb().equals("include") && !s.off().isEmpty() ? " " + now : "")).trim();
+			? "OK, I'll leave " + list(saidOf(s.changed())) + " at the base on orders."
+			: "OK, I'll take " + list(saidOf(s.changed())) + " along again.";
+		String waiting = s.waiting() == null ? "" : " That goes for " + s.waiting() + " too, if you say yes.";
+		return (unknown + done + (s.verb().equals("include") && !s.off().isEmpty() ? " " + now : "") + waiting).trim();
 	}
 
 	private static List<String> quoted(List<String> words) {
@@ -213,18 +220,23 @@ final class ObtainCostly {
 	 * buddy (ObtainAsk.notes). {@code off}: the things off; {@code carried}: the buddy's own pieces of those, in words ("the
 	 * netherite chestplate", "2 totems of undying"); {@code base}: the order packs from a base, so those can be left there and
 	 * its chests would give such pieces; {@code nether}: the order goes into the nether; {@code far}: the biome a far-biome order
-	 * looks for ("jungle"), null for none; {@code figure}: an estimate is said; {@code figureWithoutElytra}: the estimate is
-	 * the table's for no elytra. Empty with nothing off.
+	 * looks for ("jungle"), null for none; {@code pick}: the order takes a diamond pickaxe (obsidian) and diamond tools are
+	 * off; {@code figure}: an estimate is said; {@code figureWithoutElytra}: the estimate is the table's for no elytra. Empty
+	 * with nothing off.
 	 */
-	static List<String> notes(Set<Thing> off, List<String> carried, boolean base, boolean nether, String far, boolean figure,
-			boolean figureWithoutElytra) {
+	static List<String> notes(Set<Thing> off, List<String> carried, boolean base, boolean nether, String far, boolean pick,
+			boolean figure, boolean figureWithoutElytra) {
 		List<String> n = new ArrayList<>();
 		if (off.isEmpty()) return n;
 		boolean weaker = false;
 		if (!carried.isEmpty()) {
 			weaker = true;
-			if (base) n.add("First puts " + list(carried) + " in the base's chests, so they stay at home; the next best is used instead.");
-			else n.add("No base to leave them at, so these come along and a death on the way would lose them: " + list(carried) + ".");
+			// one piece ("the elytra") or more ("the elytra and 64 firework rockets")
+			boolean one = carried.size() == 1 && carried.get(0).startsWith("the ");
+			if (base) n.add("First puts " + list(carried) + " in the base's chests, so " + (one ? "it stays" : "they stay")
+				+ " at home; the next best is used instead.");
+			else n.add("No base is set, so " + list(carried) + (one ? " comes" : " come") + " along: a death on the way would lose "
+				+ (one ? "it." : "them."));
 		}
 		if (base) {
 			List<String> stay = new ArrayList<>();
@@ -237,6 +249,9 @@ final class ObtainCostly {
 				n.add(Character.toUpperCase(what.charAt(0)) + what.substring(1) + (one ? " is" : " are") + " switched off: what the base holds of "
 					+ (one ? "it" : "them") + " stays in its chests, and the next best is taken instead.");
 			}
+			// (an order of obsidian with diamond tools off: no silent detour for the pickaxe it needs)
+			if (pick) n.add("This order needs a diamond pickaxe: the base's stay in its chests, so a new one is made on the way, "
+				+ "which takes longer.");
 			if (off.contains(Thing.POTIONS) && nether) {
 				weaker = true;
 				n.add("Potions are switched off: no fire resistance is taken or brewed at home, so fire and lava in the nether are a greater risk.");

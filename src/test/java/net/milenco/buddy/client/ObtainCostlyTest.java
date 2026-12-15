@@ -82,18 +82,21 @@ class ObtainCostlyTest {
 	@Test
 	void theWhisperedAnswer() {
 		var elytra = List.of(ObtainCostly.Thing.ELYTRA);
-		assertEquals("OK, I leave the elytra at the base on an order.",
-			ObtainCostly.whisperLine(new ObtainCostly.Said("exclude", elytra, elytra, List.of())));
-		assertEquals("OK, I take the elytra along again.",
-			ObtainCostly.whisperLine(new ObtainCostly.Said("include", elytra, List.of(), List.of())));
-		assertEquals("OK, I take the elytra along again. Left at the base on an order: totems.",
-			ObtainCostly.whisperLine(new ObtainCostly.Said("include", elytra, List.of(ObtainCostly.Thing.TOTEM), List.of())));
-		assertEquals("Left at the base on an order: the elytra and totems.",
-			ObtainCostly.whisperLine(new ObtainCostly.Said("list", List.of(), List.of(ObtainCostly.Thing.ELYTRA, ObtainCostly.Thing.TOTEM), List.of())));
+		assertEquals("OK, I'll leave the elytra at the base on orders.",
+			ObtainCostly.whisperLine(new ObtainCostly.Said("exclude", elytra, elytra, List.of(), null)));
+		assertEquals("OK, I'll take the elytra along again.",
+			ObtainCostly.whisperLine(new ObtainCostly.Said("include", elytra, List.of(), List.of(), null)));
+		assertEquals("OK, I'll take the elytra along again. On orders I leave these at the base: totems.",
+			ObtainCostly.whisperLine(new ObtainCostly.Said("include", elytra, List.of(ObtainCostly.Thing.TOTEM), List.of(), null)));
+		assertEquals("On orders I leave these at the base: the elytra and totems.",
+			ObtainCostly.whisperLine(new ObtainCostly.Said("list", List.of(), List.of(ObtainCostly.Thing.ELYTRA, ObtainCostly.Thing.TOTEM), List.of(), null)));
 		assertEquals("Nothing is switched off: I take what an order needs.",
-			ObtainCostly.whisperLine(new ObtainCostly.Said("list", List.of(), List.of(), List.of())));
+			ObtainCostly.whisperLine(new ObtainCostly.Said("list", List.of(), List.of(), List.of(), null)));
 		assertEquals("I don't know \"mace\": say " + ObtainCostly.KNOWN + ". Nothing is switched off: I take what an order needs.",
-			ObtainCostly.whisperLine(new ObtainCostly.Said("exclude", List.of(), List.of(), List.of("mace"))));
+			ObtainCostly.whisperLine(new ObtainCostly.Said("exclude", List.of(), List.of(), List.of("mace"), null)));
+		// a change while an order waits for its yes: that order goes by it
+		assertEquals("OK, I'll leave the elytra at the base on orders. That goes for 4 diamond blocks too, if you say yes.",
+			ObtainCostly.whisperLine(new ObtainCostly.Said("exclude", elytra, elytra, List.of(), "4 diamond blocks")));
 	}
 
 	@Test
@@ -107,7 +110,7 @@ class ObtainCostlyTest {
 
 	@Test
 	void withEverySwitchOnThereIsNoNote() {
-		assertEquals(List.of(), ObtainCostly.notes(Set.of(), List.of("the elytra"), true, true, "jungle", true, false));
+		assertEquals(List.of(), ObtainCostly.notes(Set.of(), List.of("the elytra"), true, true, "jungle", false, true, false));
 	}
 
 	@Test
@@ -117,37 +120,42 @@ class ObtainCostlyTest {
 				"First puts the elytra and 64 firework rockets in the base's chests, so they stay at home; the next best is used instead.",
 				"The elytra is switched off: walks to the jungle instead of flying, which takes longer and comes home less often.",
 				"The estimate is for orders with the full kit, so expect less."),
-			ObtainCostly.notes(elytra, List.of("the elytra", "64 firework rockets"), true, false, "jungle", true, false));
+			ObtainCostly.notes(elytra, List.of("the elytra", "64 firework rockets"), true, false, "jungle", false, true, false));
 		// the figure without the elytra, when the table has it: no note on the figure for the elytra alone
 		assertEquals(List.of("The elytra is switched off: walks to the jungle instead of flying, which takes longer and comes home less often."),
-			ObtainCostly.notes(elytra, List.of(), true, false, "jungle", true, true));
+			ObtainCostly.notes(elytra, List.of(), true, false, "jungle", false, true, true));
 		// an order with no far biome and no elytra carried: the elytra does not matter
-		assertEquals(List.of(), ObtainCostly.notes(elytra, List.of(), true, false, null, true, false));
+		assertEquals(List.of(), ObtainCostly.notes(elytra, List.of(), true, false, null, false, true, false));
 		// no base: nothing can be left, it comes along
-		assertEquals(List.of("No base to leave them at, so these come along and a death on the way would lose them: the elytra."),
-			ObtainCostly.notes(elytra, List.of("the elytra"), false, false, "jungle", false, false));
+		assertEquals(List.of("No base is set, so the elytra comes along: a death on the way would lose it."),
+			ObtainCostly.notes(elytra, List.of("the elytra"), false, false, "jungle", false, false, false));
+		assertEquals(List.of("No base is set, so the elytra and 64 firework rockets come along: a death on the way would lose them."),
+			ObtainCostly.notes(elytra, List.of("the elytra", "64 firework rockets"), false, false, "jungle", false, false, false));
 	}
 
 	@Test
 	void theBasesChestsKeepWhatIsSwitchedOff() {
 		Set<ObtainCostly.Thing> off = EnumSet.of(ObtainCostly.Thing.NETHERITE_ARMOUR, ObtainCostly.Thing.DIAMOND_TOOLS, ObtainCostly.Thing.POTIONS);
 		assertEquals(List.of(
-				"First puts the netherite chestplate in the base's chests, so they stay at home; the next best is used instead.",
+				"First puts the netherite chestplate in the base's chests, so it stays at home; the next best is used instead.",
 				"Netherite armour and diamond tools are switched off: what the base holds of them stays in its chests, and the next best is taken instead.",
 				"Potions are switched off: no fire resistance is taken or brewed at home, so fire and lava in the nether are a greater risk.",
 				"The estimate is for orders with the full kit, so expect less."),
-			ObtainCostly.notes(off, List.of("the netherite chestplate"), true, true, null, true, false));
+			ObtainCostly.notes(off, List.of("the netherite chestplate"), true, true, null, false, true, false));
+		// an order that needs a diamond pickaxe (obsidian) with diamond tools off: one is made on the way, and the note says so
+		assertTrue(ObtainCostly.notes(EnumSet.of(ObtainCostly.Thing.DIAMOND_TOOLS), List.of(), true, false, null, true, true, false)
+			.contains("This order needs a diamond pickaxe: the base's stay in its chests, so a new one is made on the way, which takes longer."));
 		assertEquals(List.of("Enchanted gear is switched off: what the base holds of it stays in its chests, and the next best is taken instead."),
-			ObtainCostly.notes(EnumSet.of(ObtainCostly.Thing.ENCHANTED), List.of(), true, false, null, false, false));
+			ObtainCostly.notes(EnumSet.of(ObtainCostly.Thing.ENCHANTED), List.of(), true, false, null, false, false, false));
 		// potions matter on a nether order only; totems and shulker boxes only when carried
 		assertEquals(List.of(), ObtainCostly.notes(EnumSet.of(ObtainCostly.Thing.POTIONS, ObtainCostly.Thing.TOTEM, ObtainCostly.Thing.SHULKERS),
-			List.of(), true, false, null, true, false));
+			List.of(), true, false, null, false, true, false));
 	}
 
 	@Test
 	void everyNoteFitsAWhisperLine() {
 		Set<ObtainCostly.Thing> all = EnumSet.allOf(ObtainCostly.Thing.class);
-		for (String n : ObtainCostly.notes(all, List.of("the elytra"), true, true, "badlands or desert", true, false))
+		for (String n : ObtainCostly.notes(all, List.of("the elytra"), true, true, "badlands or desert", true, true, false))
 			assertTrue(n.length() <= ObtainAsk.LINE, n);
 	}
 }

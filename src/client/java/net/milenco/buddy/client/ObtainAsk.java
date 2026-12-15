@@ -46,8 +46,9 @@ final class ObtainAsk {
 		/** The order's own fields that go on with it unchanged at the yes ("place", "place_dim"). */
 		final JsonObject extra;
 		final long at;
-		final ObtainChance.Est chance;
-		final List<String> notes = new ArrayList<>();
+		/** The estimate and the notes; worked out again when a costly switch changes while the order waits (switched). */
+		volatile ObtainChance.Est chance;
+		volatile List<String> notes = List.of();
 
 		Pending(String item, int count, String by, String from, String via, BlockPos base, JsonObject extra, long at, ObtainChance.Est chance) {
 			this.item = item;
@@ -155,9 +156,10 @@ final class ObtainAsk {
 		JsonObject extra = new JsonObject();
 		for (String k : List.of("place", "place_dim")) if (o.has(k)) extra.add(k, o.get(k));
 		ObtainChance.Est chance = ObtainChance.of(it, n, elytra(p));
-		drop("another order asked");
+		// (the asker's own new order needs no line about the one it replaces)
+		drop("another order asked", from);
 		Pending q = new Pending(it, n, by, from, via, base, extra, System.currentTimeMillis(), chance);
-		q.notes.addAll(notes(q, p));
+		q.notes = List.copyOf(notes(q, p));
 		pending = q;
 		Map<String, Object> ev = new LinkedHashMap<>();
 		ev.put("action", "asked");
@@ -235,6 +237,8 @@ final class ObtainAsk {
 	private static List<String> costlyNotes(Pending q, LocalPlayer p) {
 		java.util.Set<ObtainCostly.Thing> off = ObtainCostly.off();
 		if (off.isEmpty()) return List.of();
+		// the autopilot's filter as the switches are now: after a restart it is set only at an order's start
+		ObtainCostly.push();
 		boolean base = q.base != null && Alto.playsWhole(q.item) && Alto.packOn();
 		Map<String, Integer> carried = new java.util.TreeMap<>();
 		if (p != null) {
@@ -254,7 +258,48 @@ final class ObtainAsk {
 			far = String.join(" or ", kinds);
 		}
 		boolean nether = Alto.needsNether(q.item);
-		return ObtainCostly.notes(off, pieces, base, nether, far, q.chance != null, q.chance != null && "none".equals(q.chance.kit()));
+		boolean pick = base && off.contains(ObtainCostly.Thing.DIAMOND_TOOLS) && takesDiamondPickaxe(q.item);
+		return ObtainCostly.notes(off, pieces, base, nether, far, pick, q.chance != null, q.chance != null && "none".equals(q.chance.kit()));
+	}
+
+	/** Per item: the planner's way from an empty bag takes a diamond pickaxe (obsidian, ancient debris and what is made of them). */
+	private static final Map<String, Boolean> DIAMOND_PICK = new java.util.concurrent.ConcurrentHashMap<>();
+
+	/**
+	 * The order takes a diamond pickaxe: the planner's way to it from an empty bag makes one, or mines a block only a diamond
+	 * pickaxe breaks. False for an item the planner has no way to (the autopilot's catalogue then decides on the way).
+	 */
+	static boolean takesDiamondPickaxe(String item) {
+		if (item == null || !VanillaData.present()) return false;
+		return DIAMOND_PICK.computeIfAbsent(VanillaData.plain(item), it -> {
+			try {
+				ObtainPlan.Plan plan = ObtainPlan.plan(it, 1, new ObtainPlan.Have() { public int inv(String x) { return 0; } });
+				for (ObtainPlan.Step st : plan.steps()) {
+					if ("diamond_pickaxe".equals(st.item())) return true;
+					if (st.act() != ObtainPlan.Act.MINE) continue;
+					for (String block : st.sources()) {
+						String[] tool = ObtainPlan.toolFor(block);
+						if (tool != null && "pickaxe".equals(tool[0]) && "3".equals(tool[1])) return true;
+					}
+				}
+			} catch (RuntimeException e) {
+				// no plan: nothing said
+			}
+			return false;
+		});
+	}
+
+	/**
+	 * (the costly things) A switch changed while an order waits for its yes: its estimate and notes worked out again, so the
+	 * panel's card and the yes go by the switches as they are now. True when an order waits.
+	 */
+	static boolean switched() {
+		Pending q = pending;
+		if (q == null) return false;
+		LocalPlayer p = AfkHelperClient.mc().player;
+		q.chance = ObtainChance.of(q.item, q.count, elytra(p));
+		q.notes = List.copyOf(notes(q, p));
+		return true;
 	}
 
 	private static void carriedAdd(Map<String, Integer> carried, net.minecraft.world.item.ItemStack st) {
@@ -302,20 +347,37 @@ final class ObtainAsk {
 			c.addProperty("home_first", true);
 		}
 		for (var e : q.extra.entrySet()) c.add(e.getKey(), e.getValue());
-		if ("pm".equals(q.via) && q.from != null) told = new Told(q.from, q.item, q.count, q.by);
+		// (the order under way keeps its asker until its stop event: that one hears another order came first)
+		starting = "pm".equals(q.via) && q.from != null ? new Told(q.from, q.item, q.count, q.by) : null;
 		Obtain.command(c);
-		// the start said nothing (the order could not start): no whispers for it
-		Told t = told;
-		if (t != null && !t.started) told = null;
+		// its start event took it, or the order could not start: no whispers for it
+		starting = null;
 	}
 
 	/** Drops the order that waits, said with why; false when none waits. */
 	static boolean drop(String why) {
+		return drop(why, null);
+	}
+
+	/**
+	 * Drops the order that waits, said with why; false when none waits. An order asked by whisper: its asker hears of it,
+	 * unless {@code by} (the player whose word dropped it) is that asker, who gets the answer to that word instead.
+	 */
+	static boolean drop(String why, String by) {
 		Pending q = pending;
 		if (q == null) return false;
 		pending = null;
 		Exchange.emit("obtain", "action", "dropped", "item", q.item, "count", q.count, "by", q.by, "from", q.from, "why", why);
+		if ("pm".equals(q.via) && q.from != null && !q.from.equalsIgnoreCase(by)) tell(q.from, droppedLine(q.what(), why));
 		return true;
+	}
+
+	/** The whisper to the asker of an order dropped by something else than that player's own answer. */
+	static String droppedLine(String what, String why) {
+		if (why != null && why.startsWith("no answer")) return "No answer in " + WAIT_MS / 60_000 + " minutes, so I'm not fetching " + what
+			+ ". Ask again if you still want it.";
+		if ("another order asked".equals(why)) return "Another order came in, so I'm not fetching " + what + ". Ask again if you still want it.";
+		return "Your order for " + what + " was called off, so I'm not going.";
 	}
 
 	/** No: the order that waits dropped; with none waiting, the one under way stops. */
@@ -337,7 +399,7 @@ final class ObtainAsk {
 
 	private static void lapse(long now) {
 		Pending q = pending;
-		if (q != null && lapsed(q.at, now)) drop("no answer in " + WAIT_MS / 60_000 + " minutes");
+		if (q != null && lapsed(q.at, now)) drop("no answer in " + WAIT_MS / 60_000 + " minutes", null);
 	}
 
 	/** Every tick: an order that waited five minutes is dropped. */
@@ -402,6 +464,11 @@ final class ObtainAsk {
 		ObtainWords.Verb v = ObtainWords.verb(text);
 		String rest = v == null ? text : v.rest();
 		Pending q = pending;
+		// a bare answer is to that player's own whispered order (it may have lapsed or been replaced since isOrder)
+		if (bare && (q == null || !"pm".equals(q.via) || !from.equalsIgnoreCase(q.from))) {
+			if (s.kind() == ObtainWords.Kind.YES || s.kind() == ObtainWords.Kind.NO) tell(from, "No order of yours waits for an answer.");
+			return;
+		}
 		switch (s.kind()) {
 			case ORDER -> {
 				JsonObject o = cmd();
@@ -422,7 +489,7 @@ final class ObtainAsk {
 				else if (!armed) tell(from, "On my way: " + q.what() + ".");
 			}
 			case NO, STOP -> {
-				boolean dropped = drop(bare || s.kind() == ObtainWords.Kind.NO ? "cancelled" : "stopped");
+				boolean dropped = drop(bare || s.kind() == ObtainWords.Kind.NO ? "cancelled" : "stopped", from);
 				boolean stopped = false;
 				// (a bare answer is to the question that waits: it drops that alone)
 				if (!bare && (s.kind() == ObtainWords.Kind.STOP || !dropped) && Obtain.on()) {
@@ -434,7 +501,7 @@ final class ObtainAsk {
 					stopped = true;
 					tell(from, was == null ? "Stopped." : "Stopped: " + was + ".");
 				}
-				if (dropped && !stopped) tell(from, "OK, I'm not going.");
+				if (dropped && !stopped) tell(from, q != null && !from.equalsIgnoreCase(q.from) ? "OK, dropped: " + q.what() + "." : "OK, I'm not going.");
 				if (!dropped && !stopped) tell(from, "No order to stop.");
 			}
 			case STATUS -> tell(from, statusLine());
@@ -509,11 +576,11 @@ final class ObtainAsk {
 
 	// ---------- the whispers after the yes ----------
 
-	/** The asker of a whispered order, told when it starts and ends; started once its start event came. */
+	/** The asker of a whispered order, told when it starts and ends; {@code gaveUp}: the reason of a give-up said before its stop. */
 	static final class Told {
 		final String to, item, by;
 		final int count;
-		boolean started;
+		String gaveUp;
 
 		Told(String to, String item, int count, String by) {
 			this.to = to;
@@ -523,24 +590,31 @@ final class ObtainAsk {
 		}
 	}
 
-	private static volatile Told told;
+	/** The asker of the whispered order under way; the one of the order the yes is starting, until its start event. */
+	private static volatile Told told, starting;
 
 	/** Every event of type obtain (Exchange.emit): the whispers to the asker of an order asked by whisper. */
 	static void event(Map<String, Object> f) {
-		Told t = told;
-		if (t == null || f == null) return;
+		if (f == null) return;
 		Object a = f.get("action");
-		boolean ours = t.item.equals(f.get("item"));
-		String what = ObtainWords.said(t.item, t.count);
 		if ("start".equals(a)) {
-			if (!t.started && ours) {
-				t.started = true;
-				tell(t.to, "On my way: " + what + ".");
+			// the order the yes starts: its asker from now on (the order before it said its stop already)
+			Told s = starting;
+			if (s != null && s.item.equals(f.get("item"))) {
+				starting = null;
+				told = s;
+				tell(s.to, "On my way: " + ObtainWords.said(s.item, s.count) + ".");
 			}
 			return;
 		}
-		if (!t.started) return;
-		if ("done".equals(a)) {
+		Told t = told;
+		if (t == null) return;
+		String what = ObtainWords.said(t.item, t.count);
+		if ("gives up".equals(a)) {
+			t.gaveUp = String.valueOf(f.get("why"));
+		} else if ("pack".equals(a) && f.get("along") instanceof Map<?, ?> along && !along.isEmpty()) {
+			tell(t.to, alongLine(along, f.get("left_why"), f.get("why")));
+		} else if ("done".equals(a)) {
 			told = null;
 			tell(t.to, doneLine(what, f.get("stored") instanceof Number n && n.intValue() > 0, t.by, t.to));
 		} else if ("died".equals(a)) {
@@ -550,11 +624,55 @@ final class ObtainAsk {
 			tell(t.to, "I died fetching " + what + ", so the order is off." + where);
 		} else if ("stop".equals(a)) {
 			told = null;
-			Object why = f.get("why");
-			tell(t.to, "stopped".equals(why) ? "Stopped: " + what + "."
-				: "a new order".equals(why) ? "Another order came first, so " + what + " stopped."
-				: "I gave up on " + what + ": " + why + ".");
+			tell(t.to, stopLine(what, t.count, String.valueOf(f.get("why")), t.gaveUp));
 		}
+	}
+
+	/**
+	 * The whisper at an order's stop, in the asker's terms: stopped, replaced, given up (with why, where the reason is one a
+	 * player knows; never the buddy's internals) or switched to another job.
+	 */
+	static String stopLine(String what, int count, String why, String gaveUp) {
+		if ("stopped".equals(why)) return "Stopped: " + what + ".";
+		if ("a new order".equals(why)) return "Another order came first, so I stopped fetching " + what + ".";
+		String reason = gaveUpWhy(gaveUp != null ? gaveUp : why, count == 1 ? "it" : "them");
+		if (gaveUp == null && reason == null) return "I stopped fetching " + what + ": something else came first.";
+		return "I gave up on " + what + (reason == null ? "" : ": " + reason) + ", so " + (count == 1 ? "it isn't" : "they aren't") + " coming.";
+	}
+
+	/** A give-up's reason in a player's words, null for one that is only the buddy's internals. */
+	static String gaveUpWhy(String why, String them) {
+		if (why == null) return null;
+		if (why.startsWith("no safe way")) return "every way to " + them + " was too risky";
+		if (why.startsWith("no way")) return "I found no way to get " + them;
+		if (why.startsWith("the line")) return "I didn't find where " + (them.equals("it") ? "it is" : "they are");
+		if (why.startsWith("the slime hunt")) return "I found no slimes";
+		if (why.startsWith("the creeper hunt")) return "the creepers were too dangerous";
+		if (why.startsWith("the wheat field")) return "I couldn't get a wheat field going";
+		if (why.startsWith("nothing golden worn")) return "I had no gold to wear against the piglins";
+		return null;
+	}
+
+	/**
+	 * The whisper when the leave at home could not put every costly piece in the base's chests: what comes along, why, and
+	 * that a death would lose it. {@code along}: item id to count; {@code leftWhy}: the store's reason; {@code why}: the pass's.
+	 */
+	static String alongLine(Map<?, ?> along, Object leftWhy, Object why) {
+		List<String> pieces = new ArrayList<>();
+		int total = 0;
+		for (var e : along.entrySet()) {
+			int n = e.getValue() instanceof Number x ? x.intValue() : 1;
+			total += n;
+			pieces.add(ObtainCostly.piece(String.valueOf(e.getKey()), n));
+		}
+		String lw = leftWhy == null ? "" : String.valueOf(leftWhy), w = why == null ? "" : String.valueOf(why);
+		String cause = lw.startsWith("no room") ? "The base's chests are full"
+			: w.contains("away from the base") ? "I'm not at the base"
+			: w.contains("no chest") ? "The base has no chest"
+			: "I couldn't put everything in the base's chests";
+		boolean one = total == 1;
+		return cause + ", so " + ObtainCostly.list(pieces) + (one ? " comes" : " come") + " along: a death on the way would lose "
+			+ (one ? "it." : "them.");
 	}
 
 	/** The done whisper, with where the goods are: the base's chests, on their way to the receiver, or in the bag. */

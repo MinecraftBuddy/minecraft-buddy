@@ -132,8 +132,11 @@ final class Modes {
 		}
 		AfkConfig.save();
 		Exchange.emit("setting", "name", name, "value", v);
-		// a costly thing switched: the autopilot's filter at once (ObtainCostly)
-		if (ObtainCostly.Thing.of(name) != null) ObtainCostly.push();
+		// a costly thing switched: the autopilot's filter at once, and an order that waits for its yes worked out again (ObtainCostly)
+		if (ObtainCostly.Thing.of(name) != null) {
+			ObtainCostly.push();
+			ObtainAsk.switched();
+		}
 	}
 
 	static void mode(JsonObject o, Minecraft mc) {

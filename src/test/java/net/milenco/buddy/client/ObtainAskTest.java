@@ -112,4 +112,36 @@ class ObtainAskTest {
 			ObtainAsk.chanceWords(new ObtainChance.Est(83, 8, 80, 90, 146, 6, "group:mobs", "elytra")));
 		assertNull(ObtainAsk.chanceWords(null));
 	}
+
+	@Test
+	void theAskerHearsWhyAnOrderThatWaitedIsOff() {
+		assertEquals("No answer in 5 minutes, so I'm not fetching 4 diamond blocks. Ask again if you still want it.",
+			ObtainAsk.droppedLine("4 diamond blocks", "no answer in 5 minutes"));
+		assertEquals("Another order came in, so I'm not fetching a bed. Ask again if you still want it.",
+			ObtainAsk.droppedLine("a bed", "another order asked"));
+		assertEquals("Your order for 4 diamond blocks was called off, so I'm not going.", ObtainAsk.droppedLine("4 diamond blocks", "cancelled"));
+	}
+
+	@Test
+	void anOrdersEndInThePlayersTermsNeverTheInternals() {
+		assertEquals("Stopped: 4 diamond blocks.", ObtainAsk.stopLine("4 diamond blocks", 4, "stopped", null));
+		assertEquals("Another order came first, so I stopped fetching 4 diamond blocks.", ObtainAsk.stopLine("4 diamond blocks", 4, "a new order", null));
+		assertEquals("I gave up on 9 blaze rods: every way to them was too risky, so they aren't coming.",
+			ObtainAsk.stopLine("9 blaze rods", 9, "no safe way: the kit for the nether lacks SHIELD", null));
+		assertEquals("I gave up on a jungle log: I didn't find where it is, so it isn't coming.",
+			ObtainAsk.stopLine("a jungle log", 1, "the line: no jungle seen", null));
+		// a reason that is only the buddy's internals is not said
+		assertEquals("I gave up on 9 blaze rods, so they aren't coming.",
+			ObtainAsk.stopLine("9 blaze rods", 9, "Soprano did not get blaze_rod: x", "Soprano's task ended three times without it"));
+		// another job switched on
+		assertEquals("I stopped fetching 9 blaze rods: something else came first.", ObtainAsk.stopLine("9 blaze rods", 9, "build on", null));
+	}
+
+	@Test
+	void whatCouldNotBeLeftAtTheBaseIsSaid() {
+		assertEquals("The base's chests are full, so the elytra comes along: a death on the way would lose it.",
+			ObtainAsk.alongLine(Map.of("elytra", 1), "no room for 1 more in the base's 3 chests", null));
+		assertEquals("I'm not at the base, so 2 totems of undying come along: a death on the way would lose them.",
+			ObtainAsk.alongLine(Map.of("totem_of_undying", 2), null, "the order began away from the base"));
+	}
 }
