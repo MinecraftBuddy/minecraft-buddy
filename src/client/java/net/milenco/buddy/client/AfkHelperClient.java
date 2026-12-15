@@ -328,6 +328,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		// every line the buddy sends goes through here: nothing the server would kick for (ChatText)
 		text = ChatText.sendable(text);
 		if (text.isEmpty() || text.equals("/")) return;
+		// never a command of the autopilot's, whatever the line begins with (Bari.chatOff)
+		Bari.chatOff();
 		if (text.startsWith("/")) p.connection.sendCommand(text.substring(1)); else p.connection.sendChat(text);
 	}
 
@@ -605,6 +607,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		outTicks = 0;
 		ChatKey.tick(mc, p);
 		if (!AfkConfig.get().modEnabled) { Jobs.stop("mod off"); return; }
+		// a line typed into the game's own chat is just chat too, with or without an order (Bari.chatOff)
+		Bari.chatOff();
 		Modules.tick();
 
 		// The mod's own movement (looking around/walking) first, and that does not count as presence
