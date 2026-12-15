@@ -88,11 +88,31 @@ final class Obtain {
 	/**
 	 * No order, nobody to follow, and the last order done out in the wild: the buddy stays in Follow's chain, so that it
 	 * fights what comes at it and does not stand there to be killed (a zombie killed it while it stood idle at the spawn
-	 * at night). Ends with the next order or a follow.
+	 * at night). Ends with the next order or a follow; after an asked order also in the buddy's base (watchGoesOn).
 	 */
 	private static boolean watching;
+	/** (order-ui) The watch is an asked order's: it ends in the buddy's base (watchGoesOn). */
+	private static boolean watchAsked;
 
 	static boolean watching() { return watching && !on() && Follow.target() == null; }
+
+	/**
+	 * (order-ui) Whether the watch goes on this tick; {@code kept}: the buddy's base keeps it (in its base, following nobody).
+	 * Over for good when it does not.
+	 */
+	static boolean watchGoesOn(boolean kept) {
+		if (watchGoesOn(watchAsked, kept)) return true;
+		watching = false;
+		return false;
+	}
+
+	/**
+	 * (order-ui) After an asked order the watch ends in the buddy's base: there the base's own step keeps the buddy in the
+	 * chain (its fights as the base's setting says, its chores, its bed), and the watch, which comes before it, held all of
+	 * that off until the next order or a restart. Out in the wild it goes on: nothing else keeps the buddy fighting there.
+	 * After a plain command (the practice rig's) the watch goes on as it always did.
+	 */
+	static boolean watchGoesOn(boolean asked, boolean kept) { return !asked || !kept; }
 
 	/** Watching: standing where it is; the chain before this step fights. */
 	static boolean watchTick(Minecraft mc, LocalPlayer p) {
@@ -305,6 +325,8 @@ final class Obtain {
 		last.put("why", why == null ? "" : why);
 		last.put("at", System.currentTimeMillis());
 		last.put("s", (System.currentTimeMillis() - since) / 1000);
+		// (order-ui) the watch that follows is this order's: an asked one's ends in the base (watchGoesOn)
+		watchAsked = asked;
 	}
 
 	static String by() { return by; }
@@ -537,6 +559,7 @@ final class Obtain {
 		step = null;
 		exec = null;
 		watching = false;
+		watchAsked = false;
 		// and the waits and marks of the order before: kept, a food run, a trip home or a boat tried late in that order held
 		// this one's back for minutes, a station out of reach stayed so for ten, and danger marks outlived the order, the
 		// connection and the world. On a practice rig one run then depended on the run before it

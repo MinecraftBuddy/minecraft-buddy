@@ -23,7 +23,7 @@ class RunMemoriesGuardTest {
 
 	/** "Class#field,field" and the reason. */
 	private static final Map<String, String> ALLOWED = Map.ofEntries(
-		Map.entry("Obtain#item,count,by,since,stepSince,step,exec,startHad,steps,retries,resting,rest,watching",
+		Map.entry("Obtain#item,count,by,since,stepSince,step,exec,startHad,steps,retries,resting,rest,watching,watchAsked",
 			"the order under way itself, set by start and stop"),
 		Map.entry("Obtain#blocked,tooDeep,fails,placed,kitNoted,kitUnmet,kitRetryAt,furnaceFull,badStations,sopranoEnds,deep,foodAfterHome,"
 			+ "foodTriedAt,homeTriedAt,goldTriedAt,boatTriedAt,boatLook,holeOffUntil,holeStarted,upFailedAt,dryFailedAt,armourLook,"

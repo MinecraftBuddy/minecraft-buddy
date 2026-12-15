@@ -476,7 +476,9 @@ hunted; their meat is picked up.
 ## Staying alive
 
 - **Never without the survival layer**: after an order out in the wild the buddy stays in Follow's chain and fights
-  whatever comes. After an order given up in the night the hole still stays shut until the morning.
+  whatever comes. After an asked order that watch ends in the buddy's base, following nobody: the base's chores, bed and
+  fights go on there as before the order. After an order given up in the night the hole still stays shut until the
+  morning.
 - **The night in the ground**, without iron armour: from 11500, before the dusk, to 1000 (a thunderstorm counts as
   night). Three blocks down under the open sky and shut, or underground the open sides shut right there; out in the
   morning once nothing waits at the hole's mouth. Deep under the ground the night changes nothing and the work goes on.
