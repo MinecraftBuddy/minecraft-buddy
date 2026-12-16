@@ -1119,7 +1119,7 @@ public class NightSleepTask extends Task {
         // (nap_once, on) we lay down and the night stayed: the phantom count is reset already, and the next try ends the same
         if (wasAsleep && NightSleep.NIGHT_DID_NOT_PASS.equals(reason) && adris.altoclef.util.helpers.Tuning.get("nap_once", 0) > 0) {
             budget.napped();
-            Debug.logInternal("night: lay down and the night stayed, the bed is done for tonight (nap_once)");
+            Debug.logInternal("night: lay down and the night stayed, the bed is done for tonight (nap_once, night " + budget.night() + ")");
         }
         Debug.logInternal("night: gave up this try, " + reason);
         if (mod == null || mod.getPlayer() == null) {
