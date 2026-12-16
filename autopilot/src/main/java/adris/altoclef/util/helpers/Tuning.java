@@ -717,6 +717,10 @@ public final class Tuning {
             // sleeper (Tweakcraft, the rig's practice2) each next try ends the same: realfort-dutje3-proef r2 put the bed down,
             // lay 31 s and took it up three times a night
             java.util.Map.entry("nap_once", 1.0),
+            // (17 Dec 2026, a fault fix; critic-log 17 Dec 01:05) the ghast shelter's way back to the last ground stood on only within
+            // max(6, half the way sideways) up or down (GhastCover.rise): realfort-t2f r125 dug its own pillar down 55 blocks in a
+            // ghast's sight to a ground 27 sideways, and built it up again
+            java.util.Map.entry("ghast_ground_rise", 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),

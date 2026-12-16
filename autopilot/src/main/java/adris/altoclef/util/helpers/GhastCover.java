@@ -199,10 +199,35 @@ public final class GhastCover {
         return standable(body, x, y, z) && !nearDrop(walk, x, y, z);
     }
 
+    // (Tuning ghast_ground_rise, a fault fix of 17 Dec 2026, on; critic-log 17 Dec 01:05) the last ground is a way back along the
+    // buddy's own bridge only near the feet's height: more than max(BACK_RISE, half the way sideways) above or below it is a
+    // pillar's foot or top, and the way there is the pillar itself, in the ghast's sight. realfort-t2f r125 dug its own 1-wide
+    // pillar down from y 96 to 41 by the exit portal (the last ground 27 sideways, 57 below) and built it up again;
+    // realfort-t2d r44 was knocked off one at y 73 into lava (E1213-2105.1). A ghast's ball pushes within 2 blocks of its burst
+    // (ServerExplosion), so a fall of up to BACK_RISE is one a knock can cost and the buddy lives through
+    static final int BACK_RISE = 6;
+
+    public static boolean riseOn() {
+        return Tuning.get("ghast_ground_rise", 0) > 0;
+    }
+
+    static boolean withinRise(int[] last, int ax, int ay, int az) {
+        return Math.abs(last[1] - ay) <= Math.max(BACK_RISE, Math.hypot(last[0] - ax, last[2] - az) / 2);
+    }
+
+    // the last ground, or null when ghast_ground_rise turns it down (a line each time, so the ledger can count them)
+    private static int[] rise(int[] last, int ax, int ay, int az) {
+        if (last == null || !riseOn() || withinRise(last, ax, ay, az)) return last;
+        Debug.logInternal("ghast shelter: the last ground at " + last[0] + "," + last[1] + "," + last[2] + " is " + (last[1] - ay)
+                + " up from the feet, the pillar is no way back (ghast_ground_rise)");
+        return null;
+    }
+
     // where to go back to with no cover from the ghast: the last solid ground with room the buddy stood on (the way out along
     // its own bridge is known), within back of (ax, az) and still that; else the nearest within radius, seen or not. null with
     // neither
     public static int[] ground(CliffAvoidance.Cells walk, CliffAvoidance.Cells body, int ax, int ay, int az, int[] last, double back, int radius) {
+        last = rise(last, ax, ay, az);
         if (last != null && Math.hypot(last[0] - ax, last[2] - az) <= back && safeGround(walk, body, last[0], last[1], last[2])) return last.clone();
         return pick(walk, body, ax, ay, az, (x, y, z) -> true, radius);
     }
@@ -212,6 +237,7 @@ public final class GhastCover {
     // a nearer ground keeps its place first, as before
     public static int[] ground(CliffAvoidance.Cells walk, CliffAvoidance.Cells body, int ax, int ay, int az, int[] last, double back, int radius,
             double far) {
+        last = rise(last, ax, ay, az);
         int[] c = ground(walk, body, ax, ay, az, last, back, radius);
         if (c != null || far <= back || last == null) return c;
         return Math.hypot(last[0] - ax, last[2] - az) <= far && safeGround(walk, body, last[0], last[1], last[2]) ? last.clone() : null;
@@ -221,6 +247,7 @@ public final class GhastCover {
     // back goes only to a floor that holds (else it shuttles between thin cells in the ghast's sight)
     public static int[] ground(CliffAvoidance.Cells walk, CliffAvoidance.Cells body, int ax, int ay, int az, int[] last, double back, int radius,
             double far, BlazeCover.Hidden ok) {
+        last = rise(last, ax, ay, az);
         int[] l = last != null && ok.at(last[0], last[1], last[2]) ? last : null;
         int[] c = l != null && Math.hypot(l[0] - ax, l[2] - az) <= back && safeGround(walk, body, l[0], l[1], l[2]) ? l.clone()
                 : pick(walk, body, ax, ay, az, ok, radius);

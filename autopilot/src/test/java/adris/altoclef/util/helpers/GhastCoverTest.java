@@ -89,6 +89,25 @@ public class GhastCoverTest {
         assertArrayEquals(new int[]{0, 64, 2}, GhastCover.ground(c, c, 0, 64, 12, new int[]{0, 64, 5}, 32, 16));
     }
 
+    // (ghast_ground_rise) the last ground far below the feet is a pillar's foot, not a way back along a bridge
+    @Test
+    public void aPillarsFootIsNoWayBack() {
+        Cells c = yardAndBridge();
+        int[] last = {0, 64, 2};
+        assertTrue(Tuning.DEFAULTS.get("ghast_ground_rise") == 1.0);
+        // 23 sideways and 57 up on a pillar (r125's kind): none
+        assertNull(GhastCover.ground(c, c, 0, 121, 25, last, 32, 16));
+        assertNull(GhastCover.ground(c, c, 0, 121, 25, last, 32, 16, 64));
+        // 6 up: still the way back
+        assertArrayEquals(last, GhastCover.ground(c, c, 0, 70, 25, last, 32, 16));
+        // 11 up over 23 sideways (a climbing bridge): within half the way, the way back
+        assertArrayEquals(last, GhastCover.ground(c, c, 0, 75, 25, last, 32, 16));
+        // 12 up over 23 sideways: past half the way, none
+        assertNull(GhastCover.ground(c, c, 0, 76, 25, last, 32, 16));
+        assertFalse(GhastCover.withinRise(last, 0, 121, 25));
+        assertTrue(GhastCover.withinRise(last, 0, 84, 52));
+    }
+
     // (ghast_shelter_trail64) the yard and a bridge of its own out to z 60, 40 to 52 blocks as on the fortress starts
     private static Cells yardAndLongBridge() {
         return (x, y, z) -> {
