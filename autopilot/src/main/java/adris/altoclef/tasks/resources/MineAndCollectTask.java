@@ -2080,6 +2080,15 @@ public class MineAndCollectTask extends ResourceTask {
             if (WorldHelper.getCurrentDimension() == Dimension.OVERWORLD && mod.getWorld() != null) {
                 adris.altoclef.util.helpers.BiomeWant.wander(_blocks, mod.getWorld().getGameTime());
             }
+            // (Tuning wart_fortress_search, a fault fix of 16 Dec 2026, on) nether wart grows in a fortress's gardens only: with
+            // none in view the wander is the blaze rods' fortress search (the sweep of the structure cells, then the old search
+            // that travels round the chunks of nether bricks), not a walk in one direction. one wart order wandered 40 minutes
+            // south-east with the fortress's gardens 280 blocks north-west; another arrived on a fortress's bricks, took the one
+            // wart in view and wandered off for 40 minutes (realfort-wrat1 r16 and r12, 16 Dec 2026)
+            if (wartFortressSearchOn() && WorldHelper.getCurrentDimension() == Dimension.NETHER
+                    && Arrays.asList(_blocks).contains(net.minecraft.world.level.block.Blocks.NETHER_WART)) {
+                return wartFortressSearch(mod);
+            }
             // the buddy's fork: with ores hidden from the client (legitMine) a walk over the ground never shows one. down to
             // the ore's height and a branch mine there instead
             if (Baritone.settings().legitMine.value && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) {
@@ -2520,7 +2529,43 @@ public class MineAndCollectTask extends ResourceTask {
 
         @Override
         protected void onStop(AltoClef mod, Task interruptTask) {
+            // (wart_fortress_search) the sweep's structure blocks are tracked only while the search may want them
+            if (_wartSweepTracking) {
+                ObtainSweep.track(mod, false);
+                _wartSweepTracking = false;
+            }
+        }
 
+        // (wart_fortress_search) the old search, kept across wanders so it goes on round the same fortress, and whether the
+        // sweep's blocks are tracked
+        private Task _wartSearcher;
+        private boolean _wartSweepTracking;
+
+        static boolean wartFortressSearchOn() {
+            return adris.altoclef.util.helpers.Tuning.get("wart_fortress_search", 0) > 0;
+        }
+
+        // (wart_fortress_search) as CollectBlazeRodsTask's search: the sweep while it walks (fortress_sweep), then the old search
+        private Task wartFortressSearch(AltoClef mod) {
+            if (adris.altoclef.util.helpers.Tuning.get("fortress_sweep", 0) > 0) {
+                if (!_wartSweepTracking) {
+                    ObtainSweep.track(mod, true);
+                    _wartSweepTracking = true;
+                }
+                ObtainSweep sweep = ObtainSweep.of(mod);
+                sweep.scan(mod);
+                Task walk = sweep.step(mod);
+                if (walk != null) {
+                    setDebugState("Sweeping the nether's structure cells for a fortress, for its nether wart");
+                    return walk;
+                }
+            }
+            if (_wartSearcher == null) {
+                _wartSearcher = adris.altoclef.tasks.movement.SearchChunkForBlockTask.exposed(net.minecraft.world.level.block.Blocks.NETHER_BRICKS);
+                Debug.logInternal("wart: none in view, the fortress search (wart_fortress_search)");
+            }
+            setDebugState("Searching for a fortress/Traveling around the fortress, for its nether wart");
+            return _wartSearcher;
         }
 
         @Override
