@@ -535,9 +535,10 @@ public interface LookHelper {
             mod.getClientBaritone().getLookBehavior().updateTarget(rotation, true);
         }
 
-        // Set the player's yaw and pitch
-        mod.getPlayer().setYRot(rotation.getYaw());
-        mod.getPlayer().setXRot(rotation.getPitch());
+        // Set the player's yaw and pitch (turn_cap: this tick's step of the turn, TurnCap)
+        Rotation step = mod.getClientBaritone().getLookBehavior().capped(rotation);
+        mod.getPlayer().setYRot(step.getYaw());
+        mod.getPlayer().setXRot(step.getPitch());
     }
 
     /**
@@ -550,9 +551,10 @@ public interface LookHelper {
         // Update the target rotation in the LookBehavior
         mod.getClientBaritone().getLookBehavior().updateTarget(rotation, true);
 
-        // Set the player's yaw and pitch
-        mod.getPlayer().setYRot(rotation.getYaw());
-        mod.getPlayer().setXRot(rotation.getPitch());
+        // Set the player's yaw and pitch (turn_cap: this tick's step of the turn, TurnCap)
+        Rotation step = mod.getClientBaritone().getLookBehavior().capped(rotation);
+        mod.getPlayer().setYRot(step.getYaw());
+        mod.getPlayer().setXRot(step.getPitch());
     }
 
     /**

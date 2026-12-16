@@ -80,8 +80,21 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
 
     @Override
     public void updateTarget(Rotation rotation, boolean blockInteract) {
-        this.target = new Target(rotation, Target.Mode.resolve(ctx, blockInteract), false);
+        this.target = new Target(capped(rotation), Target.Mode.resolve(ctx, blockInteract), false);
         this.targetBy = caller();
+    }
+
+    // (Tuning turn_cap, TurnCap) the step toward a look this tick: at most turn_cap degrees from what the server last heard, so
+    // a turn round goes over a few ticks as a hand turns it. Not in flight (the elytra steers by the look) and not for the
+    // fighters' looks (CombatAim brings its own pace). The caller asks again each tick until the look is there
+    public Rotation capped(Rotation rotation) {
+        double max = adris.altoclef.util.helpers.TurnCap.max();
+        if (max <= 0 || rotation == null || ctx.player() == null || ctx.player().isFallFlying()) {
+            return rotation;
+        }
+        Rotation from = this.serverRotation != null ? this.serverRotation : new Rotation(ctx.player().getYRot(), ctx.player().getXRot());
+        float[] s = adris.altoclef.util.helpers.TurnCap.step(from.getYaw(), from.getPitch(), rotation.getYaw(), rotation.getPitch(), max);
+        return s[0] == rotation.getYaw() && s[1] == rotation.getPitch() ? rotation : new Rotation(s[0], s[1]);
     }
 
     // the three frames above updateTarget. one frame says Movement.update for every movement, three say which one
