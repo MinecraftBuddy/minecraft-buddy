@@ -370,23 +370,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             if (next != null && goal instanceof adris.altoclef.util.baritone.GoalCommittedRun run && run.chase() != null
                     && adris.altoclef.util.helpers.RunKeepAhead.nextFreshOn() && ++runNextTicks % adris.altoclef.util.helpers.RunKeepAhead.NEXT_EVERY == 0
                     && runNextTicks >= runNextQuietUntil) {
-                java.util.List<BetterBlockPos> cells = next.getPath().positions();
-                int n = Math.min(adris.altoclef.util.helpers.RunKeepAhead.NEXT_CELLS, cells.size());
-                int[] xs = new int[n], ys = new int[n], zs = new int[n];
-                for (int k = 0; k < n; k++) {
-                    xs[k] = cells.get(k).x;
-                    ys[k] = cells.get(k).y;
-                    zs[k] = cells.get(k).z;
-                }
-                int at = adris.altoclef.util.helpers.RunKeepAhead.stale(run.chase(), xs, ys, zs);
-                if (at >= 0) {
-                    adris.altoclef.Debug.logInternal("combat: the run's planned next path passes a chaser at its cell " + at + " ("
-                            + cells.get(at).x + " " + cells.get(at).y + " " + cells.get(at).z + "): discarded, planned again (run_next_fresh)");
-                    queuePathEvent(PathEvent.DISCARD_NEXT);
-                    next = null;
-                    // (the next plan gets two seconds before it is checked again, so a run is never left with none at its leg's end)
-                    runNextQuietUntil = runNextTicks + adris.altoclef.util.helpers.RunKeepAhead.NEXT_QUIET;
-                }
+                runNextCheck(run, "");
             }
             if (baritone.getInputOverrideHandler().settleActive()) {
                 // the edge settle has the wheel (EdgeSettle). no movement runs, old or new, the cancels above still land.
@@ -459,6 +443,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 return;
             }
             // at this point, we know current is in progress
+            // (Tuning run_next_splice, 16 Dec 2026, on) the planned next path checked once more right before an early splice,
+            // from the cell the splice jumps to (RunKeepAhead.spliceOn)
+            if (safeToCancel && next != null && goal instanceof adris.altoclef.util.baritone.GoalCommittedRun spliceRun
+                    && spliceRun.chase() != null && adris.altoclef.util.helpers.RunKeepAhead.spliceOn()
+                    && runNextTicks >= runNextQuietUntil && next.getPath().positions().contains(ctx.playerFeet())) {
+                runNextCheck(spliceRun, " before the splice");
+            }
             if (safeToCancel && next != null && next.snipsnapifpossible()) {
                 // a movement just ended; jump directly onto the next path
                 logDebug("Splicing into planned next path early...");
@@ -514,6 +505,30 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     break;
             }
         }
+    }
+
+    // (Tuning run_next_fresh, run_next_splice) the run's planned next path against the chasers where they stand now: a cell of the
+    // twelve from where the buddy joins it (its start, or with run_next_splice the feet's cell on it) within three of one
+    // discards it, and the plan ahead runs again (RunKeepAhead.stale)
+    private void runNextCheck(adris.altoclef.util.baritone.GoalCommittedRun run, String when) {
+        java.util.List<BetterBlockPos> cells = next.getPath().positions();
+        int from = adris.altoclef.util.helpers.RunKeepAhead.spliceOn() ? Math.max(0, cells.indexOf(ctx.playerFeet())) : 0;
+        int n = Math.min(from + adris.altoclef.util.helpers.RunKeepAhead.NEXT_CELLS, cells.size());
+        int[] xs = new int[n], ys = new int[n], zs = new int[n];
+        for (int k = 0; k < n; k++) {
+            xs[k] = cells.get(k).x;
+            ys[k] = cells.get(k).y;
+            zs[k] = cells.get(k).z;
+        }
+        int at = adris.altoclef.util.helpers.RunKeepAhead.stale(run.chase(), xs, ys, zs, from);
+        if (at < 0) return;
+        adris.altoclef.Debug.logInternal("combat: the run's planned next path passes a chaser at its cell " + at + " ("
+                + cells.get(at).x + " " + cells.get(at).y + " " + cells.get(at).z + ")" + (from > 0 ? ", joined at its cell " + from : "")
+                + when + ": discarded, planned again (run_next_fresh)");
+        queuePathEvent(PathEvent.DISCARD_NEXT);
+        next = null;
+        // (the next plan gets two seconds before it is checked again, so a run is never left with none at its leg's end)
+        runNextQuietUntil = runNextTicks + adris.altoclef.util.helpers.RunKeepAhead.NEXT_QUIET;
     }
 
     public void secretInternalSetGoal(Goal goal) {

@@ -183,4 +183,19 @@ public class FireDrinkTest {
         cuts.clear();
         assertFalse(cuts.step(false, 0, 101));
     }
+    @Test
+    public void aBurnNowCountsWithTheRuleOff() {
+        assertTrue(FireDrink.burnLately(false, true, 100, Long.MIN_VALUE));
+        assertFalse(FireDrink.burnLately(false, false, 100, 95));
+    }
+
+    @Test
+    public void aGapInTheBurnHoldsUpToTheLimit() {
+        // the on-fire flag dropped between a fire block's hits: the drink goes on
+        assertTrue(FireDrink.burnLately(true, false, 100, 100 - FireDrink.BURN_GAP));
+        assertFalse(FireDrink.burnLately(true, false, 100, 100 - FireDrink.BURN_GAP - 1));
+        // never burned, or a stamp from another world's clock
+        assertFalse(FireDrink.burnLately(true, false, 100, Long.MIN_VALUE));
+        assertFalse(FireDrink.burnLately(true, false, 100, 150));
+    }
 }

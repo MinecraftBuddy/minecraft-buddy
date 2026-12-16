@@ -90,6 +90,8 @@ public class FoodChain extends SingleTaskChain {
     private long _fireDrinkAt = Long.MIN_VALUE;
     private final FireDrink.Cuts _fireCuts = new FireDrink.Cuts();
     private boolean _handKeptSaid = false;
+    // (Tuning fire_drink_gap, FireDrink.burnLately) the last game tick the buddy burned (in lava or on fire)
+    private long _burnAt = Long.MIN_VALUE;
     // (Tuning fire_drink_exposed) the last log line of an edge drink, one in ten seconds
     private long _exposedSaidAt = Long.MIN_VALUE / 2;
     // (Tuning drink_hold_contact) when the hold's line last went out
@@ -284,7 +286,23 @@ public class FoodChain extends SingleTaskChain {
         if (player == null || _mod.getWorld() == null || !FireDrink.on()) return false;
         long now = _mod.getWorld().getGameTime();
         return FireDrink.holds(true, FireDrink.pressedLately(true, now, _fireDrinkAt), usingFireRes(player),
-                FireDrink.burning(player.isInLava(), player.isOnFire()), _useWatch.backingOff());
+                burnLately(player, now), _useWatch.backingOff());
+    }
+
+    // (Tuning fire_drink_gap) the burn now or within FireDrink.BURN_GAP ticks; a burn now is stamped. read by the chains that
+    // ask before this one's turn too, so the stamp is the tick's whoever asks first
+    private boolean burnLately(LocalPlayer player, long now) {
+        boolean burning = FireDrink.burning(player.isInLava(), player.isOnFire());
+        if (burning) _burnAt = now;
+        return FireDrink.burnLately(FireDrink.gapOn(), burning, now, _burnAt);
+    }
+
+    // (Tuning fire_drink_gap) a drink for a burn under way (pressed lately or the potion in use) while the burn is lately: the
+    // gap in the on-fire flag between a fire block's hits does not end it
+    private boolean drinkInGap(LocalPlayer player, long now) {
+        if (!FireDrink.gapOn()) return false;
+        boolean underWay = FireDrink.pressedLately(true, now, _fireDrinkAt) || usingFireRes(player);
+        return underWay && burnLately(player, now);
     }
 
     private static boolean usingFireRes(LocalPlayer player) {
@@ -312,7 +330,9 @@ public class FoodChain extends SingleTaskChain {
         // drop: the effect takes the fireball's push too. the cell scan only once a blaze sees us and nothing else says drink
         int left = effect == null ? 0 : effect.getDuration();
         boolean exposed = !player.isOnFire() && !asked && left <= FireResRules.REDRINK_TICKS && exposedToBlaze(mod, player);
-        if (!FireResRules.wantsToDrink(true, left, player.isOnFire() || asked || exposed, blaze)) return false;
+        // (Tuning fire_drink_gap: a drink under way for a burn goes on through a gap in the on-fire flag)
+        boolean gap = !player.isOnFire() && drinkInGap(player, now);
+        if (!FireResRules.wantsToDrink(true, left, player.isOnFire() || asked || exposed || gap, blaze)) return false;
         // (Tuning fire_drink_hold: a drink for a burn under way goes on to its end, the holds below are not asked again)
         if (FireDrink.skipsHolds(FireDrink.on(), fireDrinkHolds())) return true;
         // (steering 217: the holds below keep a potion for the spawner; at an edge in a blaze's sight it is needed now)
@@ -389,7 +409,8 @@ public class FoodChain extends SingleTaskChain {
         _standing = false;
         // (Tuning fire_drink_hold) a press for a burn: the hand and the use key are the drink's till it ends (FireDrink)
         LocalPlayer player = mod.getPlayer();
-        if (FireDrink.on() && FireDrink.burning(player.isInLava(), player.isOnFire())) {
+        if (FireDrink.on() && (FireDrink.burning(player.isInLava(), player.isOnFire())
+                || drinkInGap(player, mod.getWorld().getGameTime()))) {
             long now = mod.getWorld().getGameTime();
             if (!FireDrink.pressedLately(true, now, _fireDrinkAt)) _handKeptSaid = false;
             _fireDrinkAt = now;
@@ -756,7 +777,9 @@ public class FoodChain extends SingleTaskChain {
         boolean fireDrinkOn = FireDrink.on();
         // (Tuning fire_drink_hold: on fire out of the lava too, the bob at the surface, the hop out and the shore. each tick of
         // those let the escape's stop below drop the use key, and the drink began four or five times in 5 s and never ended)
-        boolean drink = (inLava || fireDrinkOn && onFire) && wantsFireRes(mod);
+        // (Tuning fire_drink_gap: and a drink under way through a gap in the on-fire flag)
+        boolean drink = (inLava || fireDrinkOn && (onFire || mod.getWorld() != null
+                && drinkInGap(mod.getPlayer(), mod.getWorld().getGameTime()))) && wantsFireRes(mod);
         boolean lavaDrink = inLava && drink;
         if (inLava && !lavaDrink) return true;
         // We're in danger, don't eat now!!

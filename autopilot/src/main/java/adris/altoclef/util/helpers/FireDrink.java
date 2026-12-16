@@ -40,6 +40,24 @@ public final class FireDrink {
         return inLava || onFire;
     }
 
+    // (Tuning fire_drink_gap, a fault fix of 16 Dec 2026, on) a drink for a burn holds through a gap in the burn of up to
+    // BURN_GAP ticks. standing in a fire block the client's on-fire flag drops between the block's hits (121 of 662 hits read
+    // "not burning"), each drop let go of the use key 4 ticks into the drink, and 585 drinks began and none went down while the
+    // buddy burned for 18 minutes and died with four potions in the bag (realfort-wrat1 r24, 16 Dec 2026, look 272)
+    public static final String GAP_SWITCH = "fire_drink_gap";
+    public static final long BURN_GAP = 20;
+
+    public static boolean gapOn() {
+        return on() && Tuning.get(GAP_SWITCH, 0) > 0;
+    }
+
+    // the burn now, or one at burnAt (game tick) no more than BURN_GAP ticks back with the rule on. a stamp from the future is a
+    // new world's clock
+    public static boolean burnLately(boolean on, boolean burningNow, long now, long burnAt) {
+        if (burningNow) return true;
+        return on && burnAt != Long.MIN_VALUE && now >= burnAt && now - burnAt <= BURN_GAP;
+    }
+
     // a press of the drink at pressedAt (game tick) still counts at now. a stamp from the future is a new world's clock
     public static boolean pressedLately(boolean on, long now, long pressedAt) {
         return on && pressedAt != Long.MIN_VALUE && now >= pressedAt && now - pressedAt <= PRESS_FRESH;

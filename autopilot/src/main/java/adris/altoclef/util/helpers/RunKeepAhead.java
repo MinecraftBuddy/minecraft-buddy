@@ -107,10 +107,25 @@ public final class RunKeepAhead {
 
     // the first NEXT_CELLS of these cells, the path's order, any within NEAR of a chaser's feet now; -1 for none, else its index
     public static int stale(Chase chase, int[] xs, int[] ys, int[] zs) {
+        return stale(chase, xs, ys, zs, 0);
+    }
+
+    // (Tuning run_next_splice, a fault fix of 16 Dec 2026, on) the NEXT_CELLS checked begin where the buddy joins the planned
+    // path: the feet's cell on it when the path passes them, for the early splice jumps there (PathExecutor.snipsnapifpossible),
+    // and the check runs once more right before that splice. t2f r116's next path ran from 8234 back east to 8283 through its
+    // three wither skeletons at about 8250; its first twelve cells (8234 to 8245) were clear, the splice took it at 8244 the
+    // same second, the gap of 8.6 closed to nothing and the run ended in a fall off the fortress (16 Dec 2026, look 273)
+    public static boolean spliceOn() {
+        return nextFreshOn() && Tuning.get("run_next_splice", 0) > 0;
+    }
+
+    // the cells from..from+NEXT_CELLS of the path, any within NEAR of a chaser's feet now; -1 for none, else its index
+    public static int stale(Chase chase, int[] xs, int[] ys, int[] zs, int from) {
         // (a chaser on the buddy's heels is near any next path's first cells: no check then, the search's price has it)
         if (chase == null || chase.nearest() <= NEAR + 1) return -1;
-        int n = Math.min(NEXT_CELLS, xs.length);
-        for (int i = 0; i < n; i++) {
+        int start = Math.max(0, Math.min(from, xs.length));
+        int n = Math.min(start + NEXT_CELLS, xs.length);
+        for (int i = start; i < n; i++) {
             if (near(chase, xs[i], ys[i], zs[i])) return i;
         }
         return -1;

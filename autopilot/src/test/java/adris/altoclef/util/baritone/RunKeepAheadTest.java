@@ -243,4 +243,23 @@ public class RunKeepAheadTest {
         }
         assertEquals(-1, RunKeepAhead.stale(far, xs, ys, zs));
     }
+    @Test
+    public void theCheckBeginsWhereTheBuddyJoinsThePath() {
+        // r116's next path: from 0 west of the buddy back east through the pack at 10-12; the buddy joins it at cell 9
+        RunKeepAhead.Chase pack = RunKeepAhead.chase(new double[]{24.5, 25.5}, new double[]{64, 64}, new double[]{0.5, 0.5}, 8.6);
+        int n = 40;
+        int[] xs = new int[n], ys = new int[n], zs = new int[n];
+        for (int i = 0; i < n; i++) {
+            xs[i] = i;
+            ys[i] = 64;
+        }
+        // from the path's start the first twelve cells (0 to 11) are clear
+        assertEquals(-1, RunKeepAhead.stale(pack, xs, ys, zs, 0));
+        // from the cell the splice jumps to (9), cells 9 to 20: 22 is the first within three of the pack, out of the window
+        assertEquals(-1, RunKeepAhead.stale(pack, xs, ys, zs, 9));
+        // from cell 14 the window reaches 22
+        assertEquals(22, RunKeepAhead.stale(pack, xs, ys, zs, 14));
+        // a start past the end checks nothing
+        assertEquals(-1, RunKeepAhead.stale(pack, xs, ys, zs, 50));
+    }
 }
