@@ -701,6 +701,10 @@ public final class Tuning {
             // there and the shield's raise swapped hand and sword every second, each swap starting the break over (MineStick.calmSlot,
             // ToolSet.getBestSlot)
             java.util.Map.entry(MineStick.CALM_NO_FOOD, 1.0),
+            // (16 Dec 2026, a fix, steering 243.3; read by the buddy, Alto.pack) the pack takes the order's own tool from the base: an
+            // axe for logs, a shovel for sand or soul sand (ObtainKit.orderTool): the kit had neither, and a real client's base sent
+            // 8 oak logs out to be chopped by hand
+            java.util.Map.entry("pack_order_tool", 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),

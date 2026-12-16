@@ -170,6 +170,27 @@ final class ObtainKit {
 	}
 
 	/**
+	 * The order's own tool, from the base when it holds one (steering 212: what the base holds is taken): an axe for an order
+	 * of logs, wood or stems, a shovel for sand, gravel (and its flint), soul sand, clay, dirt, snow and mud. The kit has a
+	 * pickaxe and a sword but no axe or shovel, so a base with both sent 8 oak logs out to be chopped by hand (a real client in
+	 * a copy of a player's base, 15 Dec 2026) and 16 soul sand dug with the bare hand. Null for any other item. The best tier
+	 * first; the dig itself takes the best tool in the bag.
+	 */
+	static Need orderTool(String item) {
+		if (item == null) return null;
+		String id = item.replace("minecraft:", "");
+		if (id.endsWith("_log") || id.endsWith("_wood") || id.endsWith("_stem") || id.endsWith("_hyphae") || id.equals("bamboo_block")
+				|| id.equals("mangrove_roots"))
+			return new Need("axe", tiers("axe", "netherite", "diamond", "iron", "copper", "stone", "golden", "wooden"), 1);
+		if (SHOVEL_ITEMS.contains(id))
+			return new Need("shovel", tiers("shovel", "netherite", "diamond", "iron", "copper", "stone", "golden", "wooden"), 1);
+		return null;
+	}
+
+	private static final java.util.Set<String> SHOVEL_ITEMS = java.util.Set.of("sand", "red_sand", "gravel", "flint", "soul_sand",
+		"soul_soil", "clay_ball", "clay", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "snowball", "snow_block", "mud");
+
+	/**
 	 * The fire resistance line's potions, the long ones first: each the item and its potion in braces, as the autopilot's
 	 * stocking pass names a potion of a kind (BasePack.kind). The item alone is a water bottle as well.
 	 */

@@ -951,6 +951,16 @@ final class Alto {
 	 * (ObtainKit.loadout) taken line by line, the best tier first, the bag counted again after each take (the autopilot's
 	 * PackFromBaseTask). The bag is counted as the buddy's kit counts it: carried and worn, worn-out pieces not.
 	 */
+	/** (the autopilot's pack_order_tool) the order's own tool in the pack; off without the autopilot (or an older one). */
+	static boolean packOrderToolOn() {
+		if (!present()) return false;
+		try {
+			return adris.altoclef.util.helpers.Tuning.get("pack_order_tool", 0) > 0;
+		} catch (LinkageError e) {
+			return false;
+		}
+	}
+
 	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire, boolean creepers,
 			net.minecraft.core.BlockPos bed) {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
@@ -964,6 +974,9 @@ final class Alto {
 			if (n.name().equals("shield") && packSpareShield(leg))
 				lines.add(new adris.altoclef.util.helpers.BasePack.Line("spare shield", n.any(), 2));
 		}
+		// (the autopilot's pack_order_tool, on) the order's own tool, an axe for logs or a shovel for sand (ObtainKit.orderTool)
+		ObtainKit.Need tool = packOrderToolOn() ? ObtainKit.orderTool(Obtain.item()) : null;
+		if (tool != null) lines.add(new adris.altoclef.util.helpers.BasePack.Line(tool.name(), tool.any(), tool.count()));
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
 		// whose wander goes out along a line goes as far as a scout: the scout's rockets; (fly_line) one that flies it takes the base's whole stock
