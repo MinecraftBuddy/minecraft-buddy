@@ -100,8 +100,34 @@ public final class ContainerStand implements Function<BlockPos, Goal> {
         return adris.altoclef.util.helpers.Tuning.get("pair_open_seen", 0) > 0;
     }
 
-    /** The block to click to open the container at target: target, or the other half of its double chest that a stand sees. */
+    /**
+     * The block to click to open the container at target: target, or the other half of its double chest that a stand sees;
+     * (Tuning pair_give_up_other) the other half when the picked one is given up on or banned as out of reach and it is not.
+     */
     public BlockPos seenHalf(BlockPos target) {
+        BlockPos pick = standHalf(target);
+        Level level = _mod.getWorld();
+        if (!pairOpenSeenOn() || !adris.altoclef.util.helpers.ContainerSkip.pairOtherOn() || level == null) return pick;
+        BlockPos other = pick.equals(target) ? adris.altoclef.util.helpers.WorldHelper.doubleChestPartner(level, target) : target;
+        if (other == null || !skipsHalf(pick) || skipsHalf(other)) return pick;
+        if (!other.equals(_otherTold)) {
+            _otherTold = other.immutable();
+            Debug.logInternal("container: " + pick.toShortString() + " given up on or out of reach, its other half "
+                    + other.toShortString() + " is clicked (pair_give_up_other)");
+        }
+        return other;
+    }
+
+    private BlockPos _otherTold;
+
+    private boolean skipsHalf(BlockPos pos) {
+        long now = _mod.getWorld().getGameTime();
+        return adris.altoclef.util.helpers.ContainerSkip.skips(pos.asLong(), now, _mod.getBlockTracker().unreachable(pos))
+                || adris.altoclef.util.helpers.ContainerSkip.gaveUpLately(pos.asLong(), now);
+    }
+
+    // the half a stand sees, by the stands' distance (pair_open_seen)
+    private BlockPos standHalf(BlockPos target) {
         Level level = _mod.getWorld();
         if (!pairOpenSeenOn() || level == null || _mod.getPlayer() == null) return target;
         BlockPos other = adris.altoclef.util.helpers.WorldHelper.doubleChestPartner(level, target);

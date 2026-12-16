@@ -1292,6 +1292,8 @@ final class CombatBrain {
             // (Tuning shield_takeover, a fix of 3 Dec 2026, on: a blow the shield took counts as a hit for the takeover)
             _commit.shieldTakeover(shieldTakeoverOn());
             _commit.witherBeforeCube(adris.altoclef.util.helpers.CubeReach.witherFirstOn());
+            // (Tuning hit_pick_cube_hitter, a fault fix of 16 Dec 2026, on) a cube in contact turns a run only when it hit the run
+            _commit.hitPickCubeHitter(adris.altoclef.util.helpers.Tuning.get("hit_pick_cube_hitter", 0) > 0);
             // (Tuning cornered_line, off) the foes in reach with no line to us, the ray only for those in reach
             boolean cornerLine = adris.altoclef.util.helpers.Tuning.get("cornered_line", 0) > 0;
             _commit.lineFacts(cornerLine, cornerLine ? noLineInReach(player, mobs, foes) : Set.of());

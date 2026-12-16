@@ -1226,6 +1226,12 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) a run's planned next path is checked from where the buddy joins it, and once more
             // right before an early splice (RunKeepAhead.spliceOn): t2f r116 spliced back through its chasers
             java.util.Map.entry("run_next_splice", 1.0),
+            // (16 Dec 2026, a fault fix, on) a double chest is skipped only when both halves are, and the click goes to the other
+            // half once one is given up on (ContainerSkip.pairOtherOn): a stand in a sealed pocket kept the unreachable half
+            java.util.Map.entry("pair_give_up_other", 1.0),
+            // (16 Dec 2026, a fault fix, on; the critic's change) a run turns on a cube in contact only when that cube landed a
+            // counted hit (CombatCommit.hitPick): t2f r93 turned on a cube that never hit while its wither skeletons closed in
+            java.util.Map.entry("hit_pick_cube_hitter", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes

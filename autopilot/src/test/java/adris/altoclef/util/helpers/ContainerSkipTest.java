@@ -73,4 +73,24 @@ public class ContainerSkipTest {
         assertFalse(ContainerSkip.farForCraft(20.0 * 20.0, true));
         assertFalse(ContainerSkip.farForCraft(462.0 * 462.0, false));
     }
+    // (pair_give_up_other) a pair is skipped only when both halves are; a single container as before
+    @Test
+    public void aPairIsSkippedOnlyWhenBothHalvesAre() {
+        assertFalse(ContainerSkip.skipsPair(true, true, false));
+        assertTrue(ContainerSkip.skipsPair(true, true, true));
+        assertTrue(ContainerSkip.skipsPair(true, false, false));
+        assertFalse(ContainerSkip.skipsPair(false, true, true));
+    }
+
+    // one give-up is enough to try the other half, for HOLD_TICKS
+    @Test
+    public void oneGiveUpCountsLately() {
+        ContainerSkip.forget();
+        assertFalse(ContainerSkip.gaveUpLately(7L, 100));
+        ContainerSkip.gaveUp(7L, 100);
+        assertTrue(ContainerSkip.gaveUpLately(7L, 200));
+        assertFalse(ContainerSkip.skips(7L, 200, false));
+        assertFalse(ContainerSkip.gaveUpLately(7L, 100 + ContainerSkip.HOLD_TICKS + 1));
+        ContainerSkip.forget();
+    }
 }

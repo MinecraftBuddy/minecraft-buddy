@@ -140,13 +140,24 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
         if (n == _clicksGivenUpSeen) return;
         _clicksGivenUpSeen = n;
         BlockPos at = InteractWithBlockTask.givenUpAt;
-        if (_currentContainer != null && at != null && at.equals(_currentContainer.getBlockPos())) {
+        if (_currentContainer == null || at == null) return;
+        BlockPos pos = _currentContainer.getBlockPos();
+        // (pair_give_up_other) a click on the pair's other half counts on that half
+        if (at.equals(pos) || ContainerSkip.pairOtherOn() && at.equals(WorldHelper.doubleChestPartner(mod.getWorld(), pos))) {
             ContainerSkip.gaveUp(at.asLong(), mod.getWorld().getGameTime());
         }
     }
 
-    // (container_given_up_skip) banned by the block tracker as out of reach, or its open given up on too often lately
+    // (container_given_up_skip) banned by the block tracker as out of reach, or its open given up on too often lately; (Tuning
+    // pair_give_up_other) a double chest only when both halves are
     private static boolean skipsContainer(AltoClef mod, BlockPos pos) {
+        boolean one = skipsCell(mod, pos);
+        if (!one || !ContainerSkip.pairOtherOn()) return one;
+        BlockPos other = WorldHelper.doubleChestPartner(mod.getWorld(), pos);
+        return ContainerSkip.skipsPair(true, other != null, other != null && skipsCell(mod, other));
+    }
+
+    private static boolean skipsCell(AltoClef mod, BlockPos pos) {
         return ContainerSkip.skips(pos.asLong(), mod.getWorld().getGameTime(), mod.getBlockTracker().unreachable(pos));
     }
 

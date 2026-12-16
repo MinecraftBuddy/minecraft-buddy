@@ -4348,12 +4348,28 @@ public final class CombatCommit {
 
     // who the hits turn us on: the closest melee foe in contact, else the closest one that landed a counted hit this run and is
     // still within 8. same "never one we only run from, no creeper, nothing we gave up on" as chaser()
+    // (Tuning hit_pick_cube_hitter, a fault fix of 16 Dec 2026, on; the critic's change) a cube in contact is the pick only when
+    // it landed a counted hit itself: the turn is on the mob the run is not shaking, and a cube that never hit is not it. a run
+    // from three wither skeletons took their two blows, opened a gap of 6 and turned on a magma cube in its lane that had not
+    // hit, 2 s on a rim stair while the skeletons closed from 10 m to 2, and the second run died under Wither (realfort-t2f
+    // r93, 15 Dec 2026, look 273). any other foe in contact stays the pick: a fresh wither skeleton there gets no back
+    private boolean hitPickCubeHitter;
+
+    public void hitPickCubeHitter(boolean on) {
+        hitPickCubeHitter = on;
+    }
+
+    static boolean contactPick(boolean ruleOn, boolean cube, boolean landedHit) {
+        return !ruleOn || !cube || landedHit;
+    }
+
     private Foe hitPick(Tick t) {
         Foe onUs = null;
         Foe hitter = null;
         for (Foe foe : t.foes()) {
             if (!foe.melee() || foe.mustRun(t.guardHealth()) || gaveUpOn(foe, t.now()) || stillIgnored(foe, t.now())) continue;
-            if (foe.distance() <= CONTACT && (onUs == null || foe.distance() < onUs.distance())) onUs = foe;
+            if (foe.distance() <= CONTACT && (onUs == null || foe.distance() < onUs.distance())
+                    && contactPick(hitPickCubeHitter, foe.splitType() != null, runHitAt.containsKey(foe.id()))) onUs = foe;
             if (foe.distance() <= LOW_HP_RANGE && runHitAt.containsKey(foe.id()) && (hitter == null || foe.distance() < hitter.distance())) {
                 hitter = foe;
             }

@@ -34,6 +34,21 @@ public final class ContainerSkip {
         return craftableFromHeld && distSq > CRAFT_NEAR * CRAFT_NEAR;
     }
 
+    // (Tuning pair_give_up_other, a fault fix of 16 Dec 2026, on) a double chest is left alone only when both halves are: a walk
+    // to one half may find no way where the other half's has one. the pair rule picked the back half of a storage room's pair
+    // by a stand in a sealed pocket outside the wall (mud, fences, guarded farmland on top), the walk had no way in, and the
+    // gold and boat chests were given up after a minute with the room's half one step from the buddy (realfort-kist2-proef
+    // r3 and r7). a give-up counts on the half given up; the click goes to the other half while it is not skipped
+    // (ContainerStand.seenHalf)
+    public static boolean pairOtherOn() {
+        return on() && Tuning.get("pair_give_up_other", 0) > 0;
+    }
+
+    // a pair is skipped only when both halves are; a single container as it is. pure
+    public static boolean skipsPair(boolean skipsOne, boolean hasOther, boolean skipsOther) {
+        return skipsOne && (!hasOther || skipsOther);
+    }
+
     // gives up on one container's open before it is skipped
     static final int GIVE_UPS = 2;
     // how long a skip holds from the last give-up: ten game minutes, longer than the tracker's ban of five
@@ -50,6 +65,13 @@ public final class ContainerSkip {
         Count was = COUNTS.get(cell);
         int n = was == null || !holds(now - was.last()) ? 1 : was.n() + 1;
         COUNTS.put(cell, new Count(n, now));
+    }
+
+    // (pair_give_up_other) the open of the container at cell was given up at least once within HOLD_TICKS of now: for a pair's
+    // half, one give-up is enough to try the other half
+    public static boolean gaveUpLately(long cell, long now) {
+        Count c = COUNTS.get(cell);
+        return c != null && c.n() >= 1 && holds(now - c.last());
     }
 
     // the resource tasks leave this container alone at game tick now: banned as out of reach, or given up on too often lately
