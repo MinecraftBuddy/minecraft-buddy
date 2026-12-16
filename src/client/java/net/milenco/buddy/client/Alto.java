@@ -992,9 +992,14 @@ final class Alto {
 		// lies down, which sets the count to 0 (ServerPlayer.startSleeping), and the night is taken outside in armour of 15 instead
 		// of a hole (ObtainSafe.needsShelter). With phantoms due every night outside was a hole in any armour: a leather order in
 		// diamond spent 17.6 of 60 game minutes in two of them (realfort-zoek-proef r1, 16 Dec 2026). The nether's loadout has its bed
-		if (packBedPhantomsOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && Rest.due()
-				&& lines.stream().noneMatch(l -> l.name().equals("bed")))
-			lines.add(new adris.altoclef.util.helpers.BasePack.Line("bed", VanillaData.tag("item", "beds"), 1));
+		if (packBedPhantomsOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal()
+				&& lines.stream().noneMatch(l -> l.name().equals("bed"))) {
+			boolean due = Rest.due();
+			// the count the decision read (-1: no answer from the server yet), for the smoke and the A/B block's reading
+			Exchange.emit("obtain", "action", "bed for the phantoms", "count", Rest.estimate(), "packs", due);
+			adris.altoclef.Debug.logInternal("base pack: phantom count " + Rest.estimate() + ", " + (due ? "a bed packed" : "no bed") + " (pack_bed_phantoms)");
+			if (due) lines.add(new adris.altoclef.util.helpers.BasePack.Line("bed", VanillaData.tag("item", "beds"), 1));
+		}
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
 		// whose wander goes out along a line goes as far as a scout: the scout's rockets; (fly_line) one that flies it takes the base's whole stock
