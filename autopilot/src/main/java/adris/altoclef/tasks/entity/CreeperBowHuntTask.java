@@ -203,6 +203,12 @@ public class CreeperBowHuntTask extends Task {
                 } else if (_bow.target() != c) {
                     _bow.retarget(c);
                 }
+                // (Tuning bow_draw_stall) the bow will not draw: this creeper aside, a new bow (and key) for the next
+                if (_bow.drawStalled(now)) {
+                    setAside(mod, plan.id(), now, "the bow did not draw in " + ForcedBowTask.DRAW_STALL_TICKS / 20 + " s");
+                    _bow = null;
+                    return null;
+                }
                 // (no distance in the state: it changes every tick, and the repeat watch counts each text apart)
                 setDebugState("The bow at a creeper");
                 return _bow;

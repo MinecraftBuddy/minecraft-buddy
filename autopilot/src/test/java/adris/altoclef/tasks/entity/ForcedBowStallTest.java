@@ -1,0 +1,33 @@
+package adris.altoclef.tasks.entity;
+
+import adris.altoclef.util.helpers.Tuning;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+// (bow_draw_stall) a draw counts as stalled only after DRAW_STALL_TICKS with the key down and no draw begun
+public class ForcedBowStallTest {
+
+    @Test
+    public void onByDefault() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("bow_draw_stall"), 0);
+    }
+
+    @Test
+    public void notPressedIsNoStall() {
+        assertFalse(ForcedBowTask.stalled(Long.MIN_VALUE, 1000));
+    }
+
+    @Test
+    public void stalledAfterTwoSeconds() {
+        assertFalse(ForcedBowTask.stalled(100, 100 + ForcedBowTask.DRAW_STALL_TICKS - 1));
+        assertTrue(ForcedBowTask.stalled(100, 100 + ForcedBowTask.DRAW_STALL_TICKS));
+    }
+
+    @Test
+    public void aClockThatWentBackIsNoStall() {
+        assertFalse(ForcedBowTask.stalled(500, 100));
+    }
+}

@@ -1241,6 +1241,9 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) a diagonal into a closed door is refused: the door check had y for z
             // (MovementDiagonal.cost): walks out of a house stood at the front door
             java.util.Map.entry("diagonal_door_z", 1.0),
+            // (16 Dec 2026, a fault fix, on) a bow draw that has not begun 2 s after the use key went down is told with what may
+            // take the click, and the creeper hunt sets that creeper aside (ForcedBowTask): a hunt stood 11.5 minutes drawing
+            java.util.Map.entry("bow_draw_stall", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes

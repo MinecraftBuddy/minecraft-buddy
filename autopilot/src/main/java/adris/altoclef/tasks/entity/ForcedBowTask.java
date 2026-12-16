@@ -45,6 +45,10 @@ public class ForcedBowTask extends Task {
     // draws begun, for the shot's line: many draws to a shot is a draw that keeps being cut short
     private int _draws;
     private boolean _wasDrawing;
+    // (Tuning bow_draw_stall) the tick the use key went down for a draw that has not begun since, MIN_VALUE when none waits;
+    // and whether this draw was told as stalled
+    private long _pressSince = Long.MIN_VALUE;
+    private boolean _toldStall;
     // (creeper_bow_hunt) no arrow through another body: a player, an animal or another mob on the way to the target is a
     // missing line (CreeperBowHuntTask; the forced fight's and the blaze fight's bows go as before)
     private boolean _spareOthers;
@@ -205,14 +209,27 @@ public class ForcedBowTask extends Task {
         if (!shotLine(mod, eyeV, _target, _spareOthers)) {
             // no line: no draw begun and none loosed (a draw under way stays held); the chain closes in after a while
             setDebugState("no line");
+            // (bow_draw_stall) a wait for the line is no stalled draw: the count starts again with the next press
+            _pressSince = Long.MIN_VALUE;
             return null;
         }
         if (!drawing) {
-            if (now < _restUntil) return null;
+            if (now < _restUntil) {
+                _pressSince = Long.MIN_VALUE;
+                return null;
+            }
+            if (_pressSince == Long.MIN_VALUE || now < _pressSince) _pressSince = now;
+            if (drawStalled(now) && !_toldStall) {
+                _toldStall = true;
+                Debug.logInternal("bow: the draw has not begun in " + DRAW_STALL_TICKS / 20 + " s with the use key down: " + why(mod, player)
+                        + " (bow_draw_stall)");
+            }
             setDebugState("drawing");
             mod.getInputControls().hold(Input.CLICK_RIGHT, this);
             return null;
         }
+        _pressSince = Long.MIN_VALUE;
+        _toldStall = false;
         // keep the key down while the draw runs (another owner's release may have lifted it)
         mod.getInputControls().hold(Input.CLICK_RIGHT, this);
         if (player.getTicksUsingItem() < FULL_DRAW) return null;
@@ -232,6 +249,48 @@ public class ForcedBowTask extends Task {
                 + " " + DangerMeter.num(eyeV.distanceTo(c)) + " off, " + _draws + " draws");
         setDebugState("loosed");
         return null;
+    }
+
+    // (Tuning bow_draw_stall, a fault fix of 16 Dec 2026, on) the use key has been down this long and the bow has not begun to
+    // draw: something takes the click (a block at the crosshair, a hand that is busy, a break under way). a creeper hunt stood
+    // 11.5 minutes with the bow in hand, 84 arrows and the key down, and never loosed (realfort-kist3-proef r7); the hunt sets
+    // the creeper aside, the line says what was in the way
+    static final int DRAW_STALL_TICKS = 40;
+
+    public boolean drawStalled(long now) {
+        return stallOn() && stalled(_pressSince, now);
+    }
+
+    static boolean stallOn() {
+        return adris.altoclef.util.helpers.Tuning.get("bow_draw_stall", 0) > 0;
+    }
+
+    // pure: pressed at since (MIN_VALUE: not pressed), stalled at now
+    static boolean stalled(long since, long now) {
+        return since != Long.MIN_VALUE && now >= since && now - since >= DRAW_STALL_TICKS;
+    }
+
+    // what may take the click: the crosshair, a break under way, a busy hand, a riding, a screen, the bow's cooldown, an arrow
+    private static String why(AltoClef mod, LocalPlayer player) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        net.minecraft.world.phys.HitResult h = mc.hitResult;
+        String at = h == null ? "nothing" : h instanceof net.minecraft.world.phys.BlockHitResult b && h.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                ? "block " + BuiltInRegistries.BLOCK.getKey(player.level().getBlockState(b.getBlockPos()).getBlock()).getPath() + " at "
+                + b.getBlockPos().toShortString() + String.format(" %.1f off", player.getEyePosition().distanceTo(h.getLocation()))
+                : h instanceof net.minecraft.world.phys.EntityHitResult e
+                ? "entity " + BuiltInRegistries.ENTITY_TYPE.getKey(e.getEntity().getType()).getPath() : "a miss";
+        net.minecraft.world.item.ItemStack bow = player.getMainHandItem();
+        return "crosshair on " + at
+                + ", breaking " + (mc.gameMode != null && mc.gameMode.isDestroying())
+                + ", left key " + mod.getInputControls().isHeldDown(Input.CLICK_LEFT)
+                + ", hands busy " + player.isHandsBusy()
+                + ", riding " + (player.getVehicle() == null ? "no" : BuiltInRegistries.ENTITY_TYPE.getKey(player.getVehicle().getType()).getPath())
+                + ", screen " + (mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName())
+                + ", main hand " + BuiltInRegistries.ITEM.getKey(bow.getItem()).getPath()
+                + ", off hand " + BuiltInRegistries.ITEM.getKey(player.getOffhandItem().getItem()).getPath()
+                + ", cooldown " + player.getCooldowns().isOnCooldown(bow)
+                + ", arrow " + !player.getProjectile(bow).isEmpty()
+                + ", using " + (player.isUsingItem() ? BuiltInRegistries.ITEM.getKey(player.getUseItem().getItem()).getPath() : "nothing");
     }
 
     @Override
