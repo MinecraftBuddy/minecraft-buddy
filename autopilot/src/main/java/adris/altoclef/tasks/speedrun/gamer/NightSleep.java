@@ -486,6 +486,8 @@ public final class NightSleep {
         private double seconds;
         private double coolUntil = Double.NEGATIVE_INFINITY;
         private boolean slept;
+        // (nap_once) lay down tonight and the night stayed: the phantom count is reset, the bed is done for tonight
+        private boolean napped;
 
         // a new night is a clean slate. the same night keeps what it spent
         public void roll(long nightId) {
@@ -495,6 +497,7 @@ public final class NightSleep {
                 seconds = 0;
                 coolUntil = Double.NEGATIVE_INFINITY;
                 slept = false;
+                napped = false;
             }
         }
 
@@ -508,6 +511,11 @@ public final class NightSleep {
 
         public void failed(double now, double cooldownSeconds) {
             coolUntil = now + cooldownSeconds;
+        }
+
+        // (nap_once) tonight's lie-down did not pass the night: no more tries tonight
+        public void napped() {
+            napped = true;
         }
 
         // the night we slept in. the skip lands on the next day count, so by the time the trip says so the budget has rolled on to
@@ -533,7 +541,7 @@ public final class NightSleep {
 
         // done for tonight: it worked, or it ran out of tries or time
         public boolean spent(int maxAttempts, double maxSeconds) {
-            return slept || attempts >= maxAttempts || seconds >= maxSeconds;
+            return slept || napped || attempts >= maxAttempts || seconds >= maxSeconds;
         }
 
         public boolean cooling(double now) {

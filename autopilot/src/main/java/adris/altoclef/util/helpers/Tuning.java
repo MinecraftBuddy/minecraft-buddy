@@ -712,6 +712,11 @@ public final class Tuning {
             // (16 Dec 2026, steering 243.1) Baritone's own look turns at most 60 degrees a tick (TurnCap, LookBehavior.capped): a
             // bridge's place came the tick after a turn of 156-180 degrees, Vulcan's Scaffold I. Smoke realfort-hand2 16 of 16 home
             java.util.Map.entry(TurnCap.SWITCH, 60.0),
+            // (16 Dec 2026, a fault fix) a lie-down that did not pass the night spends tonight's bed (NightSleepTask.fail,
+            // NightSleep.Budget.napped): lying down already reset the phantom count, and on a server that keeps its night for one
+            // sleeper (Tweakcraft, the rig's practice2) each next try ends the same: realfort-dutje3-proef r2 put the bed down,
+            // lay 31 s and took it up three times a night
+            java.util.Map.entry("nap_once", 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),
