@@ -170,6 +170,23 @@ class ObtainPlanTest {
 		assertTrue(log.stream().noneMatch(l -> l.startsWith("mine ")), String.join("\n", log));
 	}
 
+	// gold is mined in the overworld: no step of these plans from nothing goes to the nether (the better
+	// pickaxes priced from inside the stone pickaxe's cost poisoned the cache, and gold came from nuggets through the nether)
+	@Test
+	void goldStaysInTheOverworld() {
+		List<String> nether = new ArrayList<>();
+		for (String item : List.of("gold_ingot", "golden_apple", "clock")) {
+			World w = new World();
+			ObtainPlan.Plan p = ObtainPlan.plan(item, item.equals("gold_ingot") ? 8 : 1, w);
+			assertTrue(p.ok(), item + ": " + p.missing());
+			for (ObtainPlan.Step s : p.steps()) {
+				System.out.println(item + ": " + s);
+				if (ObtainKit.of(s, w.dim()).ordinal() >= ObtainKit.Danger.NETHER.ordinal()) nether.add(item + ": " + s);
+			}
+		}
+		assertTrue(nether.isEmpty(), "steps into the nether:\n" + String.join("\n", nether));
+	}
+
 	@Test
 	void manyThings() {
 		for (String item : List.of("torch", "furnace", "bucket", "water_bucket", "shield", "iron_block", "diamond_pickaxe",

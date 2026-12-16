@@ -650,7 +650,14 @@ final class ObtainPlan {
 		double toolCost(String kind, int tier) {
 			for (int t = tier; t < TIERS.length; t++) if (invLeft(TIERS[t] + "_" + kind) > 0 || baseLeft(TIERS[t] + "_" + kind) > 0) return 0;
 			double c = NEVER;
-			for (int t = tier; t < TIERS.length; t++) c = Math.min(c, cost(TIERS[t] + "_" + kind));
+			for (int t = tier; t < TIERS.length; t++) {
+				c = Math.min(c, cost(TIERS[t] + "_" + kind));
+				// (a fault fix of 16 Dec 2026) the lowest tier with a way, as toolCost(key) does: the
+				// better tiers priced from inside the stone pickaxe's own cost (its cobblestone wants a pickaxe) came out near NEVER
+				// and stayed in the cache, the iron pickaxe and raw iron with them, and gold was planned from nuggets through the
+				// nether: every gold and golden apple order packed the nether's kit
+				if (c < NEVER) return c;
+			}
 			return c;
 		}
 
