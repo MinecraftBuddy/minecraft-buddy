@@ -18,6 +18,12 @@ buddy is doing **now**. Its buttons:
 Under the buttons stands the buddy's version, with an arrow when a newer release is out. A click on it then updates
 (see [Installing](install.md#updates)).
 
+While the buddy is not in the game, the map, the 3D view and the chat say why: the buddy is off the server, the game is
+starting or has stopped, or the page has lost the panel. During an update they say that it is the update, and in the
+five minutes after it (or after a restart of the container) that the buddy is on the way back, with the version when
+the update was asked from that page. What they show is the last the buddy saw, so it turns grey. A chat line is not
+sent and stays in the box, and Take control waits until the buddy is back.
+
 On a phone the parts come one at a time, chosen in a bar at the bottom (Map, Inventory, Chat, Settings). On a computer
 the chat stays in view while the rest of the page scrolls.
 
@@ -53,10 +59,16 @@ it. The circle again closes it. Another mode ends the one that was on.
     loaded, what the buddy carries, and what the building chests held. Tick **ignore** to leave an item out.
   - **Remove** takes the placement away; the file stays.
 - **Obtain items** fetches an item. Search it by name (the list holds what the buddy knows a way to from nothing,
-  worked out from the game's own recipes and drops), type how many and who gets it, and click **Fetch**. Under it stands
-  the order's progress: how many the buddy has, the current step and for how long, or that the buddy is dug in for the
-  night or to heal. **Stop** ends the order. Once the order is over, the line says how it ended. [Obtain
-  items](obtain.md) has the detail.
+  worked out from the game's own recipes and drops), type how many and who gets it, and click **Fetch**. The order then
+  shows under the search with how likely it is to come home and what to know about it: **Start** sends the buddy,
+  **Cancel** drops it, and without an answer it drops after 5 minutes. A line under **Fetch** says what the buddy
+  answered: started or dropped, or why not ("No order waits for a yes"). Under it stands the order's progress: how many
+  the buddy has, the current step and for how long, or that the buddy is dug in for the night or to heal. **Stop** ends
+  the order. Once the order is over, the line says how it ended. **Places** opens the far biomes and the structures the buddy
+  knows: how far from the base, and what an order can fetch there. **Costly things on an order** opens nine switches (the elytra,
+  diamond and netherite armour, diamond and netherite tools, enchanted gear, totems, potions, shulker boxes): switch one
+  off to keep your own pieces of it at the base. `!obtain exclude elytra` in Telegram or `obtain exclude elytra` by
+  whisper sets the same switch. [Obtain items](obtain.md) has the detail.
 
 A **?** beside a mode or switch says how it is set in the game (the bed you tap for the base, the sign to follow, the
 punch for a mob farm). A switch counts at once and is kept; the switches of a mode that is off wait for it.
@@ -122,7 +134,8 @@ While you play:
 - `Esc` stops, and you watch again. **← Overview** and **Done** close the window.
 - In the inventory, what is on the cursor goes back when you shut it; a click on the world beside it throws what is on
   the cursor.
-- No job moves the buddy while you play. On a touch screen: the buttons, and drag on the view to turn.
+- No job moves the buddy while you play, and only your keys count: a buddy that crouched along with you (**Crouch**)
+  stands up, and crouches again when you stop. On a touch screen: the buttons, and drag on the view to turn.
 
 One person plays at a time. While someone else plays, a click on the view says who (by address), that person's open
 inventory shows over the view, and nothing you click reaches the game, nor do clicks in the overview's inventory.
@@ -163,7 +176,8 @@ clicked in for a minute.
   buttons (follow, stay, follow again, go home, stop following, ping). While you type a `/command`, the game's
   suggestions, and the server's, stand above the box: `Tab` takes the next, `Shift`+`Tab` the one before, a click that
   one. Nothing is sent before `Enter`. A message to the bot in Telegram from someone not in Trusted players shows here
-  in red, with that person's Telegram user id.
+  in red, with that person's Telegram user id. The buddy's own coming and going stands here in yellow: the game
+  started, joined, left, or off the server after a kick or a lost connection, with what the server said.
 - **Activity**: everything the buddy reports. During an order also its steps and Soprano's lines: what Soprano starts
   and finishes, what it does now (a line when the kind of task changes, so a staircase down is one line), and when one
   of its chains takes over to keep the buddy alive (once it has held for a second). The order's card shows only the

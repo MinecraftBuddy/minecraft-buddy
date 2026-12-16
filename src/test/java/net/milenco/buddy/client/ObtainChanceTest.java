@@ -1,6 +1,7 @@
 package net.milenco.buddy.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,8 @@ class ObtainChanceTest {
 		assertEquals("about 9 in 10 (80-90%)", e.said());
 		assertEquals("292 tries", e.source());
 		assertEquals("about 9 in 10 come home (80-90%, 292 tries; 5% died)", e.line());
+		// tried enough: the same for a player who asked
+		assertEquals(e.line(), e.line(true));
 	}
 
 	@Test
@@ -43,7 +46,11 @@ class ObtainChanceTest {
 		ObtainChance.Est e = ObtainChance.estimate(T, "glow_lichen", 16, true);
 		assertEquals("group:wide-raw", e.from());
 		assertEquals("a guess from gathered orders", e.source());
+		// a plain command's line (the practice rig's start event) as before
 		assertEquals("about 7 in 10 come home (60-80%, a guess from gathered orders)", e.line());
+		// an order a player asked says what the guess is
+		assertEquals("about 7 in 10 come home (60-80%, a guess from other gathered orders: this item was not practised enough)", e.line(true));
+		assertTrue(e.guess());
 	}
 
 	@Test

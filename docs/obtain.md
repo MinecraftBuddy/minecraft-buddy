@@ -7,9 +7,17 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
 
 ## Ordering
 
+An order from the panel, Telegram or a whisper is asked first: the buddy works it out and says how likely it is to come
+home, with what to know about it (the notes), and starts only at a yes. Without an answer it drops after 5 minutes. One
+order waits at a time; a new one replaces it. With AFK mode on, the yes takes the buddy out of AFK mode for the order
+(the notes say so), and AFK mode goes back on when the order ends, however it ends, also after a restart in the middle;
+AFK mode switched by hand meanwhile stays as set. The yes also ends a walk to a spot under way. With the mod off, or
+on a server it does not play on, an order is not asked.
+
 - **The panel**: the mode **Obtain items**. Search an item by its name (the list shows its picture and is what the
   buddy knows a way to from nothing, worked out from the game's own recipes and drops), type how many and who gets it,
-  and **Fetch**. Under it the progress: how many are gathered so far, the current step and for how long, or that the
+  and **Fetch**. The order shows under the search with its estimate and notes: **Start** sends the buddy, **Cancel**
+  drops it. Under it the progress: how many are gathered so far, the current step and for how long, or that the
   buddy is dug in for the night or to heal. **Stop** ends it; once it is over the panel says how it ended.
 - **What the buddy does**, in a few words, on the line above the view while watching and under **Now** on the overview:
   the stage of the plan ("Going to the blaze spawner", "Bartering with piglins for fire resistance"), the detail under it
@@ -21,18 +29,59 @@ dying on the way. Orders for everyday things (iron blocks, diamonds, obsidian, t
   and the plan under it waits. Under the plan a timeline of the order, newest on top: every step and task, every hit
   with the hearts before and after, every interruption and the return to the plan, a death. Hits show only here, not in
   the Activity tab.
-- **Telegram**: `!obtain diamond_block 4` fetches four diamond blocks for you, `!obtain iron block 9` works too (the
-  name in words), `for Name` at the end brings them to another player. `!obtain` alone shows the current order,
-  `!obtain stop` ends it. A line comes when the order is done or given up.
-- **How likely it is**: at the order the buddy says how many in ten such orders came home with the goods in practice,
+- **Telegram**: `!obtain 4 diamond blocks` asks for four diamond blocks for you (a `please` at the end does no harm);
+  the reply is the order, its estimate and the notes. `!obtain yes` sends the buddy, `!obtain no` drops it. The count goes first or last, the name as in the
+  game (`!obtain diamond_block 4`) or in words (`!obtain iron block 9`), and `for Name` at the end brings them to
+  another player. `!obtain` alone shows the order under way and the one that waits, `!obtain stop` ends both. A line
+  comes when the order is done or given up.
+- **By whisper in the game**: with `pmCommands` on (`buddy.json`, or `!set pmCommands on` in Telegram), a trusted
+  player whispers the order without a `!`: `get 4 diamond blocks`, also `obtain` or `fetch`, with `for Alex` at the end
+  for another player. The order may sit in a sentence: "can you help me obtain 4 diamond blocks please?" asks for the
+  same, while "don't get...", "get" with no item after it ("get off") or a sentence with no item after the verb ("did
+  you get home?") is no order. The buddy
+  whispers back: "4 diamond blocks: about 9 in 10 such orders come home. Shall I go? Say yes or no.", with the notes;
+  when they do not fit in that line, they come first in lines of their own and the question last. A line ends at the end of
+  a sentence and fits the game's chat with the whisper command in front of it; nothing is left out. That
+  player's answer that starts with yes or no ("yes please", "no thanks") answers it; another trusted player answers
+  with `obtain yes` or `obtain no`. The asker then gets one whisper when the order starts, when it is done (where the
+  goods are, below), when it is given up (why, where a player would know the reason) and when it ends in a death (where the
+  things lie); also when the order lapses unanswered, is replaced by another one or is called off from the panel or
+  Telegram, and when a costly piece could not be left at the base. A whisper needs a server profile for the server (any
+  that fits its address): its `pm` text to hear one and its `msg` command to answer. Left out, they are the game's own
+  whisper (`/msg`, "Steve whispers to you: ..."); a server whose plugin shows whispers otherwise (EssentialsX's
+  "[Steve -> me] ...") sets both. A line in public chat is never an order, and the buddy never answers there.
+- **The base comes with the order**: the base of whoever asks, else of whoever gets the goods, else the base the buddy
+  keeps (a bed tapped in the game). Within 16 blocks of its bed and at most 8 blocks above or below it (its cellar, an
+  upper floor, the roof), the order packs from the base as below. Farther away, far under or over the base, or in
+  another dimension, the buddy goes home first: by the server's home command when that base is the only one, else on
+  foot (out of the nether through a known portal), and the order begins within 6 blocks of the bed and on its level. A
+  way home that gets no nearer the bed for 80 seconds is tried again. After three tries, or four minutes without getting
+  nearer, the order is given up before it starts: without the base's kit it could bring nothing home. The asker hears
+  why ("I can't find a way up to the base, 65 blocks up, so I'm not fetching 4 oak buttons."), Telegram and the panel
+  show the same end, and AFK mode comes back if the order had turned it off. With no base set, the notes say
+  that nothing comes from chests, only what is in the bag, and that the figure counts on a stocked base.
+- **The notes** say what will happen and what it means for the order: "First goes home to the base, 340 blocks away, to
+  take armour, tools and food from its chests.", "The base's chests already hold 64 cobblestone." (as the buddy last
+  saw them), "A yes stops the order under way (4 diamond blocks) and starts this
+  one.", with `places_known` on the place the order heads for, and last the nearest structure the buddy knows that
+  serves the order, said as knowledge only: "Knows a nether fortress 350 blocks from the portal." The distances of
+  places and structures, here and in the panel's lists, are rounded to ten blocks under 300, to fifty under 1000, then
+  to a hundred.
+- **How likely it is**: before the order the buddy says how many in ten such orders came home with the goods in practice,
   with a range: "about 9 in 10 come home (80-90%, 292 tries)". An order tried fewer than ten times takes the figure of
-  its kind (gathered, crafted, mob drops, nether, far biomes) and says it is a guess. Deaths are named when more than 1
-  in 20 died. The Telegram reply says it, and the panel shows it under the order's progress. The figures come with the
+  its kind (gathered, crafted, mob drops, nether, far biomes), else of all orders, and says what that means: "about 7 in
+  10 such orders come home (a guess: this item was not practised enough)". Deaths are named when more than 1 in 20
+  died. The Telegram reply and the whisper say it, and the panel shows it with the order. The figures come with the
   mod, from its practice runs from a stocked base, and change with each version.
 - **The exchange file**: `{"cmd":"obtain","item":"diamond_block","count":4,"by":"Steve"}` fetches for Steve (without
   `by` the buddy keeps the items), `{"cmd":"obtain","stop":true}` stops, `{"cmd":"obtain"}` asks for the current
   order (an `obtain` event, `status`), and `"plan":true` only works the steps out (an `obtain` event, `plan`, with the
-  steps). `"base":[x,y,z]` names the bed of a stocked base (see below).
+  steps). `"base":[x,y,z]` names the bed of a stocked base (see below). Such a command starts at once. Asked first:
+  `"ask":true` holds the order (an `obtain` event, `asked`: `item`, `count`, `by`, `from`, `what` in words, the estimate
+  as on `start`, `notes`, `expires_s`, `until`, `base`), `{"cmd":"obtain","confirm":true}` starts it,
+  `"confirm":false` drops it (an `obtain` event, `dropped`, with `why`). `"say":"4 diamond blocks for Alex"` hands over
+  a player's words (an order, `yes`, `no`, `stop`, or none for the status) and `"from":"Steve"` names who asks. The order
+  that waits is `obtain.pending` in `state.json`, and in the `status` event.
 
 **Far biomes**: an order for something that grows only in a far biome (acacia, cherry, jungle, mangrove, dark oak or pale
 oak wood, cactus, red sand) is looked for on foot round the base first, for about 12 game minutes. With an elytra and
@@ -42,6 +91,36 @@ nothing seen, it comes home and gives the order up with the reason. Without an e
 for more rockets from the base's chests. The buddy waits in the open by the base (asleep in the bed at night) for a day
 long enough for a whole line, then flies a second line at a right angle to the first, toward the side that showed more of the biome's kind of land.
 Only when that line sees nothing too is the order given up, with both reasons.
+
+**Places**: going to a far biome together once is enough. Whatever it is doing, the buddy remembers the biome of the land
+it sees, per server. An order for something of a far biome then skips the search (the switch `places_known` in the
+autopilot's `tuning.properties`, on by default): it heads straight for the nearest place the buddy knows of a biome where
+that grows, walked, or flown with an elytra and rockets from the base. A place given with the order wins. A place more
+than about 3,700 blocks from the base is not used: the flight out, on the 192 rockets taken from the base, turns before
+it, so the order searches as without one. The panel lists what the buddy knows under **Obtain items**, **Places**: each
+far biome, how far from the base (from where the buddy stands when there is none), and what an order can fetch there.
+
+**Structures**: the buddy also remembers the structures it sees, in every dimension, by blocks that hardly occur
+elsewhere:
+
+- a nether fortress: its nether brick fences and stairs, or a blaze spawner (not its bricks: a server's anti-xray sends
+  fake ones inside the netherrack);
+- a bastion remnant: many cracked polished blackstone bricks, or a magma cube spawner;
+- a village: its bell; the crops of the fields round it say what it grows;
+- a spawner, as one block, with the mob it spawns;
+- a nether portal, where it is stepped into;
+- a ruined portal: obsidian beside netherrack in the overworld, obsidian with no portal in it in the nether;
+- a stronghold: an end portal frame, or a silverfish spawner;
+- a desert pyramid (blue and orange terracotta with TNT), a jungle temple (mossy cobblestone with its trip wires or
+  levers), an ocean monument (prismarine), a trial chamber (a trial spawner or a vault), an ancient city (reinforced
+  deepslate) and an End city (purpur with end rods).
+
+A structure is one entry however far it reaches. The land within about 64 blocks of the buddy is looked at again every two
+minutes, so a portal a player builds or a spawner dug free beside the buddy is remembered, and one broken or mined is
+forgotten; farther off, a chunk is looked at once in a game. No order heads for a remembered structure yet. An order that is asked gets a note of the nearest one that
+serves it, and the panel lists them under **Places**: of each kind the nearest three in each dimension, where each is and what an order
+can fetch there. In the overworld that is how far from the base; in the nether, how far from the portal by the base's
+place there (its coordinates divided by eight), else the coordinates.
 
 **From a stocked base**: an order that names its base's bed and starts within 16 blocks of it first looks into every
 chest and barrel within 16 blocks of the bed (a double chest once), the nearest first, and takes from each one as it
@@ -81,7 +160,8 @@ blocks of the base's ground after 30 seconds without a way out. The base's bed, 
 the loaded world around the buddy, counts for the night's sleep in the same way (the switch `base_bed_known`, on by
 default). With the count in the bag the buddy goes back to the bed, through the portal it
 came by when needed, and the order is done once it stands within six blocks of the bed. With nobody to hand the goods to
-(nobody named, or that player not online), the buddy first puts them into the base's chests: the ordered count, every
+(nobody named, or that player not online), and always for an order that was asked first (the player who asked and the
+one who gets the goods only hear where they are), the buddy first puts them into the base's chests: the ordered count, every
 kind of a general name such as `log`, into the chests and barrels within 16 blocks of the bed, the nearest to the bed with
 room first, more than one when one is full. A chest whose contents are not known yet is opened and looked into. While a
 hostile mob is within 8 blocks, or under 10 health, the buddy shuts the chest and waits. After two stores that end short
@@ -107,6 +187,32 @@ natural ground, never a chest, a bed, a door, glass or what the house is built o
 after the buddy has left that spot (the switch `base_guard_give_way`, on by default). Without `base` nothing of this
 happens.
 
+**Costly things**: a death on the way loses what the buddy carries, so the costly things can stay at home. Nine switches,
+all on by default: the elytra (with its rockets), diamond armour, netherite armour, diamond tools, netherite tools (both
+with the swords), enchanted gear (any piece with Mending or Unbreaking), totems, potions and shulker boxes (with what is
+in them). Switch one off and the player's own pieces of that kind stay at the base:
+
+- the buddy takes none of them from the base's chests, also not when it sits beside a plain piece of the same item;
+- before the order packs from the base, what the buddy wears or carries of them goes into the base's chests, the
+  nearest to the bed with room first, and the next best (iron armour, an iron pickaxe) is taken instead;
+- with potions off, no fire resistance is taken or brewed at home for the order;
+- with the elytra off, an order for a far biome walks instead of flying.
+
+What the buddy makes or finds on the way is its own and is used: an order that needs a diamond pickaxe (obsidian) with
+diamond tools off makes a new one on the way, and its notes say so. With no room in the chests, or a chest that will not
+open, the piece comes along, and the Telegram reply or the whisper says so. With no base set nothing can be left behind: the notes of the order say what comes along,
+and a no keeps it at home. The notes also say what a switch off means for that order ("The elytra is switched off: walks
+to the jungle instead of flying, which takes longer and comes home less often.") and that the estimate is for orders
+with the full kit. A mace or a trident needs no switch: the kit takes neither.
+
+Say it in the panel (**Obtain items**, **Costly things on an order**), in Telegram (`!obtain exclude elytra`,
+`!obtain include elytra`, `!obtain exclude` alone lists what stays) or by whisper (`obtain exclude elytra`). The things
+by name: `elytra`, `totems`, `potions`, `shulkers`, `enchanted` (or `mending`, `unbreaking`), `diamond armour`,
+`netherite armour`, `diamond tools`, `netherite tools`; `diamond` or `netherite` alone means armour and tools both, and
+`elytra and totems` names two. All of them set the same switches, and so does `!set obtainUseElytra off` in
+Telegram: a change reaches an order that waits for its yes at once (its estimate and notes). The switches act on
+orders the autopilot plays.
+
 A chest out of reach, or one whose opening was given up twice in ten game minutes, is not walked back to for an item: the
 item is made or mined instead (the switch `container_given_up_skip`, on by default).
 
@@ -117,17 +223,44 @@ following that player and throwing the stacks at their feet the way a dump does 
 three tries). With nobody named, or a player who is not online, the buddy keeps them and stays put, watching; an order
 from a stocked base puts them into the base's chests first.
 
-An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
-the list of what can be ordered, written once at every start.
+An order that was asked first says where the goods are when it is done, and claims a delivery only when one begins:
 
-Events of type `obtain`: `start`, `resumed`, `step` (what is being done now), `step done`, `failed` (a step that did
-not come off, and why), `gives up` (with the reason), `stop`, `done`, `status`, `plan`; from a base also `base`, `pack`
-(`took` and `missing`: what the pass took and the lines the base lacked), `brew home` (`phase` `begin`, then `end` with
-what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
+- With a base it uses: "Done: 8 oak logs are in the chests at the base.", or the count in the chests and the rest in the
+  bag where the store came up short. Never handed over.
+- Without one: "Bringing them to you now." when the player who gets them is online and in the buddy's world, and the
+  buddy follows that player for it. The buddy keeps them and says where, with why, when that player is offline or too far
+  away, the buddy was told to stay or keeps a base, or AFK mode comes back on at the end of the order: "Done: 8 oak logs.
+  Alex isn't online, so they're in my bag at 120 64 -30."
+- A player who has left gets no whisper; Telegram and the panel still show the end.
+- A whisper waits while the buddy is dead and goes a moment after the respawn, so the line of a death arrives (to a
+  player still online then).
+
+An order is kept in `obtain.json` in the exchange folder and taken up again after a restart. `obtain-items.json` holds
+the list of what can be ordered, written once at every start. The places the buddy has seen are kept in
+`places/<server>/<dimension>.json` (the format is in the code, `PlaceBook`), the structures in
+`places/<server>/<dimension>.structures.json` (`StructureBook`), and the panel's list of both in `places.json`; each is
+written at most once a minute.
+
+Events of type `obtain`: `asked`, `dropped`, `costly` (a costly thing switched by words: `verb`, `changed`, `off`, as
+the settings' names and in words, the `unknown` words, and `waiting`, the order a change reached while it waited for its
+yes), `start`, `resumed`, `step` (what is being done now), `step done`, `failed`
+(a step that did not come off, and why), `gives up` (with the reason), `stop` (for an order that was asked also `end`:
+`stopped`, `replaced`, `gave up`, `interrupted` or `died`, and for a give-up whose reason a player knows `why_said`, such
+as "the buddy found no slimes"), `done` (for an order that was asked also `goods`: `chests`, `chests and bag`, `bag`,
+`bringing` or `unknown`, with `kept`, why goods to hand over stay in the bag, and `x` `y` `z` `world` where the bag is;
+then `keeps` with that why), `status`, `plan`; from a base
+also `base`, `home first` (`phase` `begin`, `try` when a way home got no nearer the bed for 80 seconds and
+begins again, `end` by the bed, or `gave up` after three tries or four minutes without getting nearer; the order then
+gives up), `pack`
+(`took` and `missing`: what the pass took and the lines the base lacked; with a costly thing switched off also `left`,
+what went into the base's chests first, `along`, what of it still comes along, and `left_why`), `brew home` (`phase`
+`begin`, then `end` with what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
 bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`
 (the walk given up), `store` (once per chest the goods went into: `item`, `count`, `x`, `y`, `z`), `store waits` (with
 why), `store again` and `store failed` (with why; the goods left in the bag); `done` then says how many were `stored`. The autopilot's own lines come as
-events of type `alto` and go to the panel's Activity tab.
+events of type `alto` and go to the panel's Activity tab. With `places_known` on, an order given no place says the
+place it takes from memory: `place` with `from` `memory`, the `biome`, `dist` (blocks) and `inside` (inside the biome
+rather than on its edge); a place known but too far is `place unused`.
 
 ## What the mode may use, and what it will not do
 
@@ -343,7 +476,9 @@ hunted; their meat is picked up.
 ## Staying alive
 
 - **Never without the survival layer**: after an order out in the wild the buddy stays in Follow's chain and fights
-  whatever comes. After an order given up in the night the hole still stays shut until the morning.
+  whatever comes. After an asked order that watch ends in the buddy's base, following nobody: the base's chores, bed and
+  fights go on there as before the order. After an order given up in the night the hole still stays shut until the
+  morning.
 - **The night in the ground**, without iron armour: from 11500, before the dusk, to 1000 (a thunderstorm counts as
   night). Three blocks down under the open sky and shut, or underground the open sides shut right there; out in the
   morning once nothing waits at the hole's mouth. Deep under the ground the night changes nothing and the work goes on.
@@ -426,6 +561,7 @@ hunted; their meat is picked up.
 | `obtainAltoSurvival` | on | the autopilot's chains fight, eat and get out of lava and water during an order |
 | `obtainTakeAlong` | on | the autopilot mines what the order and the kit lack on the way, when it is in sight and worth the detour |
 | `obtainBaritone` | on | the buddy's own steps walk and mine with Baritone when it is in the mods folder |
+| `obtainUseElytra`, `obtainUseDiamondArmour`, `obtainUseNetheriteArmour`, `obtainUseDiamondTools`, `obtainUseNetheriteTools`, `obtainUseEnchanted`, `obtainUseTotem`, `obtainUsePotions`, `obtainUseShulkers` | on | the costly things (**Costly things** above): off, the player's own pieces of that kind stay at the base |
 | `practiceFastTicks` | off | for a practice server run at a raised `/tick rate`: the client ticks as fast as the server |
 
 On an order the buddy eats any food, raw meat too, not only the foods of `eatItems`.
@@ -451,7 +587,7 @@ start in seconds) only the first order that sees the token, so a second order in
 Then the autopilot's known block positions, portals used, land and water chunks, bans, Baritone's
 cached world of that server (in memory and its region files on disk), the brewing stand and portal frame it keeps, the
 route's marks, the fortress sweep and its files, and the buddy's own marks (the portal room, the last open sky, failures,
-bad stands, a bed refused, junk thrown) are forgotten. An order left open at a disconnect is taken up within the same
+bad stands, a bed refused, junk thrown) are forgotten, and so are the places and structures seen, their files too, unless `places_keep=1`. An order left open at a disconnect is taken up within the same
 run and dropped when it belongs to an earlier one. Off by
 default: a buddy on a real server keeps what it learnt. Every order's start writes one `run_memory` event either way:
 each memory's size before anything is cleared, the positions known of nether wart, spawners, portals, chests, brewing
@@ -495,9 +631,20 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
 
 ## Status and limits
 
-- From nothing to iron, diamonds and obsidian works, on normal difficulty so far (hard and hardcore come after it); the
-  nether (blaze rods, ender pearls) is being worked on. The stronghold, the End, the dragon and an End city are in the
-  plan and partly in the code, not yet proven in the game.
+- From a stocked base, on normal difficulty: in practice ore, wood, stone, the nether's plain things, blaze rods and most
+  mob drops come home about 9 times in 10. Something of a far biome comes home about 3 times in 10 when the buddy has to
+  search, far more often once it knows a place. Slime balls, and gunpowder by day, seldom. The estimate at the order says
+  it per item. From nothing to iron, diamonds and obsidian works too; the stronghold, the End, the dragon and an End city
+  are in the plan and partly in the code, not yet proven in the game.
+- **Away from the base an order takes what it needs where it stands, also out of a build.** Within 64 blocks of the
+  base's bed only ground, small plants and leaves in the way are broken, and wool blocks are never taken anywhere.
+  Farther off, logs, leaves or glass of a build, yours or another player's, count as free to take. Every asked order
+  says so before the yes. Until this is better, order only where that is fine.
+- A base the buddy cannot walk back to (high above the ground, behind a door it cannot open): the way home can fail. Home
+  first gives up after a few minutes and says so; an order under way ends with the goods in the bag.
+- The pack takes more than a small order needs, the elytra and rockets among it. What you would not lose, switch off under
+  Costly things.
+- A server's anti-cheat can flag how the autopilot turns and digs.
 - Not made yet: a way to fight wither skeletons that does not trade blows, healing during a fight, and a risk slider
   that lets an order choose a faster and riskier way where there is one (until then always the safe way).
 - A crowd of blazes is still mostly fought blow by blow; a bow does not lead a moving target.
@@ -505,5 +652,5 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
 
 ## Building
 
-The mode compiles against the autopilot's jar (`autopilot/`, built by `./gradlew build`; see the development doc) and
-does not ship it: the jar goes into the mods folder beside the mod's.
+The mode compiles against the autopilot's jar (`autopilot/`, built by `./gradlew build`; see the development doc). The
+jar is not inside the mod's: the image brings it and puts it into the mods folder beside the mod's.

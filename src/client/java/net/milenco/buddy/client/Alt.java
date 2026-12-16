@@ -15,7 +15,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * respawns it after a death, logs what happens to it, and listens to commands sent by PM from trusted
  * players.
  *
- * Commands by PM hang on pmCommands, which is off by default.
+ * Commands by PM hang on pmCommands, which is off by default; among them an order in words (ObtainAsk).
  */
 public final class Alt {
 	private Alt() {}
@@ -40,7 +40,9 @@ public final class Alt {
 		// places a block against it instead of opening it. The builder crouches itself at an edge.
 		// The mod being on, not AFK mode: on some servers the alt runs with AFK mode off.
 		// Nor while following someone: crouched the alt falls behind, and crouches again once beside the player.
-		boolean want = c.altCrouched && c.altCrouchAlong && AfkHelperClient.active() && !Jobs.anyOn(Jobs.Job.FOLLOW) && !Follow.walking();
+		// Nor while the panel steers: this key, pressed at the start of every tick, kept the alt crouched whatever the page
+		// held, at a sneak's pace. The crouch comes back when the page lets go.
+		boolean want = c.altCrouched && c.altCrouchAlong && AfkHelperClient.active() && !Steer.active() && !Jobs.anyOn(Jobs.Job.FOLLOW) && !Follow.walking();
 		if (want) { HeldKeys.set(mc.options.keyShift, true); crouchKeyHeld = true; }
 		else if (crouchKeyHeld) { HeldKeys.set(mc.options.keyShift, false); crouchKeyHeld = false; }
 	}
@@ -215,7 +217,8 @@ public final class Alt {
 		AfkConfig c = AfkConfig.get();
 		// the mod being on, not AFK mode, as with crouching: the alt may run with AFK mode off
 		// not while following: the walk jumps where the way goes up, and a held key made the alt hop the whole way
-		boolean want = c.altJumping && AfkHelperClient.active() && !Jobs.anyOn(Jobs.Job.FOLLOW) && !Follow.walking();
+		// nor while the panel steers: the page's own jump key decides then
+		boolean want = c.altJumping && AfkHelperClient.active() && !Steer.active() && !Jobs.anyOn(Jobs.Job.FOLLOW) && !Follow.walking();
 		if (want) { HeldKeys.set(mc.options.keyJump, true); jumpKeyHeld = true; }
 		else if (jumpKeyHeld) { HeldKeys.set(mc.options.keyJump, false); jumpKeyHeld = false; }
 	}
@@ -232,6 +235,8 @@ public final class Alt {
 		deathTick(p);
 		jumpTick(mc);
 		crouchTick(mc);
+		// an asked order that waited five minutes for its yes is dropped
+		ObtainAsk.tick();
 	}
 
 	// ---------- commands by PM ----------
@@ -247,6 +252,13 @@ public final class Alt {
 	static boolean pm(String from, String text) {
 		AfkConfig c = AfkConfig.get();
 		if (!c.pmCommands || !c.isTrusted(from) || !AfkHelperClient.active()) return false;
+		// an order in words ("get 4 diamond blocks for Alex", also obtain or fetch), or the asker's bare yes or no to it:
+		// asked first, answered by whisper on the client's thread (ObtainAsk), never in public chat
+		if (ObtainAsk.isOrder(from, text)) {
+			AfkHelperClient.mc().execute(() -> ObtainAsk.whisper(from, text));
+			Exchange.emit("alt_cmd", "from", from, "pm", text, "cmd", "obtain");
+			return true;
+		}
 		List<String> w = List.of(text.toLowerCase(Locale.ROOT).split("[^a-z0-9_]+"));
 		String sentence = " " + String.join(" ", w) + " ";
 		// A request turns on, it does not toggle: "kan je eens hurken" turned it off, because the alt had just
@@ -350,7 +362,7 @@ public final class Alt {
 	 * Is this a player who is online right now? "tpa eens" otherwise became "/tpa eens": the word after
 	 * tpa is often just talk, and then the tpa belongs to whoever asks.
 	 */
-	private static boolean online(String name) {
+	static boolean online(String name) {
 		var con = AfkHelperClient.mc().getConnection();
 		if (name == null || con == null) return false;
 		for (var info : con.getOnlinePlayers()) if (info.getProfile().name().equalsIgnoreCase(name)) return true;

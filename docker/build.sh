@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 TAG=${1:-minecraft-buddy:dev}
 MC=${MC:-26.3}
-./gradlew --no-daemon -q build -Pmc="$MC"
+# (-PunoptimizedOnly: the autopilot's one jar, without ProGuard's optimised ones, as the workflow builds it)
+./gradlew --no-daemon -q build -Pmc="$MC" -PunoptimizedOnly
 bash docker/stage.sh "$MC"
 docker build -t "$TAG" .
 echo "built $TAG ($(cat build/image/VERSION))"

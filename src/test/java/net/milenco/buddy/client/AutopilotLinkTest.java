@@ -17,6 +17,14 @@ class AutopilotLinkTest {
 		catch (ClassNotFoundException e) { return false; }
 	}
 
+	private static boolean mentionsAutopilot(Throwable e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			String m = String.valueOf(t.getMessage()) + " " + t;
+			if (m.contains("adris") || m.contains("baritone")) return true;
+		}
+		return false;
+	}
+
 	@Test
 	void linksWithoutTheAutopilot() {
 		assumeTrue(!onClasspath("baritone.api.BaritoneAPI") && !onClasspath("adris.altoclef.AltoClef"), "the autopilot is on the test classpath");
@@ -25,6 +33,11 @@ class AutopilotLinkTest {
 				Class.forName("net.milenco.buddy.client." + n, true, getClass().getClassLoader());
 			} catch (ExceptionInInitializerError e) {
 				// linked; its static fields want a bootstrapped game (the items), which is not what this test is about
+			} catch (NoClassDefFoundError e) {
+				// an earlier test of this run began its initializer (RunMemoriesGuardTest reads statics): only a linked class gets
+				// that far, so this is the same as above, unless the initializer itself missed an autopilot class
+				if (!String.valueOf(e.getMessage()).startsWith("Could not initialize class") || mentionsAutopilot(e))
+					fail(n + " does not link without the autopilot: " + e);
 			} catch (LinkageError e) {
 				fail(n + " does not link without the autopilot: " + e);
 			} catch (ClassNotFoundException e) {

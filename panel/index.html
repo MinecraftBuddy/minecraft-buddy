@@ -115,6 +115,8 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .mode.pick .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .mode.pick .subs > :not(.pendnote) { filter: grayscale(1); opacity: .5; }
 .mode.pick .subs > :not(.pendnote):focus-within { opacity: .7; }
+/* Obtain items: an order asked from the grey card, and the buddy's answer, are no preview: Start is what to press */
+.mode.pick .subs > .obtain:has(.obask, #ob-answer:not(:empty)) { filter: none; opacity: 1; }
 .pendnote { margin-bottom: 4px; }
 .mode .t { display: contents; }
 .mode .t b { grid-area: t; font-weight: 600; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -138,10 +140,22 @@ button.radio:focus-visible { outline-color: var(--muted); } /* orange is for the
 .oblist img, .oblist .noimg { width: 20px; height: 20px; image-rendering: pixelated; flex: none; }
 .oblist .id { color: var(--muted); font-size: 11px; margin-left: auto; }
 .obprog { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
+/* an order asked and waiting for Start: in place above the progress, never over the page */
+#ob-ask:empty { display: none; }
+/* the mod's answer to Fetch, Start or Cancel, a line in place for a while */
+#ob-answer:empty { display: none; }
+.obask { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border: 1px solid var(--line2); border-radius: 8px; }
+.obask b { color: var(--text); font-size: 13px; }
+.obask .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 3px; }
 .obbar { height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden; }
 .obbar i { display: block; height: 100%; background: var(--accent); }
 .oblog { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
 .oblog .obnow { color: inherit; }
+.obplaces summary { cursor: pointer; font-size: 13px; color: var(--soft); }
+.obplaces .obprog { padding-top: 6px; gap: 6px; }
+.obplaces .plrow { display: flex; flex-direction: column; gap: 1px; }
+.obplaces .plrow b { color: var(--text); font-weight: 600; }
+.obplaces .plhead { color: var(--soft); font-weight: 600; font-size: 12px; margin-top: 4px; }
 /* watching an order (Plan on): a timeline of the order at the top left, ending above the chat, with a drill block (Drills
    on) above it; the order's plan, task by task, at the right, under the inventory, the coordinates and the clock (--ptop) */
 .obside, .obright { position: absolute; top: 56px; bottom: 160px; z-index: 3; width: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 1.45; pointer-events: none; }
@@ -385,6 +399,8 @@ padding:3px 7px 4px;font-size:14px;line-height:1.35;pointer-events:none;text-ali
 .lines .srv .x { color: var(--soft); }
 .lines .err .x { color: var(--bad-text); }
 .lines .ev .x { color: var(--muted); }
+/* the buddy's own coming and going, yellow as the game's line of a player who joins or leaves */
+.lines .join .x { color: var(--warn); }
 /* a server line drawn as the game draws it: its colours, its spaces, and what a click on a piece does */
 .lines .x.rich { white-space: pre-wrap; }
 .lines .ck { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -397,6 +413,13 @@ padding:3px 7px 4px;font-size:14px;line-height:1.35;pointer-events:none;text-ali
 .older::before, .older::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .say { padding: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .say form { display: flex; gap: 8px; } .say input { flex: 1; min-width: 0; }
+/* The buddy is not in the game (off the server, the game starting or stopped, no connection to the panel): said over the
+   map and the 3D view and above the chat box. What those show is the last the buddy saw, so it goes dim and grey. */
+.away { display: flex; align-items: center; gap: 10px; box-sizing: border-box; background: rgba(14,17,20,.94); border: 1px solid var(--warn); border-radius: 8px; padding: 8px 12px; color: var(--text); font-size: 13.5px; line-height: 1.4; }
+.away span { flex: 1; min-width: 0; }
+.mapbox > .away, #pad > .away { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; width: max-content; max-width: calc(100% - 24px); }
+.mapbox.off > #map, .mapbox.off > .map3d, #pad.off > #w3view, #pad.off > #padsky { filter: grayscale(.85) brightness(.5); }
+#pad.off > .hint, #pad.off > .cross, #pad.off > .w3load, .mapbox.off .w3load { display: none; }
 /* what Tab offers after a /command, above the box, as the game lists it */
 .cmdtips { display: flex; flex-direction: column; background: rgba(0,0,0,.82); border-radius: 6px; padding: 4px 0; font: 14px/1.5 var(--mono); max-width: 100%; align-self: flex-start; }
 .cmdtips[hidden] { display: none; }
@@ -703,6 +726,7 @@ dialog#rawdlg td code { word-break: break-all; }
       <div class="mapbox" id="mapbox">
         <canvas id="map" data-nm aria-label="Map around {n}"></canvas>
         <div class="map3d" id="map3d" hidden></div>
+        <div class="away" role="status" hidden><span></span><button type="button" class="btn small go" hidden>Join</button></div>
         <span class="cmp n">N</span><span class="cmp e">E</span><span class="cmp s">S</span><span class="cmp w">W</span>
         <div class="coords" id="coords">–</div>
         <div class="mclock" id="mclock" title="The time in the game"></div>
@@ -770,6 +794,7 @@ dialog#rawdlg td code { word-break: break-all; }
       <div class="lines" id="feed-players" hidden></div>
       <div class="say">
         <div class="cmdtips" id="cmdtips" hidden></div>
+        <div class="away" role="status" hidden><span></span><button type="button" class="btn small go" hidden>Join</button></div>
         <form id="say">
           <label for="text" class="sr" data-nm="html">Chat as {n}</label>
           <input id="text" type="text" maxlength="256" autocomplete="off" data-nm placeholder="Chat as {n}, or type a /command">
@@ -927,6 +952,7 @@ dialog#rawdlg td code { word-break: break-all; }
       mouse looks, <kbd>Space</kbd> jumps, <kbd>Shift</kbd> sneaks, <kbd>R</kbd> sprints, left click hits or breaks, right click uses,
       <kbd>1</kbd>–<kbd>9</kbd> or wheel picks a slot, <kbd>Q</kbd> drops, <kbd>F</kbd> swaps hands, <kbd>E</kbd> inventory,
       <kbd>T</kbd> or <kbd>/</kbd> chat, <kbd>Tab</kbd> player list, <kbd>F5</kbd> camera. <kbd>Esc</kbd> stops.</div></div>
+      <div class="away" role="status" hidden><span></span><button type="button" class="btn small go" hidden>Join</button></div>
       <div class="w3load" id="w3load" role="status" hidden><div class="w3loadcard"><b data-part="title">Loading the 3D view</b><div class="w3bar"><i data-part="bar"></i></div><span data-part="step">Starting…</span></div></div></div>
     <div id="w3hover" class="card w3hover"></div>
     <div class="fireov" id="fireov" hidden></div>
@@ -1109,6 +1135,12 @@ const SW = {
     ['wanderEveryMin', 'Every', 'minutes between two walks, on average', 1, 60]],
   // an order of items (Obtain items): Soprano's detours for what the order and the kit still lack
   obtain: [['obtainTakeAlong', 'Take things along', 'mines ores, gravel and logs in sight on the way, picks up what lies there and hunts animals for food, when the order, its kit or the food still needs them and the detour pays']],
+  // the costly things of an order (ObtainCostly in the mod): on, they may come along; off, your own pieces stay at the base
+  costly: [['obtainUseElytra', 'Elytra', 'with its rockets'], ['obtainUseDiamondArmour', 'Diamond armour', ''],
+    ['obtainUseNetheriteArmour', 'Netherite armour', ''], ['obtainUseDiamondTools', 'Diamond tools', 'tools and swords'],
+    ['obtainUseNetheriteTools', 'Netherite tools', 'tools and swords'], ['obtainUseEnchanted', 'Enchanted gear', 'any piece with Mending or Unbreaking'],
+    ['obtainUseTotem', 'Totems', ''], ['obtainUsePotions', 'Potions', 'none brewed at home for the order either'],
+    ['obtainUseShulkers', 'Shulker boxes', 'with what is in them']],
   log: [['menuLog', 'Record menus and screens', 'writes every menu a server opens (menus.jsonl) and everything the server sends (recording.jsonl)']],
 };
 /* how a mode or switch is set in the game, behind a ? (for Tend the base: the base is set by hitting a bed with an empty
@@ -1119,7 +1151,8 @@ const TIPS = {
   follow: 'In the game: look at {n} and crouch twice quickly, with empty hands or a tool. {N} follows you; the same sign again and {n} stays put. ' +
     'Only trusted players (Settings, Access) can do this. Tap a block with a bare hand to give {n} a job: stone or ore to mine, a log to chop, a field, a furnace.',
   afk: '{N} stays put and does nothing else, for example to keep a farm\'s chunks loaded. Teleport requests from trusted players are accepted. Another mode ends it.',
-  obtain: 'Pick an item and how many, then Fetch. The item comes from the base chests, or is gathered, crafted and smelted with every step in between (a better pickaxe, a furnace, fuel). ' +
+  obtain: 'Pick an item and how many, then Fetch. {N} says how likely the order is to come home and what to know about it; Start sends {n}, Cancel drops it, and without an answer it drops after 5 minutes. ' +
+    'The item comes from the base chests, or is gathered, crafted and smelted with every step in between (a better pickaxe, a furnace, fuel). ' +
     'Following stops while the order runs. When done, the items go to the player named; with nobody named they stay in the bag. Safety first: a hole in the ground at night or when hurt, and an order is given up rather than risk dying.',
   // where a schematic is uploaded, not how one is made
   build: 'Upload a .litematic file in Settings, Schematics. Place it here (the circle opens this card), then press Confirm switch: {n} builds the nearest placed schematic, with what {n} carries and the chests nearby.',
@@ -1240,8 +1273,8 @@ function modes(s) {
       '<div class="obtain"><div class="obq"><input id="ob-q" class="q" placeholder="Search an item" autocomplete="off" aria-label="Item to fetch" value="' + esc(obQ) + '">' +
         '<input id="ob-n" class="n" type="number" min="1" max="2304" step="1" inputmode="numeric" value="' + esc(String(obN)) + '" aria-label="How many">' +
         '<input id="ob-to" class="to" list="names" placeholder="Deliver to" value="' + esc(obTo !== null ? obTo : known[0] || '') + '" aria-label="Deliver to">' +
-        '<button type="button" class="btn small" data-obgo>Fetch</button></div>' +
-        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div></div>' + swHtml(s, SW.obtain), 'obtain');
+        '<button type="button" class="btn small" data-obgo>Fetch</button></div><div id="ob-answer" class="obprog">' + esc(obAnswerNow()) + '</div><div id="ob-ask" class="obprog"></div>' +
+        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div>' + placesHtml() + '</div>' + swHtml(s, SW.obtain) + costlyHtml(s), 'obtain');
   obList();
   obtainProgress(s);
   followButtons();
@@ -1250,6 +1283,19 @@ function modes(s) {
 }
 /* the obtain mode (docs/obtain.md): the list of what can be ordered is the mod's, from the game's own recipes and drops */
 let OB = null, obPick = '', obQ = '', obN = 1, obTo = null;
+/* the mod's answer to the last Fetch, Start or Cancel (the panel waits for it): shown in the card for 15 seconds */
+let obAns = {t: '', until: 0}, obAskWas = '';
+const obAnswerNow = () => Date.now() < obAns.until ? obAns.t : '';
+function obAnswer(t) {
+  obAns = {t, until: Date.now() + 15000};
+  const el = $('ob-answer'); if (el) el.textContent = t;
+}
+/* what the mod answered (panel/server.py, obtain_answer): its error, or the order asked, started or dropped; null: none */
+function obAnswerText(a, done) {
+  if (!a) return nm('No answer from {n}.');
+  if (a.type === 'error') return upFirst(String(a.msg || '').replace(/^obtain:\s*/, '')) + '.';
+  return a.action === 'asked' ? '' : done + ': ' + a.count + ' ' + obName(a.item) + (a.by ? ' for ' + a.by : '') + '.';
+}
 const obName = id => (N.item && N.item[id]) || cap(id);
 async function obtainItems() {
   try { const j = await (await fetch('/api/obtain-items')).json(); OB = j.items || []; } catch (e) { OB = []; }
@@ -1486,18 +1532,77 @@ function drHtml(d) {
   if (d.queued) h += '<div class="drq">' + esc(d.queued + (d.queued === 1 ? ' block waits' : ' blocks wait') + ' in the queue') + '</div>';
   return h;
 }
+const upFirst = t => String(t).charAt(0).toUpperCase() + String(t).slice(1);
+/* an order asked and waiting for its yes (state.json's obtain.pending): the order, the estimate, the notes, Start and Cancel */
+function obAskHtml(p) {
+  if (!p) return '';
+  return '<div class="obask"><b>' + esc('Fetch ' + p.count + ' ' + obName(p.item) + (p.by ? ' for ' + p.by : '') + '?') + '</b>' +
+    (p.chance ? '<span>' + esc(upFirst(p.chance)) + '</span>' : '') + (p.notes || []).map(n => '<span>' + esc(n) + '</span>').join('') +
+    '<div class="row"><button type="button" class="btn small go" data-obyes>Start</button><button type="button" class="btn small ghost" data-obno>Cancel</button>' +
+    '<span>' + esc('Waits until ' + clock(p.until)) + '</span></div></div>';
+}
 function obtainProgress(s) {
   const el = $('ob-prog'); if (!el) return;
   const o = s.obtain;
+  // the order that waits, under the search where Fetch was pressed; drawn only when it changed, so Start under the
+  // pointer stays the same button while the progress below moves
+  const ask = $('ob-ask'), a = obAskHtml(o && o.pending);
+  if (ask && ask.dataset.h !== a) { ask.innerHTML = a; ask.dataset.h = a; }
+  // (another order that waits answers for itself: the line of an answer before it goes)
+  if (a !== obAskWas) { if (a) obAns.until = 0; obAskWas = a; }
+  const ans = $('ob-answer'), at = obAnswerNow();
+  if (ans && ans.textContent !== at) ans.textContent = at;
   if (!o) { el.innerHTML = ''; return; }
   if (o.on) {
     const pct = Math.min(100, Math.round(100 * o.have / Math.max(1, o.count)));
     // (steering 229) the estimated success rate said at the order, from the practice rig's table in the mod
     el.innerHTML = '<div class="obbar"><i style="width:' + pct + '%"></i></div><span>' + esc(o.have + ' of ' + o.count + ' ' + obName(o.item) + ' · ' + o.steps + ' steps done') + '</span>' +
-      (o.chance ? '<span>' + esc(o.chance.charAt(0).toUpperCase() + o.chance.slice(1)) + '</span>' : '') +
+      (o.chance ? '<span>' + esc(upFirst(o.chance)) + '</span>' : '') +
       '<div class="oblog">' + obLogHtml(o) + '</div>';
-  } else el.innerHTML = '<span>' + esc('Last order: ' + o.count + ' ' + obName(o.item) + ', ' + o.end + (o.why ? ' (' + o.why + ')' : '') + ', after ' + obAgo(o.s)) + '</span>';
+  } else el.innerHTML = o.item ? '<span>' + esc('Last order: ' + o.count + ' ' + obName(o.item) + ', ' + o.end + (o.why ? ' (' + o.why + ')' : '') + ', after ' + obAgo(o.s)) + '</span>' : '';
 }
+/* (Places) the far biomes and the structures the buddy remembers, read-only, in a fold of Obtain items: fetched when the
+   fold opens, and again at a redraw a minute later (the mod writes places.json once a minute at most) */
+/* the costly things of an order, folded: each switch off keeps the player's own pieces of that kind at the base */
+let costlyOpen = false;
+function costlyHtml(s) {
+  return '<details class="obplaces" id="ob-costly-fold"' + (costlyOpen ? ' open' : '') + '><summary>Costly things on an order</summary>' +
+    '<div class="obprog"><span>' + esc(nm('Switch a thing off to keep your own pieces of it at the base: {n} takes none from the chests and first puts what {n} wears or carries of it there. What {n} makes or finds on the way is used.')) + '</span></div>' +
+    swHtml(s, SW.costly) + '</details>';
+}
+let PL = null, plOpen = false, plAt = 0;
+function placesHtml() {
+  if (plOpen && Date.now() - plAt > 60000) setTimeout(placesLoad, 0);
+  return '<details class="obplaces" id="ob-places-fold"' + (plOpen ? ' open' : '') + '><summary>Places</summary><div id="ob-places" class="obprog">' + placesList() + '</div></details>';
+}
+function placesList() {
+  if (!PL) return '<span>Loading</span>';
+  const ps = PL.places || [], ss = PL.structures || [];
+  if (!ps.length && !ss.length) return '<span>' + esc(nm('None yet. Go to a jungle, a desert or another far biome together once and {n} remembers it.')) + '</span>';
+  const from = PL.from === 'base' ? ' blocks from the base' : ' blocks away';
+  return (ps.length ? ps.map(p => '<div class="plrow"><b>' + esc(p.name.charAt(0).toUpperCase() + p.name.slice(1)) + '</b><span>' +
+      esc((p.dist != null ? p.dist + from + (p.far ? ', too far for an order' : '') + ' · ' : '') + (p.offers || []).map(obName).join(', ')) + '</span></div>').join('') +
+    (PL.used ? '' : '<span>' + esc(nm('{N} remembers these, but orders do not head for them yet: an order still searches round the base.')) + '</span>')
+    : '<span>' + esc(nm('No far biome yet. Go to a jungle, a desert or another far biome together once and {n} remembers it.')) + '</span>') +
+    structuresList(ss);
+}
+/* the structures the buddy has seen (a fortress, a village, a spawner, a portal), read-only: where each is and what an order
+   could fetch there; the mod lists the nearest few of each kind */
+function structuresList(ss) {
+  if (!ss.length) return '';
+  const more = PL.structures_more || 0;
+  return '<b class="plhead">Structures</b>' + ss.map(s => '<div class="plrow"><b>' + esc(s.name) + '</b><span>' +
+      esc(s.where + ((s.offers || []).length ? ' · ' + s.offers.map(obName).join(', ') : '')) + '</span></div>').join('') +
+    '<span>' + esc((more ? 'And ' + more + ' more. ' : '') + 'Orders do not head for these yet.') + '</span>';
+}
+async function placesLoad() {
+  plAt = Date.now();
+  try { PL = await (await fetch('/api/places')).json(); } catch (e) { PL = PL || {places: []}; }
+  const el = $('ob-places'); if (el) el.innerHTML = placesList();
+}
+// (toggle does not bubble: caught on the way down)
+document.addEventListener('toggle', ev => { if (ev.target.id !== 'ob-places-fold') return; plOpen = ev.target.open; if (plOpen) placesLoad(); }, true);
+document.addEventListener('toggle', ev => { if (ev.target.id === 'ob-costly-fold') costlyOpen = ev.target.open; }, true);
 document.addEventListener('input', ev => {
   if (ev.target.id === 'ob-q') { obQ = ev.target.value; obPick = ''; obList(); }
   else if (ev.target.id === 'ob-n') obN = ev.target.value;
@@ -1509,8 +1614,9 @@ async function obtainOrder() {
   const n = Math.round(Number(obN));
   if (!Number.isFinite(n) || n < 1 || n > 2304) { note('A count from 1 to 2304'); return; }
   const to = (obTo !== null ? obTo : ($('ob-to') && $('ob-to').value) || '').trim();
-  try { await post('/api/obtain', {item: obPick, count: n, to}); note('Fetching ' + n + ' ' + obName(obPick) + (to ? ' for ' + to : '')); modeKey = ''; quick(); }
-  catch (e) { note('Not ordered: ' + e.message); }
+  // asked first: the order shows above the progress with its estimate, and Start sends it; a refusal shows in its place
+  try { const j = await post('/api/obtain', {item: obPick, count: n, to, ask: true}); obAnswer(obAnswerText(j.answer, '')); modeKey = ''; quick(); }
+  catch (e) { obAnswer('Not ordered: ' + e.message); }
 }
 function followButtons() {
   if (!$('fgo') || !S) return;
@@ -2105,8 +2211,10 @@ async function state() {
     const r = await fetch('/api/state?page=' + PAGE + ($('driver').hidden ? '' : '&watch=1'));
     if (r.status === 401) { location.reload(); return; } // the owner's session ran out or the password changed: the login page
     const s = await r.json();
+    okAt = Date.now();
     if (s.empty) return;
     S = s;
+    if (s.t !== seenT) { seenT = s.t; seenAt = Date.now(); }
     CTL = s.control || {held: false};
     // the server may choose the buddy's slot (a middle click picks the block's item from the hotbar): the page takes it over,
     // unless you just chose one yourself and the state does not know it yet
@@ -2166,6 +2274,57 @@ async function state() {
     quickButtons(s);
     drawMap();
   } catch (e) { $('dot').className = 'dot'; }
+  finally { away(); }
+}
+/* ---------- the buddy not in the game ---------- */
+/* Why the buddy is not in the game right now, '' while the buddy is: off the server, the game starting or stopped, or this
+   page without a connection to the panel. The map, the 3D view and the chat keep what the buddy saw last, which read as
+   now; so each says this over it, and nothing is sent to a game that is not there.
+   The game writes its state at least every two seconds while a page asks, and says so (beat); off a server, and in a mod
+   from before that, only at the panel's ask every ten seconds. A state that stays the same for much longer is of a game
+   that is starting, has stopped or hangs. Counted on this page's own clock from the last change, and six seconds shorter
+   for the first one after the page opened or came back (nothing was asked meanwhile, and the game answers the first ask
+   at once). The panel is gone when no state came for five seconds, whether the asks fail or hang. */
+let okAt = Date.now(), updating = false, seenT = 0, seenAt = Date.now() - 6000;
+const noPanel = () => Date.now() - okAt > 5000;
+const gameSilent = () => !!S && (S.old === true || Date.now() - seenAt > (S.online && S.beat ? 10000 : 25000));
+/* The panel started in the last five minutes, and the game with it: after an update or a restart. A buddy not in the
+   game yet is told as that, not as a game that stopped, and at once while the state is from before that start (old:
+   the game has not written one since). An update asked from this page reloads it: the version it went to is kept over
+   the reload, to name it. */
+const starting = () => !!S && S.up < 300;
+let updated = null;
+try { updated = JSON.parse(sessionStorage.getItem('buddy-updated') || 'null'); } catch { }
+if (!updated || typeof updated.v !== 'string' || Date.now() - updated.t > 300000) updated = null;
+function awayText() {
+  if (noPanel()) return updating ? nm('Updating: {n} and this page are back in a minute or two.') : 'No connection to the panel. This page keeps trying.';
+  if (!S) return '';
+  const silent = gameSilent();
+  if (!silent && S.online) return '';
+  if (!silent && S.stay_offline) return nm('{N} is off the server until you press Join.');
+  if (starting()) return nm((updated ? 'Updated to ' + updated.v : 'Just updated or restarted') + ': {n} is back in a minute or two.');
+  return nm(silent ? '{N}\'s game does not answer: it is starting or has stopped.' : '{N} is not on a server.');
+}
+function away() {
+  if (document.hidden) return;
+  const t = awayText(), canJoin = !!t && !noPanel() && !gameSilent() && !!S.stay_offline;
+  for (const el of document.querySelectorAll('.away')) {
+    if (el.firstElementChild.textContent !== t) el.firstElementChild.textContent = t;
+    el.lastElementChild.hidden = !canJoin;
+    el.hidden = !t;
+  }
+  $('mapbox').classList.toggle('off', !!t);
+  $('pad').classList.toggle('off', !!t);
+  // the header too, where the last state still said online
+  const head = noPanel() ? (updating ? 'Updating' : 'No connection to the panel') : !gameSilent() ? '' : starting() ? 'Starting the game' : nm('{N}\'s game does not answer');
+  if (head) { $('dot').className = 'dot'; $('status').textContent = head; $('connstate').textContent = head; $('now').textContent = noPanel() ? 'No connection' : 'Offline'; $('nowm').textContent = ''; }
+  // the controls go back: the keys would go nowhere, and the buddy is not held when the game returns
+  if (t && steer.on) giveBack();
+}
+for (const el of document.querySelectorAll('.away')) {
+  // a click on it is not one on the map or the view under it
+  for (const k of ['click', 'pointerdown', 'mousedown']) el.addEventListener(k, ev => ev.stopPropagation());
+  el.lastElementChild.addEventListener('click', () => join());
 }
 
 /* ---------- what the buddy is missing (Needs in the mod): its key, and the number its text carries ---------- */
@@ -2541,7 +2700,26 @@ $('feed-chat').addEventListener('click', async ev => {
   try { await post('/api/say', {text: line}); note('Sent: ' + line); } catch (e) { note('Not sent: ' + e.message); }
 });
 const SKIP = new Set(['t', 'type', 'action', 'x', 'y', 'z']);
+/* The buddy's own coming and going as a line, or null: the game started, joined, left, kicked or the connection lost (the
+   first try to get back only, not every one while the server is down). In the chat too, as the game tells of a player who
+   joins or leaves: without it the chat read on as if the buddy had been there all along. As comes_or_goes() in server.py. */
+function joinLine(e) {
+  if (e.type === 'mod_started') return nm('{N}\'s game started.');
+  if (e.type !== 'connection') return null;
+  if (e.action === 'connected') return nm('{N} joined ') + (e.server || 'the server') + '.';
+  if (e.action === 'logged out') return nm('{N} left the server') + (e.reason === 'panel' || e.reason === 'stays away' ? ' and stays off until you press Join.' : e.reason ? ': ' + e.reason + '.' : '.');
+  if (e.action === 'try again' && e.attempt === 1) {
+    // a kick or a lost connection, with what the server said
+    let why = String(e.reason || '').split(/\s+/).join(' ').trim().replace(/\.$/, '');
+    if (why.length > 300) why = why.slice(0, 300) + '…';
+    return nm('{N} is off the server') + (why ? ': ' + why : '') + '. ' + (typeof e.left_s === 'number' ? 'Joins again in ' + e.left_s + ' seconds.' : 'Joins again automatically.');
+  }
+  if (e.action === 'quitting for a new session') return nm('{N} could not join ') + e.attempts + ' times in a row and restarts the game.';
+  return null;
+}
+const joinHtml = (e, text) => '<div class="l join"><time>' + clock(e.t) + '</time><span><span class="x">' + esc(text) + '</span></span></div>';
 function eventText(e) {
+  const j = joinLine(e); if (j) return j;
   if (e.type === 'error') return 'Error: ' + (e.msg || e.notice || JSON.stringify(e));
   if (e.type === 'player_join') return e.name + ' joined' + (e.online !== undefined ? ' (' + e.online + ' online)' : '');
   if (e.type === 'player_leave') return e.name + ' left' + (e.online !== undefined ? ' (' + e.online + ' online)' : '');
@@ -2570,6 +2748,9 @@ function orderText(e) {
   return ({start: () => 'Order: fetch ' + n, resumed: () => 'Order picked up again: ' + n, done: () => 'Order done: ' + n,
     'gives up': () => 'Order given up: ' + n + why, stop: () => 'Order stopped: ' + n + why, step: () => 'Step: ' + e.step,
     died: () => 'Order given up after a death: ' + n, home: () => 'Home with the goods', store: () => 'Stored in a chest: ' + n,
+    asked: () => 'Order asked: ' + n + (e.chance_said ? ', ' + e.chance_said : ''), dropped: () => 'Order dropped: ' + n + why,
+    'home first': () => e.phase === 'begin' ? 'Home to the base first' : e.phase === 'end' ? 'At the base: the order begins'
+      : e.phase === 'try' ? 'Home to the base first, again' + why : 'No way home to the base: the order is off' + why,
     'store failed': () => 'Goods kept in the bag' + why,
     'step done': () => 'Step done: ' + e.step, 'order danger': () => 'The order goes deep: armour, a shield and a sword first'}[e.action] ||
     (() => 'Order · ' + e.action + Object.entries(e).filter(([k]) => !SKIP.has(k)).map(([k, v]) => ', ' + k.replace(/_/g, ' ') + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v)).join('')))();
@@ -2601,7 +2782,9 @@ function problems() {
   $('probtop').innerHTML = recent.slice(0, 3).map(row).join('');
   $('probcard').hidden = !recent.length;
 }
-function take(lines, where, fresh) {
+/* only: the one feed these lines were asked for (scrolled back), so that a line of both feeds is not put in the other
+   one too, where it comes again with that feed's own older lines */
+function take(lines, where, fresh, only) {
   const chat = [], act = [];
   for (const e of lines) {
     if (e.type === 'death_cause' && !e.text) continue; // a login while dead, kept in the history by older mods
@@ -2611,7 +2794,11 @@ function take(lines, where, fresh) {
       if (typed(e) && where === 'start' && echoShown(e)) continue;
       chat.push({e, html: chatHtml(e)});
     }
-    else if (e.type !== 'damage') act.push(actHtml(e));   // a hit is for an order's timeline only
+    else {
+      const j = joinLine(e);
+      if (j && only !== 'act') chat.push({e, html: joinHtml(e, j)});
+      if (only !== 'chat' && e.type !== 'damage') act.push(actHtml(e));   // a hit is for an order's timeline only
+    }
     if (isProblem(e)) addProblem(e);
     if (['placement', 'build', 'buildstatus'].includes(e.type) && where === 'end') { lastBuild = eventText(e); $('schlog').textContent = clock(e.t) + '  ' + lastBuild; }
   }
@@ -2669,7 +2856,7 @@ async function older(feed) {
   try {
     const j = await (await fetch('/api/log?before=' + oldest[feed] + '&feed=' + feed)).json();
     more = j.start > 0 && j.start < oldest[feed];
-    take(j.lines, 'start'); oldest[feed] = j.start;
+    take(j.lines, 'start', false, feed); oldest[feed] = j.start;
   } catch (e) {}
   loadingOld[feed] = false;
   if (more && !$('feed-' + feed).hidden && $('feed-' + feed).scrollTop < 40) older(feed);
@@ -2725,6 +2912,8 @@ $('say').addEventListener('submit', async ev => {
   ev.preventDefault();
   const t = $('text').value.trim();
   if (!t) return;
+  // not in the game: the line would go nowhere, so it stays in the box
+  if (awayText()) { note('Not sent. ' + awayText()); return; }
   tabReset();
   try { await post('/api/say', {text: t}); $('text').value = ''; } catch (e) { note('Not sent: ' + e.message); }
 });
@@ -2800,6 +2989,7 @@ function busyText() {
 }
 function takeControl() {
   if (steer.on) return;
+  if (awayText()) { note(awayText()); return; }
   if (someoneElse()) { note(busyText()); return; }
   steer.on = true; steer.session = Math.random().toString(36).slice(2); steer.keys.clear(); steer.yaw = 0; steer.pitch = 0; steer.uses = 0;
   // where the buddy looked when you took over: the mod turns the buddy to that plus what you moved, so the page can draw it at once
@@ -2921,7 +3111,7 @@ $('closedrive').addEventListener('click', closeDrive);
 $('backdrive').addEventListener('click', () => { closeDrive(); if (location.hash !== '#overview' && location.hash) location.hash = '#overview'; });
 $('driver').addEventListener('click', ev => { if (ev.target === $('driver')) closeDrive(); });
 const pad = $('pad');
-pad.addEventListener('click', ev => { if (W3 && W3.mode() !== 'drive') return; if (ev.target.closest('#keystoggle')) return; if (Date.now() - threwAt < 1000) return; if (someoneElse() && !steer.on) { note(busyText()); return; } if (playUi) hideUi(); takeControl(); if (pad.requestPointerLock && matchMedia('(pointer:fine)').matches) pad.requestPointerLock(); });
+pad.addEventListener('click', ev => { if (W3 && W3.mode() !== 'drive') return; if (ev.target.closest('#keystoggle')) return; if (Date.now() - threwAt < 1000) return; if (awayText()) { note(awayText()); return; } if (someoneElse() && !steer.on) { note(busyText()); return; } if (playUi) hideUi(); takeControl(); if (pad.requestPointerLock && matchMedia('(pointer:fine)').matches) pad.requestPointerLock(); });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && steer.on && !playUi && $('gscreen').hidden) giveBack(); });
 document.addEventListener('mousemove', ev => {
   if (!steer.on || document.pointerLockElement !== pad) return;
@@ -2976,7 +3166,7 @@ window.addEventListener('blur', () => { if (steer.on) { steer.keys.clear(); send
 // browser ran the page's timers once a minute at most or not at all, so all of it is fetched again at once (the 3D view
 // catches up by itself, under its bar)
 let beat = Date.now();
-function cameBack() { beat = Date.now(); state(); map(); tiles(); log(); players(); }
+function cameBack() { beat = okAt = Date.now(); seenAt = Date.now() - 6000; state(); map(); tiles(); log(); players(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) giveBack(); else cameBack(); });
 addEventListener('pageshow', ev => { if (ev.persisted) cameBack(); });
 document.addEventListener('resume', cameBack);
@@ -3076,8 +3266,8 @@ const PDOC = {
   voidOk: 'Dimensions where falling into the void is part of the game (such as parkour). There, {n} does not try to stop a fall.',
   sleepFrom: 'Game time from which {n} goes to bed when others sleep. Empty is the game\'s own moment, 18:32 on this clock; change it only for a sleep plugin that starts later.',
   afterJoin: 'Commands {n} types after joining, one by one, such as /server survival to leave a proxy lobby. Usually empty.',
-  commands: 'The commands {n} uses on this server. {player} is a player name, {text} a message. Leave one out and {n} does without it (no /tpa: walking instead).',
-  texts: 'Server messages {n} reacts to, as regular expressions in the server\'s language. {player} stands for a name. Leave one out and {n} ignores that message.',
+  commands: 'The commands {n} uses on this server. {player} is a player name, {text} a message. Leave one out and {n} does without it (no /tpa: walking instead); msg left out is the game\'s own /msg, and msg = with nothing after it is none.',
+  texts: 'Server messages {n} reacts to, as regular expressions in the server\'s language. {player} stands for a name. Leave one out and {n} ignores that message; pm and pmOut left out are the game\'s own whispers, and pm = with nothing after it is none.',
   modules: 'JSON: the server modules on for this server, each with its settings (see How it works). Keys a module does not know are ignored, so a "description" key may hold a note. Empty for none.',
 };
 const PCMDS = {tpa: 'ask to teleport to the player {n} follows', tpahere: 'ask a player to come to {n}', tpaccept: 'accept a request from the player {n} follows',
@@ -3466,14 +3656,20 @@ async function imageUpdate(b, was, latest) {
   try { await post('/api/image-update', {}); }
   catch (e) { note('Not done: ' + e.message); b.disabled = chip.disabled = false; versionCheck(); return; }
   note('Checking for a newer image…');
+  updating = true; // the page away meanwhile is the update, and is told so
   const until = Date.now() + 240000;
   while (Date.now() < until) {
     await new Promise(r => setTimeout(r, 3000));
     let g; try { g = await (await fetch('/api/game')).json(); } catch (e) { continue; }
-    if (g.docker && g.docker.version && g.docker.version !== was) { note('Updated to ' + g.docker.version); setTimeout(() => location.reload(), 1500); return; }
+    if (g.docker && g.docker.version && g.docker.version !== was) {
+      // kept over the reload: the page then says why the buddy is not in the game yet (awayText)
+      try { sessionStorage.setItem('buddy-updated', JSON.stringify({v: g.docker.version, t: Date.now()})); } catch { }
+      note('Updated to ' + g.docker.version); setTimeout(() => location.reload(), 1500); return;
+    }
     const u = g.docker && g.docker.update;
     if (u && u.done) { if (!$('settings').hidden) { G = g; gRender(); } note(imageUpdateText(u)); break; }
   }
+  updating = false;
   b.disabled = chip.disabled = false;
   versionCheck();
   if (!$('settings').hidden) gameLoad();
@@ -3672,6 +3868,13 @@ document.addEventListener('click', async ev => {
   if (b.dataset.obpick) { obPick = b.dataset.obpick; obQ = obName(obPick); if ($('ob-q')) $('ob-q').value = obQ; obList(); return; }
   if (b.dataset.obgo !== undefined) { obtainOrder(); return; }
   if (b.dataset.obstop !== undefined) { try { await post('/api/obtain', {stop: true}); note('Order stopped'); quick(); } catch (e) { note('Not stopped: ' + e.message); } return; }
+  if (b.dataset.obyes !== undefined || b.dataset.obno !== undefined) {
+    const yes = b.dataset.obyes !== undefined;
+    // what the mod answered, in place: started or dropped, or why not
+    try { const j = await post('/api/obtain', {confirm: yes}); obAnswer(obAnswerText(j.answer, yes ? 'Started' : 'Dropped')); modeKey = ''; quick(); }
+    catch (e) { obAnswer('Not sent: ' + e.message); }
+    return;
+  }
   if (b.dataset.cmd) {
     if (b.dataset.ask && !confirm(b.dataset.ask)) return;
     cmd(JSON.parse(b.dataset.cmd), b.textContent.trim() + ': sent');
@@ -4207,6 +4410,7 @@ setInterval(() => {
 // four times a second while you play or watch the buddy in Take control (a chest the buddy opens shows as it fills)
 setInterval(() => { if (Date.now() < fastUntil || steer.on || !$('driver').hidden) state(); }, 250);
 setInterval(state, 1000);
+setInterval(away, 1000); // by itself too: an ask that hangs never ends in state()
 setInterval(log, 1500);
 setInterval(map, 2000);
 setInterval(tiles, 5000);

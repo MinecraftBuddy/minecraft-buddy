@@ -35,6 +35,9 @@ public class ContainerCache {
         int end = screenHandler.slots.size() - (4 * 9); // subtract by player inventory
         // do NOT count the furnace output slot as an empty slot, it cannot be used.
         boolean isFurnace = (screenHandler instanceof FurnaceMenu);
+        // (the costly things, Costly) a chest's or a barrel's piece of a kind switched off is not seen: no task takes it from
+        // there. it holds its slot all the same (no empty slot). a furnace's or a brewing stand's work stays as it is
+        boolean costly = adris.altoclef.util.helpers.Costly.any() && (_containerType == ContainerType.CHEST || _containerType == ContainerType.MISC);
 
         // Iterate through all STORAGE slots
         for (int i = start; i < end; ++i) {
@@ -45,6 +48,8 @@ public class ContainerCache {
                 if (!(isFurnace && i == 2)) {
                     _emptySlots++;
                 }
+            } else if (costly && !adris.altoclef.util.helpers.Costly.keeps(stack)) {
+                continue;
             } else {
                 Item item = stack.getItem();
                 int count = stack.getCount();

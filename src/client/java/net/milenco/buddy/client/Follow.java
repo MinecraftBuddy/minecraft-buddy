@@ -485,6 +485,16 @@ final class Follow {
 	 * {@code {"cmd":"goto","points":[[x,y,z],...]}}, or one spot as x, y and z: stand on each spot in turn, in the
 	 * dimension the buddy is in now, and say so at each; {@code "on":false} stops. Following a player waits meanwhile.
 	 */
+	/**
+	 * (order-ui) A walk to spots under way ends, said with why: an asked order's yes is the newest word, and the chain walks the
+	 * spots before it reaches the order. Nothing without one.
+	 */
+	static void endGoto(String why) {
+		if (spots.isEmpty()) return;
+		spots.clear(); leap = null; release(); clearRoute(); walking = false;
+		Exchange.emit("goto", "action", "stop", "reason", why);
+	}
+
 	static void gotoCommand(JsonObject o) {
 		if (o.has("on") && !o.get("on").getAsBoolean()) {
 			boolean was = !spots.isEmpty();
@@ -805,7 +815,8 @@ final class Follow {
 		if (foe != null && !(p.getVehicle() instanceof HappyGhast) && !Alto.on()) return Arbiter.at("fight", fight(mc, p, foe));
 		// an order of items (Obtain): after what keeps the buddy alive, before the following, which waits meanwhile
 		if (Obtain.on()) { Arbiter.at("obtain", true); return Obtain.tick(mc, p); }
-		if (Obtain.watching()) { Arbiter.at("watch", true); return Obtain.watchTick(mc, p); }
+		// (the watch after an asked order gives way for good to the base that keeps the buddy: Obtain.watchGoesOn)
+		if (Obtain.watching() && Obtain.watchGoesOn(keep)) { Arbiter.at("watch", true); return Obtain.watchTick(mc, p); }
 		// !dump: the unloader walks the buddy to the chests by these paths; meanwhile no following and no looking at the player
 		if (Unloader.isBusy()) return Arbiter.at("unload", Unloader.walkTick(mc, p, find(p)));
 		// the buddy's things after a death: fetched before following on (Corpse)

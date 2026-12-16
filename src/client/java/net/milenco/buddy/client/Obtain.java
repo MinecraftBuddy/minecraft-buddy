@@ -88,11 +88,31 @@ final class Obtain {
 	/**
 	 * No order, nobody to follow, and the last order done out in the wild: the buddy stays in Follow's chain, so that it
 	 * fights what comes at it and does not stand there to be killed (a zombie killed it while it stood idle at the spawn
-	 * at night). Ends with the next order or a follow.
+	 * at night). Ends with the next order or a follow; after an asked order also in the buddy's base (watchGoesOn).
 	 */
 	private static boolean watching;
+	/** (order-ui) The watch is an asked order's: it ends in the buddy's base (watchGoesOn). */
+	private static boolean watchAsked;
 
 	static boolean watching() { return watching && !on() && Follow.target() == null; }
+
+	/**
+	 * (order-ui) Whether the watch goes on this tick; {@code kept}: the buddy's base keeps it (in its base, following nobody).
+	 * Over for good when it does not.
+	 */
+	static boolean watchGoesOn(boolean kept) {
+		if (watchGoesOn(watchAsked, kept)) return true;
+		watching = false;
+		return false;
+	}
+
+	/**
+	 * (order-ui) After an asked order the watch ends in the buddy's base: there the base's own step keeps the buddy in the
+	 * chain (its fights as the base's setting says, its chores, its bed), and the watch, which comes before it, held all of
+	 * that off until the next order or a restart. Out in the wild it goes on: nothing else keeps the buddy fighting there.
+	 * After a plain command (the practice rig's) the watch goes on as it always did.
+	 */
+	static boolean watchGoesOn(boolean asked, boolean kept) { return !asked || !kept; }
 
 	/** Watching: standing where it is; the chain before this step fights. */
 	static boolean watchTick(Minecraft mc, LocalPlayer p) {
@@ -129,6 +149,8 @@ final class Obtain {
 					a.add(hp.getZ());
 					o.add("base_portal", a);
 				}
+				// (order-ui) the way home first goes on after a restart
+				if (homeFirst) o.addProperty("home_first", true);
 				// (base_store_home) a store under way goes on after a restart down to the same bag count
 				if (storePending) {
 					o.addProperty("storing", true);
@@ -138,6 +160,12 @@ final class Obtain {
 				}
 			}
 			o.addProperty("since", since);
+			// (order-ui) an asked order stays one after a restart, and its asker by whisper hears its end
+			if (asked) {
+				o.addProperty("asked", true);
+				String to = ObtainAsk.toldTo(item);
+				if (to != null) o.addProperty("asked_to", to);
+			}
 			// the turns home for gold of this order (GOLD_TURNS), and the base's gold still to take
 			if (goldTurns > 0) o.addProperty("gold_turns", goldTurns);
 			if (goldPending) o.addProperty("gold_pending", true);
@@ -186,6 +214,8 @@ final class Obtain {
 			start(o.get("item").getAsString(), o.get("count").getAsInt(), o.has("by") ? o.get("by").getAsString() : null, baseOf(o));
 			boolean packed = o.has("packed") && o.get("packed").getAsBoolean();
 			if (packed) packPending = false;
+			// (the costly things) the leave at home is the pack leg's first step: over once packed
+			if (packed) leavePending = false;
 			// (an order saved before the brew at home: brewed once packed)
 			if (o.has("brewed") ? o.get("brewed").getAsBoolean() : packed) brewPending = false;
 			// (an order saved before the portal at home: done once brewed)
@@ -203,6 +233,9 @@ final class Obtain {
 			if (o.has("since")) since = o.get("since").getAsLong();
 			if (o.has("gold_turns")) goldTurns = o.get("gold_turns").getAsInt();
 			goldPending = homeBed != null && o.has("gold_pending") && o.get("gold_pending").getAsBoolean();
+			homeFirst = homeBed != null && o.has("home_first") && o.get("home_first").getAsBoolean();
+			asked = o.has("asked") && o.get("asked").getAsBoolean();
+			if (asked) ObtainAsk.resumed(item, count, by, o.has("asked_to") ? o.get("asked_to").getAsString() : null);
 			save();
 			Exchange.emit("obtain", "action", "resumed", "item", item, "count", count);
 		} catch (Exception ignored) {}
@@ -250,10 +283,13 @@ final class Obtain {
 	 */
 	static Map<String, Object> details(LocalPlayer p) {
 		Map<String, Object> o = new java.util.LinkedHashMap<>();
+		// (order-ui) an order that waits for a yes, beside the one under way or the last one's end
+		Map<String, Object> waits = ObtainAsk.details();
 		if (!on()) {
-			if (last == null) return null;
+			if (last == null && waits == null) return null;
 			o.put("on", false);
-			o.putAll(last);
+			if (last != null) o.putAll(last);
+			if (waits != null) o.put("pending", waits);
 			return o;
 		}
 		o.put("on", true);
@@ -274,6 +310,7 @@ final class Obtain {
 		// and its whole plan, task by task, with what holds the wheel when that is not the order (the panel's plan while watching)
 		Map<String, Object> pl = Alto.present() ? Alto.plan() : null;
 		if (pl != null) o.put("plan", pl);
+		if (waits != null) o.put("pending", waits);
 		return o;
 	}
 
@@ -288,15 +325,26 @@ final class Obtain {
 		last.put("why", why == null ? "" : why);
 		last.put("at", System.currentTimeMillis());
 		last.put("s", (System.currentTimeMillis() - since) / 1000);
+		// (order-ui) the watch that follows is this order's: an asked one's ends in the base (watchGoesOn)
+		watchAsked = asked;
 	}
 
 	static String by() { return by; }
 
 	static void command(JsonObject o) {
-		if (o.has("stop") && o.get("stop").getAsBoolean()) { stop("stopped"); return; }
+		// (order-ui) an order asked first and confirmed later, or said in words (ask, confirm, say): ObtainAsk. A command with
+		// none of those goes on below as it always did
+		if (ObtainAsk.takes(o)) { ObtainAsk.command(o); return; }
+		// (a stop drops an order that waits for a yes too; only an ask makes one)
+		if (o.has("stop") && o.get("stop").getAsBoolean()) { ObtainAsk.drop("stopped"); stop("stopped"); return; }
 		String it = o.has("item") ? VanillaData.plain(o.get("item").getAsString().trim().toLowerCase(java.util.Locale.ROOT)) : null;
 		int n = o.has("count") ? Math.max(1, Math.min(64 * 36, o.get("count").getAsInt())) : 1;
-		if (it == null || it.isEmpty()) { Exchange.emit("obtain", "action", "status", "item", item, "count", count, "step", step == null ? null : step.toString()); return; }
+		if (it == null || it.isEmpty()) {
+			Map<String, Object> waits = ObtainAsk.statusOf();
+			if (waits == null) Exchange.emit("obtain", "action", "status", "item", item, "count", count, "step", step == null ? null : step.toString());
+			else Exchange.emit("obtain", "action", "status", "item", item, "count", count, "step", step == null ? null : step.toString(), "pending", waits);
+			return;
+		}
 		if (!VanillaData.present()) { Exchange.emit("error", "msg", "obtain: the game's data is not on the classpath"); return; }
 		// (a general name of the autopilot's catalogue, "log" or "wool", is no recipe or drop of the buddy's own planner: the
 		// autopilot plays it, and ObtainSteps.count counts its kinds)
@@ -315,14 +363,26 @@ final class Obtain {
 		BlockPos base = baseOf(o);
 		if (base != null) Exchange.emit("obtain", "action", "base", "x", base.getX(), "y", base.getY(), "z", base.getZ());
 		// (steering 235) where the player said the block is, given with the order: the order's line heads for it (BiomeLine);
-		// an order without one clears the last
+		// an order without one gets a place the buddy remembers (Places, places_known), or clears the last
 		double[] place = placeOf(o);
 		String dim = o.has("place_dim") ? o.get("place_dim").getAsString().replace("minecraft:", "") : "overworld";
 		if (place != null) {
 			Alto.givePlace(dim, place[0], place[1]);
 			Exchange.emit("obtain", "action", "place", "dim", dim, "x", Math.round(place[0]), "z", Math.round(place[1]));
-		} else Alto.clearPlace();
-		start(it, n, who, base);
+		} else if (!Places.giveKnown(it, base)) Alto.clearPlace();
+		start(it, n, who, base, o.has("asked") && o.get("asked").getAsBoolean());
+		// (order-ui) an asked order: where its goods go at done (hand); only ObtainAsk sends it
+		if (o.has("asked") && o.get("asked").getAsBoolean() && item != null) {
+			asked = true;
+			save();
+		}
+		// (order-ui) an asked order, confirmed away from its base: home to the bed first (homeFirstTick); only ObtainAsk sends it
+		if (base != null && o.has("home_first") && o.get("home_first").getAsBoolean()) homeFirstBegins(AfkHelperClient.mc().player);
+	}
+
+	/** (order-ui) Some way to this item is known: the buddy's own planner's, or the autopilot's catalogue (as command takes it). */
+	static boolean orderable(String it) {
+		return VanillaData.present() && (ObtainPlan.known(it) || Alto.playsWhole(it));
 	}
 
 	/** (steering 235) An order's {@code "place":[x,z]} (its dimension {@code "place_dim"}, the overworld without), where the
@@ -340,7 +400,7 @@ final class Obtain {
 	}
 
 	/** An order's {@code "base":[x,y,z]}, the bed of the base it is fetched from; null without one. */
-	private static BlockPos baseOf(JsonObject o) {
+	static BlockPos baseOf(JsonObject o) {
 		if (!o.has("base") || !o.get("base").isJsonArray()) return null;
 		var a = o.get("base").getAsJsonArray();
 		if (a.size() != 3) return null;
@@ -364,6 +424,13 @@ final class Obtain {
 	static boolean fromBase() { return homeBed != null && item != null; }
 
 	private static boolean packPending, gotSaid;
+	/**
+	 * (the costly things, ObtainCostly) The leave at home is still to come (or under way): with a thing switched off, the
+	 * pack leg first puts what the buddy wears or carries of it into the base's chests (Alto.leave). leaveSaid: what it came
+	 * to, for the pack event; null with nothing switched off, so the pack event is as it was.
+	 */
+	private static boolean leavePending;
+	private static Map<String, Object> leaveSaid;
 	/** (the autopilot's no_safe_way) This order's way asked after, once the stocking pass is over (whole). */
 	private static boolean safeWayAsked;
 	/** The brew at home is still to come (or under way): after the pass, before the order sets out (brewTick). */
@@ -408,12 +475,28 @@ final class Obtain {
 	private static boolean goldPending;
 	private static long storeWaitSaidAt;
 	private static String storeWaitWhy;
+	/**
+	 * (order-ui) The order was asked and said yes to (ObtainAsk sends {@code asked}): its goods go into the base's chests
+	 * when it has a base, the asker and the receiver hear of them (hand); never set on an order without {@code asked}.
+	 */
+	private static boolean asked;
 
-	static void start(String it, int n, String who, BlockPos base) {
+	static void start(String it, int n, String who, BlockPos base) { start(it, n, who, base, false); }
+
+	/**
+	 * A new order. {@code askedWords}: a player asked it (ObtainAsk sends {@code asked}), so its estimate is said as a player
+	 * reads it (ObtainChance.Est.line(true)); a plain command's, the practice rig's, as it always was.
+	 */
+	static void start(String it, int n, String who, BlockPos base, boolean askedWords) {
 		homeBed = base;
 		// (fly_scout) a new order may scout once again
 		FlyHome.orderBegins();
 		packPending = base != null && Alto.packOn();
+		// (the costly things) the switches to the autopilot's filter; the leave at home only with one switched off
+		ObtainCostly.push();
+		leavePending = packPending && !ObtainCostly.off().isEmpty();
+		leaveSaid = null;
+		Alto.leaveForget();
 		brewPending = base != null;
 		brewTopUp = false;
 		portalPending = base != null;
@@ -432,6 +515,13 @@ final class Obtain {
 		storeWaitSaidAt = 0;
 		goldTurns = 0;
 		goldPending = false;
+		homeFirst = false;
+		homeFirstTries = 0;
+		homeFirstTyped = 0;
+		homeFirstHere = false;
+		homeFirstBest = homeFirstTryBest = -1;
+		homeFirstStill = homeFirstTryStill = 0;
+		asked = false;
 		Alto.storeForget();
 		sopranoEnds = 0;
 		deep = null;
@@ -469,6 +559,7 @@ final class Obtain {
 		step = null;
 		exec = null;
 		watching = false;
+		watchAsked = false;
 		// and the waits and marks of the order before: kept, a food run, a trip home or a boat tried late in that order held
 		// this one's back for minutes, a station out of reach stayed so for ten, and danger marks outlived the order, the
 		// connection and the world. On a practice rig one run then depended on the run before it
@@ -492,9 +583,11 @@ final class Obtain {
 		Jobs.switchedOn(Jobs.Job.OBTAIN, "obtain");
 		save();
 		// (steering 229) the estimated success rate, said once at the order: the bridge and the panel read it from this event
+		// (the costly things) with the elytra switched off, the figure without it
 		ObtainChance.Est chance = ObtainChance.of(it, n, p != null && (ObtainSteps.count(p, "elytra") > 0
-			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra")));
-		chanceLine = chance == null ? null : chance.line();
+			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra"))
+			&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA));
+		chanceLine = chance == null ? null : chance.line(askedWords);
 		if (chance == null) Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad);
 		else Exchange.emit("obtain", "action", "start", "item", it, "count", n, "by", who, "had", startHad,
 			"chance", chance.pct(), "chance_said", chanceLine, "chance_runs", chance.runs(), "chance_died", chance.died(),
@@ -516,8 +609,17 @@ final class Obtain {
 		if (!on()) return;
 		ended("stopped", why);
 		if (exec != null) exec.stop();
-		Exchange.emit("obtain", "action", "stop", "item", item, "count", count, "why", why, "steps", steps,
-			"s", (System.currentTimeMillis() - since) / 1000);
+		Map<String, Object> ev = new java.util.LinkedHashMap<>();
+		ev.put("action", "stop");
+		ev.put("item", item);
+		ev.put("count", count);
+		ev.put("why", why);
+		ev.put("steps", steps);
+		ev.put("s", (System.currentTimeMillis() - since) / 1000);
+		// (order-ui) an asked order's end in a player's terms, for the bridge and the whisper; a plain command's stop has none
+		Map<String, Object> said = ObtainAsk.ended(item, why, gaveUp);
+		if (said != null) ev.putAll(said);
+		Exchange.emit("obtain", ev);
 		// given up (not stopped by whoever ordered it) in the night: shut in until the morning
 		LocalPlayer me = AfkHelperClient.mc() == null ? null : AfkHelperClient.mc().player;
 		resting = gaveUp && me != null && ObtainSafe.needsShelter(me);
@@ -579,8 +681,8 @@ final class Obtain {
 			Exchange.emit("obtain", "action", "died", "item", it, "count", n, "world", p.level().dimension().identifier().getPath(),
 				"x", at == null ? null : (int) Math.floor(at.x), "y", at == null ? null : (int) Math.floor(at.y),
 				"z", at == null ? null : (int) Math.floor(at.z));
-			stop("died: an order from a base ends at a death (no second go)", false);
-			if (last != null) last.put("end", "gave up");
+			stop(DIED_WHY, false);
+			if (last != null) last.put("end", diedEnd(asked));
 			if (rest != null) { rest.stop(); rest = null; }
 			return;
 		}
@@ -593,6 +695,17 @@ final class Obtain {
 		exec = null;
 		step = null;
 		HeldKeys.releaseAll();
+	}
+
+	/** The stop's reason when a death ends an order from a base (newLife). */
+	static final String DIED_WHY = "died: an order from a base ends at a death (no second go)";
+
+	/**
+	 * How the last order's end reads in state.json (the panel's last order) after a death: for an asked order as its stop
+	 * event says it (ObtainAsk.endSaid: died); for a plain command, the practice rig's, as it always was (gave up).
+	 */
+	static String diedEnd(boolean asked) {
+		return asked ? "died" : "gave up";
 	}
 
 	// ---------- junk out of a nearly full bag ----------
@@ -1081,14 +1194,15 @@ final class Obtain {
 		// (steering 212) an order from a stocked base: the loadout of its deepest leg from the base's chests first, before
 		// deepOrder fixes the route's first phase from the bag, so the route begins from the packed bag. Before the night's
 		// hole too: at night it was dug in the base's floor, and the pass waited for the morning
-		if (packPending) {
+		// (order-ui: the pass, the question of a safe way, the brew and the portal wait for the way home first, homeFirstTick)
+		if (packPending && !homeFirst) {
 			Boolean pr = packTick(mc, p, now);
 			if (pr != null) return pr;
 		}
 		// (the autopilot's no_safe_way) once the pass has looked into the base's chests, and before the brew and the portal at home:
 		// an order whose only way is one the buddy keeps off (a bastion's template, a village's potatoes, a plant whose own item
 		// never drops) ends here, given up alive with its reason, where it went on until stopped from outside. Asked once an order
-		if (!safeWayAsked) {
+		if (!safeWayAsked && !homeFirst) {
 			safeWayAsked = true;
 			String none = Alto.noSafeWay(item, count, p);
 			if (none != null) {
@@ -1098,12 +1212,12 @@ final class Obtain {
 			}
 		}
 		// and after the pass the fire resistance brewed at the base's stand, before the order sets out (base_brew_home)
-		if (brewPending) {
+		if (brewPending && !homeFirst) {
 			Boolean br = brewTick(mc, p, now);
 			if (br != null) return br;
 		}
 		// and the portal made at home when none stands there (base_portal_cast), last before the order sets out
-		if (portalPending) {
+		if (portalPending && !homeFirst) {
 			Boolean pt = portalTick(mc, p, now);
 			if (pt != null) return pt;
 		}
@@ -1183,6 +1297,8 @@ final class Obtain {
 		if (lineHome != null) return lineHomeTick(mc, p, now);
 		// (fly_second_line) the first line saw nothing: home, the rockets, the wait for the second line
 		if (secondHome != null) return secondTick(mc, p, now);
+		// (order-ui) an asked order confirmed away from its base: home to the bed first, after the night's rules above
+		if (homeFirst) return homeFirstTick(mc, p, now);
 		// (steering 212) the count in the bag and the way out of the nether behind it: home to the base's bed before done
 		if (homeHolds(p)) return homeTick(mc, p, now);
 		// a walk home whose goods are gone (none left in the bag, or a death): the order again, and the walk dropped is a try
@@ -1726,7 +1842,7 @@ final class Obtain {
 	// ---------- an order from a stocked base (steering 212) ----------
 
 	/** How far from the base's bed its chests are looked for, and the order must begin within for the pass. */
-	private static final int PACK_NEAR = 16;
+	static final int PACK_NEAR = 16;
 	/**
 	 * Walks home that end without the order done (away from the bed, short of the count, the goods lost on the way) before
 	 * the walk is given up and the order ends as one without a base (the rig then sees it short).
@@ -1735,7 +1851,7 @@ final class Obtain {
 	private static long packSince;
 
 	/** The stocking pass under way: the bag's armour stays where it is meanwhile (Stash.wearBest), or a piece put on is taken twice. */
-	static boolean packing() { return item != null && exec instanceof Alto.Run r && (r.pack() || r.goldHome()); }
+	static boolean packing() { return item != null && exec instanceof Alto.Run r && (r.pack() || r.goldHome() || r.leave()); }
 
 	/**
 	 * The order names its base and the autopilot plays it whole (also while its gate is shut for a moment): the walk home
@@ -1808,6 +1924,20 @@ final class Obtain {
 	 * order began away from the base), and the order goes on.
 	 */
 	private static Boolean packTick(Minecraft mc, LocalPlayer p, long now) {
+		// (the costly things) the leave at home, under way: once over, the pass begins next tick
+		if (exec instanceof Alto.Run r && r.leave()) {
+			ObtainSteps.Result lr = exec.tick(mc, p, now);
+			if (lr == ObtainSteps.Result.RUN || lr == ObtainSteps.Result.WAIT) return lr == ObtainSteps.Result.RUN;
+			String why = lr == ObtainSteps.Result.FAIL ? exec.why() : null;
+			exec.stop();
+			exec = null;
+			step = null;
+			leavePending = false;
+			leaveSaid = Alto.leaveResult(p);
+			if (why != null && !leaveSaid.containsKey("left_why")) leaveSaid.put("left_why", why);
+			save();
+			return true;
+		}
 		if (exec instanceof Alto.Run r && r.pack()) {
 			ObtainSteps.Result pr = exec.tick(mc, p, now);
 			if (pr == ObtainSteps.Result.RUN || pr == ObtainSteps.Result.WAIT) return pr == ObtainSteps.Result.RUN;
@@ -1820,23 +1950,48 @@ final class Obtain {
 			// the route's first phase and the order's kit from the packed bag: deepOrder asked afresh
 			deep = null;
 			Map<String, Object> res = Alto.packResult(p);
-			Exchange.emit("obtain", "action", "pack", "took", res.get("took"), "missing", res.get("missing"), "looked", res.get("looked"),
-				"skipped", res.get("skipped"), "s", (now - packSince) / 1000, "why", why);
+			Map<String, Object> ev = new java.util.LinkedHashMap<>();
+			ev.put("action", "pack");
+			ev.put("took", res.get("took"));
+			ev.put("missing", res.get("missing"));
+			ev.put("looked", res.get("looked"));
+			ev.put("skipped", res.get("skipped"));
+			ev.put("s", (now - packSince) / 1000);
+			ev.put("why", why);
+			// (the costly things) what was left at the base and what came along, only with a thing switched off
+			if (leaveSaid != null) ev.putAll(leaveSaid);
+			Exchange.emit("obtain", ev);
 			return true;
 		}
 		double d = homeDist(p);
 		if (d < 0 || d > PACK_NEAR) {
 			packPending = false;
 			save();
-			Exchange.emit("obtain", "action", "pack", "took", Map.of(), "missing", List.of(), "why", "the order began away from the base", "dist", Math.round(d));
+			Exchange.emit("obtain", packAway("the order began away from the base", "dist", Math.round(d), p));
 			return null;
 		}
 		List<BlockPos> chests = Base.containers(p.level(), homeBed, PACK_NEAR);
 		if (chests.isEmpty()) {
 			packPending = false;
 			save();
-			Exchange.emit("obtain", "action", "pack", "took", Map.of(), "missing", List.of(), "why", "no chest in the base");
+			Exchange.emit("obtain", packAway("no chest in the base", null, null, p));
 			return null;
+		}
+		// (the costly things) before the pass takes anything: what the buddy wears or carries of a thing switched off goes
+		// into the base's chests (Alto.leave), so the pass takes the next best and the piece stays at home
+		if (leavePending) {
+			if (!Alto.leavesAny(p)) {
+				leavePending = false;
+				leaveSaid = Alto.leaveResult(p);
+			} else {
+				if (exec != null) exec.stop();
+				step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:leave", 1, null, 0, List.of(), "leave at the base");
+				stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+				exec = Alto.leave(chests, homeBed);
+				Exchange.emit("obtain", "action", "step", "step", "put what stays at home into the base's chests", "way", "soprano:leave",
+					"chests", chests.size(), "pieces", Alto.leaveResult(p).get("along"));
+				return true;
+			}
 		}
 		ObtainKit.Danger leg = orderMost(p);
 		// (base_brew_home) a way into the nether takes the brew's makings too, when the bag holds no fire resistance after the loadout
@@ -1853,6 +2008,24 @@ final class Obtain {
 		Exchange.emit("obtain", "action", "step", "step", "the loadout from the base's chests", "way", "soprano:pack", "chests", chests.size(),
 			"danger", leg.name(), "creepers", creepers);
 		return true;
+	}
+
+	/**
+	 * The pack event of a pass that did not run: nothing took, with why (and one more field when given); with a thing switched
+	 * off, also what comes along of it (nothing can be left at the base from here).
+	 */
+	private static Map<String, Object> packAway(String why, String key, Object value, LocalPlayer p) {
+		Map<String, Object> ev = new java.util.LinkedHashMap<>();
+		ev.put("action", "pack");
+		ev.put("took", Map.of());
+		ev.put("missing", List.of());
+		ev.put("why", why);
+		if (key != null) ev.put(key, value);
+		if (leavePending) {
+			leavePending = false;
+			ev.putAll(Alto.leaveResult(p));
+		}
+		return ev;
 	}
 
 	/** The order's way goes into the nether: its plan's deepest step, or the autopilot's catalogue for an item it plays whole. */
@@ -1971,6 +2144,11 @@ final class Obtain {
 		// (brewPending stays up while the brew's run is under way: whole() asks this tick only while it is, and the kit and the
 		// order's own run took the wheel from a brew begun a tick before, which never ran; box 2's smoke, 29 Nov 2026)
 		if (!intoNether(orderMost(p))) return brewOver();
+		// (the costly things) with the potions switched off nothing is brewed at home for the order
+		if (!ObtainCostly.on(ObtainCostly.Thing.POTIONS)) {
+			Exchange.emit("obtain", "action", "brew home", "phase", "skip", "why", "potions switched off", "topup", brewTopUp);
+			return brewOver();
+		}
 		double d = homeDist(p);
 		// (a turn home for gold takes the chests' gold within GOLD_NEAR of the bed, so its brew walks to the stand from there)
 		if (d < 0 || d > (brewTopUp ? GOLD_NEAR : PACK_NEAR)) {
@@ -2094,6 +2272,236 @@ final class Obtain {
 		else if (hr == ObtainSteps.Result.FAIL || homeRunHere) homeTry(p, why == null ? "the walk ended away from the bed" : why, "home again");
 		if (finished(p)) return finish(p);
 		return true;
+	}
+
+	// ---------- (order-ui) an asked order from a base, confirmed away from it: home first ----------
+
+	/**
+	 * The order was asked and confirmed away from its base (ObtainAsk sends {@code home_first}): the buddy goes to the base's
+	 * bed first, and the pass, the brew and the portal at home wait for it, so the order begins by the bed as on the rig.
+	 * Never set on an order without {@code home_first}.
+	 */
+	private static boolean homeFirst;
+	/** Ways home first that ended away from the bed; HOME_TRIES of them and the order is given up (homeFirstGivesUp). */
+	private static int homeFirstTries;
+	/** When the profile's home command was typed for it (wall clock); 0 not yet, -1 not to be. */
+	private static long homeFirstTyped;
+	/** The run home first under way began in the overworld: its end there away from the bed counts as a try. */
+	private static boolean homeFirstHere;
+	/**
+	 * The way home first's least distance to the bed so far, in all its tries and in the try under way (-1: none yet), and the
+	 * ticks of the way since either last got nearer (homeWay).
+	 */
+	private static double homeFirstBest = -1, homeFirstTryBest = -1;
+	private static int homeFirstStill, homeFirstTryStill;
+
+	/**
+	 * The level of home around the bed, in blocks up or down: the walk home's goal (Alto.baseHome, within 3 blocks of the bed)
+	 * ends within it. A buddy 16 blocks under the bed is within PACK_NEAR and not home.
+	 */
+	static final int HOME_LEVEL = 3;
+
+	/**
+	 * Blocks above or below the bed that are still in the base: a cellar, an upper floor, the roof. Farther up or down, within
+	 * PACK_NEAR or not, the buddy is not in the base (16 blocks under the bed in a shaft, the pass found no way to the chests).
+	 */
+	static final int IN_BASE_DY = 8;
+
+	/**
+	 * An asked order begun this far from its base's bed (-1: another dimension), dy blocks above it (below: negative), goes
+	 * home first: farther than PACK_NEAR, or so far over or under the bed that the buddy is not in the base (IN_BASE_DY). In
+	 * its cellar by the chests, the order begins there.
+	 */
+	static boolean homeFirstDue(double dist, int dy) {
+		return dist < 0 || dist > PACK_NEAR || Math.abs(dy) > IN_BASE_DY;
+	}
+
+	/** Blocks nearer the bed than the way's best so far that count as getting nearer: a wander's ups and downs do not. */
+	static final double NEARER = 4;
+	/** Ticks of the way home first that end a try when it got no nearer the bed in them: a wander never ends by itself. */
+	static final int TRY_STILL_TICKS = 80 * 20;
+	/** Ticks of the way home first, in all its tries, without getting nearer the bed, that give home first up: four minutes. */
+	static final int STILL_TICKS = 4 * 60 * 20;
+
+	/** What the way home first does now. */
+	enum HomeWay { GO_ON, NEW_TRY, GIVE_UP }
+
+	/**
+	 * The way home first's verdict, from the ticks since it last got nearer the bed (still, in all its tries; tryStill, in
+	 * the try under way) and the tries that ended away from it. The walk home's wander toward a base it cannot reach never
+	 * ends by itself (its run has half an hour), so no try ever counted: 4 and 6 minutes of "Wander for 20..50 blocks" below
+	 * a base 65 blocks up, one of them to a death. A try ends after TRY_STILL_TICKS without getting nearer; home first is
+	 * given up after HOME_TRIES tries or STILL_TICKS without getting nearer.
+	 */
+	static HomeWay homeWay(int still, int tryStill, int tries) {
+		if (still >= STILL_TICKS || tries >= HOME_TRIES) return HomeWay.GIVE_UP;
+		if (tryStill >= TRY_STILL_TICKS) return tries + 1 >= HOME_TRIES ? HomeWay.GIVE_UP : HomeWay.NEW_TRY;
+		return HomeWay.GO_ON;
+	}
+
+	/** This distance is nearer the bed than the best so far (-1: none yet), by NEARER blocks. */
+	static boolean nearer(double dist, double best) {
+		return best < 0 || dist <= best - NEARER;
+	}
+
+	/**
+	 * Why home first was given up, as the order's reason (gaveUpWhy says it to a player): the base's place from where the
+	 * buddy stands. {@code dist}: from the bed, -1 in another dimension; {@code flat}: along the ground; {@code up}: blocks
+	 * the bed is above the buddy (below: negative).
+	 */
+	static String noWayHome(double dist, double flat, int up) {
+		if (dist < 0) return "home first: no way back to the base in the overworld";
+		return "home first: no way" + (!heightSaid(flat, up) ? "" : up > 0 ? " up" : " down") + " to the base, " + baseWhere(dist, flat, up);
+	}
+
+	/**
+	 * Where the base is from the buddy, in a player's words, for the note before an asked order (ObtainAsk.baseNote) and the
+	 * give-up of home first (noWayHome) alike: the height where it is much of the way ("57 blocks up", "57 blocks up and 55
+	 * away"), else the distance ("80 blocks away"). {@code dist}: from the bed; {@code flat}: along the ground; {@code up}:
+	 * blocks the bed is above the buddy (below: negative).
+	 */
+	static String baseWhere(double dist, double flat, int up) {
+		if (!heightSaid(flat, up)) return Math.round(dist) + " blocks away";
+		return Math.abs(up) + " blocks " + (up > 0 ? "up" : "down") + (flat > PACK_NEAR ? " and " + Math.round(flat) + " away" : "");
+	}
+
+	/** The height is said: the bed is off the base's level (IN_BASE_DY), and the way along the ground is at most four times it. */
+	static boolean heightSaid(double flat, int up) {
+		return Math.abs(up) > IN_BASE_DY && flat <= 4.0 * Math.abs(up);
+	}
+
+	/** Home first is over: by the bed (Base.HOME_NEAR) and on its level, where the walk home ends. */
+	static boolean homeFirstOver(double dist, int dy) {
+		return dist >= 0 && dist <= Base.HOME_NEAR && Math.abs(dy) <= HOME_LEVEL;
+	}
+
+	/** How many blocks the buddy stands above the base's bed (below: negative). */
+	private static int homeDy(LocalPlayer p) {
+		return homeBed == null ? 0 : p.blockPosition().getY() - homeBed.getY();
+	}
+
+	/** An order begun away from its base's bed (homeFirstDue), or in another dimension, that the autopilot plays: home first. */
+	private static void homeFirstBegins(LocalPlayer p) {
+		if (p == null || homeBed == null || item == null || !Alto.playsWhole(item)) return;
+		double d = homeDist(p);
+		if (!homeFirstDue(d, homeDy(p))) return;
+		homeFirst = true;
+		save();
+		Exchange.emit("obtain", "action", "home first", "phase", "begin", "dim", Work.dimOf(p.level()), "dist", Math.round(d));
+	}
+
+	/**
+	 * Home to the base's bed before the order: where this base is the only one on file, the profile's home command first (the
+	 * buddy's home was set at its bed by the tap, as the carrier goes home); then, or without it, the autopilot's way home
+	 * (the walk home of an order from a base, by elytra where fly_home flies it). By the bed and on its level (homeFirstOver)
+	 * the order begins there; after HOME_TRIES ways that end away from it, or STILL_TICKS without getting nearer (homeWay),
+	 * the order is given up. (It ended within PACK_NEAR of the bed once, 16 blocks under it in a shaft, and the pass began
+	 * from there.)
+	 */
+	private static boolean homeFirstTick(Minecraft mc, LocalPlayer p, long now) {
+		double d = homeDist(p);
+		if (homeFirstOver(d, homeDy(p))) {
+			if (exec != null) exec.stop();
+			exec = null;
+			step = null;
+			homeFirst = false;
+			// the order begins here: the route from the overworld, its danger from the bag once packed
+			ObtainRoute.reset(true);
+			deep = null;
+			save();
+			Exchange.emit("obtain", "action", "home first", "phase", "end", "dist", Math.round(d), "s", (System.currentTimeMillis() - since) / 1000);
+			return true;
+		}
+		long wall = System.currentTimeMillis();
+		if (homeFirstTyped == 0) {
+			String home = Tap.onlyBase(homeBed) ? Profiles.cmd("home", null) : null;
+			homeFirstTyped = home == null ? -1 : wall;
+			if (home != null) {
+				if (exec != null) exec.stop();
+				exec = null;
+				step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@home", 1, null, 0, List.of(), "home to the base first");
+				stepSince = wall;
+				HeldKeys.releaseAll();
+				AfkHelperClient.sendTyped(home, null);
+				Exchange.emit("obtain", "action", "step", "step", "home to the base first, by the home command", "way", "home command",
+					"dim", Work.dimOf(p.level()), "dist", Math.round(d));
+				return true;
+			}
+		}
+		// the teleport's warm-up: standing still, as the carrier waits for it
+		if (homeFirstTyped > 0 && wall - homeFirstTyped < Carrier.HOME_WAIT) return true;
+		if (!(exec instanceof Alto.Run r && r.baseHome())) {
+			if (exec != null) exec.stop();
+			homeFirstHere = p.level().dimension().equals(Level.OVERWORLD);
+			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:base", 1, null, 0, List.of(), "home to the base first");
+			stepSince = wall;   // the panel reads it on the wall clock
+			exec = Alto.baseHome(homeBed, homeFirstHere);
+			Exchange.emit("obtain", "action", "step", "step", "home to the base first", "way", "soprano:base", "dim", Work.dimOf(p.level()),
+				"dist", Math.round(d));
+			return true;
+		}
+		// the clock of the way in the overworld: the ticks it runs without getting nearer the bed, in all tries and in this one
+		// (counted only while it runs here, not while the night's rules above hold it)
+		HomeWay verdict = HomeWay.GO_ON;
+		if (homeFirstHere && d >= 0) {
+			if (nearer(d, homeFirstBest)) { homeFirstBest = d; homeFirstStill = 0; } else homeFirstStill++;
+			if (nearer(d, homeFirstTryBest)) { homeFirstTryBest = d; homeFirstTryStill = 0; } else homeFirstTryStill++;
+			verdict = homeWay(homeFirstStill, homeFirstTryStill, homeFirstTries);
+		}
+		if (verdict == HomeWay.GIVE_UP) {
+			homeFirstGivesUp(p, homeFirstStill >= STILL_TICKS ? "no nearer the bed in " + STILL_TICKS / 20 / 60 + " minutes"
+				: "no nearer the bed in " + TRY_STILL_TICKS / 20 + " s, the last of " + HOME_TRIES + " tries");
+			return false;
+		}
+		if (verdict == HomeWay.NEW_TRY) {
+			// the try ends away from the bed: the next tick begins the way again from here
+			exec.stop();
+			exec = null;
+			step = null;
+			homeFirstTries++;
+			homeFirstTryBest = -1;
+			homeFirstTryStill = 0;
+			Exchange.emit("obtain", "action", "home first", "phase", "try", "why", "no nearer the bed in " + TRY_STILL_TICKS / 20 + " s",
+				"dist", Math.round(d), "tries", homeFirstTries);
+			return true;
+		}
+		if (homeFirstHere && FlyHome.begins(p, homeBed, true)) return true;
+		ObtainSteps.Result hr = exec.tick(mc, p, now);
+		if (hr == ObtainSteps.Result.RUN || hr == ObtainSteps.Result.WAIT) return hr == ObtainSteps.Result.RUN;
+		String why = exec.why();
+		exec.stop();
+		exec = null;
+		step = null;
+		homeFirstTryBest = -1;
+		homeFirstTryStill = 0;
+		// the way out of another dimension is no try; a walk that ended in the overworld away from the bed is (by the bed, the
+		// next tick ends home first)
+		if ((hr == ObtainSteps.Result.FAIL || homeFirstHere) && !homeFirstOver(homeDist(p), homeDy(p))) {
+			homeFirstTries++;
+			if (homeFirstTries >= HOME_TRIES) {
+				homeFirstGivesUp(p, why == null ? "the walk ended away from the bed" : why);
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Home first given up: the order does not start. Without the base's kit and with no way home it could bring nothing home,
+	 * so it ends as given up (AFK mode back on where the order turned it off), with the base's place as its reason (noWayHome)
+	 * for the asker, Telegram and the panel.
+	 */
+	private static void homeFirstGivesUp(LocalPlayer p, String why) {
+		double d = homeDist(p);
+		double flat = d < 0 ? -1 : Math.hypot(p.getX() - (homeBed.getX() + 0.5), p.getZ() - (homeBed.getZ() + 0.5));
+		homeFirst = false;
+		if (exec != null) exec.stop();
+		exec = null;
+		step = null;
+		Exchange.emit("obtain", "action", "home first", "phase", "gave up", "dist", Math.round(d), "tries", homeFirstTries, "why", why);
+		String reason = noWayHome(d, flat, -homeDy(p));
+		Exchange.emit("obtain", "action", "gives up", "item", item, "why", reason);
+		giveUp(reason);
 	}
 
 	/**
@@ -2300,13 +2708,13 @@ final class Obtain {
 	static boolean storing() { return item != null && storePending; }
 
 	/**
-	 * (base_store_home, his rule: the goods end in a chest of the base when there is nobody to hand them to) begun by the
-	 * base's bed with the order's count, the switch on, and whoever ordered not on the server (or nobody named): the bag
-	 * keeps what it held besides the order's count. Not begun when the goods are all in the offhand, which a chest's screen
-	 * does not reach.
+	 * (base_store_home: the goods end in a chest of the base when there is nobody to hand them to) begun by the base's bed
+	 * with the order's count, the switch on, and whoever ordered not on the server (or nobody named), or for an asked order
+	 * always (its asker and receiver only hear of the goods, hand): the bag keeps what it held besides the order's count. Not
+	 * begun when the goods are all in the offhand, which a chest's screen does not reach.
 	 */
 	private static boolean storeBegins(LocalPlayer p) {
-		if (storePending || !homeWalks() || !atHome(p) || !Alto.storeOn() || handsTo() != null) return false;
+		if (storePending || !homeWalks() || !atHome(p) || !Alto.storeOn() || !asked && handsTo() != null) return false;
 		int bag = bagOfGoods(p);
 		if (bag <= 0) return false;
 		storePending = true;
@@ -2446,15 +2854,75 @@ final class Obtain {
 
 	private static void done(LocalPlayer p) {
 		ended("done", null);
+		// (order-ui) an asked order says where its goods are, decided before its done event (the whisper and the bridge read it)
+		Hand h = asked ? handOf(p) : null;
+		boolean bag = h != null && h.goods().contains("bag");
 		Exchange.emit("obtain", "action", "done", "item", item, "count", count, "have", ObtainSteps.count(p, item), "steps", steps,
-			"s", (System.currentTimeMillis() - since) / 1000, "stored", storeTotal > 0 ? storeTotal : null);
+			"s", (System.currentTimeMillis() - since) / 1000, "stored", storeTotal > 0 ? storeTotal : null,
+			"goods", h == null ? null : h.goods(), "kept", h == null ? null : h.kept(),
+			"x", bag ? p.getBlockX() : null, "y", bag ? p.getBlockY() : null, "z", bag ? p.getBlockZ() : null,
+			"world", bag ? p.level().dimension().identifier().getPath() : null);
 		String it = item, who = by;
 		item = null;
 		step = null;
 		exec = null;
+		asked = false;
 		save();
 		HeldKeys.releaseAll();
-		deliver(p, it, who);
+		if (h == null || h.goods().equals("bringing")) { deliver(p, it, who); return; }
+		// kept: the buddy watches where it is, with the goods where the done event said
+		watching = true;
+		if (h.kept() != null) Exchange.emit("obtain", "action", "keeps", "item", it, "for", who, "why", h.kept());
+	}
+
+	/**
+	 * (order-ui) Where an asked order's goods are at done. {@code goods}: {@code chests} (all in the base's chests), {@code
+	 * chests and bag}, {@code bag}, {@code bringing} (handed over now, Dump) or {@code unknown} (none in the bag and none
+	 * stored); {@code kept}: why goods that were to be handed over stay in the bag.
+	 */
+	record Hand(String goods, String kept) {}
+
+	private static Hand handOf(LocalPlayer p) {
+		boolean base = homeBed != null && Alto.playsWhole(item);
+		// the goods in the bag, every kind of a general name and the offhand too; and whether the handover (deliver) finds a
+		// stack of the item itself in the bag's 36 slots
+		int bag = 0;
+		boolean gives = false;
+		var in = p.getInventory();
+		java.util.Set<String> kinds = ObtainSteps.kinds(item);
+		for (int i = 0; i < 36; i++) {
+			if (in.getItem(i).isEmpty()) continue;
+			String id = AfkHelperClient.itemId(in.getItem(i));
+			if (kinds.contains(id)) bag += in.getItem(i).getCount();
+			if (id.equals(item)) gives = true;
+		}
+		if (!p.getOffhandItem().isEmpty() && kinds.contains(AfkHelperClient.itemId(p.getOffhandItem()))) bag += p.getOffhandItem().getCount();
+		var conn = AfkHelperClient.mc().getConnection();
+		boolean online = by != null && conn != null && conn.getPlayerInfo(by) != null;
+		boolean seen = false;
+		if (by != null) for (var o : p.level().players()) if (o != p && o.getGameProfile().name().equalsIgnoreCase(by)) seen = true;
+		String stays = Follow.staying() ? "told to stay" : Follow.target() == null && Base.keeper() != null ? "keeps the base" : null;
+		return hand(base, storeTotal, Math.max(0, bag - (storeTotal > 0 ? storeKeep : 0)), gives, by, online, seen, stays,
+			AfkConfig.get().afkAfterOrder);
+	}
+
+	/**
+	 * Where an asked order's goods go, from what the buddy knows at done. With a base the order used ({@code base}): the base's
+	 * chests (the store at home put {@code stored} there), and the bag for what it could not; never handed over, the asker
+	 * and the receiver only hear where they are. Without: to the receiver {@code to}, only where a handover can begin (Dump
+	 * needs the buddy to follow that player): online, in the buddy's world ({@code seen}), the buddy not told to stay or keeping
+	 * a base ({@code stays}: which, or null), and AFK mode not coming back on at the end of the order ({@code afk}); else kept
+	 * in the bag, and why. {@code bag}: the goods in the bag besides what it held before a store; {@code gives}: the handover
+	 * finds a stack of them to throw.
+	 */
+	static Hand hand(boolean base, int stored, int bag, boolean gives, String to, boolean online, boolean seen, String stays, boolean afk) {
+		if (base || to == null || to.isBlank() || !gives)
+			return new Hand(stored > 0 ? (bag > 0 ? "chests and bag" : "chests") : bag > 0 ? "bag" : "unknown", null);
+		if (!online) return new Hand("bag", "not online");
+		if (stays != null) return new Hand("bag", stays);
+		if (afk) return new Hand("bag", "afk");
+		if (!seen) return new Hand("bag", "far");
+		return new Hand("bringing", null);
 	}
 
 	/**
@@ -2494,9 +2962,17 @@ final class Obtain {
 		final Level level;
 		final Map<String, Integer> inv = new HashMap<>();
 
+		/** (the costly things) Only the stacks this says yes to count, in the bag and worn; null for all (Alto.packBag). */
+		final java.util.function.Predicate<ItemStack> only;
+
 		GameHave(LocalPlayer p) {
+			this(p, null);
+		}
+
+		GameHave(LocalPlayer p, java.util.function.Predicate<ItemStack> only) {
 			this.p = p;
 			this.level = p.level();
+			this.only = only;
 			var in = p.getInventory();
 			for (int i = 0; i < 36; i++) add(in.getItem(i));
 			add(p.getOffhandItem());
@@ -2506,6 +2982,7 @@ final class Obtain {
 			// a tool or armour piece near its end counts as gone already, so a new one is made while the old still works (its
 			// last two stone pickaxes wore through on the way down and left it shut in with three uses)
 			if (s.isEmpty() || Work.lowWear(s)) return;
+			if (only != null && !only.test(s)) return;
 			inv.merge(AfkHelperClient.itemId(s), s.getCount(), Integer::sum);
 		}
 
@@ -2518,7 +2995,7 @@ final class Obtain {
 					// the off hand too: the shield held there was not counted, and it made a second one of its iron
 					net.minecraft.world.entity.EquipmentSlot.OFFHAND }) {
 				ItemStack s = p.getItemBySlot(sl);
-				if (!s.isEmpty() && !Work.lowWear(s) && AfkHelperClient.itemId(s).equals(item)) n++;
+				if (!s.isEmpty() && !Work.lowWear(s) && AfkHelperClient.itemId(s).equals(item) && (only == null || only.test(s))) n++;
 			}
 			return n;
 		}

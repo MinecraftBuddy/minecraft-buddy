@@ -41,6 +41,9 @@ public class AfkHelperClient implements ClientModInitializer {
 	private long ignoreLookUntil = 0;
 	private boolean afkCrouching = false;
 	private static long combatUntil = 0;          // until when the server considers you 'in combat'
+
+	/** The server considers the buddy in combat: leaving now would be combat logging. */
+	static boolean inCombat() { return System.currentTimeMillis() < combatUntil; }
 	private static long combatTagMs = 25_000;     // how long the tag lasts after a hit: the server's seconds plus a margin
 	private static boolean combatReported = false;
 	private static boolean reconnectPlanned = false;
@@ -325,6 +328,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		// every line the buddy sends goes through here: nothing the server would kick for (ChatText)
 		text = ChatText.sendable(text);
 		if (text.isEmpty() || text.equals("/")) return;
+		// never a command of the autopilot's, whatever the line begins with (Bari.chatOff)
+		Bari.chatOff();
 		if (text.startsWith("/")) p.connection.sendCommand(text.substring(1)); else p.connection.sendChat(text);
 	}
 
@@ -564,6 +569,10 @@ public class AfkHelperClient implements ClientModInitializer {
 	}
 
 	// ---------- tick ----------
+	/** In a world at the last tick, and the ticks without one since. */
+	private boolean inWorld = false;
+	private int outTicks = 0;
+
 	private void onTick(Minecraft mc) {
 		tick++;
 		Profiles.tick(mc);
@@ -587,10 +596,19 @@ public class AfkHelperClient implements ClientModInitializer {
 		// no world, the mod off: the autopilot's gate shut before the returns (Jobs.tick asks it otherwise)
 		if (p == null || mc.level == null || !AfkConfig.get().modEnabled) Jobs.autopilot(false);
 		if (p == null || mc.level == null) {
-			if (tick % 20 == 0) offlineCommands();
+			// Off the server for two seconds (a leave, a kick, a lost connection; a change of world on a network takes
+			// less): state.json says so now. It used to wait for the panel's next ask, up to ten seconds in which the
+			// panel showed the buddy as still there.
+			if (inWorld && ++outTicks >= 40) { inWorld = false; Details.offline(); }
+			if (tick % 20 == 0) { connectWatch(mc); offlineCommands(); }
 			return;
 		}
+		inWorld = true;
+		outTicks = 0;
+		ChatKey.tick(mc, p);
 		if (!AfkConfig.get().modEnabled) { Jobs.stop("mod off"); return; }
+		// a line typed into the game's own chat is just chat too, with or without an order (Bari.chatOff)
+		Bari.chatOff();
 		Modules.tick();
 
 		// The mod's own movement (looking around/walking) first, and that does not count as presence
@@ -728,7 +746,8 @@ public class AfkHelperClient implements ClientModInitializer {
 
 		if (tick % 20 == 0) {
 			AfkConfig ca = AfkConfig.get();
-			if (!ca.afk && ca.autoAfk && lastInput > 0 && now - lastInput > ca.autoAfkMin * 60_000L && active()) {
+			// not during an order: its walks are the mod's own, no input, and AFK mode on would hold it where it stands (Follow)
+			if (!ca.afk && ca.autoAfk && !Obtain.on() && lastInput > 0 && now - lastInput > ca.autoAfkMin * 60_000L && active()) {
 				ca.afk = true; ca.afkAuto = true; AfkConfig.save();
 				Exchange.emit("config_set", "key", "afk", "value", true, "reason", "auto");
 			}
@@ -764,7 +783,12 @@ public class AfkHelperClient implements ClientModInitializer {
 			Switches.tick();
 			Sidebar.tick(mc);
 			hungerGuard(p, ca, now);
-			if (AfkConfig.reloadIfChanged()) Exchange.emit("config_reloaded", "afk", AfkConfig.get().afk);
+			AfkConfig was = AfkConfig.get();
+			if (AfkConfig.reloadIfChanged()) {
+				Exchange.emit("config_reloaded", "afk", AfkConfig.get().afk);
+				// a costly switch set in the file (Telegram's !set): as when the panel switches it
+				ObtainCostly.reloaded(was);
+			}
 			for (JsonObject o : Exchange.pollCommands()) handleCommand(o);
 			checkPlayers(p, AfkConfig.get());
 		}
@@ -1012,7 +1036,8 @@ public class AfkHelperClient implements ClientModInitializer {
 		Jobs.stop("emergency stop", Jobs.Job.FOLLOW);
 		Wander.abort("emergency stop");
 		AfkConfig cfg = AfkConfig.get();
-		if (cfg.afk) { cfg.afk = false; cfg.afkAuto = false; AfkConfig.save(); }
+		// (and an asked order's AFK mode is not put back after it: the panic's off is the newest word)
+		if (cfg.afk || cfg.afkAfterOrder) { cfg.afk = false; cfg.afkAuto = false; cfg.afkAfterOrder = false; AfkConfig.save(); }
 		Exchange.emit("emergency stop", "hp", p.getHealth(), "reason", "nearly dead without a totem");
 		lastServer = mc().getCurrentServer();
 		logOut("emergency stop");
@@ -1024,7 +1049,10 @@ public class AfkHelperClient implements ClientModInitializer {
 	 * until it times out (the body stays visible, logging in again fails). ClientLevel.disconnect() does close it.
 	 * And it has to happen outside the tick: from another thread Minecraft.execute queues it.
 	 */
-	public static void logOut(String why) {
+	public static void logOut(String why) { logOut(why, false); }
+
+	/** The same, and with quit the game ends after it: the container starts it again, with a fresh login. */
+	static void logOut(String why, boolean quit) {
 		new Thread(() -> mc().execute(() -> {
 			Minecraft m = mc();
 			try {
@@ -1035,6 +1063,7 @@ public class AfkHelperClient implements ClientModInitializer {
 				m.disconnectWithProgressScreen();
 			}
 			Exchange.emit("connection", "action", "logged out", "reason", why);
+			if (quit) m.stop();
 		}), "buddy-logout").start();
 	}
 
@@ -1062,8 +1091,39 @@ public class AfkHelperClient implements ClientModInitializer {
 		if (server == null) { Exchange.emit("error", "msg", "join: no server known"); return; }
 		failedConnections = 0;
 		Exchange.emit("connection", "action", "comes back", "server", server.ip);
-		m.execute(() -> net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new net.minecraft.client.gui.screens.TitleScreen(), m,
-			net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(server.ip), server, false, null));
+		m.execute(() -> {
+			// an attempt under way, or one left hanging, would make the game refuse this one as "already connecting"
+			if (m.gui.screen() instanceof net.minecraft.client.gui.screens.ConnectScreen cs) {
+				((ConnectAttempt) cs).buddy$abort();
+				m.gui.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+			}
+			net.minecraft.client.gui.screens.ConnectScreen.startConnecting(new net.minecraft.client.gui.screens.TitleScreen(), m,
+				net.minecraft.client.multiplayer.resolver.ServerAddress.parseString(server.ip), server, false, null);
+		});
+	}
+
+	private static Object watchedConnect = null;   // the connect screen being timed, and since when it has had no connection
+	private static long watchedSince = 0;
+
+	/**
+	 * A connect screen without a connection after 90 seconds hangs (the game gives up a connection after 30): its thread
+	 * ended without a result, and while the screen stays the game refuses every new attempt, the panel's Join too (19 Nov
+	 * 2026: offline for a quarter of an hour after a server restart). Stopped, it counts as a failed attempt, so
+	 * reconnecting goes on.
+	 */
+	private static void connectWatch(Minecraft m) {
+		if (!(m.gui.screen() instanceof net.minecraft.client.gui.screens.ConnectScreen cs) || ((ConnectAttempt) cs).buddy$connected()) {
+			watchedConnect = null;
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (watchedConnect != cs) { watchedConnect = cs; watchedSince = now; return; }
+		if (now - watchedSince < 90_000) return;
+		watchedConnect = null;
+		Exchange.emit("connection", "action", "attempt hung", "after_s", (now - watchedSince) / 1000);
+		((ConnectAttempt) cs).buddy$abort();
+		m.gui.setScreen(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(),
+			net.minecraft.network.chat.CommonComponents.CONNECT_FAILED, Component.literal("The connection attempt hung")));
 	}
 
 	/** Not in a world: only the commands that make sense there (join, ping, state, the panel's profiles), the rest is old by then. */
@@ -1156,8 +1216,9 @@ public class AfkHelperClient implements ClientModInitializer {
 		// also with no guarding on: a monster after the buddy within ten blocks, or a shooter in sight within fifteen (a
 		// drowned hit the buddy four times during two cod eaten for hearts, and killed the buddy; the distances are
 		// Soprano's: a bite is 1.6 s without a blow, and a zombie covers ten blocks in about that time running). Not when
-		// only a bite can save the buddy
-		if (health > 4) for (var m : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, p.getBoundingBox().inflate(15, 5, 15))) {
+		// only a bite can save the buddy. On an order only: a companion at a mob farm has monsters within three blocks all
+		// day, and would eat only at four health
+		if (health > 4 && Obtain.on()) for (var m : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, p.getBoundingBox().inflate(15, 5, 15))) {
 			if (!m.isAlive()) continue;
 			// at arm's length aggressive or not: the client did not show a zombie a block off as aggressive while it hit four
 			// times, and the buddy ate through them
@@ -1422,7 +1483,7 @@ public class AfkHelperClient implements ClientModInitializer {
 				String key = o.get("key").getAsString(); var v = o.get("value");
 				AfkConfig c = AfkConfig.get();
 				switch (key) {
-					case "afk" -> { c.afk = v.getAsBoolean(); c.afkAuto = false; }
+					case "afk" -> { c.afk = v.getAsBoolean(); c.afkAuto = false; c.afkAfterOrder = false; }
 					case "playerAlerts" -> c.playerAlerts = v.getAsBoolean();
 					// the alt remotely: crouching and jumping are set from Telegram with this
 					case "altCrouched" -> c.altCrouched = v.getAsBoolean();

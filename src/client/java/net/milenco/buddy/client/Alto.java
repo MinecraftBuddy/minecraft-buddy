@@ -51,8 +51,22 @@ final class Alto {
 			boolean p = Bari.present();
 			if (p) try { Class.forName("adris.altoclef.AltoClef"); } catch (Throwable t) { p = false; }
 			present = p;
+			if (p) orderGate();
 		}
 		return present;
+	}
+
+	/**
+	 * (the autopilot's OrderGate) The autopilot's knock steer and its edge brake's idle keys act only while an order is under
+	 * way: they were decided and measured for orders, and a companion with no order falls as it did without the autopilot.
+	 * Handed over once, as the autopilot is found; an older autopilot without the gate acts always, as before.
+	 */
+	private static void orderGate() {
+		try {
+			adris.altoclef.control.OrderGate.set(Obtain::on);
+		} catch (LinkageError e) {
+			// an autopilot before the gate
+		}
 	}
 
 	/**
@@ -673,7 +687,7 @@ final class Alto {
 			() -> new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD));
 	}
 
-	static final String PACK = "pack from the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home",
+	static final String PACK = "pack from the base", LEAVE = "leave at the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home",
 		GOLD_HOME = "gold from the base", GOLD_WALK = "to the base for gold", BASE_PORTAL = "portal at home",
 		SECOND_ROCKETS = "rockets for the second line", SECOND_WAIT = "the second line's wait", SECOND_WALK = "to the second line's take-off";
 
@@ -854,10 +868,65 @@ final class Alto {
 		else adris.altoclef.util.helpers.BaseGuard.set(bed, r, item);
 	}
 
+	/**
+	 * (the costly things, ObtainCostly) The things switched off, to the autopilot's filter (Costly): a chest's piece of them is
+	 * not seen, a pickup leaves it. Nothing without the autopilot; with none off every stack passes.
+	 */
+	static void costly(java.util.Set<ObtainCostly.Thing> off) {
+		if (!present()) return;
+		java.util.List<adris.altoclef.util.helpers.Costly.Kind> kinds = new java.util.ArrayList<>();
+		for (ObtainCostly.Thing t : off) kinds.add(adris.altoclef.util.helpers.Costly.Kind.valueOf(t.name()));
+		adris.altoclef.util.helpers.Costly.set(kinds);
+	}
+
+	/** (the costly things) The switches leave this stack at the base now; false without the autopilot or with none off. */
+	static boolean leaves(net.minecraft.world.item.ItemStack s) {
+		return present() && adris.altoclef.util.helpers.Costly.leaves(s);
+	}
+
 	/** The pass under way or last run, for its outcome (packResult). */
 	// (Object, not the task's type: reflection on Alto loads its fields' types, and the mod must link without the autopilot;
 	// AutopilotLinkTest, RunMemoriesGuardTest. The same for portalTask, brewTask and storeTask; each is cast where it is read)
 	private static Object packTask;
+
+	/** (the costly things) The leave at home under way or last run, for its outcome (leaveResult); Object as packTask. */
+	private static Object leaveTask;
+
+	/** (the costly things) The buddy wears or carries a piece the switches leave at the base; false without the autopilot. */
+	static boolean leavesAny(net.minecraft.client.player.LocalPlayer p) {
+		return present() && p != null && !adris.altoclef.tasks.container.LeaveAtBaseTask.along(p).isEmpty();
+	}
+
+	/**
+	 * (the costly things, ObtainCostly) The pack leg's first step with a costly thing switched off: what the buddy wears of it
+	 * comes off, and all of it goes into the base's chests (the autopilot's LeaveAtBaseTask), before the pass takes anything.
+	 */
+	static Run leave(java.util.List<net.minecraft.core.BlockPos> chests, net.minecraft.core.BlockPos bed) {
+		var task = new adris.altoclef.tasks.container.LeaveAtBaseTask(chests, bed);
+		leaveTask = task;
+		// (five game minutes: a few pieces into one or two chests; the rest for a wait on a mob)
+		return new Run(LEAVE, 5 * 60_000L, () -> task);
+	}
+
+	/**
+	 * What the leave at home came to, for the pack event: {@code left} (item id to count, into the base's chests), {@code along}
+	 * (what the buddy still wears or carries of the things switched off: it comes along), {@code left_why} (why the rest
+	 * stayed out: no room, chests that would not open). Only {@code along} without a leave run.
+	 */
+	static java.util.Map<String, Object> leaveResult(net.minecraft.client.player.LocalPlayer p) {
+		java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+		if (!present()) return out;
+		var t = (adris.altoclef.tasks.container.LeaveAtBaseTask) leaveTask;
+		if (t != null) out.put("left", t.left());
+		out.put("along", adris.altoclef.tasks.container.LeaveAtBaseTask.along(p));
+		if (t != null && t.why() != null) out.put("left_why", t.why());
+		return out;
+	}
+
+	/** A new order's leave at home: the last one's is not this one's. */
+	static void leaveForget() {
+		leaveTask = null;
+	}
 
 	/**
 	 * The stocking pass (steering 212): every chest of the base looked into, then the loadout of the order's deepest leg
@@ -880,7 +949,9 @@ final class Alto {
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
 		// whose wander goes out along a line goes as far as a scout: the scout's rockets; (fly_line) one that flies it takes the base's whole stock
-		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item())) {
+		// (the costly things) with the elytra switched off, neither the elytra nor its rockets
+		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item())
+				&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA)) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"),
 				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn())));
@@ -895,7 +966,8 @@ final class Alto {
 		// base_cream_home a slime ball and a second blaze powder where the base holds no magma cream, for a cream crafted there
 		java.util.function.Supplier<java.util.List<adris.altoclef.util.helpers.BasePack.Line>> more = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;
-			if (!fire || !brewHomeOn() || p == null || fireResPotions(p) > 0) return java.util.List.of();
+			// (the costly things) with the potions switched off nothing is brewed at home for the order
+			if (!fire || !brewHomeOn() || p == null || fireResPotions(p) > 0 || !ObtainCostly.on(ObtainCostly.Thing.POTIONS)) return java.util.List.of();
 			int[] wa = brewBottles(p);
 			return adris.altoclef.util.helpers.HomeBrew.makings(wa[0] + wa[1]);
 		};
@@ -933,8 +1005,24 @@ final class Alto {
 	 * ("potion{fire_resistance}", BasePack.kind) by the potion in it.
 	 */
 	static java.util.function.ToIntFunction<String> packBag(net.minecraft.client.player.LocalPlayer p) {
+		// (the costly things) with a thing switched off, a piece of it carried or worn does not meet its line: one that could
+		// not be left at the base comes along, and the next best is taken all the same
+		if (adris.altoclef.util.helpers.Costly.any()) {
+			Obtain.GameHave kept = new Obtain.GameHave(p, adris.altoclef.util.helpers.Costly.KEEPS);
+			return id -> adris.altoclef.util.helpers.BasePack.kind(id) ? keptKind(p, id) : kept.inv(id) + kept.worn(id);
+		}
 		Obtain.GameHave gh = new Obtain.GameHave(p);
 		return id -> adris.altoclef.util.helpers.BasePack.kind(id) ? adris.altoclef.util.helpers.PotionHelper.countKind(p, id) : gh.inv(id) + gh.worn(id);
+	}
+
+	/** (the costly things) The potions of a kind in the 36 slots and the off hand that the switches let come along. */
+	private static int keptKind(net.minecraft.client.player.LocalPlayer p, String kind) {
+		int n = 0;
+		for (int i = 0; i <= 36; i++) {
+			var st = i < 36 ? p.getInventory().getItem(i) : p.getOffhandItem();
+			if (kind.equals(adris.altoclef.util.helpers.PotionHelper.kindKey(st)) && adris.altoclef.util.helpers.Costly.keeps(st)) n += st.getCount();
+		}
+		return n;
 	}
 
 	/**
@@ -2671,6 +2759,9 @@ final class Alto {
 
 		/** The stocking pass of an order from a stocked base (Alto.pack). */
 		boolean pack() { return what.equals(PACK); }
+
+		/** (the costly things) The leave at home before the pass (Alto.leave). */
+		boolean leave() { return what.equals(LEAVE); }
 
 		/** The walk home to the base with the goods (Alto.baseHome). */
 		boolean baseHome() { return what.equals(BASE_HOME); }

@@ -122,6 +122,7 @@ adris.altoclef.util.helpers.StandModel$World#CELLS a constant table (the scan se
 adris.altoclef.util.helpers.StationHook#plainAnswers,source the station hook another mod installs, and its switch
 adris.altoclef.util.helpers.StorageHelper#_lastStaleMenuLog diagnostics: log lines, traces, snapshots, their throttles; no decision reads them
 adris.altoclef.util.helpers.Tuning#file,fileTime,lookedAt,props the switches, read from the rig's file; kept on purpose
+adris.altoclef.util.helpers.Costly#off the costly things switched off, set by the mod from its settings; a player's choice, no memory of the world
 adris.altoclef.util.slots.CraftingTableSlot#INPUT_SLOTS a constant table (the scan sees an array store beside a read of it)
 adris.altoclef.util.slots.PlayerSlot#ARMOR_SLOTS,CRAFT_INPUT_SLOTS a constant table (the scan sees an array store beside a read of it)
 adris.altoclef.world.FrameGeometry#OFFSETS a constant table (the scan sees an array store beside a read of it)
@@ -132,3 +133,4 @@ adris.altoclef.util.helpers.FleeWay#TURNS a constant table of headings (the scan
 adris.altoclef.util.helpers.RouteRules#awayWallLive set by the rods task every tick from its switch and the phase it is in; no memory of the world
 adris.altoclef.control.KnockSteer#_blasts a count of explosion pushes the steer compares with its own last look each tick; only a change of it arms, so an old count carries nothing into the next order
 adris.altoclef.control.KnockSteer#_blastSize the size of the last explosion push, read only in the log line of the tick it arms
+adris.altoclef.control.OrderGate#_underWay how to ask the buddy whether an order is under way, handed over once; no memory of the world

@@ -1,11 +1,12 @@
-# The buddy as one image: the panel, the Telegram bridge and the game, with the buddy's jars of the same
-# commit. .github/workflows/build.yml builds it for every push to master (ghcr.io/minecraftbuddy/minecraft-buddy);
+# The buddy as one image: the panel, the Telegram bridge and the game, with the buddy's jars and the autopilot's of the
+# same commit. .github/workflows/build.yml builds it for every push to master (ghcr.io/minecraftbuddy/minecraft-buddy);
 # docker/compose.yaml runs every buddy of a machine behind one Caddy, with a Watchtower per buddy for its panel's update button, and
 # the image hands that file out itself:
 #   docker run --rm ghcr.io/minecraftbuddy/minecraft-buddy compose > compose.yaml
 #
 # The jars come from the Gradle build beside it: docker/build.sh puts them and the version in build/image/ first (the
-# workflow does the same), so the image never builds the mod itself.
+# workflow does the same), so the image never builds the mod itself. The autopilot's jar lands in /opt/buddy/autopilot
+# with its licences (LGPL-3.0; the source is autopilot/ in the repository).
 FROM eclipse-temurin:25.0.5_8-jre-noble
 
 # Python for the panel and the bridge, Pillow and numpy for the panel's pictures of the game, tini as the container's init

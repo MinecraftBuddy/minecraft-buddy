@@ -32,8 +32,9 @@ the **owner password**. The panel then opens **Getting started**, four steps:
 2. Log in the buddy's Minecraft account: the panel shows a Microsoft link; sign in there with that account.
 3. Type the address of the server to play on. A [server profile](profiles.md) is optional.
 4. Join. The buddy stays on: after a crash, a restart of the container or a reboot the game starts again, and after a
-   kick or a lost connection the buddy joins again after about half a minute. Leave, in the panel's header, keeps the
-   buddy off the server until Join.
+   kick or a lost connection the buddy joins again after about half a minute. Once every two days the game also starts
+   anew by itself, at a quiet moment, and is off the server for about a minute: without a fresh login the server would
+   refuse the buddy's chat. Leave, in the panel's header, keeps the buddy off the server until Join.
 
 ## Another buddy
 
@@ -85,7 +86,7 @@ The first four are written out in `compose.yaml` as comments.
 | No domain: the machine's address and a port you choose | in the buddy's labels `caddy: https://203.0.113.5:20443` and `caddy.tls: internal`, and at `caddy` the label `caddy.default_sni: 203.0.113.5`; the certificate is Caddy's own, so the browser warns once |
 | Beside another web server that holds ports 80 and 443 (nginx, Apache) | four labels at `caddy`: [Beside another web server](#beside-another-web-server) |
 | A buddy that plays on a server on the same machine (`127.0.0.1`) | `network_mode: host`, the panel on a separate port of `127.0.0.1` (`BUDDY_LISTEN`, `BUDDY_PANEL_PORT`, `BUDDY_PROXY_HOST: localhost`), its Watchtower on a port of `127.0.0.1` too (`ports` at the Watchtower, `WATCHTOWER_URL` at the buddy, one port per such buddy), and `caddy.reverse_proxy: 127.0.0.1:<that port>` |
-| A machine where new versions of the buddy are tried | `BUDDY_JARS: folder` in the buddy's environment: the jars in the mods folder are used, not the image's, until an Update brings a newer version |
+| A machine where new versions of the buddy are tried | `BUDDY_JARS: folder` in the buddy's environment: the jars in the mods folder (the autopilot's too) are used, not the image's, until an Update brings a newer version |
 
 Let's Encrypt checks a domain over port 80, also when the panel is on another port, so keep port 80 reachable.
 
@@ -160,6 +161,10 @@ each buddy its own, take `x-tower`, `x-tower-env` and a buddy's two blocks from
 ![One Caddy takes HTTPS for every buddy and reads their sites from the Docker socket. Each buddy has a container with the web panel, the Telegram bridge and the game, on the network buddies, and its own Watchtower, which fetches the new image from GitHub when that buddy's panel asks. tower-token makes the secrets once.](what-runs.svg)
 
 - **The buddies**: the panel, the Telegram bridge and the game in one container each, on the network `buddies`.
+- **The autopilot** plays the game for an [order](obtain.md): Baritone's pathfinder with AltoClef's tasks, changed for
+  the buddy. The image brings it and puts it into the game's mods folder with the buddy's jars at every start. It is
+  under the GNU Lesser General Public License 3.0, with its licences and `NOTICE` beside it in the image
+  (`/opt/buddy/autopilot`); its source is this repository's [`autopilot/`](../autopilot).
 - **Caddy** ([caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy)) runs on the machine's network,
   holds ports 80 and 443 (or [a port of your own](#beside-another-web-server)), and reads each buddy's site from the labels
   of that buddy's block, through the Docker socket, read-only. Its admin API is off (`caddy.admin: "off"`): on the

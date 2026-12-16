@@ -50,16 +50,23 @@ public class PickupFromContainerTask extends AbstractDoToStorageContainerTask {
         return _only == null || _only.test(stack);
     }
 
-    // with _only: the player's 36 slots and the offhand, the stacks it says yes to
-    private int countOnly(AltoClef mod) {
+    // with _only: the player's 36 slots and the offhand, the stacks of the target's items it says yes to
+    private int countOnly(AltoClef mod, ItemTarget target) {
         var inv = mod.getPlayer().getInventory();
+        List<ItemStack> stacks = new java.util.ArrayList<>(37);
+        for (int i = 0; i < 36; i++) stacks.add(inv.getItem(i));
+        stacks.add(mod.getPlayer().getOffhandItem());
+        return counted(stacks, stack -> target.matches(stack.getItem()), _only, ItemStack::isEmpty, ItemStack::getCount);
+    }
+
+    // the count of the stacks that are of the target's items and that the filter says yes to. the filter alone is not enough:
+    // the costly things' filter (Costly.KEEPS) says yes to nearly every stack, so the cobblestone and food in the bag counted
+    // for an iron chestplate, every take with a costly thing switched off was over before it began, and the pass from a base
+    // took nothing at all. pure, for the test
+    static <S> int counted(Iterable<S> stacks, java.util.function.Predicate<S> ofTarget, java.util.function.Predicate<S> only,
+                           java.util.function.Predicate<S> empty, java.util.function.ToIntFunction<S> count) {
         int n = 0;
-        for (int i = 0; i < 36; i++) {
-            ItemStack stack = inv.getItem(i);
-            if (!stack.isEmpty() && _only.test(stack)) n += stack.getCount();
-        }
-        ItemStack off = mod.getPlayer().getOffhandItem();
-        if (!off.isEmpty() && _only.test(off)) n += off.getCount();
+        for (S s : stacks) if (!empty.test(s) && ofTarget.test(s) && only.test(s)) n += count.applyAsInt(s);
         return n;
     }
 
@@ -146,7 +153,7 @@ public class PickupFromContainerTask extends AbstractDoToStorageContainerTask {
     @Override
     public boolean isFinished(AltoClef mod) {
         if (_only != null) {
-            for (ItemTarget target : _targets) if (countOnly(mod) < target.getTargetCount()) return false;
+            for (ItemTarget target : _targets) if (countOnly(mod, target) < target.getTargetCount()) return false;
             return true;
         }
         return StorageHelper.itemTargetsMetInventoryNoCursor(mod, _targets);
@@ -156,7 +163,7 @@ public class PickupFromContainerTask extends AbstractDoToStorageContainerTask {
     protected Task onContainerOpenSubtask(AltoClef mod, ContainerCache containerCache) {
         for (ItemTarget target : _targets) {
             // Go through each item
-            int count = _only != null ? countOnly(mod) : mod.getItemStorage().getItemCountInventoryOnly(target.getMatches());
+            int count = _only != null ? countOnly(mod, target) : mod.getItemStorage().getItemCountInventoryOnly(target.getMatches());
             if (_only == null && target.matches(StorageHelper.getItemStackInCursorSlot().getItem()))
                 count -= StorageHelper.getItemStackInCursorSlot().getCount();
             if (count < target.getTargetCount()) {

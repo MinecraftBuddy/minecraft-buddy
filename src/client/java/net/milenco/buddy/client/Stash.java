@@ -200,6 +200,17 @@ final class Stash {
 		for (Chest c : chests) if (mine(c) && c.pos.equals(pos)) { c.items.merge(id, -n, Integer::sum); if (c.items.getOrDefault(id, 0) <= 0) c.items.remove(id); }
 	}
 
+	/**
+	 * (order-ui) The buddy's looks into the known chests, on every server, one per record (a chest known for two players comes
+	 * twice): their times show when the buddy last had each open (ObtainAsk.heldInBase).
+	 */
+	static List<Containers.Look> looks() {
+		load();
+		List<Containers.Look> out = new ArrayList<>();
+		for (Chest c : chests) if (c.seen > 0) out.add(new Containers.Look(c.server, c.dim, c.pos, c.seen, c.size, Map.copyOf(c.items)));
+		return out;
+	}
+
 	/** How many of this item the owner's known chests hold, on this server. */
 	static int inChests(String id) {
 		load();

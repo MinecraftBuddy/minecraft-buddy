@@ -51,6 +51,8 @@ public class StoreAtBaseTask extends Task {
     private final List<BlockPos> _containers;
     private final BlockPos _bed;
     private final Set<String> _kinds;
+    // (the costly things, LeaveAtBaseTask) the stacks to put in, when not the goods by item id: null for the goods
+    private final java.util.function.Predicate<ItemStack> _which;
     private final List<Item> _items = new ArrayList<>();
     // the bag's count of the goods (its 36 slots) at which the store is through: what it held besides the order's count
     private final int _keep;
@@ -74,9 +76,19 @@ public class StoreAtBaseTask extends Task {
     public record Put(BlockPos pos, Map<String, Integer> kinds, int count) {}
 
     public StoreAtBaseTask(List<BlockPos> containers, BlockPos bed, Set<String> kinds, int keep) {
+        this(containers, bed, kinds, keep, null);
+    }
+
+    // (the costly things) every stack of the bag that this says yes to goes in, to the last one; one slot each is planned for
+    public static StoreAtBaseTask of(List<BlockPos> containers, BlockPos bed, java.util.function.Predicate<ItemStack> which) {
+        return new StoreAtBaseTask(containers, bed, Set.of(), 0, which);
+    }
+
+    private StoreAtBaseTask(List<BlockPos> containers, BlockPos bed, Set<String> kinds, int keep, java.util.function.Predicate<ItemStack> which) {
         _containers = List.copyOf(containers);
         _bed = bed.immutable();
         _kinds = Set.copyOf(kinds);
+        _which = which;
         _keep = Math.max(0, keep);
         for (String id : _kinds) {
             Item it = PackFromBaseTask.item(id);
@@ -210,14 +222,16 @@ public class StoreAtBaseTask extends Task {
         return best;
     }
 
-    // the goods' smallest stack size (a general name's kinds stack alike as a rule)
+    // the goods' smallest stack size (a general name's kinds stack alike as a rule); by a predicate, a slot each
     private int maxStack() {
+        if (_which != null) return 1;
         int max = 64;
         for (Item it : _items) max = Math.min(max, Math.max(1, it.getDefaultMaxStackSize()));
         return max;
     }
 
     private boolean goods(ItemStack st) {
+        if (_which != null) return !st.isEmpty() && _which.test(st);
         return !st.isEmpty() && _kinds.contains(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath());
     }
 
@@ -255,7 +269,8 @@ public class StoreAtBaseTask extends Task {
 
     @Override
     protected boolean isEqual(Task other) {
-        return other instanceof StoreAtBaseTask t && t._containers.equals(_containers) && t._kinds.equals(_kinds) && t._keep == _keep;
+        return other instanceof StoreAtBaseTask t && t._containers.equals(_containers) && t._kinds.equals(_kinds) && t._keep == _keep
+                && t._which == _which;
     }
 
     @Override

@@ -37,7 +37,7 @@ final class Bari {
 	/**
 	 * The settings for a hardcore world on a server with an anti-xray plugin: an ore only where it is seen (Soprano's
 	 * patched block tracker follows the same setting), no jump over a gap, no fall over three without water, around
-	 * monsters, and no commands of its own from the chat.
+	 * monsters, and no commands of its own from the chat (chatOff).
 	 */
 	private static void configure() {
 		if (configured) return;
@@ -50,12 +50,29 @@ final class Bari {
 		s.allowParkourPlace.value = false;
 		s.maxFallHeightNoWater.value = 3;
 		s.avoidance.value = true;
-		s.chatControl.value = false;
+		chatOff();
 		s.antiCheatCompatibility.value = true;
 		s.disconnectOnArrival.value = false;
 		// looking where it walks (Alto, the same for an order)
 		s.freeLook.value = false;
 		Exchange.emit("baritone", "action", "configured");
+	}
+
+	private static boolean chatOff;
+
+	/**
+	 * A chat line of the buddy's is always just chat: Baritone runs none as its command, neither one that starts with its
+	 * prefix ({@code #}, prefixControl) nor one that names a command ({@code stop}, chatControl). Its hook sits on the sending
+	 * of every chat line, the mod's own too: with the prefix on, a line typed in the panel or Telegram that began with
+	 * {@code #} never reached the server, and {@code #stop} or {@code #goto} ran. The mod drives the autopilot in code, never
+	 * through chat. Once, from the first tick in a world and before any line the mod sends, with or without an order.
+	 */
+	static void chatOff() {
+		if (chatOff || !present()) return;
+		chatOff = true;
+		var s = baritone.api.BaritoneAPI.getSettings();
+		s.chatControl.value = false;
+		s.prefixControl.value = false;
 	}
 
 	/** What AltoClef's settings scope changes when its runner comes up, put back for the buddy's own mine. */

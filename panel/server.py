@@ -50,11 +50,14 @@ import game  # noqa: E402
 import owner  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# when the panel started, and with it the container and the game (after an update or a restart): the page tells a buddy
+# who is not in the game yet in the first minutes from one who left or whose game stopped
+STARTED = time.time()
 # what the chat log shows: what was said and done, and what the mod reports of its jobs (the mod writes English names)
 LOG_TYPES = {"chat", "chat_sent", "follow", "corpse guard", "carrier", "tap", "base", "torch", "furnaces", "helper", "drop",
              "forget", "profile", "error", "connection", "player_join", "player_leave", "death_cause", "teleport",
              "steer", "placement", "build", "buildstatus", "switch", "doing", "chore", "goto", "guard",
-             "mode", "setting", "pen", "obtain", "alto", "damage"}
+             "mode", "setting", "pen", "obtain", "alto", "damage", "mod_started"}
 # a hit's line in events.jsonl holds what stood round the buddy (for the story of a death); an order's timeline in the panel
 # needs only who or what hit and how much
 DAMAGE_KEEP = ("t", "type", "kind", "by", "from", "to", "x", "y", "z")
@@ -83,7 +86,10 @@ DIM = re.compile(r"^[a-z0-9_.-]{1,32}:[a-z0-9_./-]{1,64}$")
 # the switches of the mode card and the settings page (Modes in the mod)
 SETTINGS = {"baseHarvest", "baseFurnaces", "baseStore", "baseFight", "baseSleep", "baseSleepOthers", "baseShear", "baseHerd", "basePenGates", "baseRenew", "assistDig", "assistChop",
             "assistFarm", "followGuard", "followGuardPlayers", "followCarry", "followMobFarm", "pathDig", "pathPlace", "stayOffline",
-            "afk", "lookAround", "wander", "afkCrouch", "crouchAlong", "menuLog", "obtainTakeAlong"}
+            "afk", "lookAround", "wander", "afkCrouch", "crouchAlong", "menuLog", "obtainTakeAlong",
+            # the costly things of an order (ObtainCostly in the mod): off, the player's own pieces of that kind stay at the base
+            "obtainUseElytra", "obtainUseDiamondArmour", "obtainUseNetheriteArmour", "obtainUseDiamondTools",
+            "obtainUseNetheriteTools", "obtainUseEnchanted", "obtainUseTotem", "obtainUsePotions", "obtainUseShulkers"}
 # the amounts of the mode card (Modes in the mod): ingots of iron and gold left over when something is made, and how far
 # (blocks) and how often (minutes) to walk about in AFK mode; the lowest and highest each may be
 AMOUNTS = {"keepIron": (0, 10000), "keepGold": (0, 10000), "wanderMaxBlocks": (1, 8), "wanderEveryMin": (1, 60)}
@@ -211,9 +217,22 @@ def parsed(raw):
 CHAT_FEED = {"chat", "chat_sent", "sent", "telegram"}
 
 
-def in_feed(e):
-    """Which of the page's two feeds a line of the history goes to, as the page sorts them (take() in index.html)."""
-    return "chat" if e.get("type") in CHAT_FEED else "act"
+def comes_or_goes(e):
+    """The buddy's own coming and going: the game started, joined, left, kicked or the connection lost (the first try to
+    get back only, not every one while the server is down). As joinLine() in index.html."""
+    if e.get("type") == "mod_started":
+        return True
+    a = e.get("action")
+    return e.get("type") == "connection" and (a in ("connected", "logged out", "quitting for a new session")
+                                              or (a == "try again" and e.get("attempt") == 1))
+
+
+def in_feeds(e):
+    """Which of the page's two feeds a line of the history goes to, as the page sorts them (take() in index.html): the
+    buddy's own coming and going to both."""
+    if e.get("type") in CHAT_FEED:
+        return ("chat",)
+    return ("chat", "act") if comes_or_goes(e) else ("act",)
 
 
 def shown(line):
@@ -544,6 +563,11 @@ class Panel(BaseHTTPRequestHandler):
         if path == "/api/obtain-items":
             # what can be ordered, as the mod worked it out from the game's own data (obtain-items.json)
             return self.answer(200, self.file("obtain-items.json") or {"items": []})
+        if path == "/api/places":
+            # the places and the structures the buddy remembers (places.json, written by the mod's Places once a minute at
+            # most): read-only, for the Places fold of Obtain items
+            data = (self.file("places.json") or b"").strip()
+            return self.answer(200, data if data.startswith(b"{") else {"places": []})
         if path == "/api/drills":
             # a practice rig's drill block under way and its last runs (drills.json, written by the rig beside the
             # exchange's files; docs/development.md): the panel shows it while you watch, a buddy without one never has it
@@ -557,8 +581,16 @@ class Panel(BaseHTTPRequestHandler):
             data = (self.file("state.json") or b"").strip()
             if not data.startswith(b"{"):
                 return self.answer(200, {"empty": True})
-            # who is playing, beside the buddy's state (the file is passed on as it is, with this in front)
-            ctl = json.dumps({"control": self.control_info(self.page((q.get("page") or [""])[0]))}).encode("utf-8")
+            # who is playing and how many seconds the panel has run, beside the buddy's state (the file is passed on as it
+            # is, with this in front); in the panel's first minutes also whether the state is from before it started:
+            # the game has not written one since
+            ctl = {"control": self.control_info(self.page((q.get("page") or [""])[0])), "up": int(time.time() - STARTED)}
+            if ctl["up"] < 300:
+                try:
+                    ctl["old"] = float(json.loads(data).get("t") or 0) < STARTED * 1000
+                except (ValueError, TypeError, AttributeError):
+                    pass
+            ctl = json.dumps(ctl).encode("utf-8")
             rest = data[1:].lstrip()
             return self.answer(200, ctl[:-1] + (b"}" if rest.startswith(b"}") else b",") + (rest[1:] if rest.startswith(b"}") else rest))
         if path == "/api/map":
@@ -1214,7 +1246,7 @@ class Panel(BaseHTTPRequestHandler):
                                 e = json.loads(l)
                             except ValueError:
                                 e = None
-                            if isinstance(e, dict) and (feed is None or in_feed(e) == feed):
+                            if isinstance(e, dict) and (feed is None or feed in in_feeds(e)):
                                 got.append((pos, e))
                         pos += len(l) + 1
                     if len(got) > need - len(out):
@@ -1329,10 +1361,14 @@ class Panel(BaseHTTPRequestHandler):
             self.keep_state()
             return self.ok()
         if path == "/api/obtain":
-            # an order: an item and a count, delivered to a player (docs/obtain.md); or stop
+            # an order: an item and a count, delivered to a player (docs/obtain.md); with ask it waits for a yes, which
+            # confirm gives (confirm false drops it); or stop
             if body.get("stop") is True:
                 self.send_cmd({"cmd": "obtain", "stop": True})
                 return self.ok()
+            if isinstance(body.get("confirm"), bool):
+                # (a yes may stop the order under way first: its stop is no answer)
+                return self.obtain_answer({"cmd": "obtain", "confirm": body["confirm"]}, ("start",) if body["confirm"] else ("dropped",))
             item = str(body.get("item", "")).strip().lower()
             if item.startswith("minecraft:"):
                 item = item[10:]
@@ -1347,6 +1383,10 @@ class Panel(BaseHTTPRequestHandler):
                 if not NAME.match(to):
                     return self.answer(400, {"error": "not a player name"})
                 cmd["by"] = to
+            if body.get("ask") is True:
+                cmd["ask"] = True
+                # (an ask drops the order that waited before it: that drop is no answer)
+                return self.obtain_answer(cmd, ("asked",))
             self.send_cmd(cmd)
             return self.ok()
         if path in ("/api/leave", "/api/join"):
@@ -1422,14 +1462,39 @@ class Panel(BaseHTTPRequestHandler):
         """What Tab offers after a command typed in the chat box: the mod asks the game, and the server where it fills them
         in, and writes a `tab` event with this question's id; this waits for it, two seconds at most. `start` is where in
         the text the suggestions begin: what they replace runs from there to the end."""
-        events = os.path.join(self.exchange, "events.jsonl")
-        try:
-            pos = os.path.getsize(events)
-        except OSError:
-            pos = 0
+        pos = self.events_end()
         qid = os.urandom(6).hex()
         self.send_cmd({"cmd": "tab", "text": text, "id": qid})
-        until, rest = time.time() + 2.0, b""
+        e = self.event_after(pos, lambda e: e.get("type") == "tab" and e.get("id") == qid, 2.0, qid.encode())
+        if e is None:
+            return self.answer(200, {"start": len(text), "suggestions": [], "late": True})
+        found = [str(x) for x in (e.get("suggestions") or [])][:200]
+        start = e.get("start") if isinstance(e.get("start"), int) else len(text)
+        return self.answer(200, {"start": max(0, min(len(text), start)), "suggestions": found})
+
+    def obtain_answer(self, cmd, actions):
+        """An order asked, started or dropped from the page: the mod's answer, three seconds at most, so that the page says
+        what came of it: the `obtain` event with one of these actions, or the mod's error about the order. `answer` is null
+        when none came (the buddy not in the game, or slow)."""
+        pos = self.events_end()
+        self.send_cmd(cmd)
+        e = self.event_after(pos, lambda e: e.get("type") == "error" and str(e.get("msg", "")).startswith("obtain")
+                             or e.get("type") == "obtain" and e.get("action") in actions, 3.0, b"obtain")
+        keep = ("type", "action", "msg", "item", "count", "by", "what")
+        return self.answer(200, {"ok": True, "answer": None if e is None else {k: e[k] for k in keep if e.get(k) is not None}})
+
+    def events_end(self):
+        """Where events.jsonl ends now: what the mod writes after a command comes after this."""
+        try:
+            return os.path.getsize(os.path.join(self.exchange, "events.jsonl"))
+        except OSError:
+            return 0
+
+    def event_after(self, pos, want, wait, hint):
+        """The first event after `pos` (events_end before a command) that `want` takes, waiting `wait` seconds at most;
+        None when none came. Only a line that holds `hint` is read."""
+        events = os.path.join(self.exchange, "events.jsonl")
+        until, rest = time.time() + wait, b""
         while time.time() < until:
             time.sleep(0.05)
             try:
@@ -1446,17 +1511,15 @@ class Panel(BaseHTTPRequestHandler):
                 continue
             *lines, rest = rest.split(b"\n")
             for line in lines:
-                if b'"tab"' not in line or qid.encode() not in line:
+                if hint not in line:
                     continue
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
-                if e.get("type") == "tab" and e.get("id") == qid:
-                    found = [str(x) for x in (e.get("suggestions") or [])][:200]
-                    start = e.get("start") if isinstance(e.get("start"), int) else len(text)
-                    return self.answer(200, {"start": max(0, min(len(text), start)), "suggestions": found})
-        return self.answer(200, {"start": len(text), "suggestions": [], "late": True})
+                if want(e):
+                    return e
+        return None
 
     def small_body(self):
         n = int(self.headers.get("Content-Length") or 0)

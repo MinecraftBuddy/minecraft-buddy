@@ -120,6 +120,35 @@ public final class Containers {
 		dirtyAt = now;
 	}
 
+	/**
+	 * One look into a container: the server's memory key (Profiles.key), the dimension, the block, when (ms), the slots of its
+	 * menu (54 for a double chest, kept under both halves with one time) and what lay in it, by item id without the
+	 * {@code minecraft:} namespace.
+	 */
+	record Look(String server, String dim, BlockPos pos, long seen, int size, Map<String, Integer> items) {}
+
+	/** The last look into every container the buddy had open, on every server (ObtainAsk.heldInBase picks its own). */
+	static List<Look> looks() {
+		load();
+		List<Look> out = new ArrayList<>();
+		for (JsonObject o : seen.values()) {
+			try {
+				Map<String, Integer> items = new java.util.HashMap<>();
+				JsonElement slots = o.get("slots");
+				if (slots != null) for (JsonElement s : slots.getAsJsonArray()) {
+					JsonArray a = s.getAsJsonArray();
+					items.merge(VanillaData.plain(a.get(1).getAsString()), a.get(2).getAsInt(), Integer::sum);
+				}
+				out.add(new Look(o.get("server").getAsString(), o.get("dim").getAsString(),
+					new BlockPos(o.get("x").getAsInt(), o.get("y").getAsInt(), o.get("z").getAsInt()),
+					o.has("seen") ? o.get("seen").getAsLong() : 0, o.has("size") ? o.get("size").getAsInt() : 0, items));
+			} catch (RuntimeException e) {
+				// a record that does not read: no look
+			}
+		}
+		return out;
+	}
+
 	/** What the item carries besides its kind, as SNBT in the form of an item's {@code components} (null: nothing). */
 	private static String components(Minecraft mc, ItemStack st) {
 		var patch = st.getComponentsPatch();

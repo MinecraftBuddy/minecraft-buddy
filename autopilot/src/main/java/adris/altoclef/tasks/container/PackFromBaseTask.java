@@ -7,6 +7,7 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.storage.ContainerCache;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.BasePack;
+import adris.altoclef.util.helpers.Costly;
 import adris.altoclef.util.helpers.StorageHelper;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -323,10 +324,15 @@ public class PackFromBaseTask extends Task {
         _takeOpened = false;
         _takeGiveUps = InteractWithBlockTask.clicksGivenUp;
         _take = new PickupFromContainerTask(from, new ItemTarget(item, _takeBefore + n));
-        // a potion of a kind: only stacks of that kind are taken and counted (BasePack.kind)
+        // a potion of a kind: only stacks of that kind are taken and counted (BasePack.kind); (the costly things) with a kind
+        // switched off, only stacks that may come: a piece of that kind stays in the chest, also beside one that may come
+        boolean costly = Costly.any();
         if (BasePack.kind(BasePack.plain(t.id()))) {
             String kind = BasePack.plain(t.id());
-            _take.only(stack -> kind.equals(adris.altoclef.util.helpers.PotionHelper.kindKey(stack)));
+            if (costly) _take.only(stack -> kind.equals(adris.altoclef.util.helpers.PotionHelper.kindKey(stack)) && Costly.keeps(stack));
+            else _take.only(stack -> kind.equals(adris.altoclef.util.helpers.PotionHelper.kindKey(stack)));
+        } else if (costly) {
+            _take.only(Costly.KEEPS);
         }
         _take.fromWhereAPlayerStands();
         setDebugState("Taking " + _takeId + " from the base");
@@ -350,11 +356,26 @@ public class PackFromBaseTask extends Task {
         return mod.getItemStorage().getContainerAtPosition(c).map(cc -> cc.getItemCount(item)).orElse(0);
     }
 
-    // what the bag holds of it: the item, or a potion of a kind (BasePack.kind)
+    // what the bag holds of it: the item, or a potion of a kind (BasePack.kind); (the costly things) with a kind switched off,
+    // only the stacks that may come, as the take counts them (PickupFromContainerTask.only)
     private static int inBag(AltoClef mod, String id, Item item) {
         String plain = BasePack.plain(id);
+        if (Costly.any()) return keptInBag(mod, plain, item);
         if (BasePack.kind(plain)) return adris.altoclef.util.helpers.PotionHelper.countKind(mod.getPlayer(), plain);
         return mod.getItemStorage().getItemCountInventoryOnly(item);
+    }
+
+    // the player's 36 slots and the offhand, the stacks of the item (or the potion kind) that may come
+    private static int keptInBag(AltoClef mod, String plain, Item item) {
+        var p = mod.getPlayer();
+        boolean kind = BasePack.kind(plain);
+        int n = 0;
+        for (int i = 0; i <= 36; i++) {
+            net.minecraft.world.item.ItemStack st = i < 36 ? p.getInventory().getItem(i) : p.getOffhandItem();
+            if (st.isEmpty() || !Costly.keeps(st)) continue;
+            if (kind ? plain.equals(adris.altoclef.util.helpers.PotionHelper.kindKey(st)) : st.getItem() == item) n += st.getCount();
+        }
+        return n;
     }
 
     @Override

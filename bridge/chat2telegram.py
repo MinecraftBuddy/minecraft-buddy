@@ -148,11 +148,24 @@ def send(text):
     OUTBOX.put(text)
 
 
+def late_notice(seconds):
+    """The line on top of the first message after Telegram could not be reached for a minute or more."""
+    m = max(1, round(seconds / 60))
+    took = f"{m // 60} hours" if m >= 120 else f"{m} minute" + ("s" if m != 1 else "")
+    return f"⚠ Telegram could not be reached for {took}. These lines come late."
+
+
 def sender():
-    """One open HTTPS connection to Telegram: a new connection per message cost about 0.3 s more."""
+    """One open HTTPS connection to Telegram: a new connection per message cost about 0.3 s more.
+
+    Telegram is unreachable now and then (502 Bad Gateway, no answer, a closed connection, for minutes at a time): then
+    the message is tried again, with longer pauses up to half a minute, until it goes, and what the game says meanwhile
+    waits in the queue. Dropping it after a few tries lost every line of such an outage. Only a message Telegram
+    refuses (a 4xx other than 429) is dropped, since sending it again would not help."""
     conn = None
     held = None
     loose = []    # the parts of a bundle Telegram refused, sent again one by one
+    down = None   # since when Telegram has not answered: the first failed try of this outage
     while True:
         if loose:
             parts = [loose.pop(0)]
@@ -170,13 +183,16 @@ def sender():
                     held = more
                     break
                 parts.append(more)
-        text = "\n".join(parts)
-        payload = urllib.parse.urlencode({
-            "chat_id": MAIN_CHAT, "text": text,
-            "disable_web_page_preview": "true", "parse_mode": "HTML",
-        })
         headers = {"Content-Type": "application/x-www-form-urlencoded"}
-        for attempt in range(5):
+        tries = 0
+        while True:
+            text = "\n".join(parts)
+            if down is not None and time.time() - down >= 60:
+                text = late_notice(time.time() - down) + "\n" + text
+            payload = urllib.parse.urlencode({
+                "chat_id": MAIN_CHAT, "text": text,
+                "disable_web_page_preview": "true", "parse_mode": "HTML",
+            })
             try:
                 if conn is None:
                     conn = http.client.HTTPSConnection("api.telegram.org", timeout=20)
@@ -187,6 +203,7 @@ def sender():
                     # the servers' public chat and the buddy's private messages: they stay out of the journal
                     print("→", f"{len(parts)} line(s), {len(text)} characters", flush=True)
                     bridge_status(sent=int(time.time()))
+                    down = None
                     break
                 if r.status == 429:
                     # Telegram says how long to wait (in a group about twenty messages a minute)
@@ -196,19 +213,27 @@ def sender():
                         wait = 5
                     time.sleep(wait)
                     continue
-                print("telegram refused:", r.status, body[:200], flush=True)
+                if r.status < 500:
+                    print("telegram refused:", r.status, body[:200], flush=True)
+                    bridge_status(send_error={"at": int(time.time()), "code": r.status, "text": telegram_error(body)})
+                    if len(parts) > 1:
+                        loose = parts + loose      # one bad part must not take the others along
+                    break                          # a 400 and the like: trying again does not help
+                # Telegram's own trouble (502 Bad Gateway and the like): the same as no answer, below
+                print("telegram unreachable:", r.status, telegram_error(body), flush=True)
                 bridge_status(send_error={"at": int(time.time()), "code": r.status, "text": telegram_error(body)})
-                if len(parts) > 1:
-                    loose = parts + loose      # one bad part must not take the others along
-                break                          # a 400 and the like: trying again does not help
             except Exception as e:
                 print("telegram error:", e, flush=True)
-                try:
-                    conn.close()
-                except Exception:
-                    pass
-                conn = None
-                time.sleep(2 * (attempt + 1))
+            # not sent: a new connection, and again after a pause that grows to half a minute
+            try:
+                conn.close()
+            except Exception:
+                pass
+            conn = None
+            if down is None:
+                down = time.time()
+            tries += 1
+            time.sleep(min(2 * tries, 30))
 
 
 def escape(s):
@@ -305,10 +330,16 @@ DOC = {
                "game: look at the buddy and crouch twice. Only !follow, !follow Name and !follow off change who is followed, "
                "also after a restart."),
     "goto": ("!goto [x y z|off]", "The buddy walks to that block; !goto off stops, !goto alone tells how far there is to go", ""),
-    "obtain": ("!obtain [item [count] [for Name]|stop]", "The buddy fetches an item: from the base chests, or gathered, crafted and smelted",
-               "!obtain diamond_block 4: the buddy works out every step to four diamond blocks (a better pickaxe, a furnace, "
-               "fuel) and brings them to you; for Name brings them to that player. Name the item as in the game, with "
-               "underscores, or in words: !obtain iron block 9. !obtain alone tells the order under way, !obtain stop ends it.\n"
+    "obtain": ("!obtain [count item [for Name]|yes|no|stop|exclude thing|include thing]", "The buddy fetches an item: from the base chests, or gathered, crafted and smelted",
+               "!obtain 4 diamond blocks: the buddy works the order out and says how likely it is to come home, with what to "
+               "know about it (the base, an order under way). !obtain yes sends the buddy, !obtain no drops it; without an "
+               "answer it lapses in 5 minutes. The count goes first or last, the item as in the game (diamond_block) or in "
+               "words, and for Name at the end brings it to that player instead of you. !obtain alone tells the order under "
+               "way and the one that waits, !obtain stop ends both.\n"
+               "!obtain exclude elytra keeps your elytra and its rockets at the base on every order; !obtain include elytra "
+               "lets them come along again. Also totems, potions, shulkers, enchanted (Mending or Unbreaking), diamond "
+               "armour, netherite armour, diamond tools, netherite tools; diamond or netherite alone is armour and tools. "
+               "!obtain exclude alone lists what stays at the base.\n"
                "Following stops meanwhile. At night or when hurt the buddy digs in first, and gives an order up rather than "
                "risk dying. A line here says when the item is there or the order is given up."),
     "parkour": ("!parkour [off]", "The buddy joins the Parkour that players voted open and runs to the finish",
@@ -473,6 +504,7 @@ DUMP_WHY = {"all cleared": "everything stored", "nothing left to drop": "nothing
 # buddy.json key -> what it does (the comments in the mod's AfkConfig)
 ABOUT = {'modEnabled': 'master switch: off = the mod does nothing at all',
  'afkAuto': 'on when auto-AFK switched AFK mode on; only then does moving switch it off again',
+ 'afkAfterOrder': 'on while an order said yes to has AFK mode off: it goes back on when the order ends',
  'autoAfk': 'switch AFK mode on automatically after a while without input',
  'autoAfkMin': '... after this many minutes without keys or mouse',
  'eatBelow': 'eat at food points <= this (out of 20, so 16 = 8 of the 10 drumsticks)',
@@ -543,7 +575,7 @@ ABOUT = {'modEnabled': 'master switch: off = the mod does nothing at all',
  'buildToolMin': 'never break with a tool that has less durability left',
  'buildPickup': 'pick up the drops around the build now and then',
  'altHome': 'the home a plain !home, or a home asked for by private message, goes to (empty = plain /home)',
- 'pmCommands': 'commands by private message from trusted players (tpa, tpahere, tpaccept, home, status)',
+ 'pmCommands': 'commands by private message from trusted players (tpa, tpahere, tpaccept, home, status, and orders: get 4 diamond blocks)',
  'altName': 'the buddy\'s account name, written at every login',
  'altCrouchAlong': 'crouch and stand up when a trusted player nearby does, or on a private message "crouch"',
  'altCrouched': 'the last crouch and jump asked for, kept over a restart',
@@ -601,49 +633,227 @@ def answer_of(since_ms, kinds, wait=3.0, want=None):
     return None
 
 
+# last words that read as stuff (a mass noun): no plural, as the mod's own words (ObtainWords.plural)
+AS_IS = set("""cobblestone stone dirt sand gravel glass netherrack obsidian deepslate redstone gunpowder string leather wool
+clay snow ice coal charcoal glowstone quartz lazuli sugar wheat bread flint basalt blackstone tuff calcite andesite diorite
+granite mud kelp bamboo cane cactus lichen scaffolding honeycomb beef pork porkchop mutton cod salmon rabbit chicken iron gold
+copper netherite scrap sandstone prismarine terracotta concrete powder meal dust paper wood hyphae cream sculk tnt dripstone
+soil mycelium podzol nylium flesh fruit seagrass grass farmland moss honey purpur amethyst fish pufferfish steel slime lava
+water milk""".split())
+
+
+def plural(name):
+    """A name's plural as the mod makes it: the last word's (before "of" or "on a", which keep the rest), unless that reads
+    as stuff or is plural already; a name with "and" stays as it is."""
+    for joint in (" of ", " on a "):
+        if joint in name:
+            head, _, rest = name.partition(joint)
+            if head:
+                return plural(head) + joint + rest
+    if " and " in name:
+        return name
+    head, _, last = name.rpartition(" ")
+    head = head + " " if head else ""
+    if not last or last in AS_IS or last.endswith("s") and not last.endswith("ss"):
+        return name
+    if last == "foot":
+        return head + "feet"
+    if last.endswith("shelf"):
+        return head + last[:-1] + "ves"
+    if last.endswith("y") and last[-2:-1] not in "aeiou":
+        return head + last[:-1] + "ies"
+    if last.endswith(("ch", "sh", "x", "ss", "potato", "tomato")):
+        return name + "es"
+    return name + "s"
+
+
+def order_words(item, count):
+    """An order in words when the mod gave none: "4 diamond blocks" from the item's id, with the mod's plural."""
+    name = str(item or "").replace("minecraft:", "").replace("_", " ")
+    return f"{count} {plural(name) if count != 1 and name else name}"
+
+
+def obtain_status(ev):
+    """!obtain alone: the order under way and the one that waits for a yes (the mod's status event)."""
+    lines = []
+    if ev.get("item"):
+        lines.append(f"📦 {escape(me())} fetches {escape(order_words(ev.get('item'), ev.get('count')))}"
+                     + (f": now {escape(str(ev.get('step')))}" if ev.get("step") else ""))
+    waits = ev.get("pending")
+    if isinstance(waits, dict):
+        what = waits.get("what") or order_words(waits.get("item"), waits.get("count"))
+        lines.append(f"📦 Waiting for a yes: {escape(what)}. <b>!obtain yes</b> or <b>!obtain no</b>")
+    return "\n".join(lines) or f"📦 {escape(me())} has no order"
+
+
+def obtain_asked(ev):
+    """The reply to an order asked (the mod's asked event): the order and its estimate, the notes, and how to answer."""
+    what = ev.get("what") or order_words(ev.get("item"), ev.get("count"))
+    said = str(ev.get("chance_said") or "")
+    out = [f"📦 Fetch {escape(what)}?" + (f" {escape(said[:1].upper() + said[1:])}." if said else "")]
+    out += [f"• {escape(str(n))}" for n in ev.get("notes") or []]
+    minutes = max(1, round((ev.get("expires_s") or 300) / 60))
+    out.append(f"<b>!obtain yes</b> sends {escape(me(False))}, <b>!obtain no</b> drops it. "
+               f"Without an answer it lapses in {minutes} minutes.")
+    return "\n".join(out)
+
+
+def and_list(words):
+    """"a, b and c"."""
+    words = [str(w) for w in words]
+    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1] if words else ""
+
+
+def obtain_costly(ev):
+    """The reply to !obtain exclude, include or exclude alone (the mod's costly event): what changed, and what stays at
+    the base on an order now."""
+    changed, off, unknown = ev.get("changed_said") or [], ev.get("off_said") or [], ev.get("unknown") or []
+    out = []
+    if unknown:
+        out.append("❓ Not known: " + escape(", ".join(str(u) for u in unknown)) + ". Say elytra, totems, potions, shulkers, "
+                   "enchanted, diamond or netherite (armour, tools).")
+    if changed and ev.get("verb") == "exclude":
+        out.append("📦 " + escape(named(f"On an order the buddy leaves {and_list(changed)} at the base.")))
+    elif changed:
+        out.append("📦 " + escape(named(f"The buddy takes {and_list(changed)} along again.")))
+    if off:
+        out.append("📦 Left at the base on an order: " + escape(and_list(off)) + ".")
+    else:
+        out.append("📦 " + escape(named("Nothing is switched off: the buddy takes what an order needs.")))
+    if changed and ev.get("waiting"):
+        out.append("📦 That goes for the order that waits too (" + escape(str(ev.get("waiting"))) + "), if you say <b>!obtain yes</b>.")
+    return "\n".join(out)
+
+
+def obtain_along(e):
+    """The pass of an order from a base could not leave every costly piece in the base's chests (the mod's pack event with
+    along): what comes along, and that a death would lose it. None when all of it stayed."""
+    along = (e or {}).get("along")
+    if not isinstance(along, dict) or not along:
+        return None
+    pieces, total = [], 0
+    for item, n in along.items():
+        n = n if isinstance(n, int) else 1
+        total += n
+        pieces.append(("the " + str(item).replace("_", " ")) if n == 1 else order_words(item, n))
+    why, left_why = str(e.get("why") or ""), str(e.get("left_why") or "")
+    cause = ("The base's chests are full" if left_why.startswith("no room")
+             else "The order began away from the base" if "away from the base" in why
+             else "The base has no chest" if "no chest" in why
+             else "Not everything went into the base's chests")
+    one = total == 1
+    return ("📦 " + escape(cause + ", so " + named("the buddy") + " takes " + and_list(pieces) + " along: a death on the way "
+            + "would lose " + ("it." if one else "them.")))
+
+
+def obtain_end(e, what):
+    """The end of an asked order, from its stop event's end and why_said (the mod's words for a player, with "the buddy"
+    for the name): stopped, given up with or without a reason, or stopped for something else. None for a stop by a new
+    order (the new one answers) and a death (the died event says it)."""
+    end, why = e.get("end"), e.get("why_said")
+    if end == "stopped":
+        return f"📦 Stopped: {escape(what)}"
+    if end == "gave up" and why:
+        return "📦 " + escape(f"The order for {what} is off: " + named(str(why)) + ".")
+    if end == "gave up":
+        return "📦 " + escape(named(f"The buddy gave up on {what}."))
+    if end == "interrupted":
+        return "📦 " + escape(named(f"The buddy stopped fetching {what}: something else came first."))
+    return None
+
+
+def obtain_done(e, what, to):
+    """The end of an asked order that is done, from its done event's goods and kept (the mod decides them before the event):
+    in the base's chests, on their way to the receiver, or in the buddy's bag at its spot and why they were not handed over.
+    None for a done event without them (an order that was not asked)."""
+    goods, kept = e.get("goods"), e.get("kept")
+    if not goods:
+        return None
+    are = "is" if e.get("count") == 1 else "are"
+    at = ""
+    if all(isinstance(e.get(k), int) for k in ("x", "y", "z")):
+        at = (f" at X: {e['x']}, Y: {e['y']}, Z: {e['z']}"
+              + dimension_name("minecraft:" + str(e.get("world") or "overworld")))
+    bag = f"in {me(False)}'s bag{at}"
+    if goods == "chests":
+        return "📦 " + escape(f"Done: {what} {are} in the chests at the base")
+    if goods == "chests and bag":
+        n = e.get("stored") or 0
+        return "📦 " + escape(f"Done: {what}. {n} {'is' if n == 1 else 'are'} in the chests at the base, the rest {bag}")
+    if goods == "bringing" and to:
+        return "📦 " + escape(f"Done: {what}. {me()} brings {'it' if are == 'is' else 'them'} to {to}")
+    if goods != "bag":
+        return "📦 " + escape(f"Done: {what}")
+    why = {"not online": f"{to} isn't online", "far": f"{to} is too far away", "told to stay": f"{me()} was told to stay",
+           "keeps the base": f"{me()} keeps the base", "afk": "AFK mode is back on"}.get(kept) if to else None
+    if why is None:
+        return "📦 " + escape(f"Done: {what} {are} {bag}")
+    return "📦 " + escape(f"Done: {what}. {why}, so {'it is' if are == 'is' else 'they are'} {bag}")
+
+
+def obtain_answered(e):
+    """The mod's answer to an !obtain with words: an error, the order asked, started, dropped or stopped, the status, or
+    the costly things switched. No answer: the stop of an order a new one replaces, and the drop of an order a new ask
+    replaces (each comes before the new one's event), and the status an order under way writes every 5 seconds (it has
+    a pos; the answer to a question has none)."""
+    if e.get("type") == "error":
+        return True
+    a = e.get("action")
+    if a == "stop":
+        return e.get("why") != "a new order"
+    if a == "dropped":
+        return e.get("why") != "another order asked"
+    if a == "status":
+        return "pos" not in e
+    return a in ("asked", "start", "costly")
+
+
 def obtain(rest, mc, usage):
-    """!obtain: an order for an item and a count (docs/obtain.md in the mod), its status, or stop."""
+    """!obtain: an order in words, asked first (docs/obtain.md in the mod): the reply is the estimate and the notes, and
+    !obtain yes starts it. !obtain alone tells the order under way and the one that waits, !obtain stop ends both."""
     low = rest.lower().strip()
     since = now_ms()
     if not low:
         order({"cmd": "obtain"})
-        ev = answer_of(since, ("obtain",), want=lambda e: e.get("action") == "status")
-        if ev is None:
-            return "📦 " + quiet(True)
-        if not ev.get("item"):
-            return f"📦 {escape(me())} has no order"
-        return (f"📦 {escape(me())} fetches {ev.get('count')} {escape(str(ev.get('item')))}"
-                + (f": now {escape(str(ev.get('step')))}" if ev.get("step") else ""))
-    if low in OFF + ("stop", "cancel"):
+        # (the answer has no pos: the status an order under way writes every 5 seconds has, and holds no order that waits)
+        ev = answer_of(since, ("obtain",), want=lambda e: e.get("action") == "status" and "pos" not in e)
+        return "📦 " + quiet(True) if ev is None else obtain_status(ev)
+    if low in ("stop", "off"):
         order({"cmd": "obtain", "stop": True})
         return "📦 Order stopped"
-    words = low.split()
-    to = mc
-    if len(words) >= 3 and words[-2] in ("for", "voor", "to", "aan"):
-        to = words[-1]
-        words = words[:-2]
-    count = 1
-    if len(words) >= 2 and words[-1].isdigit():
-        count = int(words[-1])
-        words = words[:-1]
-    item = "_".join(words).replace("minecraft:", "")
-    if not re.match(r"^[a-z0-9_]{1,64}$", item) or not 1 <= count <= 64 * 36 or (to and not PLAYER.match(to)):
-        return usage
-    line = {"cmd": "obtain", "item": item, "count": count}
-    if to:
-        line["by"] = to
+    # the words go to the mod as they are: it knows the items, and one grammar serves Telegram and the whisper
+    line = {"cmd": "obtain", "say": rest, "ask": True}
+    if mc:
+        line["from"] = mc
     order(line)
-    ev = answer_of(since, ("obtain", "error"), want=lambda e: e.get("type") == "error" or e.get("action") == "start")
+    ev = answer_of(since, ("obtain", "error"), want=obtain_answered)
     if ev is None:
         return f"📦 Sent, but {quiet()}"
     if ev.get("type") == "error":
         return f"❌ {escape(str(ev.get('msg')))}"
+    action = ev.get("action")
+    if action == "asked":
+        return obtain_asked(ev)
+    if action == "costly":
+        return obtain_costly(ev)
+    if action == "dropped":
+        return f"📦 Dropped: {escape(order_words(ev.get('item'), ev.get('count')))}"
+    if action == "stop":
+        return "📦 Order stopped"
+    if action == "status":
+        return obtain_status(ev)
+    item, count, to = ev.get("item"), ev.get("count"), ev.get("by")
+    what = order_words(item, count)
 
     def finished(e):
         if e is None:
             return None
         if e.get("action") == "done":
-            return f"📦 {escape(me())} has {e.get('have')} {escape(item)}" + (f" and brings them to {escape(to)}" if to else "")
+            # where the goods are, as the mod decided it (an asked order's done event says it)
+            said = obtain_done(e, what, to)
+            if said:
+                return said
+            return f"📦 {escape(me())} has {escape(order_words(item, e.get('have')))}" + (f" and brings them to {escape(to)}" if to else "")
         # an order from a base ends at a death (the mod's "died" event just before the stop): what was ordered and where
         # the things lie, not the mod's reason
         if e.get("action") == "stop" and str(e.get("why") or "").startswith("died"):
@@ -652,14 +862,20 @@ def obtain(rest, mc, usage):
             if d and all(isinstance(d.get(k), int) for k in ("x", "y", "z")):
                 where = (f" The things lie at X: {d['x']}, Y: {d['y']}, Z: {d['z']}"
                          + escape(dimension_name("minecraft:" + str(d.get("world") or "overworld"))) + ".")
-            return f"💀 {escape(me())} died fetching {count} {escape(item)} and gave the order up.{where}"
+            return f"💀 {escape(me())} died fetching {escape(what)} and gave the order up.{where}"
+        # an asked order (every !obtain is): the end as the mod says it in a player's terms
+        if e.get("action") == "stop" and e.get("end"):
+            return obtain_end(e, what)
         if e.get("action") == "stop" and e.get("why") != "a new order":
-            return f"📦 The order for {escape(item)} ended: {escape(str(e.get('why')))}"
+            return f"📦 The order for {escape(what)} ended: {escape(str(e.get('why')))}"
         return None
-    later(since, ("obtain",), lambda e: e.get("action") in ("done", "stop") and e.get("item") == item, 6 * 3600, finished)
+    later(since, ("obtain",), lambda e: e.get("action") in ("done", "stop") and e.get("item") == item and e.get("t", 0) > ev.get("t", 0),
+          6 * 3600, finished)
+    # (the costly things) a piece switched off that could not be left at the base comes along: said once, at the pass
+    later(since, ("obtain",), lambda e: e.get("action") == "pack" and e.get("t", 0) > ev.get("t", 0), 2 * 3600, obtain_along)
     # (steering 229) the estimated success rate, as the mod worked it out from the practice rig's table in the jar
     chance = f": {escape(str(ev.get('chance_said')))}" if ev.get("chance_said") else ""
-    return f"📦 {escape(me())} fetches {count} {escape(item)}" + (f" for {escape(to)}" if to else "") + chance
+    return f"📦 {escape(me())} fetches {escape(what)}" + (f" for {escape(to)}" if to else "") + chance
 
 
 def later(since_ms, kinds, want, wait, tell):
@@ -1740,6 +1956,9 @@ def buddy_online():
 
 BUDDY_OUT = queue.Queue()        # (time asked, line) for the buddy to say, one a second
 MAX_LINES = 5                    # the most lines one Telegram message may make the buddy say
+FROM_WINDOW = {}                 # line -> when the buddy was told to say it: its chat_sent is then one of the window's
+ANSWER = [0.0]                   # until when (the game's clock, in seconds) a server line answers a line from the window
+ANSWER_S = 2.0
 
 
 def buddy_writer():
@@ -1747,6 +1966,10 @@ def buddy_writer():
         at, line = BUDDY_OUT.get()
         if time.time() - at > 60:
             continue                 # a line that waited a minute is dropped, not said late
+        now = time.time()
+        for old in [k for k, v in FROM_WINDOW.items() if now - v > 120]:
+            FROM_WINDOW.pop(old, None)
+        FROM_WINDOW[line] = now
         order({"cmd": "chat", "text": line})
         time.sleep(1)
 
@@ -1773,6 +1996,12 @@ def buddy_line(ev):
     """What of the buddy's events comes into the window: every line of the game's chat (the bar above the hotbar is no chat),
     the connection, and what is lacking to help."""
     t = ev.get("type")
+    if t == "chat_sent":
+        # a line from the window, said: what the server says right after it is its answer (a refusal, a command's
+        # reply), which comes in also while server lines are off
+        if FROM_WINDOW.pop(str(ev.get("text") or ""), None) is not None:
+            ANSWER[0] = (ev.get("t") or 0) / 1000 + ANSWER_S
+        return None
     if t == "chat":
         text = str(ev.get("text") or "").strip()
         if not text:
@@ -1782,6 +2011,8 @@ def buddy_line(ev):
         kind = ev.get("is") or ("chat" if ev.get("kind") == "chat" else "server")
         if kind in ("join", "leave"):
             return None
+        if kind == "server" and (ev.get("t") or 0) / 1000 <= ANSWER[0]:
+            return escape(text)
         if not show({"pm": "pm", "chat": "chat", "death": "deaths", "advancement": "advancements"}.get(kind, "server")):
             return None
         who, said = ev.get("player"), ev.get("said")

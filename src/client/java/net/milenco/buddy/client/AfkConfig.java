@@ -24,6 +24,7 @@ public class AfkConfig {
 	public boolean modEnabled = true;     // master switch: off = the mod does nothing at all
 	public boolean afk = false;
 	public boolean afkAuto = false;       // true when AFK mode was switched on by auto-AFK (only then it goes off by itself on movement)
+	public boolean afkAfterOrder = false; // true while an asked order has AFK mode off: it goes back on when the order ends (ObtainAsk)
 	public boolean autoAfk = false;       // switch AFK mode on by itself after a while without input
 	public int autoAfkMin = 4;            // ... after this many minutes without keys/mouse
 	public boolean autoAfkOffOnMove = false;
@@ -151,6 +152,16 @@ public class AfkConfig {
 	public boolean obtainBaritone = true;   // an order of items walks with Baritone (Soprano) when it is in the mods folder
 	public boolean obtainAltoSurvival = true;   // AltoClef's chains (Soprano) fight, eat and get out of lava for an order
 	public boolean obtainTakeAlong = true;   // Soprano takes along what the order and the kit lack when it is in sight and worth the detour
+	// the costly things of an order (ObtainCostly): off, the player's own pieces of that kind stay at the base
+	public boolean obtainUseElytra = true;          // the elytra and its rockets
+	public boolean obtainUseDiamondArmour = true;
+	public boolean obtainUseNetheriteArmour = true;
+	public boolean obtainUseDiamondTools = true;    // tools and swords
+	public boolean obtainUseNetheriteTools = true;
+	public boolean obtainUseEnchanted = true;       // any piece with Mending or Unbreaking
+	public boolean obtainUseTotem = true;
+	public boolean obtainUsePotions = true;         // none taken, none brewed at home for the order
+	public boolean obtainUseShulkers = true;        // a shulker box, with what is in it
 	public boolean practiceFastTicks = false;   // a practice server only: the client ticks as fast as the server's /tick rate (FastTicksMixin)
 	public boolean obtainSopranoFirst = true;   // an order AltoClef's catalogue knows is got by Soprano whole; the buddy's own steps only where it has none
 	public boolean stayOffline = false;     // the panel took the buddy off the server: off until it says join
