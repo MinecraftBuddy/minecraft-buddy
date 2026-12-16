@@ -853,6 +853,14 @@ final class Obtain {
 				return false;
 			}
 		}
+		// (the autopilot's mob_search_giveup) the order's search for a wild animal's drop went its limit with none of the kind in
+		// sight: the order ends here, given up alive with its reason (the search was a wander with no end of its own)
+		String search = Alto.mobSearchGaveUp();
+		if (search != null) {
+			Exchange.emit("obtain", "action", "gives up", "item", item, "why", search);
+			giveUp("the animal search: " + search);
+			return false;
+		}
 		// (fly_line, off) the order's line got going and saw nothing: given up with its reason, said now (the rig ends the
 		// attempt on it); the order then only takes the buddy home to the base's bed (lineHomeTick) and ends there
 		// (fly_second_line, off) the order's first line got going and saw nothing: not given up yet; home, the rockets and the

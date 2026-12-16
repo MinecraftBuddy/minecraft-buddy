@@ -692,6 +692,11 @@ public final class Tuning {
             // 20 game minutes of the slime hunt with no slime in reach and no ball gained: the hunt had no end of its own, and 13 of
             // 14 slime ball orders from a base mined till the rig stopped them at 40 minutes (SlimeHunt, KillAndLootTask)
             java.util.Map.entry(SlimeHunt.SWITCH, 1.0),
+            // (16 Dec 2026, a fix, row E1212-1505.3; read by the buddy, Alto.mobSearchGaveUp) an order gives up alive after
+            // mob_search_minutes (45) of the search for a wild animal's drop (leather, wool, feathers, an ink sac) with none of the
+            // kind in sight: the search was a bare wander with no end, and a leather and two wool orders round cold bases walked
+            // 27-40 minutes with no cow or sheep till the rig stopped them (MobSearch, KillAndLootTask)
+            java.util.Map.entry(MobSearch.SWITCH, 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),

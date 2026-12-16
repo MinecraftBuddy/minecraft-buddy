@@ -143,6 +143,10 @@ public class KillAndLootTask extends ResourceTask {
         }
         boolean chase = mod.getEntityTracker().entityFound(_toKill) && slimeChaseWanted(mod);
         slimeDryTick(mod, chase);
+        if (mobSearchTick(mod, chase)) {
+            setDebugState("Given up: no " + adris.altoclef.util.helpers.MobSearch.kindName(_toKill) + " in sight, the order ends");
+            return null;
+        }
         if (!chase) {
             if (isInWrongDimension(mod)) {
                 setDebugState("Going to correct dimension.");
@@ -218,6 +222,28 @@ public class KillAndLootTask extends ResourceTask {
             adris.altoclef.Debug.logInternal("slime hunt: the dry clock starts again after " + dry / 20 + " s ("
                     + adris.altoclef.util.helpers.SlimeHunt.SWITCH + ")");
         }
+    }
+
+    // (mob_search_giveup, on) a tick of the animal search on the order's dry clock (MobSearch): one of the kind in sight starts it
+    // again. True once the clock stands at its limit: the search stops there, and the buddy reads the clock and gives the order up
+    private boolean mobSearchTick(AltoClef mod, boolean seen) {
+        if (mod.getWorld() == null || !adris.altoclef.util.helpers.MobSearch.on()
+                || !adris.altoclef.util.helpers.MobSearch.counts(_toKill, _onlyId,
+                        WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.OVERWORLD)) {
+            return false;
+        }
+        adris.altoclef.util.helpers.MobSearch.Order search = adris.altoclef.util.helpers.MobSearch.ORDER;
+        String kind = adris.altoclef.util.helpers.MobSearch.kindName(_toKill);
+        long limit = adris.altoclef.util.helpers.MobSearch.limitTicks();
+        long said = search.tick(mod.getWorld().getGameTime(), seen, kind, limit);
+        if (said >= 0) {
+            adris.altoclef.Debug.logInternal("mob search: a " + kind + " in sight after " + said / 20 + " s of the search ("
+                    + adris.altoclef.util.helpers.MobSearch.SWITCH + ")");
+        } else if (said == -2) {
+            adris.altoclef.Debug.logInternal("mob search: " + adris.altoclef.util.helpers.MobSearch.giveUpWhy(search.dry(), limit, kind)
+                    + " (" + adris.altoclef.util.helpers.MobSearch.SWITCH + ")");
+        }
+        return !seen && search.dry() >= limit;
     }
 
     // slimes of the overworld live in slime chunks below y 40 (a swamp's at night never came: 243 of 270 slimes seen in the

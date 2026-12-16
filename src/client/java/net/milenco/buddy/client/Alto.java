@@ -578,6 +578,24 @@ final class Alto {
 	}
 
 	/**
+	 * (the autopilot's mob_search_giveup) Why this order's search for a wild animal gives up: its limit of game minutes with
+	 * none of the kind in sight (a cow for leather, a sheep for wool). Null while it goes on, with the switch off, and without
+	 * the autopilot (or an older one). Any order whose hunt searched so long is given up (Obtain): the order cannot go on
+	 * without the drop, and a food hunt is of one animal already seen, which the clock does not count.
+	 */
+	static String mobSearchGaveUp() {
+		if (!present()) return null;
+		try {
+			if (!adris.altoclef.util.helpers.MobSearch.on()) return null;
+			var search = adris.altoclef.util.helpers.MobSearch.ORDER;
+			return adris.altoclef.util.helpers.MobSearch.giveUpWhy(search.dry(), adris.altoclef.util.helpers.MobSearch.limitTicks(),
+				search.kind());
+		} catch (LinkageError e) {
+			return null;
+		}
+	}
+
+	/**
 	 * (the autopilot's no_safe_way) Why an order for count of item has no safe way: its only way is one the buddy keeps off (the
 	 * netherite upgrade template's bastion, a village's potato field, a plant whose own item never drops). Null when it has one,
 	 * with the switch off, and without the autopilot (or an older one). The bag counts as the order counts it; a container the
