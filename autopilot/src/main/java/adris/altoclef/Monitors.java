@@ -53,6 +53,14 @@ public final class Monitors {
     private final FallTrace fallTrace = new FallTrace();
     private final BlockPos.MutableBlockPos underFeet = new BlockPos.MutableBlockPos();
     private int lastHurtTime;
+    // (steering 243, 16 Dec 2026) the knock probe: a hit by a mob, then the three ticks after it in one line. Vulcan's Velocity A
+    // flags a ground knock with no rise on the two ticks after it (75 runs since 10 Dec, the most frequent check); the client sets
+    // no motion of its own there, so what stops the rise is read here: the room above the head, the rise each tick, whether the
+    // move bumped something above, the blocks at the feet and head (a cobweb), the shield and the crouch
+    private int knockLeft;
+    private String knockWho;
+    private double knockY0, knockRoom;
+    private final StringBuilder knockTicks = new StringBuilder();
     private boolean lavaEntered;
 
     // baritone's logDebug goes nowhere unless chatDebug is on, which is most of what it says about why it stopped. the
@@ -212,6 +220,45 @@ public final class Monitors {
     }
 
     // every tick is a few array writes. the lines only get built when a nether fall passes 4 blocks or the lava line just fired
+    // (the knock probe, above) a mob's hit starts it; each of the next three ticks adds its rise, its vertical motion and whether
+    // the move bumped a block above; the third prints the line
+    private void knockProbe(LocalPlayer player, Entity attacker) {
+        if (attacker != null && attacker != player) {
+            knockLeft = 3;
+            knockWho = BuiltInRegistries.ENTITY_TYPE.getKey(attacker.getType()).getPath();
+            knockY0 = player.getY();
+            knockRoom = roomAbove(player);
+            knockTicks.setLength(0);
+            var feet = player.level().getBlockState(player.blockPosition()).getBlock();
+            var head = player.level().getBlockState(player.blockPosition().above()).getBlock();
+            knockTicks.append(String.format(Locale.ROOT, "on ground %s, shield %s, crouch %s, feet %s, head %s, vy %.3f;",
+                    player.onGround(), player.isBlocking(), player.isShiftKeyDown(), BuiltInRegistries.BLOCK.getKey(feet).getPath(),
+                    BuiltInRegistries.BLOCK.getKey(head).getPath(), player.getDeltaMovement().y));
+            return;
+        }
+        if (knockLeft <= 0) {
+            return;
+        }
+        knockTicks.append(String.format(Locale.ROOT, " t%d rise %.3f vy %.3f%s", 4 - knockLeft, player.getY() - knockY0,
+                player.getDeltaMovement().y, player.verticalCollision && !player.verticalCollisionBelow ? " bumped above" : ""));
+        if (--knockLeft == 0) {
+            Debug.logInternal(String.format(Locale.ROOT, "[knockprobe] hit by %s, room above the head %.2f, %s", knockWho, knockRoom, knockTicks));
+        }
+    }
+
+    // how far the body can rise before it touches a block above, up to 2.5
+    static double roomAbove(LocalPlayer player) {
+        var box = player.getBoundingBox();
+        double room = 0;
+        for (double d = 0.05; d <= 2.5001; d += 0.05) {
+            if (!player.level().noCollision(player, box.move(0, d, 0))) {
+                return room;
+            }
+            room = d;
+        }
+        return room;
+    }
+
     private void watchFall(AltoClef mod) {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
@@ -238,6 +285,7 @@ public final class Monitors {
                     BuiltInRegistries.ENTITY_TYPE.getKey(attacker.getType()).getPath(), attacker.getX(), attacker.getY(), attacker.getZ(), player.getX(), player.getY(), player.getZ(),
                     move.x, move.y, move.z));
         }
+        knockProbe(player, attacker);
         var input = player.input.keyPresses;
         byte keys = (byte) ((input.forward() ? FallTrace.FORWARD : 0) | (input.backward() ? FallTrace.BACK : 0)
                 | (input.left() ? FallTrace.LEFT : 0) | (input.right() ? FallTrace.RIGHT : 0)
