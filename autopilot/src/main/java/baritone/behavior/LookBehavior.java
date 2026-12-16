@@ -84,12 +84,21 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
         this.targetBy = caller();
     }
 
+    // (turn_cap) the whole turn in one tick, as before the cap: for AltoClef's LookHelper, whose callers set the player's look
+    // themselves and act on it in the same tick (the bucket clutch clicks right after its look, "lookAt already turned us")
+    public void updateTargetFull(Rotation rotation, boolean blockInteract) {
+        this.target = new Target(rotation, Target.Mode.resolve(ctx, blockInteract), false);
+        this.targetBy = caller();
+    }
+
     // (Tuning turn_cap, TurnCap) the step toward a look this tick: at most turn_cap degrees from what the server last heard, so
-    // a turn round goes over a few ticks as a hand turns it. Not in flight (the elytra steers by the look) and not for the
-    // fighters' looks (CombatAim brings its own pace). The caller asks again each tick until the look is there
+    // a turn round goes over a few ticks as a hand turns it. Not in flight (the elytra steers by the look), not in a fall (a
+    // clutch's tick counts) and not for the fighters' looks (CombatAim brings its own pace). Baritone's movements ask again each
+    // tick and click only once the crosshair is there
     public Rotation capped(Rotation rotation) {
         double max = adris.altoclef.util.helpers.TurnCap.max();
-        if (max <= 0 || rotation == null || ctx.player() == null || ctx.player().isFallFlying()) {
+        if (max <= 0 || rotation == null || ctx.player() == null || ctx.player().isFallFlying()
+                || (!ctx.player().onGround() && ctx.player().getDeltaMovement().y < -0.5)) {
             return rotation;
         }
         Rotation from = this.serverRotation != null ? this.serverRotation : new Rotation(ctx.player().getYRot(), ctx.player().getXRot());

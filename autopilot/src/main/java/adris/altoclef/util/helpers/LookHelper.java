@@ -532,13 +532,12 @@ public interface LookHelper {
     static void lookAt(AltoClef mod, Rotation rotation, boolean withBaritone) {
         if (withBaritone) {
             // Update the target rotation in the LookBehavior
-            mod.getClientBaritone().getLookBehavior().updateTarget(rotation, true);
+            mod.getClientBaritone().getLookBehavior().updateTargetFull(rotation, true);
         }
 
-        // Set the player's yaw and pitch (turn_cap: this tick's step of the turn, TurnCap)
-        Rotation step = mod.getClientBaritone().getLookBehavior().capped(rotation);
-        mod.getPlayer().setYRot(step.getYaw());
-        mod.getPlayer().setXRot(step.getPitch());
+        // Set the player's yaw and pitch (whole: the callers act on this look in the same tick; turn_cap is for Baritone's own)
+        mod.getPlayer().setYRot(rotation.getYaw());
+        mod.getPlayer().setXRot(rotation.getPitch());
     }
 
     /**
@@ -549,12 +548,11 @@ public interface LookHelper {
      */
     static void lookAt(AltoClef mod, Rotation rotation) {
         // Update the target rotation in the LookBehavior
-        mod.getClientBaritone().getLookBehavior().updateTarget(rotation, true);
+        mod.getClientBaritone().getLookBehavior().updateTargetFull(rotation, true);
 
-        // Set the player's yaw and pitch (turn_cap: this tick's step of the turn, TurnCap)
-        Rotation step = mod.getClientBaritone().getLookBehavior().capped(rotation);
-        mod.getPlayer().setYRot(step.getYaw());
-        mod.getPlayer().setXRot(step.getPitch());
+        // Set the player's yaw and pitch (whole: the callers act on this look in the same tick; turn_cap is for Baritone's own)
+        mod.getPlayer().setYRot(rotation.getYaw());
+        mod.getPlayer().setXRot(rotation.getPitch());
     }
 
     /**
