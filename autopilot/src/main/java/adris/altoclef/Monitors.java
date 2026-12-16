@@ -264,10 +264,17 @@ public final class Monitors {
 
     // the ticks run after the packets they follow: the tick that takes a packet sees no move yet, the next two are the two
     // moves Velocity A compares (its "tick1" and "tick2")
+    private boolean motionSeen;
+
     private void motionProbe(LocalPlayer player) {
         var in = motionIn;
         if (in != null) {
             motionIn = null;
+            if (in.y > 0.05 && !motionSeen) {
+                // once a game: the hook works and what it sees (no line at all says nothing about knocks without this)
+                motionSeen = true;
+                Debug.logInternal(String.format(Locale.ROOT, "[motionprobe] the first upward motion packet: vy %.3f, on the ground %s", in.y, motionGround));
+            }
             if (in.y > 0.05 && motionGround) {
                 motionLeft = 2;
                 motionVy = in.y;
