@@ -611,7 +611,13 @@ public class InteractWithBlockTask extends Task {
         if (reachable.isPresent() && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()) {
             // a bucket that isn't aimed at the face we asked for gets aimed again instead of clicked, see pourAimOff
             // (container_click_clear) and an open waits while the game's crosshair is on an entity in front of the container
-            if (LookHelper.isLookingAt(mod, _target) && !pourAimOff(mod) && !placeAimOff(mod) && !(clearing && _clearAim.holdClick(_target))) {
+            // (Tuning clear_aim_settled) a kept point whose ray stays off the target is left out after a while
+            boolean looking = LookHelper.isLookingAt(mod, _target);
+            if (clearing && ClearAim.settledOn()) {
+                if (looking) _clearAim.rayOn();
+                else _clearAim.rayOff(_target);
+            }
+            if (looking && !pourAimOff(mod) && !placeAimOff(mod) && !(clearing && _clearAim.holdClick(_target))) {
                 if (_toUse != null) {
                     boolean equipped = mod.getSlotHandler().forceEquipItem(_toUse, false);
                     if (ItemTarget.nullOrEmpty(_toUse) || equipped) {

@@ -159,7 +159,14 @@ public class MovementDiagonal extends Movement {
             frostWalker &= !context.assumeWalkOnWater; // do this after checking for descends because jesus can't prevent the water from freezing, it just prevents us from relying on the water freezing
         }
         BlockState startState = context.get(x, y, z);
-        if (isBlockingDoor(startState, x, z, destX, destZ) || isBlockingDoor(ascend ? destIntoUpper : destInto, destX, destZ, x, y)) {
+        // (Tuning diagonal_door_z, a fault fix of 16 Dec 2026, on) the door at the destination is checked against the source's x
+        // and z; the y stood where the z belongs, so a diagonal into a closed door was never refused, and the move's two corner
+        // checks then clicked that door open and shut by turns without a step: every walk out of a player's house stood at
+        // its front door until its 15 s ran out (realfort-kist2-proef, all 8 runs, the minecart chest never reached)
+        // (the switch is read only for a door: the cost runs for every cell of a search)
+        BlockState destDoor = ascend ? destIntoUpper : destInto;
+        if (isBlockingDoor(startState, x, z, destX, destZ) || destDoor.getBlock() instanceof DoorBlock && isBlockingDoor(destDoor,
+                destX, destZ, x, adris.altoclef.util.helpers.Tuning.get("diagonal_door_z", 0) > 0 ? z : y)) {
             return; // Easier to just traverse instead
         }
         double multiplier = WALK_ONE_BLOCK_COST;

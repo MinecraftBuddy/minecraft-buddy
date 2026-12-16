@@ -254,10 +254,68 @@ public final class ClearAim {
         Rotation actual = mod.getClientBaritone().getLookBehavior().getAimProcessor().peekRotation(rotation);
         HitResult hit = RayTraceUtils.rayTraceTowards(mod.getPlayer(), actual, reach);
         if (hit instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(target)) {
+            // (Tuning clear_aim_settled) and the look as it settles once there: the pitch nudge too
+            if (settledOn() && !settledHits(mod, target, actual, reach)) return null;
             return b.getLocation();
         }
         return null;
     }
+
+    // (Tuning clear_aim_settled, a fault fix of 16 Dec 2026, on) a point counts only when the crosshair also meets the target as
+    // the look settles there: LookHelper.lookAt sets the pitch to the aim exactly, the next tick's aim processor then sees the
+    // wanted pitch equal to the last and nudges it a degree toward level (LookBehavior.nudgeToLevel, about 1.05 after the
+    // mouse's steps), and Baritone's ray (the click's test) went 0.4 of a block deeper on a chest's lid and out of reach. three
+    // chests in a player's storage room waited 6 s each and were given up in every pack (realfort-kist2-proef, all 8 runs;
+    // the turn was predicted from the look before it, whose pitch differs, so no nudge was foreseen)
+    static boolean settledOn() {
+        return adris.altoclef.util.helpers.Tuning.get("clear_aim_settled", 0) > 0;
+    }
+
+    // the pitches the look may settle at from pitch: the nudge's degree and a mouse step's more (LookBehavior: above 10 a
+    // degree up toward level, below -20 a degree down toward it, else none). pure
+    static float[] settledPitches(float pitch) {
+        if (pitch > 10) return new float[]{pitch - 1.0f, pitch - 1.15f};
+        if (pitch < -20) return new float[]{pitch + 1.0f, pitch + 1.15f};
+        return new float[0];
+    }
+
+    private static boolean settledHits(AltoClef mod, BlockPos target, Rotation actual, double reach) {
+        for (float pitch : settledPitches(actual.getPitch())) {
+            HitResult h = RayTraceUtils.rayTraceTowards(mod.getPlayer(), new Rotation(actual.getYaw(), pitch), reach);
+            if (!(h instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(target))) return false;
+        }
+        return true;
+    }
+
+    // (Tuning clear_aim_settled) Baritone's ray stays off the target with a point kept and the look on it: after OFF_TICKS the
+    // point is left out and another sought, the mirror of holdClick (whose drop runs only once that ray is on)
+    // ticks a kept point's ray may stay off: the turn onto a new point takes a few
+    static final int RAY_OFF_TICKS = 10;
+
+    public void rayOff(BlockPos target) {
+        if (_point != _rayOffFor) {
+            _rayOffFor = _point;
+            _rayOff = 0;
+        }
+        if (++_rayOff < RAY_OFF_TICKS) return;
+        _rayOff = 0;
+        if (_point != null) _bad.add(_point);
+        else _stockBad = true;
+        _point = null;
+        if (!_toldRayOff) {
+            _toldRayOff = true;
+            Debug.logInternal("click: the look never settles on " + target.toShortString() + " (the ray goes past it), another point"
+                    + " (clear_aim_settled)");
+        }
+    }
+
+    public void rayOn() {
+        _rayOff = 0;
+    }
+
+    private int _rayOff;
+    private Vec3 _rayOffFor;
+    private boolean _toldRayOff;
 
     // how far the look turns, in degrees of yaw and pitch
     private static double turn(Rotation from, Rotation to) {

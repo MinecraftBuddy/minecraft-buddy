@@ -1235,6 +1235,12 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) the walk home takes back the blocks the buddy put into air in the base's box during
             // the order (OwnPlacesBack, KeepGoodsTask): cobblestone stayed in a player's base (grond2 r1 and r7, kist2 r7)
             java.util.Map.entry("order_end_places", 1.0),
+            // (16 Dec 2026, a fault fix, on) a container's clear point counts only when the look as it settles (the pitch nudge)
+            // still meets it, and a kept point whose ray stays off is left out (ClearAim): three chests skipped every pack
+            java.util.Map.entry("clear_aim_settled", 1.0),
+            // (16 Dec 2026, a fault fix, on) a diagonal into a closed door is refused: the door check had y for z
+            // (MovementDiagonal.cost): walks out of a house stood at the front door
+            java.util.Map.entry("diagonal_door_z", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes
