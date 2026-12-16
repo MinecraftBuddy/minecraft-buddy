@@ -48,6 +48,14 @@ public class KeepGoodsTask extends Task {
                 return back;
             }
         }
+        // (Tuning order_end_places) once home, the blocks the buddy put into the base's box during the order, taken back
+        if (adris.altoclef.tasks.misc.OwnPlacesBack.on() && _inner.isFinished(mod)) {
+            Task back = adris.altoclef.tasks.misc.OwnPlacesBack.task(mod);
+            if (back != null) {
+                setDebugState("A block it put into the base, taken back");
+                return back;
+            }
+        }
         return _inner;
     }
 
@@ -67,7 +75,8 @@ public class KeepGoodsTask extends Task {
     @Override
     public boolean isFinished(AltoClef mod) {
         return _inner.isFinished(mod)
-                && !(adris.altoclef.tasks.misc.StationsBack.orderEndOn() && adris.altoclef.tasks.misc.StationsBack.busy(mod));
+                && !(adris.altoclef.tasks.misc.StationsBack.orderEndOn() && adris.altoclef.tasks.misc.StationsBack.busy(mod))
+                && !(adris.altoclef.tasks.misc.OwnPlacesBack.on() && adris.altoclef.tasks.misc.OwnPlacesBack.busy(mod));
     }
 
     @Override

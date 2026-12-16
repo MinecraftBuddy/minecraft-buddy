@@ -161,6 +161,7 @@ public final class BaseGuard {
         // the order taken up again round the same bed keeps the buddy's own cells; another box starts with none
         if (!box.equals(_box)) {
             _own.clear();
+            _placed.clear();
             WATCH.startOver();
             _give = 0;
         }
@@ -175,6 +176,7 @@ public final class BaseGuard {
         _hung = Set.of();
         _hungAt = Long.MIN_VALUE;
         _own.clear();
+        _placed.clear();
         WATCH.startOver();
         _give = 0;
         AltoClefSettings.getInstance().guardOrder(null, null);
@@ -426,6 +428,40 @@ public final class BaseGuard {
     // the clicked face, and whether each was open to a block (air, or what a block replaces: grass, snow, a fluid) before it
     private static BlockPos _useAt, _useNext;
     private static boolean _useAtOpen, _useNextOpen;
+    // (order_end_places) whether each was air before the click: a block put into water or lava is never taken back
+    private static boolean _useAtAir, _useNextAir;
+
+    // (Tuning order_end_places, a fault fix of 16 Dec 2026, on) the blocks the buddy put into air in the box during this order,
+    // and which block: the walk home takes back those still standing as they were put (OwnPlacesBack). the pather's
+    // throwaways stayed in the base: cobblestone stepping off the roof after the flight home, at the front wall on the walk
+    // home, in the storage room while the guard gave way (realfort-grond2-proef r1 and r7, realfort-kist2-proef r7)
+    private static final java.util.Map<BlockPos, String> _placed = new ConcurrentHashMap<>();
+
+    public static boolean placesBackOn() {
+        return Tuning.get("order_end_places", 0) > 0;
+    }
+
+    // the buddy's own blocks of this order in the box that still stand as they were put (the client's world)
+    public static java.util.List<BlockPos> placedLeft(Level level) {
+        if (level == null || _placed.isEmpty()) return java.util.List.of();
+        java.util.List<BlockPos> left = new java.util.ArrayList<>();
+        for (var e : _placed.entrySet()) {
+            if (stillPlaced(e.getValue(), BuiltInRegistries.BLOCK.getKey(level.getBlockState(e.getKey()).getBlock()).getPath())) {
+                left.add(e.getKey());
+            }
+        }
+        return left;
+    }
+
+    // the cell holds the block the buddy put there. pure
+    static boolean stillPlaced(String put, String now) {
+        return put != null && put.equals(now) && !"air".equals(now);
+    }
+
+    // a cell taken back or given up on: no more of the walk home's
+    public static void placedDone(BlockPos pos) {
+        if (pos != null) _placed.remove(pos);
+    }
 
     public static void useBegins(Level level, BlockHitResult hit) {
         _useAt = null;
@@ -435,6 +471,8 @@ public final class BaseGuard {
         BlockPos next = at.relative(hit.getDirection());
         _useAtOpen = open(level.getBlockState(at));
         _useNextOpen = open(level.getBlockState(next));
+        _useAtAir = level.getBlockState(at).isAir();
+        _useNextAir = level.getBlockState(next).isAir();
         _useNext = next;
         _useAt = at;
     }
@@ -444,8 +482,21 @@ public final class BaseGuard {
         BlockPos at = _useAt;
         _useAt = null;
         if (at == null || level == null) return;
-        if (placedIn(_useAtOpen, open(level.getBlockState(at)))) own(at, true);
-        if (placedIn(_useNextOpen, open(level.getBlockState(_useNext)))) own(_useNext, true);
+        if (placedIn(_useAtOpen, open(level.getBlockState(at)))) {
+            own(at, true);
+            notePlaced(level, at, _useAtAir);
+        }
+        if (placedIn(_useNextOpen, open(level.getBlockState(_useNext)))) {
+            own(_useNext, true);
+            notePlaced(level, _useNext, _useNextAir);
+        }
+    }
+
+    // (order_end_places) a block put into air in the box: kept with its kind for the walk home
+    private static void notePlaced(Level level, BlockPos pos, boolean wasAir) {
+        Box box = _box;
+        if (!wasAir || box == null || !placesBackOn() || !box.contains(pos.getX(), pos.getY(), pos.getZ())) return;
+        _placed.put(pos.immutable(), BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).getPath());
     }
 
     static boolean open(BlockState state) {

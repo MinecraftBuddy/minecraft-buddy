@@ -341,4 +341,12 @@ public class BaseGuardTest {
         assertFalse(cells.contains(BaseGuard.pack(10, 65, 20)));
         assertEquals(2, cells.size());
     }
+    // (order_end_places) a cell is the buddy's own block still while it holds the block put there
+    @Test
+    public void aPlacedBlockStillStandsOnlyAsItWasPut() {
+        assertTrue(BaseGuard.stillPlaced("cobblestone", "cobblestone"));
+        assertFalse(BaseGuard.stillPlaced("cobblestone", "air"));
+        assertFalse(BaseGuard.stillPlaced("cobblestone", "oak_planks"));
+        assertFalse(BaseGuard.stillPlaced(null, "cobblestone"));
+    }
 }

@@ -1232,6 +1232,9 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on; the critic's change) a run turns on a cube in contact only when that cube landed a
             // counted hit (CombatCommit.hitPick): t2f r93 turned on a cube that never hit while its wither skeletons closed in
             java.util.Map.entry("hit_pick_cube_hitter", 1.0),
+            // (16 Dec 2026, a fault fix, on) the walk home takes back the blocks the buddy put into air in the base's box during
+            // the order (OwnPlacesBack, KeepGoodsTask): cobblestone stayed in a player's base (grond2 r1 and r7, kist2 r7)
+            java.util.Map.entry("order_end_places", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes
