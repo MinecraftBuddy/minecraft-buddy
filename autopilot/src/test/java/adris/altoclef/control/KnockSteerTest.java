@@ -120,4 +120,25 @@ public class KnockSteerTest {
         };
         assertFalse(KnockSteer.offTheStand(0.5, 70, 0.5, 0, 0.4, 0.4, true, 0f, 70, step));
     }
+
+    // (knock_arm_late) the bridge end of splits r4: one block under the body at z 1104, the body hanging over z 1103 at 1103.80,
+    // a drop below; the arrow's knock (0.04, 0.275, -0.215) carries it off, and the window now reaches the tick it came in
+    @Test
+    public void aKnockTwoTicksLateIsStillLookedFor() {
+        KnockSteer.Cells bridgeEnd = new KnockSteer.Cells() {
+            public boolean solid(int x, int y, int z) {
+                return x == 11460 && y == 66 && z >= 1104;
+            }
+
+            public boolean lava(int x, int y, int z) {
+                return y <= 30;
+            }
+        };
+        assertTrue(KnockSteer.offTheStand(11460.50, 67.0, 1103.80, 0.04, 0.275, -0.215, true, 0f, 67, bridgeEnd));
+        assertEquals(1.0, adris.altoclef.util.helpers.Tuning.DEFAULTS.get("knock_arm_late"), 0);
+        assertEquals(4, KnockSteer.armTicks());
+        assertFalse(KnockSteer.lateJump(2, true));
+        assertTrue(KnockSteer.lateJump(3, true));
+        assertFalse(KnockSteer.lateJump(3, false));
+    }
 }

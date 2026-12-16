@@ -47,6 +47,11 @@ public final class KnockSteer {
     static final double USE_SCALE = 0.2;
     // the ticks after a fresh hurt the knock is looked for in (the motion packet can come a tick after the damage event)
     static final int ARMED_TICKS = 2;
+    // (Tuning knock_arm_late, a fault fix of 16 Dec 2026, on) the motion came two ticks after the hurt: an arrow's knock on a
+    // sneak-held bridge end over the nether's lava sea reached the body on the third tick, past the window, and nothing
+    // steered (realfort-splits-proef r4, a fall of 39 blocks with 9 rods). the window is this long with the switch on; in its
+    // ticks past ARMED_TICKS the buddy's own jump key down is no knock
+    static final int ARMED_TICKS_LATE = 4;
     // the feet no more than this below the stand's top when the knock is looked for
     static final double STAND_SLACK = 0.5;
 
@@ -176,6 +181,15 @@ public final class KnockSteer {
     }
 
     // whether the knock calls for a steer: holding nothing comes down off the stand, over a deep drop or lava (or never comes down)
+    static int armTicks() {
+        return adris.altoclef.util.helpers.Tuning.get("knock_arm_late", 0) > 0 ? ARMED_TICKS_LATE : ARMED_TICKS;
+    }
+
+    // pure: the tick-th tick of the window (1 the hurt's) is past the old window with the jump key down: the buddy's own jump
+    static boolean lateJump(int tick, boolean jumpDown) {
+        return tick > ARMED_TICKS && jumpDown;
+    }
+
     static boolean offTheStand(double x, double y, double z, double vx, double vy, double vz, boolean onGround, float yaw, int top,
                                Cells cells) {
         double[] land = landing(x, y, z, vx, vy, vz, onGround, 0, 0, yaw, top);
@@ -217,7 +231,7 @@ public final class KnockSteer {
         if (_ticks < 0) {
             // the knock's tick and the next: the motion packet can land a tick after the hurt. an explosion's push comes with its
             // own packet and is in the velocity already; with no hurt beside it (a blocked ball) it is said once, for the records
-            if (fresh || blast) _armed = ARMED_TICKS;
+            if (fresh || blast) _armed = armTicks();
             if (blast && !fresh && p.hurtTime == 0) {
                 Debug.logInternal(String.format(java.util.Locale.ROOT,
                         "knock steer: an explosion's push of %.2f with no hurt (velocity %.2f %.2f %.2f, %s) (knock_blast_arm)",
@@ -228,6 +242,7 @@ public final class KnockSteer {
             if (!OrderGate.underWay()) _armed = 0;
             if (_armed <= 0) return;
             _armed--;
+            if (lateJump(armTicks() - _armed, mod.getInputControls().isHeldDown(Input.JUMP))) return;
             if (_top == Integer.MIN_VALUE || p.isInWater() || p.isInLava() || p.isPassenger() || p.getAbilities().flying || p.isFallFlying()) {
                 return;
             }
