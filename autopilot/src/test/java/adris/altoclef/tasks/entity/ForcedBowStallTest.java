@@ -16,6 +16,14 @@ public class ForcedBowStallTest {
     }
 
     @Test
+    public void aShieldInUseIsLetGoBeforeTheDraw() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("bow_draw_other_use"), 0);
+        assertTrue(ForcedBowTask.otherInUse(true, false));
+        assertFalse(ForcedBowTask.otherInUse(true, true));
+        assertFalse(ForcedBowTask.otherInUse(false, false));
+    }
+
+    @Test
     public void notPressedIsNoStall() {
         assertFalse(ForcedBowTask.stalled(Long.MIN_VALUE, 1000));
     }

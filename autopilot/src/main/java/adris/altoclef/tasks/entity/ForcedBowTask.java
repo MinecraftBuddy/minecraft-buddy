@@ -49,6 +49,7 @@ public class ForcedBowTask extends Task {
     // and whether this draw was told as stalled
     private long _pressSince = Long.MIN_VALUE;
     private boolean _toldStall;
+    private boolean _toldOther;
     // (creeper_bow_hunt) no arrow through another body: a player, an animal or another mob on the way to the target is a
     // missing line (CreeperBowHuntTask; the forced fight's and the blaze fight's bows go as before)
     private boolean _spareOthers;
@@ -203,6 +204,20 @@ public class ForcedBowTask extends Task {
         double[] point = aimPoint(eye, new double[]{c.x, c.y, c.z}, box.maxY);
         Vec3 aim = new Vec3(point[0], point[1], point[2]);
         mod.getControllerExtras().aimAt(_target, CombatAim.Priority.KILL_TASK, aim);
+        // (Tuning bow_draw_other_use) another item in use, the shield a fight raised before this: the key up for this tick, so
+        // the game lets that item go (it lets one go only with the key up) and the next press draws the bow
+        if (otherInUse(player.isUsingItem(), player.getUseItem().is(Items.BOW))) {
+            mod.getInputControls().release(Input.CLICK_RIGHT);
+            _pressSince = Long.MIN_VALUE;
+            _wasDrawing = false;
+            if (!_toldOther) {
+                _toldOther = true;
+                Debug.logInternal("bow: " + BuiltInRegistries.ITEM.getKey(player.getUseItem().getItem()).getPath() + " still in use ("
+                        + player.getUsedItemHand() + "), the key up for a tick before the draw (bow_draw_other_use)");
+            }
+            setDebugState("another item down first");
+            return null;
+        }
         boolean drawing = player.isUsingItem() && player.getUseItem().is(Items.BOW);
         if (drawing && !_wasDrawing) _draws++;
         _wasDrawing = drawing;
@@ -261,6 +276,13 @@ public class ForcedBowTask extends Task {
         return stallOn() && stalled(_pressSince, now);
     }
 
+    // (Tuning bow_draw_other_use, a fault fix of 16 Dec 2026, on) the stall's cause in that hunt: the fight with a zombie raised
+    // the off hand's shield and ended in the tick the hunt went back to the bow, whose press held the key down from then on;
+    // the game ends a shield's use only with the key up, and a click with an item in use is swallowed. pure
+    static boolean otherInUse(boolean using, boolean bow) {
+        return adris.altoclef.util.helpers.Tuning.get("bow_draw_other_use", 0) > 0 && using && !bow;
+    }
+
     static boolean stallOn() {
         return adris.altoclef.util.helpers.Tuning.get("bow_draw_stall", 0) > 0;
     }
@@ -290,7 +312,9 @@ public class ForcedBowTask extends Task {
                 + ", off hand " + BuiltInRegistries.ITEM.getKey(player.getOffhandItem().getItem()).getPath()
                 + ", cooldown " + player.getCooldowns().isOnCooldown(bow)
                 + ", arrow " + !player.getProjectile(bow).isEmpty()
-                + ", using " + (player.isUsingItem() ? BuiltInRegistries.ITEM.getKey(player.getUseItem().getItem()).getPath() : "nothing");
+                + ", using " + (player.isUsingItem() ? BuiltInRegistries.ITEM.getKey(player.getUseItem().getItem()).getPath() + " in "
+                + player.getUsedItemHand() : "nothing")
+                + ", use key " + mod.getInputControls().isHeldDown(Input.CLICK_RIGHT);
     }
 
     @Override
