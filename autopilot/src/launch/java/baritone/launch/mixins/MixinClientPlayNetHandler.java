@@ -205,6 +205,19 @@ public abstract class MixinClientPlayNetHandler extends ClientCommonPacketListen
         packet.playerKnockback().ifPresent(adris.altoclef.control.KnockSteer::blastPush);
     }
 
+    // the server's motion for the local player (a knock), for the motion probe in Monitors: what Vulcan's Velocity A compares
+    // the next two moves against. TAIL runs on the main thread, as above
+    @Inject(
+            method = "handleSetEntityMotion",
+            at = @At("TAIL")
+    )
+    private void altoclef$onMotion(ClientboundSetEntityMotionPacket packet, CallbackInfo ci) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && packet.id() == player.getId()) {
+            adris.altoclef.Monitors.motionPacket(player, packet.movement());
+        }
+    }
+
     @Inject(
             method = "handlePlayerCombatKill",
             at = @At(

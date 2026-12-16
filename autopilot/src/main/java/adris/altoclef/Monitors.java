@@ -61,6 +61,16 @@ public final class Monitors {
     private String knockWho;
     private double knockY0, knockRoom;
     private final StringBuilder knockTicks = new StringBuilder();
+    // the motion probe: the knock probe starts on the hurt, which can come a tick apart from the knock or with none (a hit in
+    // the hurt cooldown, a shield): of 533 knock probe lines of 16 Dec, 123 showed no rise at all. This one starts on what
+    // Velocity A itself reads, the server's motion packet for the player: an upward motion received on the ground, then one
+    // line when neither of the next two ticks rose, with what was round the body; the rises in between are counted
+    private static volatile net.minecraft.world.phys.Vec3 motionIn;
+    private static volatile boolean motionGround;
+    private int motionLeft, motionRose;
+    private double motionVy, motionY0, motionRoom;
+    private String motionAt;
+    private final StringBuilder motionTicks = new StringBuilder();
     private boolean lavaEntered;
 
     // baritone's logDebug goes nowhere unless chatDebug is on, which is most of what it says about why it stopped. the
@@ -246,6 +256,52 @@ public final class Monitors {
         }
     }
 
+    /** (MixinClientPlayNetHandler, the main thread) the server's motion for the local player, read by the next tick's probe */
+    public static void motionPacket(LocalPlayer player, net.minecraft.world.phys.Vec3 movement) {
+        motionGround = player.onGround();
+        motionIn = movement;
+    }
+
+    // the ticks run after the packets they follow: the tick that takes a packet sees no move yet, the next two are the two
+    // moves Velocity A compares (its "tick1" and "tick2")
+    private void motionProbe(LocalPlayer player) {
+        var in = motionIn;
+        if (in != null) {
+            motionIn = null;
+            if (in.y > 0.05 && motionGround) {
+                motionLeft = 2;
+                motionVy = in.y;
+                motionY0 = player.getY();
+                motionRoom = roomAbove(player);
+                var feet = player.level().getBlockState(player.blockPosition()).getBlock();
+                var head = player.level().getBlockState(player.blockPosition().above()).getBlock();
+                var source = player.getLastDamageSource();
+                motionAt = String.format(Locale.ROOT, "hurt %d by %s, shield %s, crouch %s, water %s, riding %s, flying %s, feet %s, head %s, vy now %.3f;",
+                        player.hurtTime, source == null || source.getEntity() == null ? "-" : BuiltInRegistries.ENTITY_TYPE.getKey(source.getEntity().getType()).getPath(),
+                        player.isBlocking(), player.isShiftKeyDown(), player.isInWater(), player.isPassenger(), player.isFallFlying(),
+                        BuiltInRegistries.BLOCK.getKey(feet).getPath(), BuiltInRegistries.BLOCK.getKey(head).getPath(), player.getDeltaMovement().y);
+                motionTicks.setLength(0);
+                return;
+            }
+        }
+        if (motionLeft <= 0) {
+            return;
+        }
+        double rise = player.getY() - motionY0;
+        motionTicks.append(String.format(Locale.ROOT, " t%d rise %.3f vy %.3f%s", 3 - motionLeft, rise, player.getDeltaMovement().y,
+                player.verticalCollision && !player.verticalCollisionBelow ? " bumped above" : ""));
+        if (rise > 0.001) {
+            motionLeft = 0;
+            motionRose++;
+            return;
+        }
+        if (--motionLeft == 0) {
+            Debug.logInternal(String.format(Locale.ROOT, "[motionprobe] no rise after a knock of vy %.3f on the ground, room above the head %.2f, %s%s (%d knocks rose since the last line)",
+                    motionVy, motionRoom, motionAt, motionTicks, motionRose));
+            motionRose = 0;
+        }
+    }
+
     // how far the body can rise before it touches a block above, up to 2.5
     static double roomAbove(LocalPlayer player) {
         var box = player.getBoundingBox();
@@ -286,6 +342,7 @@ public final class Monitors {
                     move.x, move.y, move.z));
         }
         knockProbe(player, attacker);
+        motionProbe(player);
         var input = player.input.keyPresses;
         byte keys = (byte) ((input.forward() ? FallTrace.FORWARD : 0) | (input.backward() ? FallTrace.BACK : 0)
                 | (input.left() ? FallTrace.LEFT : 0) | (input.right() ? FallTrace.RIGHT : 0)
