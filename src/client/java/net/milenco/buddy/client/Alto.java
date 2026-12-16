@@ -961,6 +961,16 @@ final class Alto {
 		}
 	}
 
+	/** (the autopilot's pack_bed_phantoms) a bed in the pack of an overworld order once phantoms are near; off without the autopilot. */
+	static boolean packBedPhantomsOn() {
+		if (!present()) return false;
+		try {
+			return adris.altoclef.util.helpers.Tuning.get("pack_bed_phantoms", 0) > 0;
+		} catch (LinkageError e) {
+			return false;
+		}
+	}
+
 	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire, boolean creepers,
 			net.minecraft.core.BlockPos bed) {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
@@ -977,6 +987,14 @@ final class Alto {
 		// (the autopilot's pack_order_tool, on) the order's own tool, an axe for logs or a shovel for sand (ObtainKit.orderTool)
 		ObtainKit.Need tool = packOrderToolOn() ? ObtainKit.orderTool(Obtain.item()) : null;
 		if (tool != null) lines.add(new adris.altoclef.util.helpers.BasePack.Line(tool.name(), tool.any(), tool.count()));
+		// (the autopilot's pack_bed_phantoms, off) an order that stays in the overworld takes a bed from the base when the phantom
+		// count is past two days (Rest.due): with a bed in the bag Soprano's night round the order puts it down at nightfall and
+		// lies down, which sets the count to 0 (ServerPlayer.startSleeping), and the night is taken outside in armour of 15 instead
+		// of a hole (ObtainSafe.needsShelter). With phantoms due every night outside was a hole in any armour: a leather order in
+		// diamond spent 17.6 of 60 game minutes in two of them (realfort-zoek-proef r1, 16 Dec 2026). The nether's loadout has its bed
+		if (packBedPhantomsOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && Rest.due()
+				&& lines.stream().noneMatch(l -> l.name().equals("bed")))
+			lines.add(new adris.altoclef.util.helpers.BasePack.Line("bed", VanillaData.tag("item", "beds"), 1));
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
 		// whose wander goes out along a line goes as far as a scout: the scout's rockets; (fly_line) one that flies it takes the base's whole stock
