@@ -1095,8 +1095,8 @@ final class ObtainSafe {
 	static boolean edge(Minecraft mc, LocalPlayer p) {
 		if (!p.onGround() || p.isInWater() || p.getAbilities().flying) return false;
 		Level level = p.level();
-		BlockPos mid = p.blockPosition();
-		if (!level.getBlockState(mid.below()).getCollisionShape(level, mid.below()).isEmpty() || drop(level, mid.below()) <= 3) {
+		BlockPos under = ground(p);
+		if (!level.getBlockState(under).getCollisionShape(level, under).isEmpty() || drop(level, under) <= 3) {
 			if (edging) { HeldKeys.set(mc.options.keyShift, false); HeldKeys.set(mc.options.keyDown, false); HeldKeys.set(mc.options.keyUp, false); edging = false; }
 			return false;
 		}
@@ -1111,6 +1111,16 @@ final class ObtainSafe {
 	}
 
 	private static boolean edging;
+
+	/**
+	 * The cell that holds the ground under the middle of the feet. Not the cell below the feet's own: on a block lower than
+	 * a full one (soul sand, mud, farmland, a path, a slab) the feet stand inside that block's cell, so the cell below it was
+	 * read as the ground, and air there held the buddy crouched on the soul sand's middle for 40 minutes with the order's 16
+	 * in the bag (the edge rule comes before the order's tick).
+	 */
+	static BlockPos ground(LocalPlayer p) {
+		return BlockPos.containing(p.getX(), p.getY() - 0.01, p.getZ());
+	}
 
 	/**
 	 * Crouched at a brink, as a player crosses one: on the ground, walking, and the ground half a block ahead in the way
@@ -1150,10 +1160,10 @@ final class ObtainSafe {
 	static boolean brinkNear(LocalPlayer p) {
 		if (!p.onGround() || p.isInWater()) return false;
 		Level level = p.level();
-		BlockPos f = p.blockPosition();
+		BlockPos f = ground(p);
 		for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
 			if (dx == 0 && dz == 0) continue;
-			BlockPos c = f.offset(dx, -1, dz);
+			BlockPos c = f.offset(dx, 0, dz);
 			if (!level.getBlockState(c).getCollisionShape(level, c).isEmpty()) continue;
 			int d = drop(level, c);
 			BlockPos bottom = c.below(d);
