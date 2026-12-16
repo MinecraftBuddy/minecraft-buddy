@@ -104,16 +104,30 @@ public final class MineStick {
     // no gain, so hold something that can't. an empty slot first, then any hotbar item that doesn't take damage, never
     // another tool. -1 when there is no such slot, the hand stays as it is
     public static int calmSlot(boolean[] empty, boolean[] damageable, int selected) {
+        return calmSlot(empty, damageable, new boolean[9], selected);
+    }
+
+    // (Tuning calm_no_food, a fix of 16 Dec 2026, on) and never food: with bread the first calm slot, the shield's raise put the
+    // sword back (food in hand would be eaten by its held key) and the dig took the bread again, a swap a second that started
+    // the log's break over each time. 8 oak logs with no axe never came home, and the turns to tree after banned tree drew
+    // four Baritone B flags in 28 s (a real client in a copy of a player's base, 15 Dec 2026)
+    public static int calmSlot(boolean[] empty, boolean[] damageable, boolean[] food, int selected) {
         for (int i = 0; i < 9; i++) {
             if (i != selected && empty[i]) {
                 return i;
             }
         }
         for (int i = 0; i < 9; i++) {
-            if (i != selected && !damageable[i]) {
+            if (i != selected && !damageable[i] && !food[i]) {
                 return i;
             }
         }
         return -1;
     }
+
+    public static boolean calmNoFoodOn() {
+        return Tuning.get(CALM_NO_FOOD, 0) > 0;
+    }
+
+    public static final String CALM_NO_FOOD = "calm_no_food";
 }

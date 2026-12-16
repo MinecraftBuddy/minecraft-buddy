@@ -227,4 +227,22 @@ public class MineStickTest {
         empty[0] = true;
         assertEquals(-1, MineStick.calmSlot(empty, dmg, 0));
     }
+
+    @Test
+    public void calmSlotIsNeverFood() {
+        // sword, pickaxe, bread, cooked beef, ... cobblestone in 8: the cobblestone, not the bread
+        boolean[] empty = new boolean[9];
+        boolean[] dmg = new boolean[9];
+        boolean[] food = new boolean[9];
+        dmg[0] = dmg[1] = true;
+        food[2] = food[3] = true;
+        for (int i = 4; i < 8; i++) dmg[i] = true;
+        assertEquals(8, MineStick.calmSlot(empty, dmg, food, 0));
+        // only tools and food: stay put
+        dmg[8] = true;
+        assertEquals(-1, MineStick.calmSlot(empty, dmg, food, 0));
+        // an empty slot first, as before
+        empty[5] = true;
+        assertEquals(5, MineStick.calmSlot(empty, dmg, food, 0));
+    }
 }

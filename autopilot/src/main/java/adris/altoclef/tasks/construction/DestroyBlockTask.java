@@ -1080,11 +1080,14 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
                 var inv = mod.getPlayer().getInventory().getNonEquipmentItems();
                 boolean[] empty = new boolean[9];
                 boolean[] damageable = new boolean[9];
+                boolean[] food = new boolean[9];
+                boolean noFood = MineStick.calmNoFoodOn();
                 for (int i = 0; i < 9; i++) {
                     empty[i] = inv.get(i).isEmpty();
                     damageable[i] = inv.get(i).isDamageableItem();
+                    food[i] = noFood && inv.get(i).has(net.minecraft.core.component.DataComponents.FOOD);
                 }
-                int calm = MineStick.calmSlot(empty, damageable, mod.getPlayer().getInventory().getSelectedSlot());
+                int calm = MineStick.calmSlot(empty, damageable, food, mod.getPlayer().getInventory().getSelectedSlot());
                 if (calm >= 0) {
                     mod.getClientBaritone().getInventoryBehavior().selectHotbar(calm, "destroy");
                 }

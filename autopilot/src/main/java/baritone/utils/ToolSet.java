@@ -168,8 +168,11 @@ public class ToolSet {
         if (best < 0) {
             // nothing but tools that do nothing here. a slot with no durability to burn if there is one, else wherever we are
             best = player.getInventory().getSelectedSlot();
+            // (calm_no_food, on) never food: a raised shield or a meal takes it out of the hand again (MineStick.calmSlot)
+            boolean noFood = adris.altoclef.util.helpers.MineStick.calmNoFoodOn();
             for (int i = 0; i < 9; i++) {
-                if (!player.getInventory().getItem(i).isDamageableItem()) {
+                ItemStack s = player.getInventory().getItem(i);
+                if (!s.isDamageableItem() && !(noFood && s.has(DataComponents.FOOD))) {
                     return i;
                 }
             }

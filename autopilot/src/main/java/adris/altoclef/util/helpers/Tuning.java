@@ -697,6 +697,10 @@ public final class Tuning {
             // kind in sight: the search was a bare wander with no end, and a leather and two wool orders round cold bases walked
             // 27-40 minutes with no cow or sheep till the rig stopped them (MobSearch, KillAndLootTask)
             java.util.Map.entry(MobSearch.SWITCH, 1.0),
+            // (16 Dec 2026, a fix, steering 243 (1)) the calm slot of a dig with no better tool than the hand is never food: bread
+            // there and the shield's raise swapped hand and sword every second, each swap starting the break over (MineStick.calmSlot,
+            // ToolSet.getBestSlot)
+            java.util.Map.entry(MineStick.CALM_NO_FOOD, 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),
