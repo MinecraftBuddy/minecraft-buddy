@@ -994,7 +994,10 @@ final class Alto {
 		// diamond spent 17.6 of 60 game minutes in two of them (realfort-zoek-proef r1, 16 Dec 2026). The nether's loadout has its bed
 		if (packBedPhantomsOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal()
 				&& lines.stream().noneMatch(l -> l.name().equals("bed"))) {
-			boolean due = Rest.due();
+			// (an unknown count counts as due: the server answers the statistics ten seconds after a join, and an order given at
+			// once, as every run on the rig, packed before it with the count -1 and no bed, realfort-dutje2-proef. A bed is one
+			// slot; a night in a hole was 11 to 14 game minutes)
+			boolean due = Rest.due() || Rest.estimate() < 0;
 			// the count the decision read (-1: no answer from the server yet), for the smoke and the A/B block's reading
 			Exchange.emit("obtain", "action", "bed for the phantoms", "count", Rest.estimate(), "packs", due);
 			adris.altoclef.Debug.logInternal("base pack: phantom count " + Rest.estimate() + ", " + (due ? "a bed packed" : "no bed") + " (pack_bed_phantoms)");
