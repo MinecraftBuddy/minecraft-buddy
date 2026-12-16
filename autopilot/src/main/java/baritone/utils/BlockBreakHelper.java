@@ -18,6 +18,7 @@
 package baritone.utils;
 
 import adris.altoclef.Debug;
+import adris.altoclef.util.helpers.DigPace;
 import baritone.api.BaritoneAPI;
 import baritone.api.utils.IPlayerContext;
 import baritone.behavior.LegacyCombat;
@@ -46,6 +47,10 @@ public final class BlockBreakHelper {
     // what the build wants at a cell, same as BlockPlaceHelper's. null answers are air or outside the file
     private Function<BlockPos, BlockState> want = pos -> null;
     private BreakListener breakListener;
+    // (dig_wall_pace) the dig under way: its block, the wall time of its start and the damage ticks since (DigPace)
+    private BlockPos digPos;
+    private long digStartNanos;
+    private int digTicks;
 
     BlockBreakHelper(IPlayerContext ctx) {
         this.ctx = ctx;
@@ -83,6 +88,7 @@ public final class BlockBreakHelper {
             ctx.playerController().resetBlockRemoving();
             wasHitting = false;
         }
+        digPos = null;
     }
 
     // type only, on purpose. the executor breaks plenty of blocks the planner already ok'd with its fancier rules
@@ -100,6 +106,7 @@ public final class BlockBreakHelper {
         }
         ctx.playerController().setHittingBlock(false);
         wasHitting = false;
+        digPos = null;
     }
 
     public void tick(boolean isLeftClick) {
@@ -128,6 +135,7 @@ public final class BlockBreakHelper {
                 BlockState before = who == null ? null : ctx.world().getBlockState(pos);
                 ctx.playerController().syncHeldItem();
                 ctx.playerController().clickBlock(pos, ((BlockHitResult) trace).getDirection());
+                digStarted(pos);
                 LegacyCombat.swing(ctx.player(), InteractionHand.MAIN_HAND);
                 // an insta mine (creative, or a good enough tool) is gone on the first click and never goes through the
                 // damage branch below, which is where scaffold usually dies
@@ -135,6 +143,18 @@ public final class BlockBreakHelper {
                     traceBroke(who, pos, before);
                 }
             } else {
+                BlockPos at = ((BlockHitResult) trace).getBlockPos();
+                if (!at.equals(digPos)) {
+                    // the aim moved to another block: the continue below starts a new dig there (an abort and a start)
+                    digStarted(at);
+                } else if (DigPace.on() && DigPace.early(System.nanoTime() - digStartNanos, digTicks + 1)) {
+                    // (dig_wall_pace) this tick would run ahead of the wall clock: the dig waits a tick, the button held
+                    LegacyCombat.swing(ctx.player(), InteractionHand.MAIN_HAND);
+                    ctx.playerController().setHittingBlock(false);
+                    return;
+                } else {
+                    digTicks++;
+                }
                 BlockState before = who == null ? null : ctx.world().getBlockState(((BlockHitResult) trace).getBlockPos());
                 if (ctx.playerController().onPlayerDamageBlock(((BlockHitResult) trace).getBlockPos(), ((BlockHitResult) trace).getDirection())) {
                     LegacyCombat.swing(ctx.player(), InteractionHand.MAIN_HAND);
@@ -153,8 +173,19 @@ public final class BlockBreakHelper {
             // since we're not spoofing the click keybind to the client, the client will stop the break if isDestroyingBlock is true
             // we store and restore this value on the next tick to determine if we're breaking a block
             ctx.playerController().setHittingBlock(false);
+            if (!wasHitting) {
+                digPos = null;
+            }
         } else {
             wasHitting = false;
+            digPos = null;
         }
+    }
+
+    // (dig_wall_pace) a dig's start went out now
+    private void digStarted(BlockPos pos) {
+        digPos = pos.immutable();
+        digStartNanos = System.nanoTime();
+        digTicks = 0;
     }
 }

@@ -705,6 +705,10 @@ public final class Tuning {
             // axe for logs, a shovel for sand or soul sand (ObtainKit.orderTool): the kit had neither, and a real client's base sent
             // 8 oak logs out to be chopped by hand
             java.util.Map.entry("pack_order_tool", 1.0),
+            // (16 Dec 2026, a fault fix, steering 243.1) a dig's damage ticks wait while they would run more than 75 ms ahead of the
+            // wall clock since its start (DigPace, BlockBreakHelper): ticks in bursts after a slow frame finished digs 100 to 200
+            // ms early, Vulcan's Fast Break A (21 flags since 10 Dec), and the delayed breaks behind Step C
+            java.util.Map.entry(DigPace.SWITCH, 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),
