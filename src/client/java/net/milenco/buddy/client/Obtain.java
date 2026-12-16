@@ -1731,7 +1731,10 @@ final class Obtain {
 		if (!ObtainSafe.needsShelter(p) || Alto.bedTonight(p) || ObtainSafe.bedNear(p, 6) || ObtainSafe.bedDropNear(p, 6)) return false;
 		// (an order from a base: its bed within 16 blocks is the night's, the autopilot sleeps in it; a draw run walled itself
 		// in at nightfall seven blocks from the base's bed and slept there only after the hole, 29 Nov 2026)
-		if (baseBedNear(p, 16)) return false;
+		// (the autopilot's base_night_reach, a fault fix of 16 Dec 2026, on) anywhere within the base's radius, not 16 blocks: in
+		// a large base the bed refused its first try at dusk (too early), the buddy stood 16.5 blocks from it, and the hole held
+		// it still in the base until the morning, 10 and 6 minutes of two orders (realfort-kist5-proef r2 and r7)
+		if (baseBedNear(p, baseNightReach())) return false;
 		// (the autopilot's food_one_trip, a fix of 13 Nov 2026: on the route's deep stretch the mine is the night's shelter, the
 		// order's staircase takes the buddy down and the mine goes on through the night; Alto.deepNight)
 		if (Alto.deepNight(p)) {
@@ -1881,6 +1884,11 @@ final class Obtain {
 		homeOff = true;
 		Exchange.emit("obtain", "action", "home failed", "item", item, "tries", homeTries, "dim", Work.dimOf(p.level()),
 			"dist", Math.round(homeDist(p)), "why", why);
+	}
+
+	/** How near the base's bed the night is the bed's, not a hole's: the base's radius (base_night_reach on), else 16 blocks. */
+	static double baseNightReach() {
+		return Alto.present() && adris.altoclef.util.helpers.Tuning.get("base_night_reach", 0) > 0 ? Base.RADIUS : 16;
 	}
 
 	/** How far the buddy stands from the base's bed, in the overworld; -1 elsewhere. */

@@ -144,7 +144,37 @@ public final class ToolPick {
     public static int best(List<ItemStack> stacks, BlockState state) {
         int rock = rockIndex(stacks, state);
         if (rock >= 0) return rock;
-        return best(kitOff(stacks, state, optionsOf(stacks, state)), ToolSet.calculateSpeedVsBlock(ItemStack.EMPTY, state));
+        return best(silkOff(stacks, kitOff(stacks, state, optionsOf(stacks, state))), ToolSet.calculateSpeedVsBlock(ItemStack.EMPTY, state));
+    }
+
+    // (Tuning tool_silk_last, a fault fix of 16 Dec 2026, on) a Silk Touch tool is kept for the jobs only it does: while another
+    // tool in the list (not a sword) is right for the block, the Silk Touch one is no option. the wear chain takes the tool next
+    // to die and reads no enchantment, so a Silk Touch pickaxe in the bag could dig a diamond, coal, lapis or redstone order's
+    // ore, and the ore came home as its block; a player's base may hold one, and the pack takes pickaxes by tier
+    public static boolean silkLastOn() {
+        return Tuning.get("tool_silk_last", 0) > 0;
+    }
+
+    // the stack carries Silk Touch
+    public static boolean silk(ItemStack stack) {
+        net.minecraft.world.item.enchantment.ItemEnchantments en = stack.getEnchantments();
+        for (net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> h : en.keySet()) {
+            if (h.is(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH) && en.getLevel(h) > 0) return true;
+        }
+        return false;
+    }
+
+    private static List<Option> silkOff(List<ItemStack> stacks, List<Option> options) {
+        if (!silkLastOn()) return options;
+        List<Boolean> silk = new ArrayList<>(stacks.size());
+        boolean any = false;
+        for (ItemStack stack : stacks) {
+            boolean s = !stack.isEmpty() && silk(stack);
+            any |= s;
+            silk.add(s);
+        }
+        // (withoutKit: the flagged ones made no tool when another, not a sword, is right for the block)
+        return any ? withoutKit(options, silk) : options;
     }
 
     // (Tuning kit_diamond_off_rock, a fix of 14 Nov 2026, on) the kit's diamond pickaxe (it goes into the nether) stays off a

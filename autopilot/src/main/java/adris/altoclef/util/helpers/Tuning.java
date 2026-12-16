@@ -1257,6 +1257,13 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) nether wart with none in view: the wander is the blaze rods' fortress search, not a
             // walk in one direction (MineAndCollectTask): two wart orders wandered 40 minutes and never came to a garden
             java.util.Map.entry("wart_fortress_search", 1.0),
+            // (16 Dec 2026, a fault fix, on) a Silk Touch tool only when no other tool in the bag (not a sword) is right for the
+            // block (ToolPick.silkOff): the wear chain read no enchantment, and an ore order's ore would come home as its block
+            java.util.Map.entry("tool_silk_last", 1.0),
+            // (16 Dec 2026, a fault fix, on; read by the buddy's order) at night within the base's radius (48) of its bed the
+            // night is the bed's, no hole (Obtain.holeNight; 16 before): in a large base the hole held the buddy still until
+            // the morning after the bed refused its first try at dusk, 10 and 6 minutes of two orders
+            java.util.Map.entry("base_night_reach", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes
