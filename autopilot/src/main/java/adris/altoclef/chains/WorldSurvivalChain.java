@@ -121,6 +121,9 @@ public class WorldSurvivalChain extends SingleTaskChain {
     private final FireDanger.Loop _fireLoop = new FireDanger.Loop();
     private IdleTask _firePunch;
     private long _firePunchSince, _firePunchUntil, _firePunchNextAt = Long.MIN_VALUE;
+    // (fire_step_reset) the level, the body and the game tick of the last call of fireStep
+    private Object _fireLevel, _firePlayer;
+    private long _fireSeenAt;
     // (Tuning fire_avoid_cells, a fix of 30 Nov 2026, on) the cells the body stood in at a fire hit, kept out of the paths for
     // BURNT_MS: after each step out the fortress search's wander spliced its path back through the same burning cell, 16 step
     // outs and 22 hits in 90 s, ended by chance (cascade, look 246). the client saw the fire beside the body, not in its cells,
@@ -1412,6 +1415,23 @@ public class WorldSurvivalChain extends SingleTaskChain {
         LocalPlayer player = mod.getPlayer();
         ClientLevel world = mod.getWorld();
         long now = world.getGameTime();
+        // (fire_step_reset) since the last call another level, a body since dead, or a clock gone back: the step or hold under
+        // way and the waits before the next (in the old clock) are dropped
+        if (FireDanger.stepResetOn() && _fireLevel != null && FireDanger.stepStale(_fireLevel, _firePlayer, _fireSeenAt, world, player, now)) {
+            if (_fireStep != null || _firePunch != null) {
+                Debug.logInternal("fire: " + (_fireStep != null ? "step" : "punch hold") + " dropped, begun "
+                        + (world != _fireLevel ? "in another level" : player != _firePlayer ? "by a body since dead" : "before the clock went back")
+                        + " (fire_step_reset)");
+            }
+            _fireStep = null;
+            _firePunch = null;
+            _fireStepNextAt = Long.MIN_VALUE;
+            _firePunchNextAt = Long.MIN_VALUE;
+            _fireLoop.clear();
+        }
+        _fireLevel = world;
+        _firePlayer = player;
+        _fireSeenAt = now;
         if (_fireStep != null) {
             boolean done = _fireStep.stopped() || _fireStep.isFinished(mod);
             if (!done && now < _fireStepUntil && FireDanger.on()) return _fireStep;

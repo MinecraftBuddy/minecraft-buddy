@@ -1250,6 +1250,10 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) the knock steer looks for a knock's motion four ticks after a hurt, not two: an
             // arrow's knock came on the third and nothing steered (KnockSteer)
             java.util.Map.entry("knock_arm_late", 1.0),
+            // (16 Dec 2026, a fault fix, on) a step out of fire or a punch hold begun in another level, by a body since dead, or
+            // under a game clock that has gone back is dropped (WorldSurvivalChain.fireStep): a death by fire in the nether left
+            // the next run walking 9.6 minutes through the overworld toward the nether's cell, and the base was out of reach
+            java.util.Map.entry("fire_step_reset", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes

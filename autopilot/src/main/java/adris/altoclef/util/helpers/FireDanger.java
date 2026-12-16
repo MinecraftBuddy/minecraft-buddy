@@ -59,6 +59,20 @@ public final class FireDanger {
         return Tuning.get("fire_loop_punch", 0) > 0;
     }
 
+    // (Tuning fire_step_reset, a fault fix of 16 Dec 2026, on) a step out or a punch hold belongs to the level and the body it
+    // began with: in another level, after a death (a new player), or with the game clock behind its start, it is dropped. its
+    // clock is the old level's game time, so a run that began in a new world with an earlier clock walked toward the dead
+    // body's cell for 9.6 minutes, 1280 to 2200 blocks through the overworld (realfort-wrat1 r8 and r29, 15-16 Dec 2026)
+    public static boolean stepResetOn() {
+        return Tuning.get("fire_step_reset", 0) > 0;
+    }
+
+    // pure: whether what fireStep saw last (level, player, the game tick seenAt) is stale now: another level, a new body, or
+    // a clock behind seenAt
+    public static boolean stepStale(Object level, Object player, long seenAt, Object levelNow, Object playerNow, long now) {
+        return level != levelNow || player != playerNow || now < seenAt;
+    }
+
     // the step outs of the last LOOP_TICKS, by the block the body stood in; game time that went back (a new world) drops them all
     public static final class Loop {
         private final java.util.ArrayDeque<long[]> steps = new java.util.ArrayDeque<>();

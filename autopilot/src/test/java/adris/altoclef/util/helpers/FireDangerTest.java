@@ -52,4 +52,18 @@ public class FireDangerTest {
         assertFalse(FireDanger.stepHit("mob_attack", true));
         assertFalse(FireDanger.stepHit(null, true));
     }
+
+    // (fire_step_reset) a step out or a hold is the level's and the body's it began with: another level, a new body (a death)
+    // or a clock gone back makes it stale; the same level, body and a later tick do not
+    @Test
+    public void stepResetStale() {
+        assertTrue(FireDanger.stepResetOn());
+        Object nether = new Object(), overworld = new Object(), body = new Object(), reborn = new Object();
+        assertFalse(FireDanger.stepStale(nether, body, 1000, nether, body, 1001));
+        assertFalse(FireDanger.stepStale(nether, body, 1000, nether, body, 1000));
+        assertTrue(FireDanger.stepStale(nether, body, 1000, overworld, body, 1001));
+        assertTrue(FireDanger.stepStale(nether, body, 1000, nether, reborn, 1001));
+        // a new world whose clock is behind the old one's (the next run of a rig lane)
+        assertTrue(FireDanger.stepStale(nether, body, 500000, nether, body, 12000));
+    }
 }
