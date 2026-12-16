@@ -421,9 +421,37 @@ final class Glide {
 				}
 			}
 			case 1 -> { HeldKeys.set(mc.options.keyJump, false); jumpPhase = 2; }
-			case 2 -> { if (!p.onGround() && p.getDeltaMovement().y < 0.3) { HeldKeys.set(mc.options.keyJump, true); jumpPhase = 3; } else if (p.onGround()) jumpPhase = 0; }
+			case 2 -> {
+				// a glide that did not start goes back here and presses again: at a hand's pace too (glide_jump_pace)
+				if (!p.onGround() && p.getDeltaMovement().y < 0.3) {
+					if (!jumpPaceOn() || airJump()) { HeldKeys.set(mc.options.keyJump, true); jumpPhase = 3; }
+				} else if (p.onGround()) jumpPhase = 0;
+			}
 			case 3 -> { HeldKeys.set(mc.options.keyJump, false); jumpPhase = p.onGround() ? 0 : 2; }
 			default -> jumpPhase = 0;
+		}
+	}
+
+	/** The wall time between two jumps pressed in the air (each starts a glide), above the anti-cheat's 110 ms with room for a
+	 * slow frame's catch-up ticks, which come bunched and would put two presses a few ticks apart within a few ms. */
+	static final long AIR_JUMP_GAP_MS = 250;
+	private static long airJumpAt;
+
+	/** (glide_jump_pace, on; a fault fix of 16 Dec 2026) whether a jump in the air presses now: at most one in AIR_JUMP_GAP_MS of
+	 * the wall clock, released between. On without the autopilot too: the follow flight uses this. */
+	private static boolean airJump() {
+		long now = System.currentTimeMillis();
+		if (now - airJumpAt < AIR_JUMP_GAP_MS) return false;
+		airJumpAt = now;
+		return true;
+	}
+
+	static boolean jumpPaceOn() {
+		if (!Alto.present()) return true;
+		try {
+			return adris.altoclef.util.helpers.Tuning.get("glide_jump_pace", 1) > 0;
+		} catch (LinkageError e) {
+			return true;
 		}
 	}
 
@@ -452,7 +480,9 @@ final class Glide {
 				landed(p, mode == Mode.LAND ? "landed" : "came down");
 				return;
 			}
-			HeldKeys.set(mc.options.keyJump, (ticks & 1) == 0);
+			// (glide_jump_pace) a press every other tick sent a glide start every 100 ms, two within the anti-cheat's 110 ms
+			// (Vulcan's Elytra F: 8 flags in the last seconds of landings, 13-15 Dec 2026, the glide ended over tree crowns)
+			HeldKeys.set(mc.options.keyJump, jumpPaceOn() ? airJump() : (ticks & 1) == 0);
 			return;
 		}
 		HeldKeys.set(mc.options.keyJump, false);
