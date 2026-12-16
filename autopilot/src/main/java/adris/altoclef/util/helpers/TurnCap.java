@@ -1,6 +1,6 @@
 package adris.altoclef.util.helpers;
 
-// (Tuning turn_cap, degrees a tick, 0 off; a fix of 16 Dec 2026, steering 243) a turn of the head at a hand's pace. Baritone's
+// (Tuning turn_cap, degrees a tick, 0 off, 60 by default; a fix of 16 Dec 2026, steering 243) a turn of the head at a hand's pace. Baritone's
 // look put the whole turn into one tick: a bridge's place on the face behind the feet came the tick after a turn of 156-180
 // degrees, and Vulcan's Scaffold I flagged it 210 times since 24 Nov (98 of them at 29 spots where Baritone's path repeats,
 // across lanes and both servers). A player turns round over a few ticks. So a turn of Baritone's own look (LookBehavior's

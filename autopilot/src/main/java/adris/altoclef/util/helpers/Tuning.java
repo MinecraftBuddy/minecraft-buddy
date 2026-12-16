@@ -709,6 +709,9 @@ public final class Tuning {
             // wall clock since its start (DigPace, BlockBreakHelper): ticks in bursts after a slow frame finished digs 100 to 200
             // ms early, Vulcan's Fast Break A (21 flags since 10 Dec), and the delayed breaks behind Step C
             java.util.Map.entry(DigPace.SWITCH, 1.0),
+            // (16 Dec 2026, steering 243.1) Baritone's own look turns at most 60 degrees a tick (TurnCap, LookBehavior.capped): a
+            // bridge's place came the tick after a turn of 156-180 degrees, Vulcan's Scaffold I. Smoke realfort-hand2 16 of 16 home
+            java.util.Map.entry(TurnCap.SWITCH, 60.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),
