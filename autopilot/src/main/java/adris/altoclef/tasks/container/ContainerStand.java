@@ -89,7 +89,10 @@ public final class ContainerStand implements Function<BlockPos, Goal> {
     // the container memory names a pair by its left half, and in a storage room that was the back half, its faces against
     // other chests, planks, stairs and air under fences: no stand in the room saw it, the walk fell back to the lid, and the
     // boat and gold chests were given up in every pack (realfort-tcbasis5-proef), the give-way's digging under the floor
-    // after them. the target's own half while a stand sees it, else its partner when a stand sees that; again each AGAIN_TICKS
+    // after them. the half whose nearest stand is nearer the buddy by SWAP_GAIN or more (none at all: infinitely far); again each
+    // AGAIN_TICKS. the back half had stands, but behind the wall: a 47-step walk round the outside the pather never found
+    // (realfort-kist-proef, the first build kept the back half while any stand saw it)
+    static final double SWAP_GAIN = 1.5;
     private BlockPos _halfFor, _half;
     private long _halfAt = Long.MIN_VALUE;
 
@@ -108,13 +111,23 @@ public final class ContainerStand implements Function<BlockPos, Goal> {
         _halfFor = target.immutable();
         _halfAt = now;
         BlockPos pick = target;
-        if (find(target).isEmpty() && !find(other).isEmpty()) {
+        double own = nearest(find(target)), its = nearest(find(other));
+        if (swap(own, its)) {
             pick = other;
-            Debug.logInternal("container: no stand sees " + target.toShortString() + ", its other half " + other.toShortString()
-                    + " is clicked (pair_open_seen)");
+            Debug.logInternal("container: " + target.toShortString() + "'s nearest stand " + (Double.isInfinite(own) ? "none" : String.format("%.1f", own))
+                    + " away, its other half " + other.toShortString() + "'s " + String.format("%.1f", its) + ": that half is clicked (pair_open_seen)");
         }
         _half = pick;
         return pick;
+    }
+
+    private static double nearest(List<BaseStand.Stand> stands) {
+        return stands.isEmpty() ? Double.POSITIVE_INFINITY : stands.get(0).away();
+    }
+
+    // the other half's nearest stand is nearer by SWAP_GAIN or more; with none for either, the target stays
+    static boolean swap(double own, double other) {
+        return !Double.isInfinite(other) && other + SWAP_GAIN <= own;
     }
 
     /** The stands found last, nearest first; empty before the first walk or with none. */

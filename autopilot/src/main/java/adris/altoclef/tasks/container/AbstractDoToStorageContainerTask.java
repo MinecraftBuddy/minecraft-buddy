@@ -114,8 +114,15 @@ public abstract class AbstractDoToStorageContainerTask extends Task {
             setDebugState("Clearing block above chest");
             return new DestroyBlockTask(targetPos.above());
         }
-        setDebugState("Opening container: " + targetPos.toShortString());
-        return new InteractWithBlockTask(targetPos);
+        // (pair_open_seen) a double chest by the half a stand sees here too: a fetch in an order (a boat for the water ahead, the
+        // gold) opens by this way, not the pack's, and clicked the back half of the storage room's pairs
+        BlockPos click = targetPos;
+        if (ContainerStand.pairOpenSeenOn() && mod.getWorld() != null && WorldHelper.isChest(mod, targetPos)) {
+            if (_stand == null) _stand = new ContainerStand(mod);
+            click = _stand.seenHalf(targetPos);
+        }
+        setDebugState("Opening container: " + click.toShortString());
+        return new InteractWithBlockTask(click);
     }
 
     @Override
