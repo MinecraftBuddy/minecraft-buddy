@@ -141,4 +141,18 @@ public class KnockSteerTest {
         assertTrue(KnockSteer.lateJump(3, true));
         assertFalse(KnockSteer.lateJump(3, false));
     }
+
+    @Test
+    public void aCrouchOnTheGroundIsNoKnock() {
+        // realfort-wrat2 r18: crouched 0.01 onto a 1x1 top after a blocked ball's push, velocity 0.06 -0.08 -0.05, a fire tick's
+        // hurt armed the steer: the sneak holds, no steer
+        assertEquals(1.0, adris.altoclef.util.helpers.Tuning.DEFAULTS.get("knock_steer_lifted"), 0);
+        assertTrue(KnockSteer.liftedOn());
+        assertTrue(KnockSteer.sneakHolds(true, -0.08, true));
+        // a knock lifts the body: the sneak no longer holds
+        assertFalse(KnockSteer.sneakHolds(true, 0.36, true));
+        // not crouched, or in the air: the steer's call
+        assertFalse(KnockSteer.sneakHolds(true, -0.08, false));
+        assertFalse(KnockSteer.sneakHolds(false, -0.2, true));
+    }
 }

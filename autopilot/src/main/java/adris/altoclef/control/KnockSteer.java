@@ -190,6 +190,16 @@ public final class KnockSteer {
         return tick > ARMED_TICKS && jumpDown;
     }
 
+    static boolean liftedOn() {
+        return adris.altoclef.util.helpers.Tuning.get("knock_steer_lifted", 0) > 0;
+    }
+
+    // pure: on the ground, not moving up (at rest the velocity's y is gravity's -0.08) and crouched: the sneak's edge clip
+    // keeps the body on what it stands on
+    static boolean sneakHolds(boolean onGround, double vy, boolean crouched) {
+        return onGround && vy <= 0 && crouched;
+    }
+
     static boolean offTheStand(double x, double y, double z, double vx, double vy, double vz, boolean onGround, float yaw, int top,
                                Cells cells) {
         double[] land = landing(x, y, z, vx, vy, vz, onGround, 0, 0, yaw, top);
@@ -248,6 +258,12 @@ public final class KnockSteer {
             }
             // a hurt in a fall from the stand is no knock off it (a hit 2 s into a fall set it off again with the feet far below)
             if (p.getY() < _top - STAND_SLACK) return;
+            // (Tuning knock_steer_lifted, a fault fix of 16 Dec 2026, on) crouched on the ground and not lifted, the sneak holds
+            // the body on the edge (Player.maybeBackOffFromEdge, for a move that does not go up) and the steer would let go of
+            // it: a fire tick armed the steer with the body crouched 0.01 onto its 1x1 top after a blocked ball's push, the steer
+            // let go of the sneak for one tick and the body slid off into the lava (realfort-wrat2 r18). a knock lifts the body
+            // (LivingEntity.knockback), and the sneak no longer holds then: that is steered. the window goes on
+            if (liftedOn() && sneakHolds(p.onGround(), v.y, p.isShiftKeyDown())) return;
             if (!offTheStand(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, cells)) return;
             _ticks = 0;
             _steering = true;
