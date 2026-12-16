@@ -407,6 +407,12 @@ public class NightSleepTask extends Task {
             return null;
         }
         if (NightSleep.timedOut(Stage.WALK, 0, secondsIn(now))) {
+            // (Tuning night_bed_unreachable, a fault fix of 16 Dec 2026, on) the bed out of reach goes into the ban book (a
+            // block's ban, 5 minutes), so the night's next try takes another bed or none: in a large base the night walked to
+            // the same bed on an upper floor twice, 45 s each, and gave up the night (realfort-kist6-proef r2)
+            if (adris.altoclef.util.helpers.Tuning.get("night_bed_unreachable", 0) > 0) {
+                mod.getBlockTracker().requestBlockUnreachable(bed, 0, "night: could not get to the bed");
+            }
             fail("could not get to the bed", now);
             return null;
         }
