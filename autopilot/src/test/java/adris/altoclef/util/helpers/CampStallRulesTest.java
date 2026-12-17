@@ -123,4 +123,16 @@ public class CampStallRulesTest {
         }
         return -1;
     }
+
+    // (camp_takeback_bag) dropped with under 48 blocks, taken back with 96 within 256, twice at most
+    @Test
+    public void aSpawnerDroppedWithAShortBagIsTakenBackWithAFullOne() {
+        assertTrue(CampStallRules.shortDrop(0));
+        assertTrue(CampStallRules.shortDrop(47));
+        assertFalse(CampStallRules.shortDrop(48));
+        assertTrue(CampStallRules.takeBackBag(96, 170, 0));
+        assertFalse(CampStallRules.takeBackBag(95, 170, 0));
+        assertFalse(CampStallRules.takeBackBag(150, 257, 0));
+        assertFalse(CampStallRules.takeBackBag(150, 20, CampStallRules.TAKEBACK_MAX));
+    }
 }

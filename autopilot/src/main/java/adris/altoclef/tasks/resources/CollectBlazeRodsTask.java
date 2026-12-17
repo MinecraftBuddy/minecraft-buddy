@@ -2946,6 +2946,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
     // (RunMemory camp_run_dropped)
     private static final java.util.Set<BlockPos> _campRunDropped = new java.util.HashSet<>();
     private static final java.util.Map<BlockPos, Integer> _campTakenBack = new java.util.HashMap<>();
+    // (camp_takeback_bag) those of them dropped with too few blocks in the bag
+    private static final java.util.Set<BlockPos> _campShortDropped = new java.util.HashSet<>();
 
     public static int campRunDropped() {
         return _campRunDropped.size() + _campTakenBack.size();
@@ -2954,6 +2956,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
     public static void forgetCampRunDropped() {
         _campRunDropped.clear();
         _campTakenBack.clear();
+        _campShortDropped.clear();
     }
 
     // (camp_takeback) the blazes within CampStallRules.PROGRESS_REACH of a spawner dropped for the run, watched by reference as
@@ -2969,6 +2972,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _droppedRods = -1;
             return;
         }
+        if (campTakeBackBag(mod)) return;
         double reach = adris.altoclef.util.helpers.CampStallRules.PROGRESS_REACH;
         int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
         boolean rodIn = _droppedRods >= 0 && rods > _droppedRods;
@@ -2998,6 +3002,23 @@ public class CollectBlazeRodsTask extends ResourceTask {
         }
     }
 
+    // (camp_takeback_bag) the nearest spawner dropped with too few blocks in the bag, once it is filled again. true when one was taken back
+    private boolean campTakeBackBag(AltoClef mod) {
+        if (_campShortDropped.isEmpty() || !adris.altoclef.util.helpers.CampStallRules.takeBackBagOn()) return false;
+        int bag = BlazePillboxTask.blocksInBag(mod);
+        BlockPos best = null;
+        for (BlockPos s : _campShortDropped) {
+            double d = mod.getPlayer().position().distanceTo(Vec3.atCenterOf(s));
+            if (_campRunDropped.contains(s) && adris.altoclef.util.helpers.CampStallRules.takeBackBag(bag, d, _campTakenBack.getOrDefault(s, 0))
+                    && (best == null || d < mod.getPlayer().position().distanceTo(Vec3.atCenterOf(best)))) best = s;
+        }
+        if (best == null) return false;
+        _campShortDropped.remove(best);
+        campTakeBack(mod, best, "camp_takeback_bag: the bag was short then and holds " + bag + " blocks now,",
+                mod.getPlayer().position().distanceTo(Vec3.atCenterOf(best)));
+        return true;
+    }
+
     // the first spawner dropped for the run that the rule takes back for progress at `at`: its bans lifted (the run's and the
     // drop's block strike), the camp walk to start again, the spawner kept as the one the rods come from. true when one was
     private boolean campTakeBackNear(AltoClef mod, Vec3 at, String what) {
@@ -3005,24 +3026,29 @@ public class CollectBlazeRodsTask extends ResourceTask {
             double d = at.distanceTo(Vec3.atCenterOf(s));
             int before = _campTakenBack.getOrDefault(s, 0);
             if (!adris.altoclef.util.helpers.CampStallRules.takeBack(true, d, before)) continue;
-            _campRunDropped.remove(s);
-            _campTakenBack.put(s, before + 1);
-            adris.altoclef.trackers.Bans.Key key = adris.altoclef.trackers.Bans.Key.block(WorldHelper.getCurrentDimension(), s.getX(), s.getY(), s.getZ());
-            int lifted = mod.getBans().lift("no way to its blaze camp", key::equals) + mod.getBans().lift("no way to the blaze spawner", key::equals);
-            Debug.logInternal("blaze camp: the spawner at " + s.toShortString() + " dropped for the run taken back: " + what + " "
-                    + Math.round(d) + " blocks from it (" + (before + 1) + " of " + adris.altoclef.util.helpers.CampStallRules.TAKEBACK_MAX
-                    + ", " + lifted + " bans lifted; camp_takeback)");
-            if (adris.altoclef.util.helpers.SpawnerKeepRules.on()) _rodSpawner = s.immutable();
-            // another spawner picked since the drop gives way: the pick takes the one the rods come from first
-            if (_foundBlazeSpawner != null && !_foundBlazeSpawner.equals(s)) {
-                _foundBlazeSpawner = null;
-                _campWalkFor = null;
-                _campSpotFor = null;
-                _campSpot = null;
-            }
+            campTakeBack(mod, s, what, d);
             return true;
         }
         return false;
+    }
+
+    private void campTakeBack(AltoClef mod, BlockPos s, String what, double d) {
+        int before = _campTakenBack.getOrDefault(s, 0);
+        _campRunDropped.remove(s);
+        _campTakenBack.put(s, before + 1);
+        adris.altoclef.trackers.Bans.Key key = adris.altoclef.trackers.Bans.Key.block(WorldHelper.getCurrentDimension(), s.getX(), s.getY(), s.getZ());
+        int lifted = mod.getBans().lift("no way to its blaze camp", key::equals) + mod.getBans().lift("no way to the blaze spawner", key::equals);
+        Debug.logInternal("blaze camp: the spawner at " + s.toShortString() + " dropped for the run taken back: " + what + " "
+                + Math.round(d) + " blocks from it (" + (before + 1) + " of " + adris.altoclef.util.helpers.CampStallRules.TAKEBACK_MAX
+                + ", " + lifted + " bans lifted; camp_takeback)");
+        if (adris.altoclef.util.helpers.SpawnerKeepRules.on()) _rodSpawner = s.immutable();
+        // another spawner picked since the drop gives way: the pick takes the one the rods come from first
+        if (_foundBlazeSpawner != null && !_foundBlazeSpawner.equals(s)) {
+            _foundBlazeSpawner = null;
+            _campWalkFor = null;
+            _campSpotFor = null;
+            _campSpot = null;
+        }
     }
 
     private static boolean fireproofDoorGiveUpOn() {
@@ -3107,6 +3133,12 @@ public class CollectBlazeRodsTask extends ResourceTask {
                     "no way to its blaze camp", adris.altoclef.trackers.Bans.RUN);
             // (camp_takeback) watched from here: a rod or a blaze kill near it takes it back
             _campRunDropped.add(spawner);
+            int bag = BlazePillboxTask.blocksInBag(mod);
+            if (adris.altoclef.util.helpers.CampStallRules.shortDrop(bag)) {
+                _campShortDropped.add(spawner.immutable());
+            } else {
+                _campShortDropped.remove(spawner);
+            }
             if (spawner.equals(_rodSpawner)) _rodSpawner = null;
             // (fortress_sweep) the sweep hears it: the fortress round this spawner is given up there too, so the sweep walks on to
             // its next cell rather than handing the same fortress back to the old search, which walked back to it

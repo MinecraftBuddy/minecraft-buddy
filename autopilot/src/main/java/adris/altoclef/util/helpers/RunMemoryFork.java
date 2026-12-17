@@ -93,7 +93,8 @@ final class RunMemoryFork {
                 P + "tasks.resources.TradeGold#GUARDING", P + "tasks.resources.TradeGold#GUARD_HOLD");
         // (camp_takeback) the spawners dropped for the run, and their take-backs
         RunMemory.register("camp_run_dropped", () -> CollectBlazeRodsTask.campRunDropped(), () -> CollectBlazeRodsTask.forgetCampRunDropped(),
-                P + "tasks.resources.CollectBlazeRodsTask#_campRunDropped", P + "tasks.resources.CollectBlazeRodsTask#_campTakenBack");
+                P + "tasks.resources.CollectBlazeRodsTask#_campRunDropped", P + "tasks.resources.CollectBlazeRodsTask#_campTakenBack",
+                P + "tasks.resources.CollectBlazeRodsTask#_campShortDropped");
         // (sea_stuck_drop_chunk) the chunks a repeated sea-stuck walk back dropped from the chunk searches
         RunMemory.register("chunk_unreachable", () -> ChunkUnreachable.size(), () -> ChunkUnreachable.forget(),
                 P + "util.helpers.ChunkUnreachable#_chunks");

@@ -754,6 +754,9 @@ public final class Tuning {
             // (11 Dec 2026, a fix) a spawner dropped for the run is taken back when a rod is picked up or a blaze killed within
             // 24 blocks of it (CampStallRules.takeBack): rods 1-7 came at a dropped spawner while the sweep walked away, a stall
             java.util.Map.entry("camp_takeback", 1.0),
+            // (17 Dec 2026, a fix) and one dropped with under 48 blocks in the bag once it holds 96 (CampStallRules.takeBackBag): the
+            // bridge ate the bag just short of the fortress, and the sweep walked away from it with 150 to 336 new blocks
+            java.util.Map.entry("camp_takeback_bag", 1.0),
             // (13 Dec 2026, a fault fix) with no spawner held, after 4 no-path bans on blazes more than 3 above with no rod and no
             // blaze in a bite for 60 s, those above and past a bite are let go for up to 5 minutes and the sweep goes on
             // (BlazeAboveHold): the potions went on blazes above with no path at a3 and a5, nothing handed the wheel back

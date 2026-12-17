@@ -121,4 +121,25 @@ public final class CampStallRules {
     public static boolean takeBack(boolean on, double d, int takenBefore) {
         return on && d <= PROGRESS_REACH && takenBefore < TAKEBACK_MAX;
     }
+
+    // (Tuning camp_takeback_bag, a fix of 17 Dec 2026, on) a spawner dropped for the run with fewer than SHORT_BAG blocks in the bag
+    // is taken back once the bag holds REFILLED_BAG, within BAG_REACH: the drop's reason was the bag, not the place, and the
+    // bridge to it stands. at a2 both runs of one pair dropped both spawners that way (realfort-voorraad r5: 0 blocks left two
+    // cells short of the deck, and 33 and 22 after a bridge of 68), the sweep walked away from the fortress, and minutes later
+    // the bags held 150 and 336 blocks; 10 of 37 anchor runs that ran dry over the lava sea stalled
+    public static final int SHORT_BAG = 48;
+    public static final int REFILLED_BAG = 96;
+    public static final double BAG_REACH = 256;
+
+    public static boolean takeBackBagOn() {
+        return takeBackOn() && Tuning.get("camp_takeback_bag", 0) > 0;
+    }
+
+    public static boolean shortDrop(int bag) {
+        return bag < SHORT_BAG;
+    }
+
+    public static boolean takeBackBag(int bag, double d, int takenBefore) {
+        return bag >= REFILLED_BAG && d <= BAG_REACH && takenBefore < TAKEBACK_MAX;
+    }
 }

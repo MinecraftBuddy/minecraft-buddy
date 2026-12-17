@@ -397,6 +397,8 @@ gate lacks is fetched by safer steps first, all of it planned together.
      hunts only a medium magma cube it can walk to, with no other cube within 6 blocks of it, and only at 14 health or
      more; it leaves a field of cubes alone. The buddy does not camp at the spawner yet: a blaze that sees it is walked
      away from, and only one within a sword's reach is hit.
+     A spawner the buddy finds no way to is given up for the run. One given up with fewer than 48 blocks in the bag is
+     walked to again once the bag holds 96: the bridge to it stands.
   4. The first two blaze rods, at the spawner with no pillbox while the potion is kept. The potion goes down when the
      blazes come at the spawner, not for a blaze on the way.
   5. Shut in the pillbox by the spawner, the brew of three potions of fire resistance. Until the brewing stand is
