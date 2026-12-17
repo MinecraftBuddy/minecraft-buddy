@@ -2,6 +2,7 @@ package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.tasks.movement.GetToBlockTask;
 import adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask;
 import adris.altoclef.tasks.movement.IdleTask;
 import adris.altoclef.tasks.speedrun.gamer.tasks.NetherBlockRestock;
@@ -36,6 +37,11 @@ final class CampRefillStep {
     private Task _backWalk;
     private NetherBlockRestock _dig;
     private long _since;
+    // ticks this step ran since _since: another chain's (a ghast's cover, a fight) are neither the walk's nor the dig's. Two digs
+    // under a ghast of 34 and 14 s, most of them in cover, counted as dry (realfort-bijvul5-proef run 3, 17 Dec 2026)
+    private long _ran;
+    // the camp at this fortress was reached once (CampRefill.REACHED)
+    private boolean _reached;
     private int _want;
     private int _stopAt;
     private int _had;
@@ -69,13 +75,16 @@ final class CampRefillStep {
         BlockPos feet = player.blockPosition();
         int spare = mod.getClientBaritone().getInventoryBehavior().spareThrowawayCount();
         if (now % 5 == 0) _over = overSea(mod, feet);
+        if (busy()) _ran++;
         if (!busy()) {
             if (player.onGround() && !_over) firm(mod, feet, now);
             if (_fortress == null || Math.sqrt(_fortress.distSqr(spawner)) > CampRefill.FORTRESS) {
                 _fortress = spawner.immutable();
                 _refills = 0;
                 _tip = null;
+                _reached = false;
             }
+            if (!_reached && left(feet, spawner) <= CampRefill.REACHED) _reached = true;
             if (_tip != null && left(feet, spawner) < _tipLeft - 1) {
                 log("past the old end at " + _tip.toShortString() + ", " + (now - _tipSince) / 20 + " s after it was left, " + spare + " blocks");
                 _tip = null;
@@ -84,13 +93,14 @@ final class CampRefillStep {
             BlockPos tip = stuck ? _stuckAt : feet;
             _stuckAt = null;
             int left = left(tip, spawner);
-            if (_firm.isEmpty() || !CampRefill.due(_over, stuck, spare, left, tip.getY() - spawner.getY(), _refills)) return null;
+            if (_firm.isEmpty() || !CampRefill.due(_over, stuck, spare, left, tip.getY() - spawner.getY(), _refills, _reached)) return null;
             _refills++;
             _want = CampRefill.want(left);
             _had = spare;
             _tip = tip.immutable();
             _tipLeft = left;
-            _tipSince = _since = now;
+            _tipSince = now;
+            clock(now);
             _further = false;
             _back = inland(CampRefill.INLAND);
             if (_back == null) _back = _firm.get(0);
@@ -103,20 +113,23 @@ final class CampRefillStep {
             if (feet.closerThan(_back, 3) && !_over) {
                 _back = null;
                 _backWalk = null;
-                _since = now;
+                clock(now);
                 _dig = new NetherBlockRestock(CampRefill.BAND, true);
                 // (the dig counts every placeable block in the bag, the walk only those no recipe keeps)
                 _stopAt = _want + Math.max(0, NetherBlockRestock.heldThrowaways(mod) - spare);
-            } else if (now - _since > CampRefill.BACK_TICKS) {
+            } else if (_ran > CampRefill.BACK_TICKS) {
                 log("not back at " + _back.toShortString() + " in " + CampRefill.BACK_TICKS / 20 + " s, the walk goes on as it is");
                 _back = null;
                 _backWalk = null;
                 return null;
             } else {
+                // (near enough, but on the bridge's last cell over the sea: onto the place itself. The walk was done there and the
+                // dig waited for ground, 28 s and the whole refill, realfort-bijvul5-proef run 3)
+                if (_over && feet.closerThan(_back, 3) && !(_backWalk instanceof GetToBlockTask)) _backWalk = new GetToBlockTask(_back);
                 return _backWalk;
             }
         }
-        Task dig = _dig.tick(mod, _stopAt, _stopAt, now / 20.0);
+        Task dig = _dig.tick(mod, _stopAt, _stopAt, _ran / 20.0);
         if (dig != null) return dig;
         // (nothing to dig in view for a moment: the wait for more, not a walk back onto the bridge)
         if (_dig.isActive()) return new IdleTask();
@@ -128,13 +141,21 @@ final class CampRefillStep {
             _dry = false;
             log(_had + " to " + spare + " blocks in " + (now - _since) / 20 + " s at " + feet.toShortString() + ", a dry dig: further back at "
                     + further.toShortString());
-            _since = now;
+            clock(now);
             _back = further;
             _backWalk = new GetWithinRangeOfBlockTask(_back, 2);
             return _backWalk;
         }
-        log(_had + " to " + spare + " blocks in " + (now - _since) / 20 + " s at " + feet.toShortString() + (_dry ? ", a dry dig" : ", on to the camp again"));
+        log(_had + " to " + spare + " blocks in " + (now - _since) / 20 + " s (" + _ran / 20 + " s of digging) at " + feet.toShortString()
+                + (_dry ? ", a dry dig" : ", on to the camp again"));
+        // (a camp that was reached is not dropped for a dry dig: its own clocks say when it gives nothing)
+        if (_reached) _dry = false;
         return null;
+    }
+
+    private void clock(long now) {
+        _since = now;
+        _ran = 0;
     }
 
     // some way in from the shore's edge, over the ground the walk came

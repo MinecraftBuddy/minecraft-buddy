@@ -28,7 +28,12 @@ public final class CampRefill {
     // the fortress was dropped for it (realfort-bijvul-proef run 2, 17 Dec 2026)
     public static final int FURTHER = 24;
     public static final int BAND = 12;
-    // ticks for the walk back over the bridge
+    // the camp was reached once (this near its spawner, as left counts): the bridge to it stands, so no way back for blocks from
+    // within NEAR of it. 3 blocks in the bag and 11 to go in a blaze fight at the camp sent the buddy off 50 blocks, and the dry
+    // dig there dropped a spawner that was giving rods (realfort-bijvul5-proef run 3, 17 Dec 2026)
+    public static final int REACHED = 8;
+    public static final int NEAR = 24;
+    // ticks of the walk back over the bridge, the buddy's own (a ghast's cover or a fight in between takes none)
     public static final long BACK_TICKS = 60 * 20;
 
     private CampRefill() {
@@ -67,7 +72,12 @@ public final class CampRefill {
     // back for blocks now: overSea on the bridge with the last ones, or stuck after the walk back from its end. tipOver: the
     // bridge's end over the spawner's level
     public static boolean due(boolean overSea, boolean stuck, int spare, int left, int tipOver, int refills) {
-        if (refills >= MAX || tipOver > TOO_HIGH) return false;
+        return due(overSea, stuck, spare, left, tipOver, refills, false);
+    }
+
+    // reached: the camp was reached once since this fortress was picked
+    public static boolean due(boolean overSea, boolean stuck, int spare, int left, int tipOver, int refills, boolean reached) {
+        if (refills >= MAX || tipOver > TOO_HIGH || reached && left <= NEAR) return false;
         return overSea && spare <= LAST && left > LAST || stuck && spare < left + SPARE && spare < MOST - OVER;
     }
 }

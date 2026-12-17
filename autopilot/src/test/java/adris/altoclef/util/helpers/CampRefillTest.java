@@ -33,6 +33,16 @@ public class CampRefillTest {
         assertFalse(CampRefill.due(false, false, 0, 61, 0, 0));
     }
 
+    // at a camp that was reached the bridge stands: the last three blocks in a blaze fight there are no reason to leave
+    // (realfort-bijvul5-proef run 3), far off it again they are
+    @Test
+    public void notFromACampThatWasReached() {
+        assertFalse(CampRefill.due(true, false, 3, 11, -3, 0, true));
+        assertFalse(CampRefill.due(false, true, 3, 11, -3, 0, true));
+        assertTrue(CampRefill.due(true, false, 3, 11, -3, 0, false));
+        assertTrue(CampRefill.due(true, false, 3, 61, 0, 0, true));
+    }
+
     @Test
     public void backAfterASeaStuckWithTooFew() {
         assertTrue(CampRefill.due(false, true, 33, 61, 0, 0));
