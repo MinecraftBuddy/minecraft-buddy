@@ -93,12 +93,16 @@ public final class RunMemory {
     public static Map<String, Object> orderStart(String source) {
         // the order's own tallies start from nothing, fresh run or not (the creeper hunt's blasts and minutes, CreeperBowHunt; the
         // wheat field's site, clocks and give-up, WheatField; the slime hunt's dry clock, SlimeHunt; the animal search's, MobSearch;
-        // the wander's line, BiomeLine)
+        // the wander's line, BiomeLine), and what an order stopped half-way leaves behind that would act on the next one: the gold
+        // ore kept from breaking for a piglin, the bans counted against blazes above, a climb for logs and the trees given up
         CreeperBowHunt.orderStart();
         WheatField.orderStart();
         SlimeHunt.orderStart();
         MobSearch.orderStart();
         BiomeLine.orderStart();
+        adris.altoclef.tasks.resources.FireResTrade.forgetGoldGuard();
+        BlazeAboveHold.clear();
+        adris.altoclef.tasks.resources.MineAndCollectTask.forgetLogClimb();
         double value = Tuning.now(SWITCH, 0);
         boolean fresh = clearsNow(value);
         Map<String, Object> out = new LinkedHashMap<>();

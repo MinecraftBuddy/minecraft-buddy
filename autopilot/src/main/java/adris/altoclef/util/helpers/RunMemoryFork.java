@@ -60,7 +60,37 @@ final class RunMemoryFork {
         // (portal_passed_try) the way home's try at a passed-over portal, and the portals it gave up
         RunMemory.register("passed_portal_try", () -> PassedPortalTry.size(), () -> PassedPortalTry.forget(),
                 P + "util.helpers.PassedPortalTry#_for", P + "util.helpers.PassedPortalTry#_startedAt", P + "util.helpers.PassedPortalTry#_lastTick",
-                P + "util.helpers.PassedPortalTry#_best", P + "util.helpers.PassedPortalTry#_bestAt", P + "util.helpers.PassedPortalTry#_givenUp");
+                P + "util.helpers.PassedPortalTry#_best", P + "util.helpers.PassedPortalTry#_bestAt", P + "util.helpers.PassedPortalTry#_givenUp",
+                P + "util.helpers.PassedPortalTry#_retreatAt", P + "util.helpers.PassedPortalTry#_trailAt");
+        // (base_own_cells, order_end_places) the buddy's own cells in the base's box, kept while the box stays the same
+        RunMemory.register("base_guard_cells", () -> BaseGuard.cellsKept(), () -> BaseGuard.forgetCells(),
+                P + "util.helpers.BaseGuard#_own", P + "util.helpers.BaseGuard#_placed");
+        // what the poke mine learned: its run, dug and shown cells and the ores whose face it showed
+        RunMemory.register("poke_mine", () -> adris.altoclef.tasks.movement.PokeMineTask.kept(),
+                () -> adris.altoclef.tasks.movement.PokeMineTask.forgetRun(), P + "tasks.movement.PokeMineTask#MEM");
+        // the stone pits and dry spots tried, the log climb and the trees given up in a row
+        String collect = P + "tasks.resources.MineAndCollectTask$MineOrCollectTask#";
+        RunMemory.register("collect_memory", () -> adris.altoclef.tasks.resources.MineAndCollectTask.collectMemoryKept(),
+                () -> adris.altoclef.tasks.resources.MineAndCollectTask.forgetCollectMemory(),
+                collect + "PITS", collect + "DRY_TRIED", collect + "pitEndAt", collect + "pitWorld", collect + "climbSince", collect + "climbY",
+                collect + "climbTask", collect + "climbTrail", collect + "climbOffUntil", collect + "treesRow", collect + "rowLogs");
+        // (blaze_above_hold) the no-path bans on blazes above, the quiet clock, the hold and the rods last counted
+        RunMemory.register("blaze_above_hold", () -> BlazeAboveHold.kept(), () -> BlazeAboveHold.clear(),
+                P + "util.helpers.BlazeAboveHold#bans", P + "util.helpers.BlazeAboveHold#quietSince", P + "util.helpers.BlazeAboveHold#until",
+                P + "util.helpers.BlazeAboveHold#noSpawner", P + "util.helpers.BlazeAboveHold#rods");
+        // (slime_post) where slimes were seen below y 40
+        RunMemory.register("slime_posts", () -> SlimePost.size(), () -> SlimePost.forget(), P + "util.helpers.SlimePost#SEEN");
+        // (nap_once) the night lain down in, no bed again that night
+        RunMemory.register("night_nap", () -> adris.altoclef.tasks.speedrun.gamer.NightSleep.Budget.nappedKept(),
+                () -> adris.altoclef.tasks.speedrun.gamer.NightSleep.Budget.forgetNapped(),
+                P + "tasks.speedrun.gamer.NightSleep$Budget#nappedNight");
+        // the game tick and the hurt time the rim replan last answered
+        RunMemory.register("rim_hurt", () -> adris.altoclef.control.RimHurtReplan.kept(), () -> adris.altoclef.control.RimHurtReplan.forget(),
+                P + "control.RimHurtReplan#firedAt", P + "control.RimHurtReplan#firedHurt");
+        // (gold_guard_shared) the gold ore kept out of Baritone's breaking while a piglin is near
+        RunMemory.register("trade_gold_guard", () -> adris.altoclef.tasks.resources.FireResTrade.goldGuardKept(),
+                () -> adris.altoclef.tasks.resources.FireResTrade.forgetGoldGuard(),
+                P + "tasks.resources.TradeGold#GUARDING", P + "tasks.resources.TradeGold#GUARD_HOLD");
         // (camp_takeback) the spawners dropped for the run, and their take-backs
         RunMemory.register("camp_run_dropped", () -> CollectBlazeRodsTask.campRunDropped(), () -> CollectBlazeRodsTask.forgetCampRunDropped(),
                 P + "tasks.resources.CollectBlazeRodsTask#_campRunDropped", P + "tasks.resources.CollectBlazeRodsTask#_campTakenBack");

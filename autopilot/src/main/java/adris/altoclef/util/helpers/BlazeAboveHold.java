@@ -98,7 +98,12 @@ public final class BlazeAboveHold {
         until = Long.MIN_VALUE / 2;
     }
 
-    /** A new run. */
+    /** (RunMemory) bans counted, a hold under way, rods counted. */
+    static synchronized long kept() {
+        return bans + (until != Long.MIN_VALUE / 2 ? 1 : 0) + (rods >= 0 ? 1 : 0);
+    }
+
+    /** A new order (RunMemory.orderStart). */
     public static synchronized void clear() {
         bans = 0;
         quietSince = Long.MIN_VALUE / 2;

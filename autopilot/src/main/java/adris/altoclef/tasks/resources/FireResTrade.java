@@ -83,6 +83,15 @@ import net.minecraft.world.phys.Vec3;
 // Tuning fr_trade_pearls (off by default; FireResTradeRules.takesPearls). a line for every ingot handed and every pearl picked up
 public final class FireResTrade {
 
+    // (RunMemory) the gold ore kept from breaking for a piglin near, which an order stopped half-way leaves standing
+    public static long goldGuardKept() {
+        return TradeGold.guardingKept() ? 1 : 0;
+    }
+
+    public static void forgetGoldGuard() {
+        TradeGold.forgetGuard();
+    }
+
     // by the spawner: the trade is for before the fortress
     static final double FORTRESS_NEAR = FireResTradeRules.FORTRESS_NEAR;
     // a piglin this close holding gold is admiring an ingot (ours, as a rule): its throw is still to come

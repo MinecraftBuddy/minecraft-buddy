@@ -170,6 +170,16 @@ public final class BaseGuard {
         AltoClefSettings.getInstance().guardOrder(pos -> guards(box, pos, ore, true), pos -> guards(box, pos, ore, false));
     }
 
+    // (RunMemory) the own cells the box holds on to; the box and the guard's hooks stay as the order's command set them
+    static long cellsKept() {
+        return _own.size() + _placed.size();
+    }
+
+    static void forgetCells() {
+        _own.clear();
+        _placed.clear();
+    }
+
     public static void clear() {
         _box = null;
         _grounds = false;

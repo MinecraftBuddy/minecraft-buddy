@@ -40,8 +40,19 @@ public final class RimHurtReplan {
 
     // a hurt not yet answered: hurtTime counts down a tick at a time, so the one of the last cancel would stand at
     // firedHurt - ticksSince now; above that, a new blow set it back up
+    // (a game clock that went back, another world: nothing of the last cancel stands)
     static boolean fresh(int hurtTime, int firedHurt, long ticksSince) {
-        return hurtTime > firedHurt - ticksSince;
+        return ticksSince < 0 || hurtTime > firedHurt - ticksSince;
+    }
+
+    // (RunMemory) the last answer
+    public static long kept() {
+        return firedAt == Long.MIN_VALUE / 2 ? 0 : 1;
+    }
+
+    public static void forget() {
+        firedAt = Long.MIN_VALUE / 2;
+        firedHurt = 0;
     }
 
     // a drop of KnockSteer.DROP or lava under one of the eight points round the centre at REACH, the feet's top at top

@@ -45,6 +45,10 @@ public final class SlimePost {
     }
 
     // a new run remembers nothing
+    static synchronized int size() {
+        return SEEN.size();
+    }
+
     public static synchronized void forget() {
         SEEN.clear();
     }

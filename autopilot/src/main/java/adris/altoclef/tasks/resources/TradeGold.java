@@ -915,6 +915,19 @@ final class TradeGold {
         }
     }
 
+    // (RunMemory) the shared guard stands, and is taken off: the ores may be broken again
+    static boolean guardingKept() {
+        return GUARDING;
+    }
+
+    static void forgetGuard() {
+        if (GUARDING) {
+            for (Block b : GUARDED) baritone.api.BaritoneAPI.getSettings().blocksToDisallowBreaking.value.remove(b);
+        }
+        GUARDING = false;
+        GUARD_HOLD = 0;
+    }
+
     // a died buddy, or an order dropped: the guard off and the tracker freed (the trade's own end does not ask it)
     void stop(AltoClef mod) {
         if (_begun && !_over) unguard();

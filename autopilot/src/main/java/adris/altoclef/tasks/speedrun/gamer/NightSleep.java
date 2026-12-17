@@ -490,6 +490,15 @@ public final class NightSleep {
         // Kept for the game, not the budget: a side step that starts again builds a new night round with a new budget
         private static long nappedNight = Long.MIN_VALUE;
 
+        // (RunMemory) a night lain down in is kept, and forgotten
+        public static long nappedKept() {
+            return nappedNight == Long.MIN_VALUE ? 0 : 1;
+        }
+
+        public static void forgetNapped() {
+            nappedNight = Long.MIN_VALUE;
+        }
+
         // a new night is a clean slate. the same night keeps what it spent
         public void roll(long nightId) {
             if (nightId != night) {

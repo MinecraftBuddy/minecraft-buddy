@@ -481,6 +481,32 @@ public class MineAndCollectTask extends ResourceTask {
         return adris.altoclef.util.helpers.LogReach.on() && MineOrCollectTask.startClimb(mod, why);
     }
 
+    // (RunMemory) what the collecting keeps for the run: the pits dug, the dry spots walked to, the climb for logs, the trees
+    // given up in a row
+    public static long collectMemoryKept() {
+        return MineOrCollectTask.PITS.size() + MineOrCollectTask.DRY_TRIED.size()
+                + (MineOrCollectTask.climbSince != Long.MIN_VALUE ? 1 : 0) + MineOrCollectTask.treesRow;
+    }
+
+    public static void forgetCollectMemory() {
+        MineOrCollectTask.PITS.clear();
+        MineOrCollectTask.DRY_TRIED.clear();
+        MineOrCollectTask.pitEndAt = Long.MIN_VALUE / 2;
+        MineOrCollectTask.pitWorld = 0;
+        forgetLogClimb();
+    }
+
+    // an order stopped in its climb for logs left the climb's start and height to the next one, which then gave up at once
+    public static void forgetLogClimb() {
+        MineOrCollectTask.climbSince = Long.MIN_VALUE;
+        MineOrCollectTask.climbY = 0;
+        MineOrCollectTask.climbTask = null;
+        MineOrCollectTask.climbTrail = false;
+        MineOrCollectTask.climbOffUntil = Long.MIN_VALUE;
+        MineOrCollectTask.treesRow = 0;
+        MineOrCollectTask.rowLogs = 0;
+    }
+
     private static class MineOrCollectTask extends AbstractDoToClosestObjectTask<Object> {
 
         private final Block[] _blocks;

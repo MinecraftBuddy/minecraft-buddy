@@ -182,6 +182,16 @@ public class PokeMineTask extends Task {
 
     // the run is over (the branch mine's place watch fired, or it gave the depth up here): the next poke mine starts its own
     // run where it stands, and never walks back to this one's cell
+    // (RunMemory) what it learnt of this world, and all of it forgotten
+    public static long kept() {
+        Memory m = MEM;
+        return m == null ? 0 : m.dug.size() + m.shown.size() + m.ores.size() + (m.run == null ? 0 : 1);
+    }
+
+    public static void forgetRun() {
+        MEM = null;
+    }
+
     public static void dropRun(String why) {
         Memory m = MEM;
         if (m == null || m.run == null) return;

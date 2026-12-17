@@ -136,3 +136,52 @@ adris.altoclef.control.KnockSteer#_blastSize the size of the last explosion push
 adris.altoclef.control.OrderGate#_underWay how to ask the buddy whether an order is under way, handed over once; no memory of the world
 adris.altoclef.util.helpers.PacketsEachTick#taking true only within one call, while the waiting packets are handled before a tick
 adris.altoclef.tasks.movement.HomeWalkTask#gatheredAt the game tick a walk home last gathered blocks in; read only as the last five ticks, so an old one says nothing
+adris.altoclef.Monitors#motionGround,motionIn the last motion packet and whether the body stood on the ground, read once by a log-only probe; no decision reads them
+adris.altoclef.chains.WorldSurvivalChain#_burnt cells kept out of the paths for 30 real seconds after a fire hit; each entry expires by its own time stamp
+adris.altoclef.control.KnockSteer#INPUTS,_steering a constant table of inputs, and a flag set and cleared within one steering burst of a few ticks
+adris.altoclef.tasks.AbstractDoToClosestObjectTask#FLIPS drops counted per object inside a three minute window of game time; older ones fall out of the window
+adris.altoclef.tasks.entity.CreeperBowHuntTask#DROPS pending log-only checks of a dead creeper's drop; each ends within a minute and no decision reads them
+adris.altoclef.tasks.misc.OwnPlacesBack#current,forBox,since,takes the take-back's cell, counter and clock; begun anew when BaseGuard.set builds a new box, which Alto does at every order's command
+adris.altoclef.tasks.misc.StationsBack#capSaid,current,had,HOLD_SAID,LEFT,notCalmSince,paused,since,TAKES a station left behind is kept 600 game ticks (6000 for a cut craft); every entry and clock is compared by age, so an old one is dropped, and the lists are cleared when the feature is off
+adris.altoclef.tasks.movement.BranchMineTask#_baseDigsSaid a said-once flag of a log line, recomputed on every call and reset the moment the condition ends; no decision reads it
+adris.altoclef.tasks.movement.CustomBaritoneGoalTask#backingUntil the game tick a walk back ends; compared against the clock, so an old value says nothing
+adris.altoclef.tasks.movement.DefaultGoToDimensionTask#_choiceKey,_choiceSeen the last choice and its time; a choice not seen for 30 real seconds counts as new
+adris.altoclef.tasks.movement.FleeTask#walkedAt the game tick of the last flee walk, compared within a short window; a clock gone back counts as long ago
+adris.altoclef.tasks.resources.CollectStoneMaterialTask#MATERIALS a constant table
+adris.altoclef.tasks.resources.CookCarriedMeatTask#active,KINDS a constant table, and a flag set at the task's start and cleared in its onStop
+adris.altoclef.tasks.resources.MineAndCollectTask$MineOrCollectTask#SCULK_SEEN a cache of a scan's answer per ore, valid for 600 game ticks and refreshed after that
+adris.altoclef.tasks.resources.SurfaceFoodTask#_givenUpAt the game tick a climb was given up, held for a few game minutes by a clock comparison; an old value says nothing
+adris.altoclef.tasks.resources.WheatFieldTask#GRASS,HOES constant tables
+adris.altoclef.tasks.speedrun.gamer.phases.NetherPhase#FORTRESS a constant table
+adris.altoclef.tasks.speedrun.gamer.tasks.CornerWallTask#BESIDE_SUPPORT a constant table
+adris.altoclef.tasks.speedrun.gamer.tasks.SkelCoverTask$Seen#NONE a constant empty value
+adris.altoclef.tasks.speedrun.gamer.tasks.WitherGapTask#PICKAXES a constant table
+adris.altoclef.util.helpers.BaseGuard#_box,_give,_grounds,_hung,_hungAt,_useAt,_useAtAir,_useAtOpen,_useNext,_useNextAir,_useNextOpen,WATCH the guard's box is set or cleared at every order's command (Alto sets it from the bed); the rest is rebuilt from the world every few ticks or lives for one click, and the give-way watch works in game tick windows and starts over when the box changes or the buddy leaves it
+adris.altoclef.util.helpers.BiomeLine#given the place given with the order; set or cleared by Alto.givePlace at every order's command
+adris.altoclef.util.helpers.BiomeWant#want,wantAt,wantFor the wanted biome, valid only within FRESH_TICKS of its game tick
+adris.altoclef.util.helpers.CampCeiling#hold a ceiling held for HOLD_TICKS after its last tick, and cleared by the blaze rods task
+adris.altoclef.util.helpers.CampRouteLevel#hold a level held for HOLD_TICKS after its last tick, and cleared by the blaze rods task
+adris.altoclef.util.helpers.ClearClick#STEADY a constant table
+adris.altoclef.util.helpers.DangerShadow#bitAt,biting,burnClock,burnFireRes,counted,goalOwn,goalReading,goalTrack,hitBy,killSeconds,lingerLevel,litByFireball,need,poisonLeft,reading,shares,wanted,wasFlee the danger meter's own state, rebuilt on every sample from the mobs in view; its memories last seconds, are compared with the clock, and are cleared when the world changes or the meter stops reading
+adris.altoclef.util.helpers.DownTrail#GLOBAL the trail of the body's own steps, fed every tick; it restarts on a dimension change or a jump of more than 24 blocks
+adris.altoclef.util.helpers.FireRes#routeMeleeAt,routePast,routeSpawner a clock and two values the route writes on every say; read only while the say is fresh, and the distance is for log lines only
+adris.altoclef.util.helpers.FuelPolicy#planPlanks the plan of the task under way, recomputed whenever the bag's fuel is counted (WoodFuel.refresh) and cleared by GamerTask
+adris.altoclef.util.helpers.GhastCover#_ballSeenAt the real time a fireball was seen, compared within a few seconds
+adris.altoclef.util.helpers.HomePortal#_portal the base's portal; set when the order's base is worked out and checked against the world before each use
+adris.altoclef.util.helpers.HotbarTools#GUARD,refusedSaid a swap guard that works in windows of 5 and 60 real seconds, and a log throttle
+adris.altoclef.util.helpers.KelpReach#SEEN a verdict per kelp valid for 5 real minutes, and decided again whenever the kelp is in view
+adris.altoclef.util.helpers.LavaBreak#looseOn,on the two switches as the main thread read them last, read again every client tick
+adris.altoclef.util.helpers.LavaShoreClear#RISES,SIDES constant tables
+adris.altoclef.util.helpers.MineLeave#WALK_OUTS,WAYS a constant table, and a walk-out streak with a gap of two game minutes and a ten game minute window, started over on another dimension; the outcome that matters is kept in MineLeave#GIVEN_UP, which is registered
+adris.altoclef.util.helpers.MobSearch#ORDER the order's search, begun anew by RunMemory.orderStart
+adris.altoclef.util.helpers.NightSleepHook#bedGaveUpAt the game tick a night trip gave up, read only inside the span of one night
+adris.altoclef.util.helpers.OceanRule#KEPT turned-down blocks kept for KEEP_TICKS and dropped when the world changes
+adris.altoclef.util.helpers.RiskField#alert,current,ids,memory,taskWalk the live field is rebuilt on every sample; remembered mobs fade within a minute of game time and go with the world or the meter's stop; the two flags are written on every sample
+adris.altoclef.util.helpers.RouteRules#famAt,famX,famY,famZ where and when a big cube died; counts for 60 game seconds only
+adris.altoclef.util.helpers.SlimeHunt#ORDER the order's hunt, begun anew by RunMemory.orderStart
+adris.altoclef.util.helpers.StandBan#RECENT,until,ux,uy,uz a one minute window of recent stands and a 30 second ban, both compared with the game tick
+adris.altoclef.util.helpers.TaskGoal#goal,seenAt,wheelAt,world the pathfinder's goal read once a tick; valid within a few ticks of its stamp and only for the same world object
+adris.altoclef.util.helpers.ToolPick#kitOffUntil,rockFree,rockUntil,stonePick two real time deadlines that expire by themselves, a cached stack for the stone pickaxe test (a pure result)
+adris.altoclef.util.helpers.TradeBlazeZones#INSTANCE walk-off zones that live 3 game minutes after their last renewal and are compared with the game tick
+adris.altoclef.util.helpers.WheatField#ORDER,ROWS,WAYS a constant table, and the order's field, begun anew by RunMemory.orderStart
+adris.altoclef.util.helpers.WoodFuel#nearAnswer,nearTick,shieldKeep an answer cached for one game tick, and a value Alto writes every tick
