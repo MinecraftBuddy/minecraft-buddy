@@ -896,6 +896,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
             if (healBuilding) exempt.addAll(_healBox.blocks());
         }
         _fight.pillboxBlocks(exempt);
+        // (Tuning pillbox_open_cells, a fix of 17 Dec 2026, on: a rod on the box's roof drew a path up through the look out that put a
+        // nether brick in it, and the buddy never got back into its own box: burned beside it, realfort-terug-proef run 2)
+        _fight.keptOpen(standing != null && adris.altoclef.util.helpers.Tuning.get("pillbox_open_cells", 0) > 0 ? standing.openCells() : java.util.Set.of());
         // (Tuning blaze_above_hold, a fault fix of 13 Dec 2026: the hand-back to the sweep from blazes above with no path; its
         // inputs here, the rods in the bag, a spawner held, a blaze in a bite, BlazeAboveHold)
         if (adris.altoclef.util.helpers.BlazeAboveHold.on()) {

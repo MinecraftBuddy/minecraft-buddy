@@ -198,10 +198,29 @@ public final class BlazePillboxTask extends Task {
         return new int[][]{b.clone(), {f[0] - b[0], f[2] - b[2]}, door};
     }
 
-    // the cell outside the look out's open side (BlazePillbox.door), null for the raised box
+    // the cell outside the look out's open side (BlazePillbox.door), null for the raised box. (Tuning pillbox_open_cells, a fix of
+    // 17 Dec 2026, on) the top of the block that stands in it, null with no room there either (BlazePillbox.openDoor)
     BlockPos door() {
         int[] d = BlazePillbox.door(plan);
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (d != null && level != null && adris.altoclef.util.helpers.Tuning.get("pillbox_open_cells", 0) > 0) {
+            d = BlazePillbox.openDoor(d, plan.lookout(), (x, y, z) -> {
+                BlockPos p = new BlockPos(x, y, z);
+                return level.getBlockState(p).getCollisionShape(level, p).isEmpty();
+            });
+        }
         return d == null ? null : new BlockPos(d[0], d[1], d[2]);
+    }
+
+    // where the buddy stands and looks out, feet and head: no path puts a block there (BlazeFight.noPlacing)
+    java.util.Set<BlockPos> openCells() {
+        java.util.Set<BlockPos> s = new java.util.HashSet<>();
+        for (BlockPos c : new BlockPos[]{cell, front(), lookout()}) {
+            if (c == null) continue;
+            s.add(c);
+            s.add(c.above());
+        }
+        return s;
     }
 
     // the buddy stands in the box: over the cell, the front cell or the look out, from a block under its floor to its roof

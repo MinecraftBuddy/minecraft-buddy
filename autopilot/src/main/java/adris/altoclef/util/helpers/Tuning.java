@@ -922,6 +922,11 @@ public final class Tuning {
             // walk): a cobblestone order climbed out of its shaft on its own 64, came home short three times and ended at the
             // mine (box 1, 3 of 13 cobblestone orders in a night)
             java.util.Map.entry("home_keeps_goods", 1.0),
+            // (17 Dec 2026, a fix) no path puts a block where the buddy stands or looks out in its standing pillbox, and the way in by a
+            // door with a block in it starts on top of that block (BlazePillboxTask.openCells, BlazePillbox.openDoor)
+            java.util.Map.entry("pillbox_open_cells", 1.0),
+            // (17 Dec 2026, a fix) the run's cover is out of the sight of every blaze within this, their fire's reach; 32 before
+            java.util.Map.entry("run_cover_sight", 48.0),
             // (17 Dec 2026, a fix) the walk home that stalls below the bed with fewer blocks to place than the height left gets
             // them first (HomeWalkTask, HomeClimb): a base 65 blocks up was never reached, the pillar ended in the air with an
             // empty bag and the wander dug it down again (a real client's rounds of 15 Dec 2026)

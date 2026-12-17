@@ -332,10 +332,15 @@ public final class BlazeCover {
 
     // no blaze eye in the list sees any of the head points of a body standing in (x, y, z)
     public static boolean hidden(Level level, List<Vec3> eyes, int x, int y, int z, Entity who) {
+        return hidden(level, eyes, x, y, z, who, SIGHT);
+    }
+
+    // the same for eyes within this sight
+    public static boolean hidden(Level level, List<Vec3> eyes, int x, int y, int z, Entity who, double sight) {
         for (Vec3 eye : eyes) {
             for (double[] h : HEAD) {
                 Vec3 head = new Vec3(x + 0.5 + h[0], y + EYE, z + 0.5 + h[1]);
-                if (eye.distanceTo(head) > SIGHT) continue;
+                if (eye.distanceTo(head) > sight) continue;
                 if (level.clip(new ClipContext(eye, head, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, who)).getType() == HitResult.Type.MISS) {
                     return false;
                 }

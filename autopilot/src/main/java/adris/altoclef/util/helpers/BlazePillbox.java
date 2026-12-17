@@ -512,6 +512,22 @@ public final class BlazePillbox {
         return new int[]{o[0] + dx, o[1], o[2] + dz};
     }
 
+    // whether a body's half fits in a cell (the world half, so openDoor can be tested without one)
+    public interface Open {
+        boolean at(int x, int y, int z);
+    }
+
+    // the door as the world has it: with a block in it at the feet's height (a bridge's parapet) the top of that block, from where
+    // the way drops into the look out; null with no room there either. aimed at the solid cell itself the walk found no path, and
+    // the buddy stood out in the fire by its own box for two and a half minutes (realfort-terug-proef run 2, 17 Dec 2026)
+    public static int[] openDoor(int[] door, int[] lookout, Open open) {
+        if (door == null || door[0] == lookout[0] && door[2] == lookout[2]) return door;
+        if (!open.at(door[0], door[1] + 1, door[2])) return null;
+        if (open.at(door[0], door[1], door[2])) return door;
+        return open.at(door[0], door[1] + 2, door[2]) && open.at(lookout[0], lookout[1] + 2, lookout[2])
+                ? new int[]{door[0], door[1] + 1, door[2]} : null;
+    }
+
     // B at (x, y, z), F at B + a, the look out at F + p (p across a)
     static Plan planBentAt(Cells cells, int x, int y, int z, int[] a, int[] p, boolean wing, List<Vec3> eyes, int sx, int sz) {
         int fx = x + a[0], fz = z + a[1];

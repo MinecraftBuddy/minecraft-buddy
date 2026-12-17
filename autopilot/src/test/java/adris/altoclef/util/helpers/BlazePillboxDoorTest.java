@@ -30,4 +30,19 @@ public class BlazePillboxDoorTest {
         BlazePillbox.Plan plan = new BlazePillbox.Plan(new int[]{9, 57, 2}, new int[]{8, 57, 3}, List.of(), new int[]{8, 57, 2}, null, 2);
         assertNull(BlazePillbox.door(plan));
     }
+
+    // the parapet of a bridge in the door: in from the top of it, and not at all with no room there
+    @Test
+    public void theDoorWithABlockInItIsEnteredFromItsTop() {
+        int[] lookout = {8, 57, 3}, door = {8, 57, 4};
+        assertArrayEquals(door, BlazePillbox.openDoor(door, lookout, (x, y, z) -> true));
+        assertArrayEquals(new int[]{8, 58, 4}, BlazePillbox.openDoor(door, lookout, (x, y, z) -> !(y == 57 && z == 4)));
+        // two high, a roof over it, or over the look out
+        assertNull(BlazePillbox.openDoor(door, lookout, (x, y, z) -> !(y <= 58 && z == 4)));
+        assertNull(BlazePillbox.openDoor(door, lookout, (x, y, z) -> !(y != 58 && z == 4)));
+        assertNull(BlazePillbox.openDoor(door, lookout, (x, y, z) -> !(y == 57 && z == 4) && !(y == 59 && z == 3)));
+        assertNull(BlazePillbox.openDoor(null, lookout, (x, y, z) -> true));
+        // the one-cell box is entered at its look out
+        assertArrayEquals(lookout, BlazePillbox.openDoor(lookout, lookout, (x, y, z) -> false));
+    }
 }

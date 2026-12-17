@@ -770,6 +770,7 @@ final class BlazeFight {
         // (a pillbox's own blocks are never banned: the high walls and the roof are at our feet's level and up, and in a fight
         // mode they were refused, "would not go in" for every one of them, corner23c)
         if (pillboxBlocks.contains(pos)) return false;
+        if (keptOpen.contains(pos)) return true;
         return placingBanned(noPlacing, pos.getY(), floorY) || (seaBan && overLava(pos));
     }
 
@@ -778,6 +779,13 @@ final class BlazeFight {
 
     void pillboxBlocks(java.util.Set<BlockPos> blocks) {
         pillboxBlocks = blocks;
+    }
+
+    // the cells of the standing pillbox that stay open in any mode (BlazePillboxTask.openCells), read off the pathfinder's thread
+    private volatile java.util.Set<BlockPos> keptOpen = java.util.Set.of();
+
+    void keptOpen(java.util.Set<BlockPos> cells) {
+        keptOpen = cells;
     }
 
     static boolean placingBanned(boolean noPlacing, int placeY, int floorY) {
@@ -1197,6 +1205,13 @@ final class BlazeFight {
         return true;
     }
 
+    // (Tuning run_cover_sight, 48 from 17 Dec 2026, a fix; 32 before) how far off a blaze counts for the run's cover: they shoot from
+    // 48. with 32 a bare bridge cell was "out of the sight of 11 blazes", five of them with a clear line from 33 to 44 blocks, and
+    // the buddy stood there to heal: 11 hp in 16 s, dead (realfort-terug-proef run 2)
+    private static double coverSight() {
+        return Math.max(BlazeCover.SIGHT, adris.altoclef.util.helpers.Tuning.get("run_cover_sight", BlazeCover.SIGHT));
+    }
+
     // the walk to cover, null once in it (or with no cover: then cover is null too and the caller runs)
     private Task cover(AltoClef mod, long now) {
         LocalPlayer player = mod.getPlayer();
@@ -1211,7 +1226,7 @@ final class BlazeFight {
                 coverBanned.add(BlazeCover.key(cover.getX(), cover.getY(), cover.getZ()));
                 Debug.logInternal("rods: cover at " + cover.toShortString() + " not reached in " + COVER_WALK_TICKS + " ticks, the next");
                 cover = null;
-            } else if (!BlazeCover.hidden(mod.getWorld(), blazeEyes(mod, player), cover.getX(), cover.getY(), cover.getZ(), player)) {
+            } else if (!BlazeCover.hidden(mod.getWorld(), blazeEyes(mod, player), cover.getX(), cover.getY(), cover.getZ(), player, coverSight())) {
                 Debug.logInternal("rods: a blaze sees the cover at " + cover.toShortString() + ", the next");
                 cover = null;
             }
@@ -1223,7 +1238,7 @@ final class BlazeFight {
             List<Vec3> eyes = blazeEyes(mod, player);
             BlockPos at = player.blockPosition();
             int[] c = BlazeCover.pick(cells, at.getX(), at.getY(), at.getZ(), witherSkeletonSpots(mod, player.position(), BlazeCover.RADIUS + BlazeCover.WITHER_CLEAR),
-                    coverBanned, (x, y, z) -> BlazeCover.hidden(mod.getWorld(), eyes, x, y, z, player),
+                    coverBanned, (x, y, z) -> BlazeCover.hidden(mod.getWorld(), eyes, x, y, z, player, coverSight()),
                     (x, y, z) -> BlazeCover.enclosure(mod.getWorld(), x, y, z, player));
             if (c == null) {
                 coverRetryAt = now + COVER_RETRY_TICKS;
@@ -1256,7 +1271,7 @@ final class BlazeFight {
         List<Vec3> eyes = new ArrayList<>();
         try {
             for (Blaze blaze : mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
-                if (blaze.isAlive() && player.distanceTo(blaze) <= BlazeCover.SIGHT + BlazeCover.RADIUS) eyes.add(blaze.getEyePosition());
+                if (blaze.isAlive() && player.distanceTo(blaze) <= coverSight() + BlazeCover.RADIUS) eyes.add(blaze.getEyePosition());
             }
         } catch (java.util.ConcurrentModificationException ignored) {
             // the tracker rebuilds on another thread sometimes
