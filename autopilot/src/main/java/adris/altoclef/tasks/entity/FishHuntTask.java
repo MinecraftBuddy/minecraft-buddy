@@ -40,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
 
 // (Tuning fish_swim, off; FishSwim has the numbers and why) the hunt for salmon and cod as a player does it: under water with the
 // sprint key, the head on the fish, one hit, through the drop, up for air, and along to other water when this one is empty. by
-// day in open water only, with no trident about; KillAndLootTask has its walk for the rest
+// day in open water only; KillAndLootTask has its walk for the rest. with a trident about it leaves the water for other water
 public class FishHuntTask extends Task {
 
     private static final Set<ResourceKey<Biome>> SALMON = Set.of(Biomes.RIVER, Biomes.FROZEN_RIVER, Biomes.COLD_OCEAN,
@@ -68,7 +68,11 @@ public class FishHuntTask extends Task {
     private Task _shoreWalk;
     private long _shoreAt;
     private boolean _keysHeld;
-    private long _drownedAt = Long.MIN_VALUE / 2;
+    // the land gone to from the drowned, picked anew each LEAVE_TICKS, and the places they were at: x, z, the tick
+    private BlockPos _away;
+    private Task _awayWalk;
+    private long _awayAt;
+    private final List<long[]> _shunned = new ArrayList<>();
     private long _tookAt = Long.MIN_VALUE / 2;
     private long _soughtAt = Long.MIN_VALUE / 2;
 
@@ -89,14 +93,20 @@ public class FishHuntTask extends Task {
         long now = world.getGameTime();
         List<Drowned> drowned = world.getEntitiesOfClass(Drowned.class, player.getBoundingBox().inflate(FishSwim.DROWNED), Entity::isAlive);
         int tridents = (int) drowned.stream().filter(d -> d.getMainHandItem().is(Items.TRIDENT)).count();
-        if (FishSwim.unsafe(drowned.size(), tridents)) {
-            if (now - _drownedAt > FishSwim.DROWNED_TICKS) {
-                log(drowned.size() + " drowned within " + (int) FishSwim.DROWNED + ", " + tridents + " with a trident: no swim after fish now");
-            }
-            _drownedAt = now;
-        }
         _rising = player.isInWater() && FishSwim.rising(_rising, player.getAirSupply());
-        boolean stop = now - _drownedAt <= FishSwim.DROWNED_TICKS || CreeperBowHunt.dark(world.getOverworldClockTime());
+        if (FishSwim.unsafe(drowned.size(), tridents)) {
+            if (_away == null) {
+                log(drowned.size() + " drowned within " + (int) FishSwim.DROWNED + ", " + tridents + " with a trident: out of this water");
+            }
+            leave(player, world, drowned, now);
+            return took(_away != null || player.isUnderWater(), now);
+        }
+        if (_away != null) {
+            _away = null;
+            _awayWalk = null;
+            _tally.left();
+        }
+        boolean stop = CreeperBowHunt.dark(world.getOverworldClockTime());
         if (stop && !(_rising || player.isUnderWater())) return took(false, now);
         pick(mod, player, world, now, stop);
         if (_target != null) {
@@ -127,7 +137,50 @@ public class FishHuntTask extends Task {
     // the drops are this swim's and not the walk's pickup while it is at work: the pickup's path begins at no head under water
     public boolean holds(AltoClef mod) {
         return mod.getWorld() != null && mod.getPlayer() != null && mod.getWorld().getGameTime() - _tookAt <= 5
-                && (mod.getPlayer().isUnderWater() || _target != null);
+                && (mod.getPlayer().isUnderWater() || _target != null || _away != null);
+    }
+
+    // the land (or water further off, with no land near) to go to from these drowned, and their places shunned for a while
+    private void leave(LocalPlayer player, ClientLevel world, List<Drowned> drowned, long now) {
+        _target = null;
+        _chase = null;
+        _hop = null;
+        _shunned.removeIf(s -> now - s[2] > FishSwim.SHUN_TICKS);
+        for (Drowned d : drowned) {
+            if (_shunned.stream().noneMatch(s -> Math.hypot(s[0] - d.getX(), s[1] - d.getZ()) < 8)) {
+                _shunned.add(new long[]{d.getBlockX(), d.getBlockZ(), now});
+            }
+        }
+        if (_away != null && now - _awayAt < FishSwim.LEAVE_TICKS) return;
+        _awayAt = now;
+        List<double[]> at = drowned.stream().map(d -> new double[]{d.getX(), d.getZ()}).toList();
+        BlockPos best = null;
+        double bestCost = Double.MAX_VALUE;
+        for (int far = 0; far <= FishSwim.LEAVE_FAR; far += 4) {
+            for (int i = 0; i < (far == 0 ? 1 : 24); i++) {
+                double a = Math.PI * 2 * i / 24;
+                int x = player.getBlockX() + (int) Math.round(Math.cos(a) * far), z = player.getBlockZ() + (int) Math.round(Math.sin(a) * far);
+                double cost = FishSwim.leaveCost(player.getX(), player.getZ(), x, z, at);
+                if (cost >= bestCost || !world.hasChunk(x >> 4, z >> 4)) continue;
+                if (!land(world, x, z)) cost += FishSwim.LEAVE_WET;
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    best = new BlockPos(x, 0, z);
+                }
+            }
+        }
+        if (best == null || _away != null && _away.distSqr(best) < 36) return;
+        _away = best;
+        _awayWalk = new GetToXZTask(best.getX(), best.getZ());
+    }
+
+    private static boolean land(ClientLevel world, int x, int z) {
+        BlockPos top = new BlockPos(x, world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
+        return world.getFluidState(top).isEmpty() && world.getBlockState(top).isSolid();
+    }
+
+    private boolean shunned(double x, double z, long now) {
+        return _shunned.stream().anyMatch(s -> now - s[2] <= FishSwim.SHUN_TICKS && Math.hypot(s[0] - x, s[1] - z) < FishSwim.SHUN);
     }
 
     private void pick(AltoClef mod, LocalPlayer player, ClientLevel world, long now, boolean stop) {
@@ -154,7 +207,7 @@ public class FishHuntTask extends Task {
             // (the one chased stays the one, a nearer one swimming by is no reason to turn)
             for (Entity fish : world.getEntities(player, player.getBoundingBox().inflate(FishSwim.RANGE), e -> e.getClass() == _kind && e.isAlive())) {
                 double d = _chase != null && _chase.id == fish.getId() ? 0 : player.distanceTo(fish);
-                if (d < best && d <= FishSwim.RANGE && fish.isInWater() && !_tally.skips(fish.getId(), now) && open(world, fish.blockPosition())
+                if (d < best && d <= FishSwim.RANGE && fish.isInWater() && !shunned(fish.getX(), fish.getZ(), now) && !_tally.skips(fish.getId(), now) && open(world, fish.blockPosition())
                         && clear(world, player, fish)) {
                     best = d;
                     _target = fish;
@@ -193,7 +246,8 @@ public class FishHuntTask extends Task {
     private boolean far(LocalPlayer player, ClientLevel world, long now) {
         Entity best = null;
         for (Entity fish : world.getEntities(player, player.getBoundingBox().inflate(FishSwim.APPROACH), e -> e.getClass() == _kind && e.isAlive())) {
-            if (fish.isInWater() && !_tally.skips(fish.getId(), now) && player.distanceTo(fish) > FishSwim.RANGE && open(world, fish.blockPosition())
+            if (fish.isInWater() && !_tally.skips(fish.getId(), now) && player.distanceTo(fish) > FishSwim.RANGE
+                    && !shunned(fish.getX(), fish.getZ(), now) && open(world, fish.blockPosition())
                     && (best == null || player.distanceTo(fish) < player.distanceTo(best))) best = fish;
         }
         if (best == null) return false;
@@ -211,7 +265,7 @@ public class FishHuntTask extends Task {
             for (int dz = -FishSwim.SEEK_CHUNKS; dz <= FishSwim.SEEK_CHUNKS; dz++) {
                 int x = (cx + dx) * 16 + 8, z = (cz + dz) * 16 + 8;
                 double away = Math.hypot(x - player.getX(), z - player.getZ());
-                if (away < bestAway && water(world, x, z)) {
+                if (away < bestAway && !shunned(x, z, now) && water(world, x, z)) {
                     best = new int[]{x, z};
                     bestAway = away;
                 }
@@ -247,7 +301,7 @@ public class FishHuntTask extends Task {
             for (int i = 0; i < 24; i++) {
                 double a = Math.PI * 2 * i / 24;
                 int x = here[0] + (int) Math.round(Math.cos(a) * far), z = here[1] + (int) Math.round(Math.sin(a) * far);
-                if (water(world, x, z)) waters.add(new int[]{x, z});
+                if (!shunned(x, z, now) && water(world, x, z)) waters.add(new int[]{x, z});
             }
         }
         int[] next = FishSwim.next(waters, _hunted);
@@ -275,6 +329,11 @@ public class FishHuntTask extends Task {
             keys(mod, false, false);
             key(mod, Input.JUMP, true);
             return null;
+        }
+        if (_away != null) {
+            release(mod);
+            setDebugState("Away from the drowned");
+            return _awayWalk;
         }
         if (_target == null) {
             release(mod);

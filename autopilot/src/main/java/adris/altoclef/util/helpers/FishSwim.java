@@ -36,12 +36,20 @@ public final class FishSwim {
     // the first water is looked for this often, in the chunks this far round
     public static final long SEEK_TICKS = 100;
     public static final int SEEK_CHUNKS = 12;
-    // no hunt in the water with a drowned with a trident within this, or with DROWNED_PACK of any, nor for DROWNED_TICKS after. a
+    // out of the water with a drowned with a trident within this, or with DROWNED_PACK of any: to land away from them, and no hunt
+    // within SHUN of the place for SHUN_TICKS. with the swim alone stopped the walk after the fish went on in the same water for
+    // 90 s under 14 tridents, the shield up, and died (realfort-vis-proef run 4). a
     // plain one is the fight's: in diamond its blow took 0.7, and with one in sight nearly all day in a river the swim stood
     // still for three of its first four minutes (realfort-vis-proef run 1)
     public static final double DROWNED = 24;
     public static final int DROWNED_PACK = 3;
-    public static final long DROWNED_TICKS = 200;
+    public static final double SHUN = 40;
+    public static final long SHUN_TICKS = 4800;
+    // the land looked for in rings out to here, anew this often as the drowned move
+    public static final int LEAVE_FAR = 64;
+    public static final long LEAVE_TICKS = 60;
+    // water further off is taken too, out at sea with no land about, as if this much further
+    public static final double LEAVE_WET = 30;
     // a fish has 3 hp: a sword charged this far kills it, and waiting for more lets it swim off
     public static final float CHARGE = 0.6f;
 
@@ -55,6 +63,19 @@ public final class FishSwim {
     // too dangerous to swim here: the drowned within DROWNED, and those of them with a trident
     public static boolean unsafe(int drowned, int tridents) {
         return tridents > 0 || drowned >= DROWNED_PACK;
+    }
+
+    // how good a way out of the water to x, z is, from px, pz (the least is the best): the way, dearer the nearer its end and the
+    // way itself come to a drowned (x, z pairs)
+    public static double leaveCost(double px, double pz, double x, double z, List<double[]> drowned) {
+        double way = Math.hypot(x - px, z - pz), cost = way;
+        for (double[] d : drowned) {
+            double end = Math.hypot(x - d[0], z - d[1]), here = Math.hypot(px - d[0], pz - d[1]);
+            double along = way < 0.1 ? 0 : Math.max(0, Math.min(1, ((d[0] - px) * (x - px) + (d[1] - pz) * (z - pz)) / (way * way)));
+            double pass = Math.hypot(px + (x - px) * along - d[0], pz + (z - pz) * along - d[1]);
+            cost += 2 * Math.max(0, DROWNED + 2 - end) + 2 * Math.max(0, Math.min(here, 10) - pass);
+        }
+        return cost;
     }
 
     // the time for a walk and swim this far: half a minute and the way at under two blocks a second
@@ -113,6 +134,11 @@ public final class FishSwim {
 
         public void caught() {
             misses = 0;
+        }
+
+        // this water is left for good: on to other water at once
+        public void left() {
+            misses = MISSES;
         }
 
         // a fish to swim at (or a drop) is there this tick

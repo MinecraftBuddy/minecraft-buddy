@@ -1,6 +1,7 @@
 package adris.altoclef.util.helpers;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -74,5 +75,29 @@ public class FishSwimTest {
         assertArrayEquals(new int[]{50, 0}, FishSwim.next(waters, List.of(new int[]{0, 0}, new int[]{-40, 0})));
         assertNull(FishSwim.next(List.of(new int[]{0, 30}), List.of(new int[]{0, 0})));
         assertNull(FishSwim.next(List.of(), List.of(new int[]{0, 0})));
+    }
+
+    // the way out of the water: the near shore away from the drowned, not the one past it, and a far one before one beside it
+    @Test
+    public void theWayOutLeadsAwayFromTheDrowned() {
+        List<double[]> east = List.of(new double[]{12, 0});
+        double west = FishSwim.leaveCost(0, 0, -16, 0, east);
+        assertTrue(west < FishSwim.leaveCost(0, 0, 8, 0, east));
+        assertTrue(west < FishSwim.leaveCost(0, 0, 40, 0, east));
+        assertTrue(west < FishSwim.leaveCost(0, 0, 0, 8, east));
+        assertTrue(FishSwim.leaveCost(0, 0, -16, 0, east) < FishSwim.leaveCost(0, 0, -40, 0, east));
+        assertEquals(16, west, 0.01);
+    }
+
+    // a water left counts as hunted out at once, till the next one is reached
+    @Test
+    public void aWaterLeftIsMovedOnFrom() {
+        FishSwim.Tally tally = new FishSwim.Tally();
+        tally.saw(1000);
+        assertFalse(tally.moveOn(1001));
+        tally.left();
+        assertTrue(tally.moveOn(1001));
+        tally.arrived(1100);
+        assertFalse(tally.moveOn(1101));
     }
 }

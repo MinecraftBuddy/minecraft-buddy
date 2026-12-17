@@ -649,7 +649,8 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
 - **Salmon and cod** are taken from the shore and the surface. With the switch `fish_swim` (off, under test) the buddy
   swims after them by day in open water: under water with the sprint key, one blow a fish, up for air at half a
   breath, and on to other water after three misses. The first water is the nearest in view where the fish lives: cod
-  in the sea, salmon in rivers and cold seas. Not with a drowned with a trident, or three of any, within 24 blocks.
+  in the sea, salmon in rivers and cold seas. With a drowned with a trident, or three of any, within 24 blocks
+  the buddy leaves the water for land on the other side and looks for fish 40 blocks or more from there.
 - **Away from the base an order takes what it needs where it stands, also out of a build.** Within 64 blocks of the
   base's bed only ground, small plants and leaves in the way are broken, and wool blocks are never taken anywhere.
   Farther off, logs, leaves or glass of a build, yours or another player's, count as free to take. Every asked order
