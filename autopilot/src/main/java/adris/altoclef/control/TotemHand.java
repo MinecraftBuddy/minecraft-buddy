@@ -86,7 +86,7 @@ public final class TotemHand {
 
     // into the hotbar, once, with nothing about and the feet still
     private void bring(AltoClef mod, LocalPlayer player, CombatCommit.Mode mode, long now) {
-        if (mode != CombatCommit.Mode.NONE || now - _broughtAt < TotemRules.BRING_TICKS || Minecraft.getInstance().screen != null
+        if (mode != CombatCommit.Mode.NONE || now - _broughtAt < TotemRules.BRING_TICKS || Minecraft.getInstance().gui.screen() != null
                 || player.isUsingItem() || !player.onGround() || player.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4
                 || player.hurtTime > 0) return;
         _broughtAt = now;
