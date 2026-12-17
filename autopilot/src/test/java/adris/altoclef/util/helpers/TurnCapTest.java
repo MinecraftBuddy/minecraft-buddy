@@ -2,6 +2,8 @@ package adris.altoclef.util.helpers;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -52,5 +54,14 @@ public class TurnCapTest {
         assertEquals(-180.0, TurnCap.wrap(180), 1e-9);
         assertEquals(10.0, TurnCap.wrap(-350), 1e-9);
         assertEquals(0.0, TurnCap.wrap(720), 1e-9);
+    }
+
+    @Test
+    public void aWalksLookInTheAirIsFree() {
+        assertTrue(TurnCap.free(false, false));
+        // a click's look in the air (a pillar's block) and everything on the ground stay capped
+        assertFalse(TurnCap.free(false, true));
+        assertFalse(TurnCap.free(true, false));
+        assertFalse(TurnCap.free(true, true));
     }
 }

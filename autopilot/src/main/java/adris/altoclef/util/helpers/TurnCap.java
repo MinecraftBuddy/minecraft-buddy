@@ -19,6 +19,13 @@ public final class TurnCap {
         return Tuning.get(SWITCH, 0);
     }
 
+    // a walk's look (no block to click) with the feet off the ground is not capped: MovementDescend brakes past the middle by
+    // turning round with W held, and over three ticks of 60 degrees W pushed sideways instead, so a step down on the buddy's
+    // own one-wide stair ended past its edge, 50 blocks over the ground (zat-proef run 6, 17 Dec 2026)
+    public static boolean free(boolean onGround, boolean blockInteract) {
+        return !onGround && !blockInteract;
+    }
+
     // the step toward (toYaw, toPitch) from (fromYaw, fromPitch): the target itself when both parts are within max (or max is 0),
     // else along the straight line with the larger part at max. The yaw goes the short way round
     public static float[] step(float fromYaw, float fromPitch, float toYaw, float toPitch, double max) {

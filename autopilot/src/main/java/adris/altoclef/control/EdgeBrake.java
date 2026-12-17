@@ -31,6 +31,14 @@ public final class EdgeBrake {
     static final double EDGE_EPS = 1.0E-7;
 
     private boolean _engaged;
+    // the brake is on: PlayerMovementInput reads it. While a path runs the player's input is Baritone's own and never looks at the
+    // game's sneak key the pin holds, so the brake logged and did nothing there (edge_brake_idle_keys' own case, 17 Dec 2026)
+    private static volatile boolean braking;
+
+    public static boolean braking() {
+        return braking;
+    }
+
     private long _lastLog;
 
     // pure half. the gates have to all hold either way, the hysteresis is only in the speed and the ground ahead
@@ -96,6 +104,7 @@ public final class EdgeBrake {
             letGo(keys);
         }
         _engaged = engage;
+        braking = engage;
     }
 
     static boolean idleKeysOn() {
@@ -109,6 +118,7 @@ public final class EdgeBrake {
             keys.unpin(Input.SNEAK, OWNER);
         }
         _engaged = false;
+        braking = false;
     }
 
     private static boolean isBlocked(AltoClef mod, LocalPlayer player) {

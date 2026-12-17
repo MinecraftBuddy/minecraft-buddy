@@ -55,7 +55,8 @@ public class PlayerMovementInput extends ClientInput {
             leftImpulse--;
         }
 
-        boolean sneaking = handler.isInputForcedDown(Input.SNEAK);
+        // (EdgeBrake: no move key down and the body sliding toward a drop)
+        boolean sneaking = handler.isInputForcedDown(Input.SNEAK) || adris.altoclef.control.EdgeBrake.braking();
         boolean sprinting = handler.isInputForcedDown(Input.SPRINT);
         if (handler.settleActive()) {
             // the edge settle owns this tick whatever got forced, here and not in the force map so no clearAllKeys eats it
