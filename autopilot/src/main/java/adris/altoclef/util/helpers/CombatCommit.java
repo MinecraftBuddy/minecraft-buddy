@@ -3057,7 +3057,7 @@ public final class CombatCommit {
                     ranFrom.put(wither.id(), t.now());
                     Event event = startRun(t, Why.HEAVY, Event.RUN_START);
                     // (lines only: the run at 4 is measured as the early one is)
-                    packGap.start(t.now(), wither.distance());
+                    if (mode == Mode.RUN) packGap.start(t.now(), wither.distance());
                     return event;
                 }
             } else {
@@ -3319,6 +3319,7 @@ public final class CombatCommit {
     private Event startPackRun(Tick t, Foe nearest, Event event) {
         ranFrom.put(nearest.id(), t.now());
         Event out = startRun(t, Why.HEAVY, event);
+        if (mode != Mode.RUN) return out;
         addPackNote(String.format(java.util.Locale.ROOT, "pack run early: %d wither skeletons, nearest %.1f, closing %.1f",
                 pack.withers(), nearest.distance(), pack.closing()));
         packGap.start(t.now(), nearest.distance());
@@ -4005,15 +4006,15 @@ public final class CombatCommit {
         return best;
     }
 
-    // (wither_corner_next) the next wither skeleton of a corner fight: the nearest in reach, hit or not. not on a rim (a blow
+    // (wither_corner_next) the next wither skeleton of a corner fight: the nearest in reach or within CORNER_RANGE, hit or not. not on a rim (a blow
     // from the pack is a fall there) and not with a shooter's hit on us lately (the corner is in its line)
     private Foe witherCornerNext(Tick t) {
         if (!witherCornerNext || t.way().rim()) return null;
         Foe best = null;
         for (Foe foe : t.foes()) {
             if (foe.ranged() && foe.hitUs()) return null;
-            if (foe.id() == targetId || !foe.wither() || !foe.inReach() || gaveUpOn(foe, t.now())) continue;
-            if (best == null || foe.reachGap() < best.reachGap()) best = foe;
+            if (foe.id() == targetId || !foe.wither() || !foe.inReach() && foe.distance() > CORNER_RANGE || gaveUpOn(foe, t.now())) continue;
+            if (best == null || foe.distance() < best.distance()) best = foe;
         }
         return best;
     }
@@ -4087,6 +4088,8 @@ public final class CombatCommit {
     }
 
     private Event startRun(Tick t, Why reason, Event event) {
+        Event three = contactThree(t, reason);
+        if (three != null) return three;
         // (lines only) a pack run that gives way to another run is over
         if (packGap.on()) addPackNote(packGap.end(t.now()));
         noteChase(t);
@@ -4481,19 +4484,45 @@ public final class CombatCommit {
     // (Tuning wither_run_turn, off, under test) the run from a wither skeleton pack whose own path is expected to cost the hp left,
     // with one of them in contact, is no way out: the corner fight, the shield up, in its place. over 60 hours of logs such a run
     // was hit 8 times of 8, 2.4 blows in six seconds, 3 dead within twenty; with a free path 28% were hit (17 Dec 2026)
-    private boolean witherRunTurn;
+    // 2 (the critic's change, 17 Dec 2026): the run from exactly three with one in contact does not begin at all (contactThree).
+    // over 60 hours of logs 14 such runs lost 5 within a minute, 14 from two lost 1: two stay a run, four or more too
+    private int witherRunTurn;
+    // (2) how far off the three are counted, and the hp it takes to fight three
+    static final double THREE_RANGE = 6;
+    static final float THREE_HP = 16;
     private double packAhead = Double.NaN;
     private double packHp = Double.NaN;
 
     // ahead: the hp the run's own path is expected to cost, NaN for no word
-    public void packWay(boolean on, double ahead, double hp) {
-        witherRunTurn = on;
+    public void packWay(int rule, double ahead, double hp) {
+        witherRunTurn = rule;
         packAhead = ahead;
         packHp = hp;
     }
 
+    // (wither_run_turn 2) in place of a run from a pack (startRun): the corner fight with the nearest of exactly three, decided
+    // before the run's first tick so the shield stays up. null for the run. a corner fight under way is not begun again
+    private Event contactThree(Tick t, Why reason) {
+        if (witherRunTurn < 2 || reason != Why.HEAVY && reason != Why.CROWD || meter != null || !t.armed() || t.way().rim() || untouchable(t)
+                || t.health() < THREE_HP || mode == Mode.FIGHT && why == Why.CORNERED) return null;
+        Foe pick = null;
+        int three = 0;
+        for (Foe foe : t.foes()) {
+            if (foe.ranged() && foe.hitUs()) return null;
+            if (!foe.wither() || foe.distance() > THREE_RANGE || Math.abs(foe.y()) > 4) continue;
+            three++;
+            if (!gaveUpOn(foe, t.now()) && (pick == null || foe.distance() < pick.distance())) pick = foe;
+        }
+        if (three != 3 || pick == null || pick.distance() > CORNER_RANGE) return null;
+        idleNote = String.format(java.util.Locale.ROOT, "wither_run_turn: three wither skeletons within %.0f at %.1f hp, the nearest %.1f blocks off: no run [%s], the corner fight",
+                THREE_RANGE, t.health(), pick.distance(), reason);
+        Event event = startFight(t, pick, Why.CORNERED, Event.RUN_TO_FIGHT, true);
+        noRoom = true;
+        return event;
+    }
+
     private Event packNoWay(Tick t) {
-        if (!witherRunTurn || why != Why.HEAVY && why != Why.CROWD || meter != null || !(packAhead >= packHp) || !t.armed() || t.way().rim() || untouchable(t)
+        if (witherRunTurn != 1 || why != Why.HEAVY && why != Why.CROWD || meter != null || !(packAhead >= packHp) || !t.armed() || t.way().rim() || untouchable(t)
                 || t.now() - startTick > PACK_WAY_TICKS) return Event.NONE;
         Foe pick = null;
         for (Foe foe : t.foes()) {

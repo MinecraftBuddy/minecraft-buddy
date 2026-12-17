@@ -884,7 +884,8 @@ public final class Tuning {
             // with the shield down. not on a rim, not with a shooter's hit on us lately. Off: only one that hurt us is next
             java.util.Map.entry("wither_corner_next", 1.0),
             // (17 Dec 2026, off, under test) a run from a wither skeleton pack with one in contact, whose own path is expected to
-            // cost the hp left, turns into the corner fight at once (CombatCommit.packNoWay)
+            // cost the hp left, turns into the corner fight at once (CombatCommit.packNoWay). 2: from exactly three within 6, one of
+            // them within 3, at 16 hp or more no run begins, the corner fight in its place (contactThree)
             java.util.Map.entry("wither_run_turn", 0.0),
             // (13 Dec 2026) the nether top-up's gate by line and chase (none seeing or chasing within 18, none within 6, no blaze
             // within 3, a blaze's line only without fire resistance), a top-up under way stopped for one seeing us within 10

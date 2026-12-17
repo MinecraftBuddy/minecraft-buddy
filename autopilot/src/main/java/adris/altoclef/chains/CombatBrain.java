@@ -1211,7 +1211,8 @@ final class CombatBrain {
             if (_commit.mode() != Mode.RUN) _runBeganAt = -1;
             else if (_runBeganAt < 0) _runBeganAt = System.currentTimeMillis();
             var packWay = _runBeganAt < 0 ? null : baritone.behavior.PathingBehavior.mobCostSince(_runBeganAt);
-            _commit.packWay(adris.altoclef.util.helpers.Tuning.get("wither_run_turn", 0) > 0, packWay == null ? Double.NaN : packWay.hp(), verdictHp(player) - witherToCome(player));
+            boolean shielded = player.getOffhandItem().is(Items.SHIELD) || mod.getItemStorage().hasItem(Items.SHIELD);
+            _commit.packWay(shielded ? (int) adris.altoclef.util.helpers.Tuning.get("wither_run_turn", 0) : 0, packWay == null ? Double.NaN : packWay.hp(), verdictHp(player) - witherToCome(player));
             // (Tuning witch_no_melee, a fix of 13 Nov 2026, on: a witch is a run out of its range, never a melee fight)
             _commit.witchNoMelee(adris.altoclef.util.helpers.Tuning.get("witch_no_melee", 0) > 0);
             // (Tuning unarmed_no_corner_fight, a fix of 13 Nov 2026, on: unarmed, a run with no room puts up a wall, CornerWallTask;

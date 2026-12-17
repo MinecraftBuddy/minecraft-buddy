@@ -90,24 +90,58 @@ public class CombatCommitWitherCornerNextTest {
 
     // ---- wither_run_turn
 
-    private static Event runThen(boolean on, double ahead, Way way, Foe... pack) {
+    private static Event runThen(int rule, double ahead, Way way, Foe... pack) {
         CombatCommit c = new CombatCommit();
         c.step(tick(NOW, way, pack));
         assertEquals(Mode.RUN, c.mode());
-        c.packWay(on, ahead, 18);
+        c.packWay(rule, ahead, 18);
         return c.step(tick(NOW + 5, way, pack));
     }
 
     @Test
     public void aRunThatCostsTheHpLeftIsTheCornerFight() {
         Foe[] near = {seen(1, 1.4, 1), seen(2, 3.5, 3.1)};
-        assertEquals(Event.RUN_TO_FIGHT, runThen(true, 28, Way.NONE, near));
+        assertEquals(Event.RUN_TO_FIGHT, runThen(1, 28, Way.NONE, near));
         // off, a free path, no word of it, a rim
-        assertEquals(Event.NONE, runThen(false, 28, Way.NONE, near));
-        assertEquals(Event.NONE, runThen(true, 3, Way.NONE, near));
-        assertEquals(Event.NONE, runThen(true, Double.NaN, Way.NONE, near));
-        assertEquals(Event.NONE, runThen(true, 28, Way.NONE.withRim(true), near));
+        assertEquals(Event.NONE, runThen(0, 28, Way.NONE, near));
+        assertEquals(Event.NONE, runThen(1, 3, Way.NONE, near));
+        assertEquals(Event.NONE, runThen(1, Double.NaN, Way.NONE, near));
+        assertEquals(Event.NONE, runThen(1, 28, Way.NONE.withRim(true), near));
         // none in contact
-        assertEquals(Event.NONE, runThen(true, 28, Way.NONE, seen(1, 3.6, 3.2), seen(2, 3.8, 3.4)));
+        assertEquals(Event.NONE, runThen(1, 28, Way.NONE, seen(1, 3.6, 3.2), seen(2, 3.8, 3.4)));
+    }
+
+    // ---- wither_run_turn 2
+
+    private static CombatCommit first(int rule, float health, Way way, Foe... pack) {
+        CombatCommit c = new CombatCommit();
+        c.packWay(rule, Double.NaN, health);
+        c.step(new Tick(NOW, health, 0, 0, List.of(pack), null, way, true));
+        return c;
+    }
+
+    @Test
+    public void threeInContactAreNotRunFrom() {
+        Foe[] three = {seen(1, 2.4, 2), seen(2, 3.5, 3.1), seen(3, 5.5, 5.1)};
+        CombatCommit c = first(2, 16, Way.NONE, three);
+        assertEquals(Mode.FIGHT, c.mode());
+        assertEquals(CombatCommit.Why.CORNERED, c.why());
+        assertEquals(1, c.targetId());
+        // off, value 1 without a price, too few hp, a rim
+        assertEquals(Mode.RUN, first(0, 20, Way.NONE, three).mode());
+        assertEquals(Mode.RUN, first(1, 20, Way.NONE, three).mode());
+        assertEquals(Mode.RUN, first(2, 15.5f, Way.NONE, three).mode());
+        assertEquals(Mode.RUN, first(2, 20, Way.NONE.withRim(true), three).mode());
+        // two, four, none in contact: the run
+        assertEquals(Mode.RUN, first(2, 20, Way.NONE, three[0], three[1]).mode());
+        assertEquals(Mode.RUN, first(2, 20, Way.NONE, three[0], three[1], three[2], seen(4, 5, 4.6)).mode());
+        assertEquals(Mode.RUN, first(2, 20, Way.NONE, seen(1, 3.4, 3), three[1], three[2]).mode());
+    }
+
+    @Test
+    public void theNextOfTheCornerWithinThreeBlocks() {
+        CombatCommit c = cornered(true);
+        assertEquals(Event.FIGHT_NEXT, c.step(tick(NOW + 300, Way.NONE, seen(7, 2.6, 2.2), seen(8, 4, 3.6))));
+        assertEquals(7, c.targetId());
     }
 }
