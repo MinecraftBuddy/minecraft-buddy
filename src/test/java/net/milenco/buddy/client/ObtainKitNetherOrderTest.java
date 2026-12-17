@@ -39,6 +39,26 @@ class ObtainKitNetherOrderTest {
 		assertFalse(deep.stream().anyMatch(n -> n.name().equals("gold piece")));
 	}
 
+	/** pack_nether_blocks raises a nether order's blocks and nothing else; never below the loadout's own count. */
+	@Test
+	void aNetherOrderPacksMoreBlocks() {
+		List<ObtainKit.Need> nether = ObtainKit.loadout(ObtainKit.Danger.NETHER, 0);
+		List<ObtainKit.Need> more = ObtainKit.withBlocks(nether, 128);
+		assertEquals(nether.size(), more.size());
+		for (int i = 0; i < nether.size(); i++) {
+			if (nether.get(i).name().equals("more blocks")) {
+				assertEquals(64, nether.get(i).count());
+				assertEquals(128, more.get(i).count());
+				assertEquals(nether.get(i).any(), more.get(i).any());
+			} else assertEquals(nether.get(i), more.get(i));
+		}
+		assertTrue(more.stream().anyMatch(n -> n.name().equals("more blocks")));
+		assertEquals(nether, ObtainKit.withBlocks(nether, 0));
+		assertEquals(nether, ObtainKit.withBlocks(nether, 64));
+		List<ObtainKit.Need> deep = ObtainKit.loadout(ObtainKit.Danger.DEEP, 0);
+		assertEquals(deep, ObtainKit.withBlocks(deep, 128));
+	}
+
 	@Test
 	void theFireResistanceLineTakesOnlyFireResistance() {
 		List<ObtainKit.Need> nether = ObtainKit.loadout(ObtainKit.Danger.NETHER, 0);

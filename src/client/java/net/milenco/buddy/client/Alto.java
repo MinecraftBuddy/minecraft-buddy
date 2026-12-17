@@ -981,10 +981,20 @@ final class Alto {
 		}
 	}
 
+	/** (the autopilot's pack_nether_blocks) the blocks a nether order packs; the loadout's own count without the autopilot. */
+	static int packNetherBlocks() {
+		if (!present()) return 0;
+		try {
+			return (int) adris.altoclef.util.helpers.Tuning.get("pack_nether_blocks", 0);
+		} catch (LinkageError e) {
+			return 0;
+		}
+	}
+
 	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire, boolean creepers,
 			net.minecraft.core.BlockPos bed) {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
-		for (ObtainKit.Need n : ObtainKit.loadout(leg, netherSticksWanted(), creepers)) {
+		for (ObtainKit.Need n : ObtainKit.withBlocks(ObtainKit.loadout(leg, netherSticksWanted(), creepers), packNetherBlocks())) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line(n.name(), n.any(), n.count()));
 			// (the autopilot's base_pack_spare_shield, on) an order that stays in the overworld takes a second shield along when
 			// the base holds one: the kit's spare shield is otherwise made on the way, and with no iron smelted in the bag that

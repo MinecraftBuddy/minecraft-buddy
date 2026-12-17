@@ -123,6 +123,16 @@ final class ObtainKit {
 	}
 
 	/**
+	 * (the autopilot's pack_nether_blocks) The same pack with at least this many blocks on a nether order's "more blocks" line,
+	 * for the bridges over a lava sea; a pack without that line, or a lower count, stays as it was.
+	 */
+	static List<Need> withBlocks(List<Need> pack, int count) {
+		List<Need> out = new ArrayList<>();
+		for (Need n : pack) out.add(n.name().equals("more blocks") && n.count() < count ? new Need(n.name(), n.any(), count) : n);
+		return out;
+	}
+
+	/**
 	 * What an order from a stocked base takes from its chests before it sets out (the stocking pass, Alto.pack): the kit of
 	 * the order's deepest leg, at least the deep's (armour and a sword on every leg), with the stocks for a whole trip (32
 	 * food, 64 blocks); for the nether also what the overworld route still asks before the portal (a diamond pickaxe, the

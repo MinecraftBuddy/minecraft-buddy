@@ -705,6 +705,12 @@ public final class Tuning {
             // axe for logs, a shovel for sand or soul sand (ObtainKit.orderTool): the kit had neither, and a real client's base sent
             // 8 oak logs out to be chopped by hand
             java.util.Map.entry("pack_order_tool", 1.0),
+            // (17 Dec 2026, a switched count) how many blocks a nether order packs at the base, on its "more blocks" line
+            // (ObtainKit.withBlocks). At the two fortresses across a lava sea (a2, b4) a third of the runs had under 8 of the 64
+            // left at game minute 6, short of the spawner, and BridgeBudget prices a placed block twice under 64 to spare, eight
+            // times under 16. Cobblestone from the base rather than netherrack dug there: no time under way, and no ghast's ball
+            // breaks it. 128 in the test. 64: the pack as it was
+            java.util.Map.entry("pack_nether_blocks", 64.0),
             // (16 Dec 2026, a fault fix, steering 243.1) a dig's damage ticks wait while they would run more than 75 ms ahead of the
             // wall clock since its start (DigPace, BlockBreakHelper): ticks in bursts after a slow frame finished digs 100 to 200
             // ms early, Vulcan's Fast Break A (21 flags since 10 Dec), and the delayed breaks behind Step C
