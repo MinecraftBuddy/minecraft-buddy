@@ -57,7 +57,8 @@ on a server it does not play on, an order is not asked.
   foot (out of the nether through a known portal), and the order begins within 6 blocks of the bed and on its level. A
   way home that gets no nearer the bed for 80 seconds is tried again. To a base high above the ground, the buddy climbs
   beside it, not straight up under the bed, and first gets the blocks the climb needs from the ground; that time does
-  not count (the autopilot's `home_climb_blocks`, on by default). After three tries, or four minutes without getting
+  not count (the autopilot's `home_climb_blocks`, on by default). Out of a mine too: after 15 seconds under the base
+  without getting nearer, the buddy comes up beside it (`home_under_base`, on by default). After three tries, or four minutes without getting
   nearer, the order is given up before it starts: without the base's kit it could bring nothing home. The asker hears
   why ("I can't find a way up to the base, 65 blocks up, so I'm not fetching 4 oak buttons."), Telegram and the panel
   show the same end, and AFK mode comes back if the order had turned it off. With no base set, the notes say
