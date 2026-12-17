@@ -80,6 +80,11 @@ public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
         if (mod.getFoodChain() != null && mod.getFoodChain().fireDrinkHolds()) {
             return true;
         }
+        // (Tuning totem_hand) the next tick of wither, fire or lava kills: the totem keeps the hand, a sword stops no such tick
+        // (TotemRules.lethal)
+        if (adris.altoclef.control.TotemHand.holdsThrough()) {
+            return true;
+        }
         Item axe = target != null && mod.getControllerExtras().calmNeutralNear(target) ? WeaponPick.bestAxe(candidates(mod)) : null;
         // (Tuning neutral_pick, on by default: no axe in the kit, the pickaxe, which never sweeps either, WeaponPick.bestPickaxe)
         if (axe == null && target != null && adris.altoclef.util.helpers.Tuning.get("neutral_pick", 0) > 0

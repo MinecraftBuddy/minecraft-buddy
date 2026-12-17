@@ -754,6 +754,9 @@ public class FoodChain extends SingleTaskChain {
         // DangerForceChain.MEAL_HP. a bite swapped the food in, the bow swapped back the same tick, and the bite backed off
         // every four seconds, 9 Nov 2026)
         if (DangerForceChain.holdsTheHand()) return true;
+        // (Tuning totem_hand) a tick of wither, fire or lava that kills comes before a bite would end: the totem holds the hand and
+        // the pop is the cure (TotemRules.lethal)
+        if (adris.altoclef.control.TotemHand.holdsThrough()) return true;
         for (BlockPos playerIn : WorldHelper.getBlocksTouchingPlayer(mod)) {
             if (_dragonBreathTracker.isTouchingDragonBreath(playerIn)) return true;
         }

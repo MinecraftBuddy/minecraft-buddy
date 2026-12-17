@@ -26,9 +26,18 @@ public final class TotemHand {
     private int _overDig;
     private long _overDigAt = Long.MIN_VALUE / 2;
     private long _foeAt = Long.MIN_VALUE / 2;
+    private boolean _lethalSaid;
+    // (TotemRules.lethal) the totem in the hotbar holds the hand through a tick of wither, fire or lava that would kill: no bite or
+    // drink starts (FoodChain.eatingBlocked) and no weapon is swapped in (AbstractKillEntityTask.equipWeapon). set every tick
+    private static volatile boolean _holdsThrough;
+
+    public static boolean holdsThrough() {
+        return _holdsThrough;
+    }
 
     public void tick(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
+        _holdsThrough = false;
         if (player == null || mod.getWorld() == null || !TotemRules.on()) return;
         var inventory = player.getInventory();
         long now = mod.getWorld().getGameTime();
@@ -47,16 +56,27 @@ public final class TotemHand {
         _held = player.getMainHandItem().is(Items.TOTEM_OF_UNDYING) || player.getOffhandItem().is(Items.TOTEM_OF_UNDYING);
         if (count == 0) {
             _said = false;
+            _lethalSaid = false;
             return;
         }
         CombatCommit.Mode mode = mod.getMobDefenseChain() == null ? CombatCommit.Mode.NONE : mod.getMobDefenseChain().combatMode();
         boolean burns = player.isInLava() || player.isOnFire() && !player.hasEffect(MobEffects.FIRE_RESISTANCE)
                 || player.hasEffect(MobEffects.POISON) || player.hasEffect(MobEffects.WITHER);
         if (slot < 0) {
+            _lethalSaid = false;
             bring(mod, player, mode, now);
             return;
         }
-        if (!TotemRules.wants(mode == CombatCommit.Mode.RUN, mode == CombatCommit.Mode.FIGHT, player.getHealth(), burns)) {
+        boolean fireRes = player.hasEffect(MobEffects.FIRE_RESISTANCE);
+        var wither = player.getEffect(MobEffects.WITHER);
+        boolean lethal = TotemRules.lethal(player.getHealth() + player.getAbsorptionAmount(), wither == null ? -1 : wither.getAmplifier(),
+                player.isOnFire() && !fireRes, player.isInLava() && !fireRes);
+        _holdsThrough = lethal;
+        if (lethal && !_lethalSaid) log("holds through the next tick at hp " + String.format("%.1f", player.getHealth() + player.getAbsorptionAmount())
+                + (wither != null ? ", withered" : "") + (player.isInLava() ? ", in lava" : player.isOnFire() ? ", on fire" : "")
+                + ", for " + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath());
+        _lethalSaid = lethal;
+        if (!TotemRules.wants(mode == CombatCommit.Mode.RUN, mode == CombatCommit.Mode.FIGHT, player.getHealth(), burns, lethal)) {
             if (_said) log("no more needed, hp " + Math.round(player.getHealth()) + ", the hand taken " + _takes + " times");
             _said = false;
             _slot = -1;
@@ -85,12 +105,13 @@ public final class TotemHand {
         boolean otherUse = keys.isInputForcedDown(Input.CLICK_RIGHT) || player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
                 || mod.getMLGBucketChain().isFallingOhNo(mod);
         boolean escapes = player.isInLava() || player.isInWall() || !player.onGround();
-        if (TotemRules.overDig(mode == CombatCommit.Mode.RUN, digs, otherUse, escapes, health, foe, holding, _overDig)) {
+        if (TotemRules.overDig(mode == CombatCommit.Mode.RUN, digs, otherUse, escapes, health, foe, holding, _overDig, lethal)) {
             var path = mod.getClientBaritone().getPathingBehavior();
             path.requestPause();
             // (a pause lands only where the path may stop, else the path takes its tool back this same tick)
             if (path.isSafeToCancel()) {
-                if (!holding) log("before the dig at hp " + String.format("%.1f", health) + ", a foe at " + String.format("%.1f", foe));
+                if (!holding) log("before the dig at hp " + String.format("%.1f", health) + (foe <= TotemRules.OVER_DIG_OUT
+                        ? ", a foe at " + String.format("%.1f", foe) : ", the next tick kills"));
                 _overDig++;
                 _overDigAt = now;
                 inventory.setSelectedSlot(slot);
@@ -99,14 +120,14 @@ public final class TotemHand {
                 return;
             }
         }
-        if (TotemRules.yields(player.isUsingItem(), working, mod.getMLGBucketChain().isFallingOhNo(mod), _takenAt < 0 ? -1 : now - _takenAt)) {
+        if (TotemRules.yields(player.isUsingItem(), working, mod.getMLGBucketChain().isFallingOhNo(mod), _takenAt < 0 ? -1 : now - _takenAt, lethal)) {
             // (a shield up is an item in use too, but of the other hand: changing the slot leaves it up)
             if (!(player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND && !working
                     && (_takenAt < 0 || now - _takenAt >= TotemRules.YIELD_TICKS))) return;
         }
         if (selected != slot) {
             if (!_said) {
-                log("in the hand at hp " + Math.round(player.getHealth()) + (mode == CombatCommit.Mode.RUN ? ", a run" : ", burning or poisoned")
+                log("in the hand at hp " + Math.round(player.getHealth()) + (lethal ? ", the next tick kills" : mode == CombatCommit.Mode.RUN ? ", a run" : ", burning or poisoned")
                         + ", for " + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath());
             }
             _said = true;

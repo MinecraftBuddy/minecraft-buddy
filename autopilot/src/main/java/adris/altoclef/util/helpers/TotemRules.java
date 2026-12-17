@@ -24,6 +24,8 @@ public final class TotemRules {
     public static final float OVER_DIG_HP = 5.5F;
     public static final int OVER_DIG_TICKS = 40;
     public static final int OVER_DIG_REST = 100;
+    // (the critic, 17 Dec 2026 23:55) the ticks a bite or a drink takes (32) and a margin: what wither, fire and lava do in them
+    public static final int LETHAL_TICKS = 36;
 
     private TotemRules() {
     }
@@ -34,13 +36,48 @@ public final class TotemRules {
 
     // a fight keeps its sword whatever the health: it is cornered, and the blows end it
     public static boolean wants(boolean run, boolean fight, float hp, boolean burns) {
-        if (fight || hp <= 0) return false;
+        return wants(run, fight, hp, burns, false);
+    }
+
+    // lethal: the next tick of wither, fire or lava kills (lethal below), in a fight too: a sword stops no wither tick
+    public static boolean wants(boolean run, boolean fight, float hp, boolean burns, boolean lethal) {
+        if (hp <= 0) return false;
+        if (lethal) return true;
+        if (fight) return false;
         return run ? hp <= RUN_HP : burns && hp <= BURN_HP;
     }
 
     // the hand is somebody else's now: an item in use, a block being broken or placed, a fall with the bucket, or taken a moment ago
     public static boolean yields(boolean using, boolean working, boolean falling, long sinceTaken) {
-        return using || working || falling || sinceTaken >= 0 && sinceTaken < YIELD_TICKS;
+        return yields(using, working, falling, sinceTaken, false);
+    }
+
+    // lethal: a block put down or a dig keeps the hand for the tick of its click only (food and the sword do not take it then)
+    public static boolean yields(boolean using, boolean working, boolean falling, long sinceTaken, boolean lethal) {
+        return using || working || falling || sinceTaken >= 0 && sinceTaken < (lethal ? 2 : YIELD_TICKS);
+    }
+
+    // what wither, fire and lava do in the next LETHAL_TICKS, in hp (26.3: wither 1 every 40 >> amplifier ticks, fire 1 when the
+    // fire ticks are a multiple of 20, lava 4 with 10 ticks between hits). witherAmp -1: none. burning and inLava only without
+    // fire resistance. poison stops at 1 hp and is left out
+    public static float tickDamage(int witherAmp, boolean burning, boolean inLava) {
+        float damage = 0;
+        if (witherAmp >= 0) {
+            int every = Math.max(1, 40 >> Math.min(witherAmp, 5));
+            damage += (LETHAL_TICKS + every - 1) / every;
+        }
+        if (inLava) damage += 4 * ((LETHAL_TICKS + 9) / 10);
+        else if (burning) damage += (LETHAL_TICKS + 19) / 20;
+        return damage;
+    }
+
+    // (the critic, 17 Dec 2026 23:55) the effects kill before a bite ends: the totem holds the hand through the tick, in a fight too,
+    // and no bite or drink starts (TotemHand.holdsThrough). totem5-proef run 2: a run withered to 1 hp, the bite gate opened at 14
+    // blocks, the beef took the hand, and the next wither tick killed with the totem in the hotbar. The pop is the cure: it clears
+    // the wither, then regeneration II, absorption and fire resistance. hp with the absorption
+    public static boolean lethal(float hp, int witherAmp, boolean burning, boolean inLava) {
+        float damage = tickDamage(witherAmp, burning, inLava);
+        return damage > 0 && hp > 0 && hp <= damage;
     }
 
     // the totem before the path's dig: a run that ended at a wall took the pickaxe at 1 hp with a wither skeleton 9 blocks off, and
@@ -48,8 +85,14 @@ public final class TotemRules {
     // absorption): from 10 hp two blows would use the ticks up and the third would find the pickaxe again. escapes: a dig out of
     // lava, a wall or in the air, which goes on. a block put down or food keeps the hand. foe: the nearest, in blocks
     public static boolean overDig(boolean run, boolean digs, boolean otherUse, boolean escapes, float hp, double foe, boolean holding, int held) {
-        return run && digs && !otherUse && !escapes && hp <= OVER_DIG_HP && foe <= (holding ? OVER_DIG_OUT : OVER_DIG_IN)
-                && held < OVER_DIG_TICKS;
+        return overDig(run, digs, otherUse, escapes, hp, foe, holding, held, false);
+    }
+
+    // lethal: a tick of wither or fire would come on the pickaxe; the pause is OVER_DIG_TICKS, a wither tick's period
+    public static boolean overDig(boolean run, boolean digs, boolean otherUse, boolean escapes, float hp, double foe, boolean holding, int held,
+                                  boolean lethal) {
+        return digs && !otherUse && !escapes && held < OVER_DIG_TICKS
+                && (lethal || run && hp <= OVER_DIG_HP && foe <= (holding ? OVER_DIG_OUT : OVER_DIG_IN));
     }
 
     // a totem went off: one fewer than a tick ago, from the hand, and the hp of one that went off (1, and what came since)

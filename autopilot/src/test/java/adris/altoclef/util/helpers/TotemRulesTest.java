@@ -59,4 +59,50 @@ public class TotemRulesTest {
         assertFalse(TotemRules.overDig(true, false, false, false, 1.1F, 2.0, false, 0));
         assertFalse(TotemRules.overDig(true, true, false, false, 1.1F, 2.0, true, TotemRules.OVER_DIG_TICKS));
     }
+
+    // (the critic, 17 Dec 23:55) a tick that kills before a bite ends: wither I 1 in 36 ticks, wither II 2, fire 2, lava 16
+    @Test
+    public void whatTheNextTicksDo() {
+        assertTrue(TotemRules.tickDamage(-1, false, false) == 0);
+        assertTrue(TotemRules.tickDamage(0, false, false) == 1);
+        assertTrue(TotemRules.tickDamage(1, false, false) == 2);
+        assertTrue(TotemRules.tickDamage(-1, true, false) == 2);
+        assertTrue(TotemRules.tickDamage(-1, true, true) == 16);
+        assertTrue(TotemRules.tickDamage(0, true, false) == 3);
+    }
+
+    // totem5-proef run 2: withered at 1 hp the bite killed; at 2 hp one wither tick leaves 1 and the bite ends
+    @Test
+    public void lethalAtWhatTheTicksDo() {
+        assertTrue(TotemRules.lethal(1, 0, false, false));
+        assertTrue(TotemRules.lethal(0.5f, 0, false, false));
+        assertFalse(TotemRules.lethal(1.5f, 0, false, false));
+        assertTrue(TotemRules.lethal(2, -1, true, false));
+        assertFalse(TotemRules.lethal(2.5f, -1, true, false));
+        assertTrue(TotemRules.lethal(16, -1, true, true));
+        assertFalse(TotemRules.lethal(17, -1, false, true));
+        assertFalse(TotemRules.lethal(1, -1, false, false));
+        assertFalse(TotemRules.lethal(0, 0, false, false));
+    }
+
+    // a sword stops no wither tick: lethal wants the totem in a fight too, and the hand comes back after a block's click at once
+    @Test
+    public void lethalInAFightAndAfterABlock() {
+        assertTrue(TotemRules.wants(false, true, 1, true, true));
+        assertFalse(TotemRules.wants(false, true, 1, true, false));
+        assertFalse(TotemRules.wants(false, true, 0, true, true));
+        assertTrue(TotemRules.yields(false, false, false, 1, true));
+        assertFalse(TotemRules.yields(false, false, false, 2, true));
+        assertTrue(TotemRules.yields(false, false, false, 2, false));
+        assertTrue(TotemRules.yields(true, false, false, -1, true));
+    }
+
+    // a dig stands for the tick too, with no foe near and out of a run, but never in lava, a wall or the air
+    @Test
+    public void lethalBeforeADig() {
+        assertTrue(TotemRules.overDig(false, true, false, false, 1, Double.POSITIVE_INFINITY, false, 0, true));
+        assertFalse(TotemRules.overDig(false, true, false, true, 1, Double.POSITIVE_INFINITY, false, 0, true));
+        assertFalse(TotemRules.overDig(false, true, false, false, 1, Double.POSITIVE_INFINITY, false, TotemRules.OVER_DIG_TICKS, true));
+        assertFalse(TotemRules.overDig(false, true, false, false, 1, Double.POSITIVE_INFINITY, false, 0, false));
+    }
 }
