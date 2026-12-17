@@ -100,4 +100,12 @@ public class FishSwimTest {
         tally.arrived(1100);
         assertFalse(tally.moveOn(1101));
     }
+
+    // the way out of the water ends past the range that counts ashore, so the buddy goes on to other water from there
+    @Test
+    public void ashoreADrownedCountsFromNearer() {
+        assertEquals(FishSwim.DROWNED, FishSwim.drownedRange(true), 0);
+        assertTrue(FishSwim.drownedRange(false) > 10);
+        assertTrue(FishSwim.drownedRange(false) < 22);
+    }
 }

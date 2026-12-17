@@ -42,6 +42,9 @@ public final class FishSwim {
     // plain one is the fight's: in diamond its blow took 0.7, and with one in sight nearly all day in a river the swim stood
     // still for three of its first four minutes (realfort-vis-proef run 1)
     public static final double DROWNED = 24;
+    // ashore or on the way to other water only within this: a trident is thrown from 10. with 24 there too the buddy stood on the
+    // bank 22 blocks from the drowned for 75 s, still going away from it (realfort-vis4-proef run 1)
+    public static final double DROWNED_ASHORE = 14;
     public static final int DROWNED_PACK = 3;
     public static final double SHUN = 40;
     public static final long SHUN_TICKS = 4800;
@@ -60,7 +63,12 @@ public final class FishSwim {
         return Tuning.get(SWITCH, 0) > 0;
     }
 
-    // too dangerous to swim here: the drowned within DROWNED, and those of them with a trident
+    // how far off a drowned counts: swimming after the fish, or ashore and under way
+    public static double drownedRange(boolean swimming) {
+        return swimming ? DROWNED : DROWNED_ASHORE;
+    }
+
+    // too dangerous to swim here: the drowned within drownedRange, and those of them with a trident
     public static boolean unsafe(int drowned, int tridents) {
         return tridents > 0 || drowned >= DROWNED_PACK;
     }

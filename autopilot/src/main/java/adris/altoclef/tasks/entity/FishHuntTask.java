@@ -95,12 +95,13 @@ public class FishHuntTask extends Task {
         if (player == null || world == null || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD
                 || player.isPassenger() && !(player.getVehicle() instanceof AbstractBoat)) return false;
         long now = world.getGameTime();
-        List<Drowned> drowned = world.getEntitiesOfClass(Drowned.class, player.getBoundingBox().inflate(FishSwim.DROWNED), Entity::isAlive);
+        double range = FishSwim.drownedRange(player.isInWater() && _hop == null);
+        List<Drowned> drowned = world.getEntitiesOfClass(Drowned.class, player.getBoundingBox().inflate(range), Entity::isAlive);
         int tridents = (int) drowned.stream().filter(d -> d.getMainHandItem().is(Items.TRIDENT)).count();
         _rising = player.isInWater() && FishSwim.rising(_rising, player.getAirSupply());
         if (FishSwim.unsafe(drowned.size(), tridents)) {
             if (_away == null) {
-                log(drowned.size() + " drowned within " + (int) FishSwim.DROWNED + ", " + tridents + " with a trident: out of this water");
+                log(drowned.size() + " drowned within " + (int) range + ", " + tridents + " with a trident: out of this water");
             }
             leave(player, world, drowned, now);
             return took(_away != null || player.isUnderWater(), now);
