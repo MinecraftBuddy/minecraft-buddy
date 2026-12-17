@@ -23,8 +23,10 @@ import net.minecraft.world.level.block.state.BlockState;
 final class CampRefillStep {
     // firm ground the camp walk came over, the last of it last
     private final List<BlockPos> _firm = new ArrayList<>();
+    // which of them have room on all sides
+    private final java.util.Set<BlockPos> _room = new java.util.HashSet<>();
     private static final int FIRM_APART = 3;
-    private static final int FIRM_KEPT = 16;
+    private static final int FIRM_KEPT = 32;
     private BlockPos _fortress;
     private int _refills;
     private boolean _over;
@@ -138,8 +140,13 @@ final class CampRefillStep {
     // some way in from the shore's edge, over the ground the walk came
     private BlockPos inland(int apart) {
         BlockPos last = _firm.get(_firm.size() - 1);
-        int i = CampRefill.inland(_firm.stream().mapToDouble(p -> Math.sqrt(p.distSqr(last))).toArray(), apart);
-        return i < 0 ? null : _firm.get(i);
+        boolean[] room = new boolean[_firm.size()];
+        for (int k = 0; k < room.length; k++) room[k] = _room.contains(_firm.get(k));
+        int i = CampRefill.inland(_firm.stream().mapToDouble(p -> Math.sqrt(p.distSqr(last))).toArray(), room, apart);
+        if (i < 0) return null;
+        log("ground for the dig at " + _firm.get(i).toShortString() + (room[i] ? ", room on all sides" : ", near a drop, none with room known")
+                + " (" + _room.size() + " of " + room.length + " places with room)");
+        return _firm.get(i);
     }
 
     // natural ground, no block of the buddy's own and no fortress floor
@@ -150,7 +157,9 @@ final class CampRefillStep {
         if (!state.isSolid() || state.is(Blocks.NETHER_BRICKS)
                 || PlacedByUs.GLOBAL.recentWithin(floor.getX(), floor.getY(), floor.getZ(), now, PlacedByUs.KEEP_TICKS)) return;
         _firm.add(feet.immutable());
-        if (_firm.size() > FIRM_KEPT) _firm.remove(0);
+        if (adris.altoclef.util.helpers.GhastCover.safeGround(adris.altoclef.util.helpers.GhastCover.walkCells(mod),
+                adris.altoclef.util.helpers.SafeStand.cells(mod.getWorld()), feet.getX(), feet.getY(), feet.getZ())) _room.add(feet.immutable());
+        if (_firm.size() > FIRM_KEPT) _room.remove(_firm.remove(0));
     }
 
     private static boolean overSea(AltoClef mod, BlockPos feet) {

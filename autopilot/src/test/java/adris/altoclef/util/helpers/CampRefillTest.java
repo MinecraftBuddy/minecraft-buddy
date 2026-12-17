@@ -56,4 +56,15 @@ public class CampRefillTest {
         assertEquals(2, CampRefill.inland(fromLast, CampRefill.FURTHER));
         assertEquals(-1, CampRefill.inland(new double[]{12, 0}, CampRefill.FURTHER));
     }
+
+    // a place with room on all sides goes before a nearer one on the rim, not when it is too far back, and the rim when there is none
+    @Test
+    public void digsWhereThereIsRoom() {
+        double[] fromLast = {95, 60, 25, 12, 9, 3, 0};
+        assertEquals(1, CampRefill.inland(fromLast, new boolean[]{true, true, false, false, false, true, false}, CampRefill.INLAND));
+        assertEquals(3, CampRefill.inland(fromLast, new boolean[]{false, true, false, true, false, false, false}, CampRefill.INLAND));
+        assertEquals(1, CampRefill.inland(fromLast, new boolean[]{false, true, false, true, false, false, false}, CampRefill.FURTHER));
+        assertEquals(4, CampRefill.inland(fromLast, new boolean[]{true, false, false, false, false, true, true}, CampRefill.INLAND));
+        assertEquals(-1, CampRefill.inland(new double[]{3, 0}, new boolean[]{true, true}, CampRefill.INLAND));
+    }
 }

@@ -402,7 +402,8 @@ gate lacks is fetched by safer steps first, all of it planned together.
      walked to again once the bag holds 96: the bridge to it stands.
      With the switch `camp_refill` (off, under test) the buddy does not let it come to that: with 8 blocks left on the
      bridge and more than that to go, the buddy walks back to firm ground, digs netherrack, basalt or blackstone there
-     and goes on over the same bridge, twice a fortress at most.
+     and goes on over the same bridge, twice a fortress at most. The place for it is the last one on the way with no drop
+     near it, up to 80 blocks back; with none known, the last one 8 blocks in from the shore.
   4. The first two blaze rods, at the spawner with no pillbox while the potion is kept. The potion goes down when the
      blazes come at the spawner, not for a blaze on the way.
   5. Shut in the pillbox by the spawner, the brew of three potions of fire resistance. Until the brewing stand is

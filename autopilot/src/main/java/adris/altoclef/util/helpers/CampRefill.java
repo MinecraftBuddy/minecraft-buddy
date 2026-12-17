@@ -54,6 +54,16 @@ public final class CampRefill {
         return -1;
     }
 
+    // the same, but a place with room on all sides first (no drop near it, GhastCover.safeGround), at most ROOM_FAR off: the shore the
+    // walk comes over is one long rim, and a dig on it went off the edge after a dropped block, 47 down into the lava
+    // (realfort-bijvul3-proef run 1, 17 Dec 2026)
+    public static final int ROOM_FAR = 80;
+
+    public static int inland(double[] fromLast, boolean[] room, int apart) {
+        for (int i = fromLast.length - 1; i >= 0; i--) if (room[i] && fromLast[i] >= apart && fromLast[i] <= ROOM_FAR) return i;
+        return inland(fromLast, apart);
+    }
+
     // back for blocks now: overSea on the bridge with the last ones, or stuck after the walk back from its end. tipOver: the
     // bridge's end over the spawner's level
     public static boolean due(boolean overSea, boolean stuck, int spare, int left, int tipOver, int refills) {
