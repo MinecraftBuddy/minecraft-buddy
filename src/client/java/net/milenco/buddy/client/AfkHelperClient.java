@@ -996,7 +996,9 @@ public class AfkHelperClient implements ClientModInitializer {
 		// one line, a fight of a minute looked over after 25 s, and logging out then is the death it should prevent.
 		if (now < combatUntil && p.hurtTime > 0) combatUntil = Math.max(combatUntil, now + combatTagMs);
 		if (hp > c.panicHealth) { panicHomeAt = 0; panicHomeArrived = false; panicHomeTries = 0; combatReported = false; return; }
-		if (p.getOffhandItem().getItem() == net.minecraft.world.item.Items.TOTEM_OF_UNDYING) return;
+		// (either hand: the game takes the totem from both)
+		if (p.getOffhandItem().getItem() == net.minecraft.world.item.Items.TOTEM_OF_UNDYING
+			|| p.getMainHandItem().getItem() == net.minecraft.world.item.Items.TOTEM_OF_UNDYING) return;
 		boolean inCombat = now < combatUntil;       // server: "je kunt 20s niet veilig uitloggen" -> then it kills you
 		// Home first: logging out leaves you in the lava or beside the mob for when you come back, and it ends the
 		// session. Only when the teleport does not come through is logging out still the way out.

@@ -33,7 +33,7 @@ final class Alto {
 		net.minecraft.world.item.Items.REDSTONE, net.minecraft.world.item.Items.POTION, net.minecraft.world.item.Items.OBSIDIAN,
 		net.minecraft.world.item.Items.FLINT_AND_STEEL, net.minecraft.world.item.Items.GOLDEN_HELMET, net.minecraft.world.item.Items.GOLDEN_BOOTS, net.minecraft.world.item.Items.SHIELD,
 		net.minecraft.world.item.Items.WATER_BUCKET, net.minecraft.world.item.Items.BLAZE_ROD, net.minecraft.world.item.Items.ENDER_PEARL,
-		net.minecraft.world.item.Items.GOLDEN_APPLE };
+		net.minecraft.world.item.Items.GOLDEN_APPLE, net.minecraft.world.item.Items.TOTEM_OF_UNDYING };
 
 	private static java.util.List<net.minecraft.world.item.Item> withKeep(java.util.List<net.minecraft.world.item.Item> base) {
 		var out = new java.util.ArrayList<>(base);
@@ -1023,6 +1023,10 @@ final class Alto {
 			adris.altoclef.Debug.logInternal("base pack: phantom count " + Rest.estimate() + ", " + (due ? "a bed packed" : "no bed") + " (pack_bed_phantoms)");
 			if (due) lines.add(new adris.altoclef.util.helpers.BasePack.Line("bed", VanillaData.tag("item", "beds"), 1));
 		}
+		// (totem_hand, off) an order that goes deep or into the nether takes one totem of undying when the base holds one and the
+		// player lets it (the costly things): the autopilot holds it while a run goes wrong (TotemHand)
+		if (totemHandOn() && leg.ordinal() >= ObtainKit.Danger.DEEP.ordinal() && ObtainCostly.on(ObtainCostly.Thing.TOTEM))
+			lines.add(new adris.altoclef.util.helpers.BasePack.Line("totem", java.util.List.of("totem_of_undying"), 1));
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
 		// whose wander goes out along a line goes as far as a scout: the scout's rockets; (fly_line) one that flies it takes the base's whole stock
@@ -2526,6 +2530,12 @@ final class Alto {
 		}
 		return false;
 	}
+
+	/**
+	 * (the autopilot's totem_hand, off) a totem of undying comes along and is held in the main hand while a run goes wrong, so
+	 * during an order the buddy leaves the off hand to the shield (Stash.totem).
+	 */
+	static boolean totemHandOn() { return present() && adris.altoclef.util.helpers.Tuning.get("totem_hand", 0) > 0; }
 
 	// the stone and copper pickaxes in the bag that are not worn past Soprano's line
 	/** The autopilot's base_no_slime_dig switch (a fix of 1 Dec 2026, on); off without the autopilot. */

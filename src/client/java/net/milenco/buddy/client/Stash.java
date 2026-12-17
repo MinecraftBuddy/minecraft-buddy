@@ -1252,7 +1252,9 @@ final class Stash {
 		boolean shieldOn = off.is(Items.SHIELD) && !Work.nearlyBroken(off);
 		boolean canShield = Guard.on() && (shieldOn || shield >= 0);
 		// a totem goes before a shield, always: the shield only while there is no totem
-		boolean wantTotem = totem >= 0 || off.is(Items.TOTEM_OF_UNDYING);
+		// (not in an order with the autopilot's totem_hand on: the order counts on the shield, and the autopilot would pull the
+		// totem out again by clicks for every arrow)
+		boolean wantTotem = (totem >= 0 || off.is(Items.TOTEM_OF_UNDYING)) && !(Obtain.on() && Alto.totemHandOn());
 		if (wantTotem) {
 			if (off.is(Items.TOTEM_OF_UNDYING) || totem < 0) return false;
 			Game.swapWithHotbar(mc.gameMode, p.inventoryMenu.containerId, totem < 9 ? 36 + totem : totem, 40, p);
