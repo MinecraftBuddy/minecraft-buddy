@@ -4,7 +4,9 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.resources.GetBuildingMaterialsTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.util.helpers.BaseGuard;
 import adris.altoclef.util.helpers.StorageHelper;
+import baritone.api.pathing.goals.Goal;
 import net.minecraft.core.BlockPos;
 
 import java.util.Locale;
@@ -18,11 +20,17 @@ import java.util.Locale;
 // first, then walks on. a way that can be walked never asks
 public class HomeWalkTask extends Task {
     private final BlockPos _bed;
-    private final GetWithinRangeOfBlockTask _walk;
+    private GetWithinRangeOfBlockTask _walk;
     private boolean _stalled;
     private Task _gather;
     private int _gathers;
+    // the gathers the count of the one under way allows for (HomeClimb.MORE), and whether the walk goes up beside the base
+    private int _more;
+    private boolean _beside;
     private int _ticks;
+    // the most blocks the gather under way had to spare, and the ticks since it got more
+    private int _most;
+    private int _noMore;
     // the walk's last block was placed: when, and how far from the bed. MIN_VALUE while it has some, or got nearer since
     private long _emptyAt = Long.MIN_VALUE;
     private double _emptyDist;
@@ -32,12 +40,32 @@ public class HomeWalkTask extends Task {
 
     public HomeWalkTask(BlockPos bed) {
         _bed = bed;
-        _walk = new GetWithinRangeOfBlockTask(bed, HomeClimb.NEAR) {
+        _walk = walk(null);
+    }
+
+    // the walk to the bed, with the guard's box of the base up beside it (HomeClimbGoal), without one as any walk
+    private GetWithinRangeOfBlockTask walk(BaseGuard.Box box) {
+        return new GetWithinRangeOfBlockTask(_bed, HomeClimb.NEAR) {
+            @Override
+            protected Goal newGoal(AltoClef mod) {
+                return box == null ? super.newGoal(mod) : new HomeClimbGoal(_bed, HomeClimb.NEAR, box.r());
+            }
+
             @Override
             protected void onNoProgress(AltoClef mod) {
                 _stalled = true;
             }
+
+            @Override
+            protected boolean isEqual(Task other) {
+                return other == this;
+            }
         };
+    }
+
+    // a block the gather under way leaves alone: too high over the feet (its own old pillar)
+    public static boolean refusesTarget(int feetY, int y, long now) {
+        return y > feetY + HomeClimb.TOO_HIGH && gathering(now);
     }
 
     // whether a walk home is getting blocks for its climb now
@@ -58,8 +86,12 @@ public class HomeWalkTask extends Task {
         int spare = mod.getClientBaritone().getInventoryBehavior().spareThrowawayCount();
         long now = mod.getWorld().getGameTime();
         if (_gather != null) {
-            boolean enough = !HomeClimb.isShort(feet, _bed.getY(), _gathers - 1, spare);
-            if (!enough && ++_ticks < HomeClimb.MAX_TICKS) {
+            boolean enough = !HomeClimb.isShort(feet, _bed.getY(), _more, spare);
+            if (spare > _most) {
+                _most = spare;
+                _noMore = 0;
+            }
+            if (!enough && ++_ticks < HomeClimb.MAX_TICKS && ++_noMore < HomeClimb.NO_MORE_TICKS) {
                 gatheredAt = now;
                 // (dug down its own pillar the feet sink with each block, so the count asked grows until the ground)
                 if (_gather.isFinished(mod)) _gather = gather(mod, feet, spare);
@@ -67,7 +99,7 @@ public class HomeWalkTask extends Task {
                 return _gather;
             }
             Debug.logInternal(String.format(Locale.ROOT, "home climb: %s, %d blocks to place at y %d, the bed at y %d, walking on (home_climb_blocks)",
-                    enough ? "blocks enough" : "the gather took too long", spare, feet, _bed.getY()));
+                    enough ? "blocks enough" : _noMore >= HomeClimb.NO_MORE_TICKS ? "no more blocks in a minute" : "the gather took too long", spare, feet, _bed.getY()));
             _gather = null;
             _stalled = false;
             _emptyAt = Long.MIN_VALUE;
@@ -84,15 +116,30 @@ public class HomeWalkTask extends Task {
         if (_stalled || ranOut) {
             boolean stalled = _stalled;
             _stalled = false;
-            if (_gathers < HomeClimb.MAX_GATHERS && HomeClimb.isShort(feet, _bed.getY(), _gathers, spare)) {
-                int need = HomeClimb.need(feet, _bed.getY(), _gathers);
+            // the plain walk got nowhere: from here up beside the base, with the blocks in the bag where those may do
+            BaseGuard.Box box = BaseGuard.box();
+            boolean aside = !_beside && box != null && HomeClimb.need(feet, _bed.getY(), 0) > 0;
+            if (aside) {
+                _beside = true;
+                _walk = walk(box);
+            }
+            int more = aside ? 0 : _gathers;
+            if (_gathers < HomeClimb.MAX_GATHERS && HomeClimb.isShort(feet, _bed.getY(), more, spare)) {
+                int need = HomeClimb.need(feet, _bed.getY(), more);
+                _more = more;
                 _gathers++;
                 _ticks = 0;
+                _most = spare;
+                _noMore = 0;
                 _gather = gather(mod, feet, spare);
                 Debug.logInternal(String.format(Locale.ROOT, "home climb: %s %s to the bed at %s with %d blocks to place, %d needed: getting them first (gather %d, home_climb_blocks)",
                         stalled ? "no way on from" : "out of blocks and no nearer from", mod.getPlayer().blockPosition().toShortString(),
                         _bed.toShortString(), spare, need, _gathers));
                 return _gather;
+            }
+            if (aside) {
+                Debug.logInternal(String.format(Locale.ROOT, "home climb: no way on from %s to the bed at %s, %d blocks to place: up beside the base now (home_climb_blocks)",
+                        mod.getPlayer().blockPosition().toShortString(), _bed.toShortString(), spare));
             }
         }
         return _walk;
@@ -101,7 +148,7 @@ public class HomeWalkTask extends Task {
     // what the bag holds of building blocks (an order's goods and what is kept for a recipe among them) and what is short on top
     private Task gather(AltoClef mod, int feet, int spare) {
         return new GetBuildingMaterialsTask(StorageHelper.getBuildingMaterialCount(mod)
-                + Math.max(1, HomeClimb.need(feet, _bed.getY(), _gathers - 1) - spare));
+                + Math.max(1, HomeClimb.need(feet, _bed.getY(), _more) - spare));
     }
 
     @Override

@@ -53,4 +53,19 @@ public class HomeClimbTest {
         // past the climb: the last block placed at the edge, the rest walked
         assertFalse(HomeClimb.ranOut(60, 17.5, 12));
     }
+
+    // under the base the way out and back in counts, most under the bed; beside the box and in the base nothing
+    @Test
+    public void straightUpUnderTheBedIsTheLongWay() {
+        assertEquals(34, HomeClimb.aside(0, -40, 0, 16));
+        assertEquals(2, HomeClimb.aside(16, -40, 3, 16));
+        assertEquals(2, HomeClimb.aside(-3, -17, -16, 16));
+        assertEquals(0, HomeClimb.aside(17, -40, 0, 16));
+        assertEquals(0, HomeClimb.aside(0, -4, 0, 16));
+        assertEquals(34, HomeClimb.aside(0, -16, 0, 16));
+        // a step out is always nearer: one block farther by distance, two off the way round
+        for (int dx = 0; dx <= 16; dx++) {
+            assertTrue(dx + 1 + HomeClimb.aside(dx + 1, -30, 0, 16) < dx + HomeClimb.aside(dx, -30, 0, 16));
+        }
+    }
 }

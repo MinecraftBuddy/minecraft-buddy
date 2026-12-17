@@ -15,8 +15,15 @@ public final class HomeClimb {
     public static final int EMPTY_TICKS = 60;
     // gathers in one walk home: a base that cannot be reached is no endless dig
     public static final int MAX_GATHERS = 4;
-    // ticks one gather may take (three minutes)
-    public static final int MAX_TICKS = 3 * 60 * 20;
+    // ticks one gather may take (eight minutes), and how long without a block more (a minute): three minutes cut off a gather
+    // that was still getting them, 45 of 70
+    public static final int MAX_TICKS = 8 * 60 * 20;
+    public static final int NO_MORE_TICKS = 60 * 20;
+    // a gather mines nothing higher over the feet than this: the rest of its own pillar hangs there, and it climbed 28 blocks
+    // back up for that
+    public static final int TOO_HIGH = 6;
+    // the cells that count as under or beside the base's floor: lower than its cellar's
+    private static final int BELOW = 4;
 
     private HomeClimb() {
     }
@@ -37,5 +44,14 @@ public final class HomeClimb {
     // pillar for blocks and comes up as far again, always on the move, so no stall ever shows it
     public static boolean ranOut(long ticksSince, double distThen, double distNow) {
         return ticksSince >= EMPTY_TICKS && distNow > distThen - 1;
+    }
+
+    // the blocks out from under the base and back in again, for a cell dx, dy, dz from the bed, r the box its guard keeps whole.
+    // straight up under the bed is the shortest by distance and a dead end: no block may be put into the box. the search went
+    // there first, stood under the floor and found no way on in its time. 0 beside the box and at the bed's height
+    public static int aside(int dx, int dy, int dz, int r) {
+        int off = Math.max(Math.abs(dx), Math.abs(dz));
+        if (dy >= -BELOW || off > r) return 0;
+        return 2 * (r + 1 - off);
     }
 }
