@@ -230,4 +230,43 @@ public class CombatCommitWitchStrikeTest {
         assertEquals(NOW + WitchRules.STRIKE_LINE_TICKS, now);
         assertNotEquals(Mode.FIGHT, c.mode());
     }
+
+    private static Foe shooter(int id, double distance) {
+        return new Foe(id, distance, true, false, NEVER, Kind.NORMAL, Double.POSITIVE_INFINITY, true, NEVER);
+    }
+
+    // at 3 past the line of one plain skeleton, not past one of another kind (not among the plain ones), nor past two
+    @Test
+    public void pastOneSkeleton() {
+        CombatCommit c = onSight(false);
+        c.witchStrikePast(Set.of(6, 8));
+        assertTrue(strikes(c, NOW, 20, witch(8), shooter(6, 12)));
+        // the dash goes on under its line, with the shield down
+        c.step(tick(NOW + 1, 20, witch(7), witch(7), shooter(6, 12)));
+        assertTrue(c.strikeDash());
+        CombatCommit other = onSight(false);
+        other.witchStrikePast(Set.of(6, 8));
+        assertFalse(strikes(other, NOW, 20, witch(8), shooter(7, 12)));
+        CombatCommit two = onSight(false);
+        two.witchStrikePast(Set.of(6, 8));
+        assertFalse(strikes(two, NOW, 20, witch(8), shooter(6, 12), shooter(8, 12)));
+        // below 3 one is too many
+        assertFalse(strikes(onSight(false), NOW, 20, witch(8), shooter(6, 12)));
+    }
+
+    // at 3 a second shooter's line lets go only once it has stood half a second, and the next strike waits ten seconds, not sixty
+    @Test
+    public void aSecondLineMustStand() {
+        CombatCommit c = onSight(false);
+        c.witchStrikePast(Set.of(6));
+        assertTrue(strikes(c, NOW, 20, witch(9)));
+        long now = NOW;
+        while (c.mode() == Mode.FIGHT && now < NOW + 100) {
+            now++;
+            c.step(tick(now, 20, witch(9), witch(9), shooter(7, 12)));
+        }
+        assertEquals(WitchRules.STRIKE_SHOT_TICKS + 1, now - NOW);
+        assertFalse(strikes(c, now + WitchRules.STRIKE_SHOT_REST - 1, 20, witch(9)));
+        assertTrue(strikes(c, now + WitchRules.STRIKE_SHOT_REST + 2, 20, witch(9)));
+    }
 }

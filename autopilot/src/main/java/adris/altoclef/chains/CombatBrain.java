@@ -74,6 +74,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Blaze;
@@ -1295,6 +1296,8 @@ final class CombatBrain {
             _commit.witchStrikeFacts(strike, strikeSight, _cover.witchOutAt(), strike && hasBlade(mod),
                     strike && player.hasEffect(MobEffects.WEAKNESS), strike && player.hasEffect(MobEffects.POISON),
                     strike && raiderAbout(mod));
+            _commit.witchStrikePast(WitchRules.strikePastOn() && player.getArmorValue() >= WitchRules.STRIKE_PAST_ARMOUR
+                    && witchWithin(foes, WitchRules.STRIKE_KEEP) ? plainSkeletons(mod) : null);
             // (Tuning wither_gap) the world's side of a gap that holds, handed over before the step as the perch's is
             if (_commit.gapping()) _commit.gapFacts(gapFacts(player, foes));
             // (Tuning pack_run_early, a fix of 3 Dec 2026, on: the pack of wither skeletons on our floor, PackRunEarly) the nether only
@@ -1550,7 +1553,7 @@ final class CombatBrain {
         _fightWalking = _commit.mode() == Mode.FIGHT && !_commit.perching() && !_commit.gapping() && CombatRules.fightShieldDown(
                 mod.getClientBaritone().getPathingBehavior().getCurrent() != null, walkFoe != null ? walkFoe.distance() : Double.POSITIVE_INFINITY,
                 walkFoe != null && walkFoe.melee(), adris.altoclef.util.helpers.Tuning.get("fight_shield_melee_walk", 0) > 0);
-        _walkNoArrowShield = _fightWalking && target != null && (target.kind() == Kind.FLYER || target.patrol());
+        _walkNoArrowShield = _fightWalking && target != null && (target.kind() == Kind.FLYER || target.patrol() || _commit.strikeDash());
         // (outside a fight the shield pauses pathing, so it waits until the walk is done instead of pinning us on the edge)
         // (Tuning rim_guard_lava_off, a fix of 20 Nov 2026, on) in the lava already the rim's shield and sneak only hold the buddy
         // in it: knocked into a pool by a cube, the run's guard raised the shield five times a second and the feet stood still for
@@ -2115,6 +2118,15 @@ final class CombatBrain {
     }
 
     // (witch_close_fight) a witch among the foes within this many blocks
+    // (witch_strike at 3) the skeletons and strays about: a plain arrow, the stray's slowness with it
+    private static java.util.Set<Integer> plainSkeletons(AltoClef mod) {
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        for (Entity entity : mod.getEntityTracker().getHostiles()) {
+            if (entity.getType() == EntityTypes.SKELETON || entity.getType() == EntityTypes.STRAY) ids.add(entity.getId());
+        }
+        return ids;
+    }
+
     // (witch_strike) a raider that is no witch within STRIKE_RAID_RANGE: this witch is a raid's or a patrol's
     private static boolean raiderAbout(AltoClef mod) {
         return !mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.raid.Raider.class,

@@ -1745,6 +1745,32 @@ public final class CombatCommit {
         strikeRaid = raid;
     }
 
+    // (witch_strike at 3) the skeletons and strays whose one line the strike goes past, null below 3 or in lighter armour; since when
+    // another shooter's line that counts stands, and the witches a strike was let go for one already
+    private Set<Integer> strikePast;
+    private long strikeShotAt = Long.MIN_VALUE;
+    private final Set<Integer> strikeShotOnce = new HashSet<>();
+
+    public void witchStrikePast(Set<Integer> plain) {
+        strikePast = plain;
+    }
+
+    // (witch_strike at 3) the dash at the witch is under way: no shield goes up for an arrow, it walks at a fifth behind it
+    public boolean strikeDash() {
+        return strikePast != null && strikeId >= 0 && mode == Mode.FIGHT && targetId() == strikeId;
+    }
+
+    // another shooter's line against the strike under way: at 3 only once it has stood STRIKE_SHOT_TICKS
+    private boolean strikeShot(Tick t, Foe witch) {
+        if (!otherShooterLine(t.foes(), witch)) {
+            strikeShotAt = Long.MIN_VALUE;
+            return false;
+        }
+        if (strikePast == null) return true;
+        if (strikeShotAt == Long.MIN_VALUE || t.now() < strikeShotAt) strikeShotAt = t.now();
+        return t.now() - strikeShotAt >= WitchRules.STRIKE_SHOT_TICKS;
+    }
+
     // (witch_strike) the nearest witch to strike at, for a run reason of the witch's own (its line, its throw) or none
     private Foe strikeFoe(Tick t, Why run) {
         if (!strikeKey || run != Why.NONE && run != Why.SHOT && run != Why.LOBBER) return null;
@@ -1777,7 +1803,7 @@ public final class CombatCommit {
 
     private boolean strikeKeeps(Tick t, Foe witch) {
         return WitchRules.strikeKeeps(witch.distance(), witch.sight() || t.now() - strikeLineAt < WitchRules.STRIKE_LINE_TICKS,
-                skel != null && skel.shut(), strikeCreeper(t), strikeLava(t), otherShooterLine(t.foes(), witch));
+                skel != null && skel.shut(), strikeCreeper(t), strikeLava(t), strikeShot(t, witch));
     }
 
     private Event startStrike(Tick t, Foe witch, Why run) {
@@ -1794,20 +1820,28 @@ public final class CombatCommit {
         strikeSpent.put(witch.id(), t.now());
         strikeMissed.retainAll(strikeSpent.keySet());
         strikeMissed.add(witch.id());
+        strikeShotOnce.retainAll(strikeSpent.keySet());
         strikeNearAt = t.now();
         strikeLineAt = t.now();
+        strikeShotAt = Long.MIN_VALUE;
         return event;
     }
 
     // another shooter with a line on the buddy within FOE_RANGE: a foe that shoots with its line (another witch, a skeleton, a
     // blaze), or a skeleton of the kinds the brain saw with one
+    // (witch_strike at 3: one plain skeleton's alone is none)
     private boolean otherShooterLine(List<Foe> foes, Foe witch) {
+        int past = -1;
         for (Foe foe : foes) {
-            if (foe.id() != witch.id() && foe.ranged() && !foe.creeper() && foe.sight() && foe.distance() <= FOE_RANGE) return true;
+            if (foe.id() == witch.id() || !foe.ranged() || foe.creeper() || !foe.sight() || foe.distance() > FOE_RANGE || foe.id() == past) continue;
+            if (past >= 0 || strikePast == null || !strikePast.contains(foe.id())) return true;
+            past = foe.id();
         }
         if (skel != null) {
             for (int id : skel.lines()) {
-                if (id != witch.id()) return true;
+                if (id == witch.id() || id == past) continue;
+                if (past >= 0 || strikePast == null || !strikePast.contains(id)) return true;
+                past = id;
             }
         }
         return false;
@@ -3725,10 +3759,14 @@ public final class CombatCommit {
                 strikeMissed.remove(target.id());
             }
             boolean blind = t.now() - strikeLineAt >= WitchRules.STRIKE_LINE_TICKS;
-            boolean shot = !near && otherShooterLine(t.foes(), target);
+            boolean shot = !near && strikeShot(t, target);
             if (blind || shot || t.now() - strikeNearAt >= WitchRules.STRIKE_CLOSE_TICKS) {
                 idleNote = String.format(java.util.Locale.ROOT, "witch_strike: let go, the witch %s (%.1f blocks off, hp %.1f)",
                         blind ? "out of sight" : shot ? "not reached before another shooter's line" : "not reached", target.distance(), t.health());
+                if (shot && !blind && strikePast != null && strikeShotOnce.add(target.id())) {
+                    strikeMissed.remove(target.id());
+                    strikeSpent.put(target.id(), t.now() - WitchRules.STRIKE_AGAIN_TICKS + WitchRules.STRIKE_SHOT_REST);
+                }
                 strikeId = -1;
                 return end(t, Event.FIGHT_CLEARED);
             }

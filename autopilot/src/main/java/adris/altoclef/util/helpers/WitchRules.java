@@ -82,6 +82,19 @@ public final class WitchRules {
         return Tuning.get("witch_strike", 0) >= 2;
     }
 
+    // at 3 also past the line of ONE plain skeleton or stray, in STRIKE_PAST_ARMOUR or more: its arrow is 0.7 to 1.3 through full
+    // diamond, one in 3 s, and the witch's potions go through it. at 2 the strike let go within a second for that line, rested 60 s
+    // and the covers after it cost 85 hp in two runs (realfort-heks4.B r14 and r15). a bogged poisons, a parched weakens, a second
+    // witch and a trident hurt: those still stop it
+    public static boolean strikePastOn() {
+        return Tuning.get("witch_strike", 0) >= 3;
+    }
+
+    public static final int STRIKE_PAST_ARMOUR = 16;
+    // (at 3) another shooter's line lets go once it has stood this long, and the first let go for one rests this long, not a minute
+    public static final long STRIKE_SHOT_TICKS = 10;
+    public static final long STRIKE_SHOT_REST = 200;
+
     public static final long STRIKE_ARM_TICKS = 400;
     // a witch throws from 10; more than three up or down is a climb, not a dash
     public static final double STRIKE_RANGE = 10;
