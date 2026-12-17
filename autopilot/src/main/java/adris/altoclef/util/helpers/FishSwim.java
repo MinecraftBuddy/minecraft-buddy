@@ -34,8 +34,11 @@ public final class FishSwim {
     public static final int HOP_FAR = 64;
     public static final double HOP_APART = 40;
     public static final long HOP_TICKS = 1200;
-    // no hunt in the water with a drowned within this (they hunt by day only who swims), nor for DROWNED_TICKS after
+    // no hunt in the water with a drowned with a trident within this, or with DROWNED_PACK of any, nor for DROWNED_TICKS after. a
+    // plain one is the fight's: in diamond its blow took 0.7, and with one in sight nearly all day in a river the swim stood
+    // still for three of its first four minutes (realfort-vis-proef run 1)
     public static final double DROWNED = 24;
+    public static final int DROWNED_PACK = 3;
     public static final long DROWNED_TICKS = 200;
     // a fish has 3 hp: a sword charged this far kills it, and waiting for more lets it swim off
     public static final float CHARGE = 0.6f;
@@ -45,6 +48,11 @@ public final class FishSwim {
 
     public static boolean on() {
         return Tuning.get(SWITCH, 0) > 0;
+    }
+
+    // too dangerous to swim here: the drowned within DROWNED, and those of them with a trident
+    public static boolean unsafe(int drowned, int tridents) {
+        return tridents > 0 || drowned >= DROWNED_PACK;
     }
 
     // up for air now: from AIR_UP on until AIR_DOWN is back

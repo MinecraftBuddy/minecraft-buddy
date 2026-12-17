@@ -30,6 +30,7 @@ import net.minecraft.world.entity.animal.fish.Cod;
 import net.minecraft.world.entity.animal.fish.Salmon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Drowned;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -39,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
 
 // (Tuning fish_swim, off; FishSwim has the numbers and why) the hunt for salmon and cod as a player does it: under water with the
 // sprint key, the head on the fish, one hit, through the drop, up for air, and along to other water when this one is empty. by
-// day in open water only, with no drowned about; KillAndLootTask has its walk for the rest
+// day in open water only, with no trident about; KillAndLootTask has its walk for the rest
 public class FishHuntTask extends Task {
 
     private static final Set<ResourceKey<Biome>> SALMON = Set.of(Biomes.RIVER, Biomes.FROZEN_RIVER, Biomes.COLD_OCEAN,
@@ -85,8 +86,12 @@ public class FishHuntTask extends Task {
         ClientLevel world = mod.getWorld();
         if (player == null || world == null || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD || player.isPassenger()) return false;
         long now = world.getGameTime();
-        if (!world.getEntitiesOfClass(Drowned.class, player.getBoundingBox().inflate(FishSwim.DROWNED), Entity::isAlive).isEmpty()) {
-            if (now - _drownedAt > FishSwim.DROWNED_TICKS) log("a drowned within " + (int) FishSwim.DROWNED + ", no swim after fish now");
+        List<Drowned> drowned = world.getEntitiesOfClass(Drowned.class, player.getBoundingBox().inflate(FishSwim.DROWNED), Entity::isAlive);
+        int tridents = (int) drowned.stream().filter(d -> d.getMainHandItem().is(Items.TRIDENT)).count();
+        if (FishSwim.unsafe(drowned.size(), tridents)) {
+            if (now - _drownedAt > FishSwim.DROWNED_TICKS) {
+                log(drowned.size() + " drowned within " + (int) FishSwim.DROWNED + ", " + tridents + " with a trident: no swim after fish now");
+            }
             _drownedAt = now;
         }
         _rising = player.isInWater() && FishSwim.rising(_rising, player.getAirSupply());
