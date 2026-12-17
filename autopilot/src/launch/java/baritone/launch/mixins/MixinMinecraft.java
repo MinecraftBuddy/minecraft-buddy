@@ -99,6 +99,15 @@ public class MixinMinecraft {
         }
     }
 
+    // (Tuning ticks_apart, PacketsEachTick) the start of a frame
+    @Inject(
+            method = "runTick",
+            at = @At("HEAD")
+    )
+    private void altoclef$frame(boolean advanceGameTime, CallbackInfo ci) {
+        adris.altoclef.util.helpers.PacketsEachTick.frame();
+    }
+
     // (Tuning packets_each_tick, PacketsEachTick) ahead of every tick of the frame's loop, so before anything that acts at the
     // start of a tick
     @Inject(

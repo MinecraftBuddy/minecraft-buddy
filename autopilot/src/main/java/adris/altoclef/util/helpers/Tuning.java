@@ -732,6 +732,9 @@ public final class Tuning {
             // (PacketsEachTick): at ten frames a second two ticks ran in a row, and a knock that came just after the frame's
             // packets missed both, Vulcan's Velocity A (95 flags since 10 Dec)
             java.util.Map.entry(PacketsEachTick.SWITCH, 1.0),
+            // (17 Dec 2026, its other half) the second tick of a frame waits until it is due, 45 ms after the first: run right
+            // behind it, it missed every knock that came later than the first tick took (a third of them)
+            java.util.Map.entry(PacketsEachTick.APART, 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),
