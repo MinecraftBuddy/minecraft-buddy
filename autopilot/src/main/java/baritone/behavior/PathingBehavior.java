@@ -1086,6 +1086,18 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
     }
 
+    // (wither_run_turn) the hp the last search with mobs about expects its path to cost, and when it was done (epoch millis)
+    public record MobCost(double hp, long at) {
+    }
+
+    private static volatile MobCost mobCost;
+
+    // null for none since this moment
+    public static MobCost mobCostSince(long millis) {
+        MobCost cost = mobCost;
+        return cost != null && cost.at() >= millis ? cost : null;
+    }
+
     // (the buddy's fork, S137: the path's nodes by kind of place (adris.altoclef.util.helpers.PlaceWord) and the place cost the
     // search charged the moves into them (RiskCost.penalty, in ticks; the table and lambda after it under risk_table 1), so a
     // path's predicted risk can be set against the hp it cost. on the search's thread, once it is done; nothing on the line
@@ -1119,6 +1131,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                 // mobs: the field's mobs this search saw, the path's expected hp from them, and under risk_mobs the
                 // lambda and the sight lines the search cast
                 line.append(String.format(java.util.Locale.ROOT, " mobs %d hp %.1f", risk.mobs.size(), mobHp));
+                mobCost = new MobCost(mobHp, System.currentTimeMillis());
                 if (risk.mobsPriced) {
                     line.append(String.format(java.util.Locale.ROOT, " priced lambda %.0f rays %d", risk.mobLambda, risk.mobs.rays));
                 }

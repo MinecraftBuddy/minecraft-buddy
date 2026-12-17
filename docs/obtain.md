@@ -427,6 +427,7 @@ gate lacks is fetched by safer steps first, all of it planned together.
   the lava sea, with the spawner ten or more blocks below, the buddy first goes down to the spawner's level: onto the
   fortress floor when it reaches the buddy's side, otherwise to firm ground at that level, digging down through the rock.
   The walk goes on from there; with no step closer in a minute and a half, it goes on as before.
+  In the nether the buddy also builds with the logs in the bag once every other block is used up.
 - **The End**: a bow with arrows on top.
 
 A piece of the kit may take ten game minutes and three more for each ingot; a piece that did not come is not asked again
@@ -539,6 +540,8 @@ hunted; their meat is picked up.
 - **Riders**: a zombie on a horse, or any monster riding another, outruns the buddy, so the buddy never runs from one on
   foot. With a sword or an axe and 14 health or more the rider is fought; otherwise the buddy digs in, or puts the blocks
   up round the head, on the spot, and stays there until no rider has been within 16 blocks for 5 seconds.
+- **Wither skeletons**: one is fought, two or more are run from. Cornered by a pack, the buddy fights on with the shield
+  until none is in reach, and does not run off through the rest after the first kill.
 - **Places to avoid**: where a patrol of pillagers was seen (twenty minutes) or the buddy was shot (ten), no search
   leg, no ore and no animal within 48 blocks.
 - **No meal with a monster in pursuit** within ten blocks (a wither skeleton: fourteen) or a shooter in sight, unless

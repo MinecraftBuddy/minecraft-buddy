@@ -271,9 +271,20 @@ final class CombatBrain {
                 && adris.altoclef.util.helpers.DangerShadow.steering() == adris.altoclef.util.helpers.DangerMeter.Level.CALM;
     }
 
+    // (wither_run_turn) when the run under way began, epoch millis (the searches' clock); -1 for no run
+    private long _runBeganAt = -1;
+
     // (the repair after smoke6, Tuning risk_flee_burn) the hp a verdict counts: the buddy's less the burn still to come
     private static double verdictHp(LocalPlayer player) {
         return Math.max(0, player.getHealth() + player.getAbsorptionAmount() - adris.altoclef.util.helpers.DangerShadow.burnHp());
+    }
+
+    // (wither_run_turn) the hp the wither on us still takes: one every 40 ticks at its first level, twice as fast with each level.
+    // a run began at 16.3 hp with a path of 16.1 and nine seconds of wither to come: no way out, and dead 18 seconds later
+    // (realfort-bijvul2 r1, 17 Dec 2026)
+    private static double witherToCome(LocalPlayer player) {
+        var wither = player.getEffect(MobEffects.WITHER);
+        return wither == null ? 0 : wither.getDuration() / (double) Math.max(1, 40 >> wither.getAmplifier());
     }
 
     private boolean routeGo(AltoClef mod, LocalPlayer player, long now, boolean going) {
@@ -1196,6 +1207,11 @@ final class CombatBrain {
             }
             _commit.meter(steering, steering != null && calmHere(mod, player, now, steering),
                     steering != null && goalWay(mod, player, now, steering), fleeAhead, verdictHp(player));
+            // (Tuning wither_run_turn, off) what the run's own search expects it to cost, the searches since it began only
+            if (_commit.mode() != Mode.RUN) _runBeganAt = -1;
+            else if (_runBeganAt < 0) _runBeganAt = System.currentTimeMillis();
+            var packWay = _runBeganAt < 0 ? null : baritone.behavior.PathingBehavior.mobCostSince(_runBeganAt);
+            _commit.packWay(adris.altoclef.util.helpers.Tuning.get("wither_run_turn", 0) > 0, packWay == null ? Double.NaN : packWay.hp(), verdictHp(player) - witherToCome(player));
             // (Tuning witch_no_melee, a fix of 13 Nov 2026, on: a witch is a run out of its range, never a melee fight)
             _commit.witchNoMelee(adris.altoclef.util.helpers.Tuning.get("witch_no_melee", 0) > 0);
             // (Tuning unarmed_no_corner_fight, a fix of 13 Nov 2026, on: unarmed, a run with no room puts up a wall, CornerWallTask;
@@ -1305,6 +1321,7 @@ final class CombatBrain {
                     ? packFacts(player, mobs, foes, now) : null);
             // (Tuning shield_takeover, a fix of 3 Dec 2026, on: a blow the shield took counts as a hit for the takeover)
             _commit.shieldTakeover(shieldTakeoverOn());
+            _commit.witherCornerNext(adris.altoclef.util.helpers.Tuning.get("wither_corner_next", 0) > 0);
             _commit.witherBeforeCube(adris.altoclef.util.helpers.CubeReach.witherFirstOn());
             // (Tuning hit_pick_cube_hitter, a fault fix of 16 Dec 2026, on) a cube in contact turns a run only when it hit the run
             _commit.hitPickCubeHitter(adris.altoclef.util.helpers.Tuning.get("hit_pick_cube_hitter", 0) > 0);

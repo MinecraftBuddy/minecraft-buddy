@@ -45,6 +45,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.OptionalInt;
@@ -425,7 +426,21 @@ public final class InventoryBehavior extends Behavior implements Helper {
     private List<Item> movementThrowaways(boolean allowProtected) {
         AltoClefSettings alto = AltoClefSettings.getInstance();
         // blocks only: every pick of a block to place, the hotbar's throwaway slot and the planner's "can we bridge" come from here
-        return ThrowawayPicks.order(Baritone.settings().acceptableThrowawayItems.value, BlockItem.class::isInstance, alto::isItemProtected, item -> ThrowawayPicks.spare(heldCount(item), alto.reservedCount(item)), allowProtected);
+        List<Item> usable = ThrowawayPicks.order(Baritone.settings().acceptableThrowawayItems.value, BlockItem.class::isInstance, alto::isItemProtected, item -> ThrowawayPicks.spare(heldCount(item), alto.reservedCount(item)), allowProtected);
+        // (Tuning nether_logs_last) none of those left in the nether: the logs in the bag, above what a recipe keeps
+        if (allowProtected && adris.altoclef.util.helpers.Tuning.get("nether_logs_last", 0) > 0 && ctx.world() != null
+                && ctx.world().dimension() == net.minecraft.world.level.Level.NETHER) {
+            return ThrowawayPicks.logsLast(usable, item -> heldCount(item) > 0, heldLogs(), item -> ThrowawayPicks.spare(heldCount(item), alto.reservedCount(item)));
+        }
+        return usable;
+    }
+
+    private List<Item> heldLogs() {
+        List<Item> logs = new ArrayList<>();
+        for (ItemStack stack : ctx.player().getInventory().getNonEquipmentItems()) {
+            if (stack.is(ItemTags.LOGS) && stack.getItem() instanceof BlockItem && !logs.contains(stack.getItem())) logs.add(stack.getItem());
+        }
+        return logs;
     }
 
     // the same spare-above-the-reserve rule movementThrowaways applies, for the lookups that match a stack by what the builder

@@ -363,4 +363,15 @@ public class ThrowawayPicksTest {
         assertEquals(Arrays.asList("dirt", "netherrack", "nether_bricks", "cobble"), withBricks);
         assertEquals(Arrays.asList("nether_bricks", "cobble", "dirt", "netherrack"), stoneFirst(withBricks, true, true, counts));
     }
+
+    @Test
+    public void logsOnlyOnceNothingElseIsHeld() {
+        java.util.Map<String, Integer> held = java.util.Map.of("cobblestone", 1, "oak_log", 16);
+        java.util.List<String> list = java.util.List.of("netherrack", "cobblestone");
+        assertEquals(list, ThrowawayPicks.logsLast(list, i -> held.getOrDefault(i, 0) > 0, java.util.List.of("oak_log"), i -> 16));
+        assertEquals(java.util.List.of("netherrack", "cobblestone", "oak_log"),
+                ThrowawayPicks.logsLast(list, i -> false, java.util.List.of("oak_log"), i -> 16));
+        // a recipe keeps them all
+        assertEquals(list, ThrowawayPicks.logsLast(list, i -> false, java.util.List.of("oak_log"), i -> 0));
+    }
 }

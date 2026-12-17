@@ -1200,6 +1200,17 @@ public final class CombatCommit {
         shieldTakeover = on;
     }
 
+    // (Tuning wither_corner_next, a fix of 17 Dec 2026, on) a corner fight goes on to the next wither skeleton in reach after a
+    // kill, also when its blows all landed on the shield. the corner's next one had to have hurt us, so the better the shield
+    // worked the sooner the fight was over: four blows blocked, one of three dead at 17.7 hp, and the pack's run began with
+    // the nearest at 0.9, straight through the other two with the shield down, six blows in three seconds and 9 rods lost
+    // (realfort-voorraad.A r3)
+    private boolean witherCornerNext;
+
+    public void witherCornerNext(boolean on) {
+        witherCornerNext = on;
+    }
+
     // (Tuning wither_before_cube, a fix of 13 Dec 2026, on; CubeReach.witherFirstOn) a pick that is a slime or magma cube gives
     // way to a wither skeleton in our reach: hits within ten ticks of each other count only above the last
     // (LivingEntity.hurtServer), so one dead cube of several buys nothing, while the skeleton's blow brings Wither. a run from a
@@ -1929,6 +1940,8 @@ public final class CombatCommit {
     private double fleeHpLeft = Double.NaN;
     // a flee path priced at the hp left for this long (two of the meter's reads) is no way out
     static final long NO_WAY_TICKS = 10;
+    // (wither_run_turn) only this long after the run began: later the hits decide (hitThrough)
+    static final long PACK_WAY_TICKS = 60;
     // the chaser a lost flee turns on: a melee mob the meter counts (its melee list reaches 16)
     static final double NO_WAY_RANGE = 16;
 
@@ -3992,6 +4005,19 @@ public final class CombatCommit {
         return best;
     }
 
+    // (wither_corner_next) the next wither skeleton of a corner fight: the nearest in reach, hit or not. not on a rim (a blow
+    // from the pack is a fall there) and not with a shooter's hit on us lately (the corner is in its line)
+    private Foe witherCornerNext(Tick t) {
+        if (!witherCornerNext || t.way().rim()) return null;
+        Foe best = null;
+        for (Foe foe : t.foes()) {
+            if (foe.ranged() && foe.hitUs()) return null;
+            if (foe.id() == targetId || !foe.wither() || !foe.inReach() || gaveUpOn(foe, t.now())) continue;
+            if (best == null || foe.reachGap() < best.reachGap()) best = foe;
+        }
+        return best;
+    }
+
     private Foe nextTarget(Tick t) {
         Foe best = null;
         if (cornered) {
@@ -4001,7 +4027,7 @@ public final class CombatCommit {
                 if (foe.id() != targetId && foe.kind() != Kind.UNTOUCHABLE && !foe.creeper() && !noMelee(foe, true) && foe.hitUs() && foe.distance() <= CORNER_RANGE
                         && (best == null || foe.distance() < best.distance())) best = foe;
             }
-            return best;
+            return best != null ? best : witherCornerNext(t);
         }
         // the next thing chewing on us, same rule as starting one. (not one we gave up on, idle sorts that out once this fight
         // is over, and not one we only run from, runReason already had its say)
@@ -4299,6 +4325,9 @@ public final class CombatCommit {
         Event cramped = holds ? Event.NONE : noRoomFight(t);
         if (cramped != Event.NONE) return cramped;
 
+        Event priced = holds || meterRun ? Event.NONE : packNoWay(t);
+        if (priced != Event.NONE) return priced;
+
         Event lost = holds || !meterRun ? Event.NONE : fleeLost(t);
         if (lost != Event.NONE) return lost;
 
@@ -4446,6 +4475,37 @@ public final class CombatCommit {
             holdId = foe.id();
             holdRange = range;
         }
+        return event;
+    }
+
+    // (Tuning wither_run_turn, off, under test) the run from a wither skeleton pack whose own path is expected to cost the hp left,
+    // with one of them in contact, is no way out: the corner fight, the shield up, in its place. over 60 hours of logs such a run
+    // was hit 8 times of 8, 2.4 blows in six seconds, 3 dead within twenty; with a free path 28% were hit (17 Dec 2026)
+    private boolean witherRunTurn;
+    private double packAhead = Double.NaN;
+    private double packHp = Double.NaN;
+
+    // ahead: the hp the run's own path is expected to cost, NaN for no word
+    public void packWay(boolean on, double ahead, double hp) {
+        witherRunTurn = on;
+        packAhead = ahead;
+        packHp = hp;
+    }
+
+    private Event packNoWay(Tick t) {
+        if (!witherRunTurn || why != Why.HEAVY && why != Why.CROWD || meter != null || !(packAhead >= packHp) || !t.armed() || t.way().rim() || untouchable(t)
+                || t.now() - startTick > PACK_WAY_TICKS) return Event.NONE;
+        Foe pick = null;
+        for (Foe foe : t.foes()) {
+            if (foe.ranged() && foe.hitUs()) return Event.NONE;
+            if (!foe.wither() || foe.distance() > CORNER_RANGE || gaveUpOn(foe, t.now())) continue;
+            if (pick == null || foe.distance() < pick.distance()) pick = foe;
+        }
+        if (pick == null) return Event.NONE;
+        idleNote = String.format(java.util.Locale.ROOT, "wither_run_turn: the run's own path is expected to cost %.1f hp at %.1f hp, turning on the wither skeleton %.1f blocks off",
+                packAhead, packHp, pick.distance());
+        Event event = hold(startFight(t, pick, Why.CORNERED, Event.RUN_TO_FIGHT, true), pick);
+        noRoom = true;
         return event;
     }
 

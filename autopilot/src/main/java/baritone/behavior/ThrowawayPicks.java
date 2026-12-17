@@ -68,6 +68,15 @@ final class ThrowawayPicks {
         return !isProtected || (allowProtected && spare > 0);
     }
 
+    // (Tuning nether_logs_last) the list to place from when not one of it is held: the logs in the bag behind it, the ones with
+    // something above their reserve. as long as one block of the list is held it stays as it is
+    static <T> List<T> logsLast(List<T> usable, Predicate<? super T> held, Collection<T> logs, ToIntFunction<? super T> spare) {
+        if (usable.stream().anyMatch(held)) return usable;
+        List<T> out = new ArrayList<>(usable);
+        for (T log : logs) if (spare.applyAsInt(log) > 0 && !out.contains(log)) out.add(log);
+        return out;
+    }
+
     // unprotected first, so a path burns dirt it was going to throw out anyway before it touches the cobble a recipe is
     // waiting on. protected ones only show up at all when the caller is a movement that needs the block right now, and
     // then only if there's something above their reserve (spare says how much): a failed path costs more than a cobble

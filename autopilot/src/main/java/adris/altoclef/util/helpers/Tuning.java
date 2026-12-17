@@ -760,6 +760,11 @@ public final class Tuning {
             // (17 Dec 2026, off, under test) the walk to a blaze camp goes back over its own bridge and digs blocks before the bag
             // is empty over the lava sea (CampRefill, CampRefillStep)
             java.util.Map.entry("camp_refill", 0.0),
+            // (17 Dec 2026, a fix) in the nether the logs in the bag are placed once no other block is left to place
+            // (InventoryBehavior.movementThrowaways, ThrowawayPicks.logsLast): a bridge over the lava sea ended two cells short
+            // of the fortress with 16 logs in the bag, and a buddy with no block left could not get up the two it had dropped
+            // onto its own bridge, so there was no way back for new blocks either
+            java.util.Map.entry("nether_logs_last", 1.0),
             // (13 Dec 2026, a fault fix) with no spawner held, after 4 no-path bans on blazes more than 3 above with no rod and no
             // blaze in a bite for 60 s, those above and past a bite are let go for up to 5 minutes and the sweep goes on
             // (BlazeAboveHold): the potions went on blazes above with no path at a3 and a5, nothing handed the wheel back
@@ -874,6 +879,13 @@ public final class Tuning {
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
             java.util.Map.entry("poison_run_bite", 1.0),
             java.util.Map.entry("wither_before_cube", 1.0),
+            // (17 Dec 2026, a fix) a corner fight goes on to the next wither skeleton in reach after a kill, also when all its blows
+            // landed on the shield (CombatCommit.witherCornerNext): it ended there, and the pack's run began inside their reach
+            // with the shield down. not on a rim, not with a shooter's hit on us lately. Off: only one that hurt us is next
+            java.util.Map.entry("wither_corner_next", 1.0),
+            // (17 Dec 2026, off, under test) a run from a wither skeleton pack with one in contact, whose own path is expected to
+            // cost the hp left, turns into the corner fight at once (CombatCommit.packNoWay)
+            java.util.Map.entry("wither_run_turn", 0.0),
             // (13 Dec 2026) the nether top-up's gate by line and chase (none seeing or chasing within 18, none within 6, no blaze
             // within 3, a blaze's line only without fire resistance), a top-up under way stopped for one seeing us within 10
             java.util.Map.entry("nether_topup_sight", 1.0),
