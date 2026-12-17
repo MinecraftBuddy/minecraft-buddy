@@ -68,4 +68,15 @@ public class HomeClimbTest {
             assertTrue(dx + 1 + HomeClimb.aside(dx + 1, -30, 0, 16) < dx + HomeClimb.aside(dx, -30, 0, 16));
         }
     }
+
+    // on its pillar under the base's floor the buddy is within three blocks of the bed, and not home
+    @Test
+    public void underTheFloorIsNotHome() {
+        HomeClimbGoal goal = new HomeClimbGoal(new net.minecraft.core.BlockPos(100, 122, -40), HomeClimb.NEAR, 16);
+        assertFalse(goal.isInGoal(100, 119, -40));
+        assertFalse(goal.isInGoal(101, 120, -40));
+        assertTrue(goal.isInGoal(101, 121, -40));
+        assertTrue(goal.isInGoal(102, 122, -39));
+        assertFalse(goal.isInGoal(104, 122, -40));
+    }
 }

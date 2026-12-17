@@ -37,6 +37,8 @@ public class HomeWalkTask extends Task {
     private int _lastSpare;
     // the last game tick a walk home gathered in: the order's clock of a way that gets no nearer waits for it (gathering)
     private static volatile long gatheredAt = Long.MIN_VALUE;
+    // the last game tick a walk home went up beside the base in (beside)
+    private static volatile long besideAt = Long.MIN_VALUE;
 
     public HomeWalkTask(BlockPos bed) {
         _bed = bed;
@@ -74,6 +76,14 @@ public class HomeWalkTask extends Task {
         return at != Long.MIN_VALUE && now >= at && now - at <= 5;
     }
 
+    // whether a walk home goes up beside the base now (a fight or a meal between counts with it): its end is on the bed's level,
+    // not three blocks under it. on top of its pillar under the base's floor the buddy was that near, and the pack found no way
+    // to any chest from there
+    public static boolean beside(long now) {
+        long at = besideAt;
+        return at != Long.MIN_VALUE && now >= at && now - at <= 100;
+    }
+
     @Override
     protected void onStart(AltoClef mod) {
         // (a fight or a meal between stops and starts it again: the gather under way and its count stay)
@@ -85,6 +95,7 @@ public class HomeWalkTask extends Task {
         int feet = mod.getPlayer().blockPosition().getY();
         int spare = mod.getClientBaritone().getInventoryBehavior().spareThrowawayCount();
         long now = mod.getWorld().getGameTime();
+        if (_beside) besideAt = now;
         if (_gather != null) {
             boolean enough = !HomeClimb.isShort(feet, _bed.getY(), _more, spare);
             if (spare > _most) {

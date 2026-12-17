@@ -17,6 +17,12 @@ final class HomeClimbGoal extends GoalNear {
         _r = r;
     }
 
+    // on the bed's level: three blocks under it is under the base's floor
+    @Override
+    public boolean isInGoal(int x, int y, int z) {
+        return HomeClimb.onLevel(y - _bed.getY()) && super.isInGoal(x, y, z);
+    }
+
     @Override
     public double heuristic(int x, int y, int z) {
         return super.heuristic(x, y, z) + GoalXZ.calculate(HomeClimb.aside(x - _bed.getX(), y - _bed.getY(), z - _bed.getZ(), _r), 0);

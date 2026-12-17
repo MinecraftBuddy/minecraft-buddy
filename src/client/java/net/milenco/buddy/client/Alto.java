@@ -1392,6 +1392,11 @@ final class Alto {
 		return present() && adris.altoclef.tasks.movement.HomeWalkTask.gathering(now);
 	}
 
+	/** Whether the walk home climbs beside a base above the buddy now (home_climb_blocks): it ends on the bed's floor. */
+	static boolean homeBeside(long now) {
+		return present() && adris.altoclef.tasks.movement.HomeWalkTask.beside(now);
+	}
+
 	/** In the nether, eatable food under this sends it home for more: two or three minutes of a blaze fight's healing. */
 	static final int NETHER_FOOD_RESERVE = 36;
 

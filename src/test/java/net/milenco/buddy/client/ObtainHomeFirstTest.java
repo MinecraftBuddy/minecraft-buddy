@@ -107,6 +107,11 @@ class ObtainHomeFirstTest {
 		assertFalse(Obtain.homeFirstOver(10, 0));
 		assertFalse(Obtain.homeFirstOver(5.5, -5));
 		assertFalse(Obtain.homeFirstOver(-1, 0));
+		// up beside a base in the air: three blocks under the bed is under its floor
+		assertFalse(Obtain.homeFirstOver(3, -3, true));
+		assertFalse(Obtain.homeFirstOver(3, -2, true));
+		assertTrue(Obtain.homeFirstOver(3, -1, true));
+		assertTrue(Obtain.homeFirstOver(2.5, 0, true));
 	}
 
 	// what the walk home's goal reaches (within 3 blocks of the bed) ends home first, so a walk that arrived never counts a try

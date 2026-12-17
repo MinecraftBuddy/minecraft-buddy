@@ -46,6 +46,11 @@ public final class HomeClimb {
         return ticksSince >= EMPTY_TICKS && distNow > distThen - 1;
     }
 
+    // whether a climb that went up beside the base ends dy blocks over the bed: the floor the bed stands on or over it
+    public static boolean onLevel(int dy) {
+        return dy >= -1;
+    }
+
     // the blocks out from under the base and back in again, for a cell dx, dy, dz from the bed, r the box its guard keeps whole.
     // straight up under the bed is the shortest by distance and a dead end: no block may be put into the box. the search went
     // there first, stood under the floor and found no way on in its time. 0 beside the box and at the bed's height

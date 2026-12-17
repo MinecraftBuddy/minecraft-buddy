@@ -2406,9 +2406,16 @@ final class Obtain {
 		return Math.abs(up) > IN_BASE_DY && flat <= 4.0 * Math.abs(up);
 	}
 
-	/** Home first is over: by the bed (Base.HOME_NEAR) and on its level, where the walk home ends. */
+	/**
+	 * Home first is over: by the bed (Base.HOME_NEAR) and on its level, where the walk home ends. A walk that climbs beside a
+	 * base high up (Alto.homeBeside) ends on the floor of the bed, not under it: there no chest could be reached.
+	 */
+	static boolean homeFirstOver(double dist, int dy, boolean beside) {
+		return dist >= 0 && dist <= Base.HOME_NEAR && dy >= (beside ? -1 : -HOME_LEVEL) && dy <= HOME_LEVEL;
+	}
+
 	static boolean homeFirstOver(double dist, int dy) {
-		return dist >= 0 && dist <= Base.HOME_NEAR && Math.abs(dy) <= HOME_LEVEL;
+		return homeFirstOver(dist, dy, false);
 	}
 
 	/** How many blocks the buddy stands above the base's bed (below: negative). */
@@ -2436,7 +2443,7 @@ final class Obtain {
 	 */
 	private static boolean homeFirstTick(Minecraft mc, LocalPlayer p, long now) {
 		double d = homeDist(p);
-		if (homeFirstOver(d, homeDy(p))) {
+		if (homeFirstOver(d, homeDy(p), Alto.homeBeside(p.level().getGameTime()))) {
 			if (exec != null) exec.stop();
 			exec = null;
 			step = null;
@@ -2513,7 +2520,7 @@ final class Obtain {
 		homeFirstTryStill = 0;
 		// the way out of another dimension is no try; a walk that ended in the overworld away from the bed is (by the bed, the
 		// next tick ends home first)
-		if ((hr == ObtainSteps.Result.FAIL || homeFirstHere) && !homeFirstOver(homeDist(p), homeDy(p))) {
+		if ((hr == ObtainSteps.Result.FAIL || homeFirstHere) && !homeFirstOver(homeDist(p), homeDy(p), false)) {
 			homeFirstTries++;
 			if (homeFirstTries >= HOME_TRIES) {
 				homeFirstGivesUp(p, why == null ? "the walk ended away from the bed" : why);
