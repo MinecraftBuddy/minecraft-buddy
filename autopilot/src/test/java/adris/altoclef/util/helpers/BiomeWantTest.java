@@ -39,17 +39,17 @@ public class BiomeWantTest {
     // cod is for the sea's shore, with fish_swim on only
     @Test
     public void codIsLookedForByTheBeach() throws Exception {
-        assertNull(BiomeWant.of("cod"));
-        assertFalse(BiomeWant.biomesByBlock().containsKey("cod"));
+        assertEquals(java.util.Set.of("beach"), BiomeWant.of("cod").biomes());
+        assertEquals(java.util.Set.of("beach"), BiomeWant.biomesByBlock().get("cod"));
+        assertNull(BiomeWant.of("salmon"));
         String was = System.getProperty("buddy.tuning");
         java.nio.file.Path tuning = java.nio.file.Files.createTempFile("tuning", ".properties");
-        java.nio.file.Files.writeString(tuning, FishSwim.SWITCH + "=1");
+        java.nio.file.Files.writeString(tuning, FishSwim.SWITCH + "=0");
         System.setProperty("buddy.tuning", tuning.toString());
-        assertEquals(1, Tuning.now(FishSwim.SWITCH, 0), 0);
+        assertEquals(0, Tuning.now(FishSwim.SWITCH, 1), 0);
         try {
-            assertEquals(java.util.Set.of("beach"), BiomeWant.of("cod").biomes());
-            assertEquals(java.util.Set.of("beach"), BiomeWant.biomesByBlock().get("cod"));
-            assertNull(BiomeWant.of("salmon"));
+            assertNull(BiomeWant.of("cod"));
+            assertFalse(BiomeWant.biomesByBlock().containsKey("cod"));
         } finally {
             java.nio.file.Files.writeString(tuning, "");
             Tuning.now(FishSwim.SWITCH, 0);

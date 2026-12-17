@@ -654,9 +654,8 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
   none in the ten minutes before nightfall goes on into the dark. The estimate at the order says it per item. From
   nothing to iron, diamonds and obsidian works too; the stronghold, the End, the dragon and an End city are in the plan
   and partly in the code, not yet proven in the game.
-- **Salmon and cod** are taken from the shore and the surface. With the switch `fish_swim` (off, under test) the buddy
-  swims after them by day in open water: under water with the sprint key, one blow a fish, up for air at half a
-  breath, and on to other water after three misses. The first water is the nearest in view where the fish lives: cod
+- **Salmon and cod**: the buddy swims after them by day in open water: under water with the sprint key, one blow a
+  fish, up for air at half a breath, and on to other water after three misses (the switch `fish_swim`, on by default). The first water is the nearest in view where the fish lives: cod
   in the sea, salmon in rivers and cold seas. With a drowned with a trident, or three of any, within 24 blocks
   (14 from the shore) the buddy leaves the water for land on the other side and looks for fish 40 blocks or more from
   there.

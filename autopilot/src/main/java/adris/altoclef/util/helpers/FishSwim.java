@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// (the buddy's fork, Tuning fish_swim, off: 17 Dec 2026) salmon and cod hunted by a swim of the buddy's own (FishHuntTask). the walk
+// (the buddy's fork, Tuning fish_swim, on: 17 Dec 2026) salmon and cod hunted by a swim of the buddy's own (FishHuntTask). the walk
 // to a fish is Baritone's, which goes into no cell with water over it: an order of 16 salmon took 5 in 90 s from a shore and 3 in
 // the 30 minutes after, with 323 searches that found no path and 76 bans of 2 minutes (realfort-nooit run 7). the rules here are
 // plain numbers: which fish, when to let one go, when to breathe, when to move on to other water

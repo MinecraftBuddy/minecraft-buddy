@@ -2263,10 +2263,10 @@ public final class Tuning {
             // deaths. 2: on sight and after a hit too, before any cover, once a minute a witch. 3: past the line of one plain skeleton
             // or stray too, in 16 armour or more
             java.util.Map.entry("witch_strike", 0.0),
-            // (off: 17 Dec 2026) salmon and cod are swum after under water, by day in open water, with a breath at 150 of 300 air and
+            // (on since 17 Dec 2026, tested by orders of 16: salmon 3 of 3 and cod 3 of 3 home) salmon and cod are swum after under water, by day in open water, with a breath at 150 of 300 air and
             // on to other water after 3 misses (FishSwim, FishHuntTask): the walk finds no path to a fish under water (16 salmon: 8 in
             // 32 minutes)
-            java.util.Map.entry("fish_swim", 0.0),
+            java.util.Map.entry("fish_swim", 1.0),
             // (29 Nov 2026, a fix, rule 55) the sea-stuck watch counts a stand with a drop of 10 or more under its floor as one
             // over the sea, fortress brick left out (SeaStuck.overSea, CliffAvoidance.deepUnder): a bridge's tip 29 blocks over
             // an island was never "over the sea", so the walk back never came and a ghast's ball knocked the buddy off
