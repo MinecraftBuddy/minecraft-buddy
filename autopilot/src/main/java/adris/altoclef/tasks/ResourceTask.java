@@ -275,6 +275,8 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
             List<ContainerCache> containersWithItem = mod.getItemStorage().getContainersWithItem(_allMatches).stream()
                     .filter(cache -> cache.getContainerType().lootable())
                     .filter(cache -> !skipGivenUp || !skipsContainer(mod, cache.getBlockPos()))
+                    // (home_climb_blocks) blocks for the climb home come from below, not out of the base's chest up there
+                    .filter(cache -> !adris.altoclef.tasks.movement.HomeWalkTask.refusesTarget(mod.getPlayer().getBlockY(), cache.getBlockPos().getY(), mod.getWorld().getGameTime()))
                     .filter(cache -> !ContainerSkip.farForCraft(cache.getBlockPos().distToCenterSqr(mod.getPlayer().position()), craftHeld))
                     .toList();
             if (!containersWithItem.isEmpty()) {

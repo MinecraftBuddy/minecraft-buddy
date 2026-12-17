@@ -35,9 +35,12 @@ public final class HomeClimb {
         return up <= NEAR ? 0 : up + MARGIN + MORE * Math.max(0, gathers);
     }
 
-    // a walk home that got nowhere, with fewer blocks to place than the climb left to it may take
-    public static boolean isShort(int feetY, int bedY, int gathers, int spare) {
-        return spare < need(feetY, bedY, gathers);
+    // the same for a walk that goes up beside the base: off cells outside the guard's box the gap in to the floor is still to be
+    // bridged at the bed's height too. counted as 0 there, an empty bag at the top was "blocks enough" for four minutes, up and
+    // down the pillar (realfort-vis2-proef run 1)
+    public static int needBeside(int feetY, int bedY, int gathers, int off) {
+        int need = need(feetY, bedY, gathers);
+        return need > 0 || off <= 0 ? need : MARGIN;
     }
 
     // the blocks ran out this long ago at that distance from the bed, and the walk is no nearer: it goes back down its own

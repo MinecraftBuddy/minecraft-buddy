@@ -70,7 +70,7 @@ public class HomeWalkTask extends Task {
         };
     }
 
-    // a block the gather under way leaves alone: too high over the feet (its own old pillar)
+    // a block or a chest the gather under way leaves alone: too high over the feet (its own old pillar, the base over it)
     public static boolean refusesTarget(int feetY, int y, long now) {
         return y > feetY + HomeClimb.TOO_HIGH && gathering(now);
     }
@@ -102,7 +102,7 @@ public class HomeWalkTask extends Task {
         long now = mod.getWorld().getGameTime();
         if (_beside) besideAt = now;
         if (_gather != null) {
-            boolean enough = !HomeClimb.isShort(feet, _bed.getY(), _more, spare);
+            boolean enough = spare >= need(mod, feet, _more);
             if (spare > _most) {
                 _most = spare;
                 _noMore = 0;
@@ -149,13 +149,15 @@ public class HomeWalkTask extends Task {
                 _walk = walk(box);
             }
             int more = aside ? 0 : _gathers;
-            if (_gathers < HomeClimb.MAX_GATHERS && HomeClimb.isShort(feet, _bed.getY(), more, spare)) {
-                int need = HomeClimb.need(feet, _bed.getY(), more);
+            if (_gathers < HomeClimb.MAX_GATHERS && spare < need(mod, feet, more)) {
+                int need = need(mod, feet, more);
                 _more = more;
                 _gathers++;
                 _ticks = 0;
                 _most = spare;
                 _noMore = 0;
+                // (from its first tick: the gather looked up the base's own chest over its head, and climbed there for the blocks)
+                gatheredAt = now;
                 _gather = gather(mod, feet, spare);
                 Debug.logInternal(String.format(Locale.ROOT, "home climb: %s %s to the bed at %s with %d blocks to place, %d needed: getting them first (gather %d, home_climb_blocks)",
                         stalled ? "no way on from" : "out of blocks and no nearer from", mod.getPlayer().blockPosition().toShortString(),
@@ -170,10 +172,18 @@ public class HomeWalkTask extends Task {
         return _walk;
     }
 
+    // the blocks the way left may take, after this many gathers
+    private int need(AltoClef mod, int feet, int gathers) {
+        BaseGuard.Box box = BaseGuard.box();
+        if (!_beside || box == null) return HomeClimb.need(feet, _bed.getY(), gathers);
+        BlockPos at = mod.getPlayer().blockPosition();
+        return HomeClimb.needBeside(feet, _bed.getY(), gathers, Math.max(Math.abs(at.getX() - _bed.getX()), Math.abs(at.getZ() - _bed.getZ())) - box.r());
+    }
+
     // what the bag holds of building blocks (an order's goods and what is kept for a recipe among them) and what is short on top
     private Task gather(AltoClef mod, int feet, int spare) {
         return new GetBuildingMaterialsTask(StorageHelper.getBuildingMaterialCount(mod)
-                + Math.max(1, HomeClimb.need(feet, _bed.getY(), _more) - spare));
+                + Math.max(1, need(mod, feet, _more) - spare));
     }
 
     @Override

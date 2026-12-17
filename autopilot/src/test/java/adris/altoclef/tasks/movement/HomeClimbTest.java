@@ -19,21 +19,21 @@ public class HomeClimbTest {
         assertEquals(0, HomeClimb.need(151, 151, 0));
         assertEquals(0, HomeClimb.need(148, 151, 0));
         assertEquals(0, HomeClimb.need(160, 151, 2));
-        assertFalse(HomeClimb.isShort(151, 151, 0, 0));
+        assertFalse(isShort(151, 151, 0, 0));
     }
 
     @Test
     public void shortOnlyUnderTheHeightLeft() {
-        assertTrue(HomeClimb.isShort(134, 151, 0, 0));
-        assertTrue(HomeClimb.isShort(134, 151, 0, 40));
-        assertFalse(HomeClimb.isShort(134, 151, 0, 41));
+        assertTrue(isShort(134, 151, 0, 0));
+        assertTrue(isShort(134, 151, 0, 40));
+        assertFalse(isShort(134, 151, 0, 41));
     }
 
     // a pillar dug down again: each block gained is a block lower, so it stays short until the ground gives more
     @Test
     public void thePillarsOwnBlocksNeverSuffice() {
         for (int dug = 0; dug <= 36; dug++) {
-            assertTrue(HomeClimb.isShort(134 - dug, 151, 0, dug));
+            assertTrue(isShort(134 - dug, 151, 0, dug));
         }
     }
 
@@ -41,7 +41,7 @@ public class HomeClimbTest {
     @Test
     public void eachGatherAsksMore() {
         assertEquals(HomeClimb.MORE, HomeClimb.need(134, 151, 1) - HomeClimb.need(134, 151, 0));
-        assertTrue(HomeClimb.isShort(106, 110 + HomeClimb.NEAR, 1, 50));
+        assertTrue(isShort(106, 110 + HomeClimb.NEAR, 1, 50));
     }
 
     // out of blocks four under the platform's edge, then down its own pillar: no nearer, so more blocks first
@@ -112,5 +112,17 @@ public class HomeClimbTest {
         boolean over = false;
         for (int t = 0; t < HomeClimb.UNDER_TICKS && !over; t++) over = u.tick(0, -18, 0, 16, 18);
         assertTrue(over);
+    }
+
+    // at the top outside the base's box with the gap in still open: blocks for that, none on the base's own floor
+    @Test
+    public void theGapBesideTheBaseAsksBlocksToo() {
+        assertEquals(HomeClimb.MARGIN, HomeClimb.needBeside(120, 122, 0, 1));
+        assertEquals(0, HomeClimb.needBeside(120, 122, 0, 0));
+        assertEquals(HomeClimb.need(100, 122, 1), HomeClimb.needBeside(100, 122, 1, 5));
+    }
+
+    private static boolean isShort(int feetY, int bedY, int gathers, int spare) {
+        return spare < HomeClimb.need(feetY, bedY, gathers);
     }
 }
