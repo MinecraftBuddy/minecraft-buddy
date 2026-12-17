@@ -6,7 +6,10 @@ import adris.altoclef.tasks.resources.GetBuildingMaterialsTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.BaseGuard;
 import adris.altoclef.util.helpers.StorageHelper;
+import adris.altoclef.util.helpers.Tuning;
+import adris.altoclef.util.helpers.WorldHelper;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.utils.Dimension;
 import net.minecraft.core.BlockPos;
 
 import java.util.Locale;
@@ -35,6 +38,8 @@ public class HomeWalkTask extends Task {
     private long _emptyAt = Long.MIN_VALUE;
     private double _emptyDist;
     private int _lastSpare;
+    // (Tuning home_under_base) the time under the base that brought the walk no nearer
+    private final HomeClimb.Under _under = new HomeClimb.Under();
     // the last game tick a walk home gathered in: the order's clock of a way that gets no nearer waits for it (gathering)
     private static volatile long gatheredAt = Long.MIN_VALUE;
     // the last game tick a walk home went up beside the base in (beside)
@@ -124,11 +129,20 @@ public class HomeWalkTask extends Task {
         _lastSpare = spare;
         boolean ranOut = _emptyAt != Long.MIN_VALUE && HomeClimb.ranOut(now - _emptyAt, _emptyDist, dist);
         if (_emptyAt != Long.MIN_VALUE && now - _emptyAt >= HomeClimb.EMPTY_TICKS) _emptyAt = Long.MIN_VALUE;
+        BaseGuard.Box box = BaseGuard.box();
+        if (!_stalled && !_beside && box != null && Tuning.get(HomeClimb.UNDER_SWITCH, 0) > 0
+                && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) {
+            BlockPos at = mod.getPlayer().blockPosition();
+            if (_under.tick(at.getX() - _bed.getX(), feet - _bed.getY(), at.getZ() - _bed.getZ(), box.r(), dist)) {
+                _stalled = true;
+                Debug.logInternal(String.format(Locale.ROOT, "home climb: %d s under the base and no nearer to the bed at %s than %.0f, from %s (home_under_base)",
+                        HomeClimb.UNDER_TICKS / 20, _bed.toShortString(), dist, at.toShortString()));
+            }
+        }
         if (_stalled || ranOut) {
             boolean stalled = _stalled;
             _stalled = false;
             // the plain walk got nowhere: from here up beside the base, with the blocks in the bag where those may do
-            BaseGuard.Box box = BaseGuard.box();
             boolean aside = !_beside && box != null && HomeClimb.need(feet, _bed.getY(), 0) > 0;
             if (aside) {
                 _beside = true;

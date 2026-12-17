@@ -56,6 +56,8 @@ public class KeepGoodsTask extends Task {
                 return back;
             }
         }
+        // (the state of the station before stayed on for the whole walk)
+        setDebugState("Home with the goods");
         return _inner;
     }
 

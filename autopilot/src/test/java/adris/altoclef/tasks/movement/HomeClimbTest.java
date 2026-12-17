@@ -79,4 +79,38 @@ public class HomeClimbTest {
         assertTrue(goal.isInGoal(102, 122, -39));
         assertFalse(goal.isInGoal(104, 122, -40));
     }
+
+    // the bed at 0, the guard's box 16 round it, the feet 18 under it: fifteen seconds about there and no nearer
+    @Test
+    public void standingUnderTheBaseEndsAfterFifteenSeconds() {
+        HomeClimb.Under u = new HomeClimb.Under();
+        for (int t = 0; t < HomeClimb.UNDER_TICKS; t++) {
+            int dx = t % 5;
+            assertFalse(u.tick(dx, -18, 0, 16, Math.sqrt(dx * dx + 18 * 18)));
+        }
+        assertTrue(u.tick(0, -18, 0, 16, 18));
+    }
+
+    // on the way up it gets nearer all the time, however slow the dig
+    @Test
+    public void aClimbUnderTheBaseGoesOn() {
+        HomeClimb.Under u = new HomeClimb.Under();
+        for (int y = -60; y < -4; y++) {
+            for (int t = 0; t < 80; t++) assertFalse(u.tick(3, y, 0, 16, Math.sqrt(9 + y * y)));
+        }
+    }
+
+    // beside the box, or level with the bed, no time counts; back under it the time before still does
+    @Test
+    public void onlyTheTimeUnderTheBaseCounts() {
+        HomeClimb.Under u = new HomeClimb.Under();
+        u.tick(0, -18, 0, 16, 18);
+        for (int t = 0; t < 2 * HomeClimb.UNDER_TICKS; t++) {
+            assertFalse(u.tick(20, -18, 0, 16, 27));
+            assertFalse(u.tick(10, 0, 15, 16, 18));
+        }
+        boolean over = false;
+        for (int t = 0; t < HomeClimb.UNDER_TICKS && !over; t++) over = u.tick(0, -18, 0, 16, 18);
+        assertTrue(over);
+    }
 }

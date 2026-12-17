@@ -920,6 +920,10 @@ public final class Tuning {
             // them first (HomeWalkTask, HomeClimb): a base 65 blocks up was never reached, the pillar ended in the air with an
             // empty bag and the wander dug it down again (a real client's rounds of 15 Dec 2026)
             java.util.Map.entry("home_climb_blocks", 1.0),
+            // (17 Dec 2026, a fix) a walk home that spends 15 s under the base (the guard's box and the cells below it) without
+            // getting nearer to the bed goes up beside it (HomeWalkTask, HomeClimb.Under), not only after the walk's own stall:
+            // one in eight walks home out of a mine stood there three minutes, the longest twenty-one
+            java.util.Map.entry("home_under_base", 1.0),
             // (17 Dec 2026, a fix, read by the buddy: Obtain.spawnTap) an order that napped in a bed from its bag left the spawn
             // there, and the bed is taken back up: a death then ends at the world's spawn. home by day the base's bed is tapped
             java.util.Map.entry("home_spawn_tap", 1.0),

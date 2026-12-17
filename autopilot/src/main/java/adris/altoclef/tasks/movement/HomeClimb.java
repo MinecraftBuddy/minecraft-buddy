@@ -59,4 +59,30 @@ public final class HomeClimb {
         if (dy >= -BELOW || off > r) return 0;
         return 2 * (r + 1 - off);
     }
+
+    // (Tuning home_under_base) ticks under the base that bring the walk home no nearer to the bed, all together, before it goes
+    // up beside the base, and how much nearer counts
+    public static final String UNDER_SWITCH = "home_under_base";
+    public static final int UNDER_TICKS = 15 * 20;
+    public static final double UNDER_NEARER = 2;
+
+    // the walk home's time under the base. out of a mine the shortest way ends right under the base's floor, where the guard
+    // lets no block be broken or placed, and the buddy is never still there: a search that ends a step further, a wander of five
+    // blocks, the same again. the walk's own stall came after minutes of that or never (154 of 1285 walks home, three minutes
+    // each, twenty-one the longest). on the way up it gets nearer all the time, on a player's stairs too
+    public static final class Under {
+        private double _best = Double.MAX_VALUE;
+        private int _ticks;
+
+        // a tick of the walk with the feet dx, dy, dz from the bed, dist the distance, r the guard's box: true once the time is up
+        public boolean tick(int dx, int dy, int dz, int r, double dist) {
+            if (dist < _best - UNDER_NEARER) {
+                _best = dist;
+                _ticks = 0;
+            } else if (aside(dx, dy, dz, r) > 0) {
+                _ticks++;
+            }
+            return _ticks >= UNDER_TICKS;
+        }
+    }
 }
