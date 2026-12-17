@@ -94,12 +94,12 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
     // (Tuning turn_cap, TurnCap) the step toward a look this tick: at most turn_cap degrees from what the server last heard, so
     // a turn round goes over a few ticks as a hand turns it. Not in flight (the elytra steers by the look), not in a fall (a
     // clutch's tick counts) and not for the fighters' looks (CombatAim brings its own pace). Baritone's movements ask again each
-    // tick and click only once the crosshair is there. (17 Dec 2026) nor for a walk's look off the ground: a step down steers back
-    // in the air by turning round, and at 60 degrees a tick the body landed past the edge (TurnCap.free)
+    // tick and click only once the crosshair is there. (17 Dec 2026) only for a look that clicks: a walk steers and
+    // brakes by turning round, and at 60 degrees a tick the body went over the edge twice in an evening (TurnCap.free)
     public Rotation capped(Rotation rotation, boolean blockInteract) {
         double max = adris.altoclef.util.helpers.TurnCap.max();
         if (max <= 0 || rotation == null || ctx.player() == null || ctx.player().isFallFlying()
-                || adris.altoclef.util.helpers.TurnCap.free(ctx.player().onGround(), blockInteract)
+                || adris.altoclef.util.helpers.TurnCap.free(blockInteract)
                 || (!ctx.player().onGround() && ctx.player().getDeltaMovement().y < -0.5)) {
             return rotation;
         }

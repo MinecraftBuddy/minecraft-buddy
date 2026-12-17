@@ -57,11 +57,8 @@ public class TurnCapTest {
     }
 
     @Test
-    public void aWalksLookInTheAirIsFree() {
-        assertTrue(TurnCap.free(false, false));
-        // a click's look in the air (a pillar's block) and everything on the ground stay capped
-        assertFalse(TurnCap.free(false, true));
-        assertFalse(TurnCap.free(true, false));
-        assertFalse(TurnCap.free(true, true));
+    public void onlyALookThatClicksIsCapped() {
+        assertTrue(TurnCap.free(false));
+        assertFalse(TurnCap.free(true));
     }
 }

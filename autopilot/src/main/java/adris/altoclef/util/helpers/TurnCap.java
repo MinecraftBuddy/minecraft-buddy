@@ -19,11 +19,12 @@ public final class TurnCap {
         return Tuning.get(SWITCH, 0);
     }
 
-    // a walk's look (no block to click) with the feet off the ground is not capped: MovementDescend brakes past the middle by
-    // turning round with W held, and over three ticks of 60 degrees W pushed sideways instead, so a step down on the buddy's
-    // own one-wide stair ended past its edge, 50 blocks over the ground (zat-proef run 6, 17 Dec 2026)
-    public static boolean free(boolean onGround, boolean blockInteract) {
-        return !onGround && !blockInteract;
+    // a walk's look, with no block to click, is not capped: Baritone walks and brakes with W along the look, so over the ticks of a
+    // capped turn W pushed the wrong way. Two falls in one evening at a fortress's one-wide bridge (17 Dec 2026): a step down
+    // steered back in the air, and a turn round at the tip of an unfinished bridge, the body 0.01 past the edge. Scaffold I,
+    // what the cap is for, is about the look before a place, which is still capped
+    public static boolean free(boolean blockInteract) {
+        return !blockInteract;
     }
 
     // the step toward (toYaw, toPitch) from (fromYaw, fromPitch): the target itself when both parts are within max (or max is 0),

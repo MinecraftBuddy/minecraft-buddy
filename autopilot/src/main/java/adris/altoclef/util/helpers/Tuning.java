@@ -717,6 +717,7 @@ public final class Tuning {
             java.util.Map.entry(DigPace.SWITCH, 1.0),
             // (16 Dec 2026, steering 243.1) Baritone's own look turns at most 60 degrees a tick (TurnCap, LookBehavior.capped): a
             // bridge's place came the tick after a turn of 156-180 degrees, Vulcan's Scaffold I. Smoke realfort-hand2 16 of 16 home
+            // (17 Dec 2026: a look that clicks only; a capped walk's look held W the wrong way, two falls off a bridge's end)
             java.util.Map.entry(TurnCap.SWITCH, 60.0),
             // (16 Dec 2026, a fault fix) a lie-down that did not pass the night spends tonight's bed (NightSleepTask.fail,
             // NightSleep.Budget.napped): lying down already reset the phantom count, and on a server that keeps its night for one
