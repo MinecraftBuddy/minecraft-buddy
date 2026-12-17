@@ -961,6 +961,16 @@ final class Alto {
 		}
 	}
 
+	/** (the autopilot's home_spawn_tap) the base's bed tapped after an order that napped elsewhere; off without the autopilot. */
+	static boolean homeSpawnTapOn() {
+		if (!present()) return false;
+		try {
+			return adris.altoclef.util.helpers.Tuning.get("home_spawn_tap", 0) > 0;
+		} catch (LinkageError e) {
+			return false;
+		}
+	}
+
 	/** (the autopilot's pack_bed_phantoms) a bed in the pack of an overworld order once phantoms are near; off without the autopilot. */
 	static boolean packBedPhantomsOn() {
 		if (!present()) return false;

@@ -521,6 +521,7 @@ final class Obtain {
 		secondHome = null;
 		secondAir = false;
 		storePending = false;
+		spawnTapSince = 0;
 		storeKeep = storeFails = storeTotal = storeSaid = 0;
 		storeWaitWhy = null;
 		storeWaitSaidAt = 0;
@@ -2784,6 +2785,7 @@ final class Obtain {
 	private static boolean storeTick(Minecraft mc, LocalPlayer p, long now) {
 		// the puts of a store stopped from outside are said before a new one begins
 		storeSay(now);
+		if (spawnTap(mc, p)) return true;
 		if (exec instanceof Alto.Run r && r.store()) {
 			ObtainSteps.Result sr = exec.tick(mc, p, now);
 			storeSay(now);
@@ -2820,6 +2822,68 @@ final class Obtain {
 		Exchange.emit("obtain", "action", "step", "step", "the goods into the base's chests", "way", "soprano:store", "item", item,
 			"count", left, "chests", chests.size(), "tries", storeFails);
 		return true;
+	}
+
+	// ---------- (home_spawn_tap) the spawn back at the base's bed after a nap in a bed of the order's own ----------
+
+	/**
+	 * The buddy's spawn was last set at a bed that is not the base's: a nap on an order puts it at the bed from the bag, which is
+	 * then taken back up, so a death would end at the world's spawn. Set by the game's own line (spawnLine), off once a bed
+	 * at the base takes the spawn again.
+	 */
+	private static volatile boolean spawnAway;
+	/** When the tap on the base's bed began (wall clock); 0 while none is under way. */
+	private static long spawnTapSince;
+	/** The tap on the base's bed takes this long at most, the walk to it included. */
+	private static final long SPAWN_TAP_MS = 30_000;
+	/** Ticks after the click without the game's line: the spawn was at this bed already, and the game says nothing then. */
+	private static final int SPAWN_TAP_TICKS = 30;
+
+	static long spawnKept() { return spawnAway ? 1 : 0; }
+
+	static void forgetSpawn() { spawnAway = false; spawnTapSince = 0; }
+
+	/** The spawn set this near the base's bed is at a bed of the base: no order puts one of its own there (the base's guard). */
+	static boolean spawnAtBase(boolean overworld, double dist) { return overworld && dist >= 0 && dist <= PACK_NEAR; }
+
+	/**
+	 * A line of the game (AfkHelperClient), by its key, the same in every language: the spawn set, at the bed the buddy stands
+	 * by, or gone with its bed. Read only during an order from a base.
+	 */
+	static void spawnLine(net.minecraft.network.chat.Component c) {
+		LocalPlayer p = AfkHelperClient.mc().player;
+		BlockPos bed = homeBed;
+		if (p == null || bed == null || item == null
+				|| !(c.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t)) return;
+		if (t.getKey().equals("block.minecraft.set_spawn")) spawnAway = !spawnAtBase(p.level().dimension().equals(Level.OVERWORLD), homeDist(p));
+		else if (t.getKey().equals("block.minecraft.spawn.not_valid")) spawnAway = true;
+	}
+
+	/**
+	 * Home with the goods and the spawn elsewhere (spawnAway): a tap on the base's bed before the goods go into the chests. By
+	 * day, when the bed takes the spawn and nobody lies down; a night at the base is slept in its bed, which does the same.
+	 * True while it runs.
+	 */
+	private static boolean spawnTap(Minecraft mc, LocalPlayer p) {
+		long wall = System.currentTimeMillis();
+		if (spawnTapSince == 0) {
+			if (!spawnAway || homeBed == null || !Alto.homeSpawnTapOn() || Follow.bedtime(p.level()) || exec instanceof Alto.Run r && r.store()) return false;
+			if (exec != null) exec.stop();
+			exec = null;
+			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@spawn", 1, null, 0, List.of(), "a tap on the base's bed");
+			stepSince = spawnTapSince = wall;
+		}
+		String end = !spawnAway ? "set" : Follow.bedClickAge() >= SPAWN_TAP_TICKS ? "there already"
+			: wall - spawnTapSince > SPAWN_TAP_MS ? "not in time" : null;
+		if (end == null && Follow.sleepAt(mc, p, homeBed)) return true;
+		if (end == null) end = "no free bed";
+		Exchange.emit("obtain", "action", "home spawn", "result", end, "s", (wall - spawnTapSince) / 1000);
+		Follow.bedLeft();
+		HeldKeys.releaseAll();
+		step = null;
+		spawnAway = false;
+		spawnTapSince = 0;
+		return false;
 	}
 
 	/** Each container the store put goods into, once ({@code store}); and a wait for danger when it begins, at most every 30 seconds. */

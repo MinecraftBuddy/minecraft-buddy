@@ -134,7 +134,7 @@ public class AfkHelperClient implements ClientModInitializer {
 		Modules.load();
 		Alt.register();
 
-		ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { Recorder.shown(overlay ? "actionbar" : "chat", msg); if (overlay) Details.actionBar(msg); if (!overlay) { Profiles.clicks(msg); onIncoming(msg, "game"); } });
+		ClientReceiveMessageEvents.GAME.register((msg, overlay) -> { Recorder.shown(overlay ? "actionbar" : "chat", msg); if (overlay) Details.actionBar(msg); if (!overlay) { Profiles.clicks(msg); Obtain.spawnLine(msg); onIncoming(msg, "game"); } });
 		ClientReceiveMessageEvents.CHAT.register((msg, signed, profile, type, ts) -> { Recorder.shown("chat", msg); onIncoming(msg, "chat"); });
 		ClientSendMessageEvents.CHAT.register(this::onOwnChat);
 		ClientSendMessageEvents.COMMAND.register(this::onOwnCommand);

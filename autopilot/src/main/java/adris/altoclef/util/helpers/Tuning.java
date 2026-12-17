@@ -911,6 +911,9 @@ public final class Tuning {
             // them first (HomeWalkTask, HomeClimb): a base 65 blocks up was never reached, the pillar ended in the air with an
             // empty bag and the wander dug it down again (a real client's rounds of 15 Dec 2026)
             java.util.Map.entry("home_climb_blocks", 1.0),
+            // (17 Dec 2026, a fix, read by the buddy: Obtain.spawnTap) an order that napped in a bed from its bag left the spawn
+            // there, and the bed is taken back up: a death then ends at the world's spawn. home by day the base's bed is tapped
+            java.util.Map.entry("home_spawn_tap", 1.0),
             // (1 Dec 2026, a fix, read by the buddy: Alto.noBallWanted) an order from a base asks the route for no slime ball: the
             // blind slime dig at y -17 is the bare playthrough's (steering 212); a lean base's blaze rod order dug 20 minutes at
             // y -17 in both runs of its smoke instead of going through the base's portal

@@ -20,6 +20,8 @@ final class RunMemories {
 			C + "Obtain#nextThrow", C + "Obtain#wetPos", C + "Obtain#wetMovedAt"),
 		// an order left open at a disconnect (obtain.json)
 		new Memory("open_order", () -> Obtain.openOrder(), () -> Obtain.forgetOpenOrder()),
+		// the spawn left at a bed of an order's own, put back at the base's bed
+		new Memory("spawn_away", () -> Obtain.spawnKept(), () -> Obtain.forgetSpawn(), C + "Obtain#spawnAway"),
 		// a bed that did not take the buddy, the junk thrown away
 		new Memory("bed_and_junk", () -> ObtainSafe.remembered(), () -> ObtainSafe.forgetRun(), C + "ObtainSafe#bedRefusedUntil",
 			C + "ObtainSafe#THROWN"),

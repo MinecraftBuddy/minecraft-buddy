@@ -30,6 +30,16 @@ class ObtainHomeFirstTest {
 		assertFalse(Obtain.homeFirstDue(9, 8));
 	}
 
+	// the respawn point set by a bed of the base, or by one of the order's own farther off or in another dimension
+	@Test
+	void aBedFarFromTheBaseTakesTheSpawnAway() {
+		assertTrue(Obtain.spawnAtBase(true, 0));
+		assertTrue(Obtain.spawnAtBase(true, 16));
+		assertFalse(Obtain.spawnAtBase(true, 17));
+		assertFalse(Obtain.spawnAtBase(false, 2));
+		assertFalse(Obtain.spawnAtBase(true, -1));
+	}
+
 	// the way home first, tick by tick: a wander that gets no nearer the bed ends its try, and home first is given up
 	@Test
 	void aWanderThatGetsNoNearerEndsTriesAndGivesUp() {

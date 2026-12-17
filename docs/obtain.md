@@ -257,7 +257,9 @@ what went into the base's chests first, `along`, what of it still comes along, a
 `begin`, then `end` with what was brewed or why not, or `skip` with why), `got` (the count in the bag), `home` (at the
 bed), `home short`, `home again` and `the walk home dropped` (a try of the walk that did not end it), and `home failed`
 (the walk given up), `store` (once per chest the goods went into: `item`, `count`, `x`, `y`, `z`), `store waits` (with
-why), `store again` and `store failed` (with why; the goods left in the bag); `done` then says how many were `stored`. The autopilot's own lines come as
+why), `store again` and `store failed` (with why; the goods left in the bag); `home spawn` (an order that slept in a bed of
+its own left the respawn point there: the base's bed clicked by day, `result` `set`, `there already`, `not in time` or
+`no free bed`); `done` then says how many were `stored`. The autopilot's own lines come as
 events of type `alto` and go to the panel's Activity tab. With `places_known` on, an order given no place says the
 place it takes from memory: `place` with `from` `memory`, the `biome`, `dist` (blocks) and `inside` (inside the biome
 rather than on its edge); a place known but too far is `place unused`.

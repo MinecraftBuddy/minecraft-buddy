@@ -1597,6 +1597,15 @@ final class Follow {
 	/** To a free bed near this spot, and into it: the walk, the click, a refusal skipped for a minute. */
 	private static boolean toBed(Minecraft mc, LocalPlayer p, BlockPos near) { return toBed(mc, p, near, false); }
 
+	/** Ticks since the click on the bed under way, -1 before one (a tap that only sets the spawn, Obtain.spawnTap). */
+	static int bedClickAge() { return bedClickedAt < 0 ? -1 : ticks - bedClickedAt; }
+
+	/** The way to a bed over, whoever asked for it: the next one is looked for afresh. */
+	static void bedLeft() {
+		bed = clickBed = null;
+		bedClickedAt = -1;
+	}
+
 	/** To a free bed near this cell and into it, the way the base's night does it (an order's own bed, Obtain). */
 	static boolean sleepAt(Minecraft mc, LocalPlayer p, BlockPos bed) { return toBed(mc, p, bed, true); }
 

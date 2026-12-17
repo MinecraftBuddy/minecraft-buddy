@@ -29,7 +29,7 @@ class RunMemoriesGuardTest {
 			+ "foodTriedAt,homeTriedAt,goldTriedAt,boatTriedAt,boatLook,holeOffUntil,holeStarted,upFailedAt,dryFailedAt,armourLook,"
 			+ "wasMidFrame,armourFor,fleeFrom,standUntil,beatenAt,junkHeld,thrownId,junkAsk,"
 			+ "packPending,gotSaid,safeWayAsked,brewPending,brewTopUp,portalPending,homeTries,homeOff,lineHome,secondHome,secondAir,"
-			+ "storePending,storeKeep,storeFails,storeTotal,storeSaid,storeWaitWhy,storeWaitSaidAt,goldTurns,goldPending,nightWait,"
+			+ "spawnTapSince,storePending,storeKeep,storeFails,storeTotal,storeSaid,storeWaitWhy,storeWaitSaidAt,goldTurns,goldPending,nightWait,"
 			+ "nightWaitGaveUpAt,deepNightTold,stretchHoleFrom,kitLookAt,slimeWayNext,slimeWays,shelterGaveUpAt,junkThrows,junkBrakeUntil",
 			"reset by Obtain.start for every order"),
 		Map.entry("Obtain#homeBed,chanceLine", "set by Obtain.start for every order"),
