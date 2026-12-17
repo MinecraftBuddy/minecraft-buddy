@@ -1278,7 +1278,10 @@ final class CombatBrain {
             // (Tuning witch_melee_reach, a fix of 14 Nov 2026, on: a witch within reach is a melee foe with a sword or an axe at hand
             // and no other shooter's line; the bag is asked only with a witch in reach)
             boolean witchReach = WitchRules.meleeReachOn();
-            _commit.witchMeleeFacts(witchReach, witchReach && witchInReach(foes) && hasBlade(mod));
+            // (witch_reach_shut, on) and whether the buddy stands shut in: the reach rule's fight never starts out of a shut cover
+            _commit.witchMeleeFacts(witchReach, witchReach && witchInReach(foes) && hasBlade(mod),
+                    witchReach && WitchRules.reachWaits(WitchRules.reachShutOn(), player.onGround()
+                            && SkelCoverTask.shutIn(mod.getWorld(), player.blockPosition())));
             // (Tuning witch_close_fight, off: a witch within 4 with a line is fought before any cover or run) the bag and the
             // weakness are asked only with a witch within the fight's keep range
             boolean witchClose = WitchRules.closeFightOn();

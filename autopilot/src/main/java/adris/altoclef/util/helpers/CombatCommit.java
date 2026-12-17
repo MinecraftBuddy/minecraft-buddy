@@ -1647,8 +1647,16 @@ public final class CombatCommit {
     private List<Foe> stepFoes = List.of();
 
     public void witchMeleeFacts(boolean on, boolean blade) {
+        witchMeleeFacts(on, blade, false);
+    }
+
+    // (witch_reach_shut) shut: the key on and the buddy shut in (SkelCoverTask.shutIn at the feet, on the ground)
+    private boolean witchShut;
+
+    public void witchMeleeFacts(boolean on, boolean blade, boolean shut) {
         witchReach = on;
         witchBlade = blade;
+        witchShut = shut;
     }
 
     // (witch_melee_reach) this witch is one to swing at: the brain's aura asks it too (stuck: the run cornered, or the cover hit
@@ -2792,6 +2800,13 @@ public final class CombatCommit {
                 // (witch_melee_reach) a witch in reach with a sword or an axe at hand and no other shooter's line: the fight, not
                 // the cover in place of a run
                 if (witchNoMelee && hit.kind() == Kind.LOBBER) {
+                    // (witch_reach_shut) never out of a shut cover for it: the witch outside has no line through the walls and
+                    // the top, the cover holds (its step goes on: no fight takes over)
+                    if (witchShut) {
+                        skelNote(t, String.format(java.util.Locale.ROOT, "witch_reach_shut: shut in, the witch #%d %.1f blocks off "
+                                + "outside: no fight (hp %.1f)", hit.id(), hit.distance(), t.health()));
+                        return Event.NONE;
+                    }
                     idleNote = String.format(java.util.Locale.ROOT, "witch_melee_reach: a witch in reach %.1f blocks off, a sword or an axe "
                             + "at hand, no other shooter with a line: a fight (hp %.1f)", hit.distance(), t.health());
                     return startFight(t, hit, Why.HIT, Event.FIGHT_START, false);

@@ -108,6 +108,29 @@ public class CombatCommitWitchTest {
         assertTrue(c.takeNote().startsWith("witch_melee_reach: a witch in reach 1.5 blocks off"));
     }
 
+    // (witch_reach_shut) realfort-trekzo3 r17: shut in at 15.8 hp, the reach rule's fight for a witch 4.5 off broke out into the
+    // open and its harming killed the buddy. shut in, the cover holds: no fight; not shut in, the fight as before
+    @Test
+    public void shutInTheReachRuleStartsNoFight() {
+        CombatCommit shut = machine(facts(true, true, false, Set.of(WITCH)), true, true);
+        shut.witchMeleeFacts(true, true, true);
+        assertEquals(Event.NONE, shut.step(tick(NOW, 15.8f, true, witch(1.5, 1.0, 20))));
+        assertEquals(Mode.NONE, shut.mode());
+        assertTrue(shut.takeNote().startsWith("witch_reach_shut: shut in, the witch #9 1.5 blocks off outside: no fight"));
+
+        CombatCommit open = machine(facts(true, true, false, Set.of(WITCH)), true, true);
+        open.witchMeleeFacts(true, true, false);
+        assertEquals(Event.FIGHT_START, open.step(tick(NOW, 15.8f, true, witch(1.5, 1.0, 20))));
+        assertEquals(WITCH, open.targetId());
+    }
+
+    @Test
+    public void theShutRuleWaitsOnlyWithItsKeyAndShutIn() {
+        assertTrue(WitchRules.reachWaits(true, true));
+        assertFalse(WitchRules.reachWaits(true, false));
+        assertFalse(WitchRules.reachWaits(false, true));
+    }
+
     @Test
     public void aSkeletonsLineOrNoBladeKeepsTheWitchOutOfMelee() {
         // a skeleton with a line 12 off: the 13 Nov fight, no melee; the cover (both kinds the cover's) or the run

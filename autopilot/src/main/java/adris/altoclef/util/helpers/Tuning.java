@@ -721,6 +721,9 @@ public final class Tuning {
             // max(6, half the way sideways) up or down (GhastCover.rise): realfort-t2f r125 dug its own pillar down 55 blocks in a
             // ghast's sight to a ground 27 sideways, and built it up again
             java.util.Map.entry("ghast_ground_rise", 1.0),
+            // (17 Dec 2026, a fault fix) witch_melee_reach's fight never starts out of a shut cover (WitchRules.reachWaits, CombatCommit):
+            // realfort-trekzo3 r17 left a hole shut on every side for a witch 4.5 blocks off and died to its harming in the open
+            java.util.Map.entry(WitchRules.REACH_SHUT, 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),

@@ -25,6 +25,22 @@ public final class WitchRules {
         return Tuning.get("witch_melee_reach", 0) > 0;
     }
 
+    // (witch_reach_shut, a fault fix of 17 Dec 2026, on) the reach rule's fight never starts out of a shut cover: with the four
+    // cells at the eye's height and the one over the head solid, the witch outside has no line to throw through, and its poison
+    // stops at 1 hp; the cover holds. realfort-trekzo3 r17: dug in and shut at 15.8 hp, mid-bite, the reach rule took over for a
+    // witch 4.5 blocks off, the path broke out one block up into the open, and three harming splashes killed the buddy within
+    // 15 s. the critic's own word on the close fight (29 Nov): never out of a shut box
+    public static boolean reachShutOn() {
+        return Tuning.get(REACH_SHUT, 0) > 0;
+    }
+
+    public static final String REACH_SHUT = "witch_reach_shut";
+
+    // (witch_reach_shut) whether the reach rule's fight on a witch waits: the key, and the buddy shut in
+    public static boolean reachWaits(boolean key, boolean shut) {
+        return key && shut;
+    }
+
     // (witch_close_fight, off: the draw run of 29 Nov 2026) a witch close with a line is fought before any cover, dig or run. at hp
     // 6.8 with a witch 1.2 to 1.9 blocks off with a line, idle() took "witch cover instead of a run [LOW_HP]" ahead of
     // witch_melee_reach's fight; the hands were off while the pillbox went in and the dig ran, the hole stayed open on top, then a
