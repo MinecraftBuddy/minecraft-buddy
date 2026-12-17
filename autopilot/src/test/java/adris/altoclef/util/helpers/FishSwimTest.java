@@ -1,0 +1,65 @@
+package adris.altoclef.util.helpers;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.List;
+import org.junit.Test;
+
+// (fish_swim) the numbers of the swim after fish
+public class FishSwimTest {
+
+    @Test
+    public void aBreathIsAWholeOne() {
+        assertFalse(FishSwim.rising(false, 150));
+        assertTrue(FishSwim.rising(false, 149));
+        assertTrue(FishSwim.rising(true, 279));
+        assertFalse(FishSwim.rising(true, 280));
+    }
+
+    @Test
+    public void aFishIsLetGoWithoutGain() {
+        FishSwim.Chase c = new FishSwim.Chase(7, 10, 1000);
+        assertFalse(c.lost(9.5, 1059));
+        assertTrue(c.lost(9.5, 1060));
+        // a block nearer each 2 s keeps it, for 10 s
+        FishSwim.Chase near = new FishSwim.Chase(7, 10, 1000);
+        for (int t = 40; t < 200; t += 40) assertFalse("at " + t, near.lost(10 - t / 40.0, 1000 + t));
+        assertTrue(near.lost(5, 1200));
+    }
+
+    @Test
+    public void onAfterThreeMissesOrAnEmptyWater() {
+        FishSwim.Tally t = new FishSwim.Tally();
+        t.saw(0);
+        assertFalse(t.moveOn(99));
+        assertTrue(t.moveOn(100));
+        for (int i = 1; i <= 3; i++) {
+            assertFalse(t.moveOn(50));
+            t.missed(i, 50);
+            t.saw(50);
+        }
+        assertTrue(t.moveOn(51));
+        assertTrue(t.skips(1, 449));
+        assertFalse(t.skips(1, 450));
+        t.arrived(60);
+        assertFalse(t.moveOn(61));
+        // a catch between the misses starts the count again
+        t.missed(4, 70);
+        t.missed(5, 71);
+        t.caught();
+        t.missed(6, 72);
+        t.saw(72);
+        assertFalse(t.moveOn(73));
+    }
+
+    @Test
+    public void alongTheRiver() {
+        List<int[]> waters = List.of(new int[]{50, 0}, new int[]{-50, 0}, new int[]{0, 30});
+        assertArrayEquals(new int[]{50, 0}, FishSwim.next(waters, List.of(new int[]{0, 0}, new int[]{-40, 0})));
+        assertNull(FishSwim.next(List.of(new int[]{0, 30}), List.of(new int[]{0, 0})));
+        assertNull(FishSwim.next(List.of(), List.of(new int[]{0, 0})));
+    }
+}

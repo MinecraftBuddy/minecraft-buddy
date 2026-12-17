@@ -2239,6 +2239,10 @@ public final class Tuning {
             // (WitchRules.strike, CombatCommit). of 44 such exits in five days 21 took the same witch's potions within a minute, two
             // deaths. 2: on sight and after a hit too, before any cover, once a minute a witch
             java.util.Map.entry("witch_strike", 0.0),
+            // (off: 17 Dec 2026) salmon and cod are swum after under water, by day in open water, with a breath at 150 of 300 air and
+            // on to other water after 3 misses (FishSwim, FishHuntTask): the walk finds no path to a fish under water (16 salmon: 8 in
+            // 32 minutes)
+            java.util.Map.entry("fish_swim", 0.0),
             // (29 Nov 2026, a fix, rule 55) the sea-stuck watch counts a stand with a drop of 10 or more under its floor as one
             // over the sea, fortress brick left out (SeaStuck.overSea, CliffAvoidance.deepUnder): a bridge's tip 29 blocks over
             // an island was never "over the sea", so the walk back never came and a ghast's ball knocked the buddy off

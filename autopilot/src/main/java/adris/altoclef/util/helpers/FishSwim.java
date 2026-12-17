@@ -1,0 +1,134 @@
+package adris.altoclef.util.helpers;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+// (the buddy's fork, Tuning fish_swim, off: 17 Dec 2026) salmon and cod hunted by a swim of the buddy's own (FishHuntTask). the walk
+// to a fish is Baritone's, which goes into no cell with water over it: an order of 16 salmon took 5 in 90 s from a shore and 3 in
+// the 30 minutes after, with 323 searches that found no path and 76 bans of 2 minutes (realfort-nooit run 7). the rules here are
+// plain numbers: which fish, when to let one go, when to breathe, when to move on to other water
+public final class FishSwim {
+
+    public static final String SWITCH = "fish_swim";
+    // a fish this near is swum at; not deeper under the surface than this (8 down is 2 s and back)
+    public static final double RANGE = 16;
+    public static final int DEPTH = 8;
+    // one further off, known to the client, is first swum up to over the surface
+    public static final double APPROACH = 64;
+    // a drop of the ordered kind in the water within this is swum through before the next fish
+    public static final double DROP_RANGE = 10;
+    // up at the first, down again only from the second (of 300): WorldSurvivalChain's own line at 120 has no second one, so a hunt
+    // without its own went down again after a breath or two
+    public static final int AIR_UP = 150;
+    public static final int AIR_DOWN = 280;
+    // a fish is let go when no block nearer in the first, or after the second; left alone for the third
+    public static final long STALL_TICKS = 60;
+    public static final long FISH_TICKS = 200;
+    public static final long SKIP_TICKS = 400;
+    // this many let go in a row, or none to swim at for IDLE_TICKS: on to other water HOP_NEAR to HOP_FAR off, HOP_APART from every
+    // place hunted. fish come back 24 to 64 from the buddy, so water just left fills again behind it
+    public static final int MISSES = 3;
+    public static final long IDLE_TICKS = 100;
+    public static final int HOP_NEAR = 48;
+    public static final int HOP_FAR = 64;
+    public static final double HOP_APART = 40;
+    public static final long HOP_TICKS = 1200;
+    // no hunt in the water with a drowned within this (they hunt by day only who swims), nor for DROWNED_TICKS after
+    public static final double DROWNED = 24;
+    public static final long DROWNED_TICKS = 200;
+    // a fish has 3 hp: a sword charged this far kills it, and waiting for more lets it swim off
+    public static final float CHARGE = 0.6f;
+
+    private FishSwim() {
+    }
+
+    public static boolean on() {
+        return Tuning.get(SWITCH, 0) > 0;
+    }
+
+    // up for air now: from AIR_UP on until AIR_DOWN is back
+    public static boolean rising(boolean was, int air) {
+        return air < (was ? AIR_DOWN : AIR_UP);
+    }
+
+    // the fish chased and how it goes: best is the nearest the buddy got, bestAt when it last came a block nearer
+    public static final class Chase {
+        public final int id;
+        private final long since;
+        private double best;
+        private long bestAt;
+
+        public Chase(int id, double distance, long now) {
+            this.id = id;
+            since = bestAt = now;
+            best = distance;
+        }
+
+        // true when this one is let go
+        public boolean lost(double distance, long now) {
+            if (distance <= best - 1) {
+                best = distance;
+                bestAt = now;
+            }
+            return now - bestAt >= STALL_TICKS || now - since >= FISH_TICKS;
+        }
+
+        public long ticks(long now) {
+            return now - since;
+        }
+    }
+
+    // the fish let go lately and the misses in a row
+    public static final class Tally {
+        private final Map<Integer, Long> skip = new HashMap<>();
+        private int misses;
+        private long sawAt = Long.MIN_VALUE / 2;
+
+        public boolean skips(int id, long now) {
+            Long at = skip.get(id);
+            return at != null && now - at < SKIP_TICKS;
+        }
+
+        public void missed(int id, long now) {
+            skip.values().removeIf(at -> now - at >= SKIP_TICKS);
+            skip.put(id, now);
+            misses++;
+        }
+
+        public void caught() {
+            misses = 0;
+        }
+
+        // a fish to swim at (or a drop) is there this tick
+        public void saw(long now) {
+            sawAt = now;
+        }
+
+        public boolean moveOn(long now) {
+            return misses >= MISSES || now - sawAt >= IDLE_TICKS;
+        }
+
+        // at new water: the count and the idle clock begin again
+        public void arrived(long now) {
+            misses = 0;
+            sawAt = now;
+        }
+    }
+
+    // the best of these waters to hunt next (x, z pairs, none nearer than HOP_APART to one hunted): the furthest from all of them
+    // within the hop, so the hunt goes along the river and not to and fro. null with none
+    public static int[] next(List<int[]> waters, List<int[]> hunted) {
+        int[] best = null;
+        double bestApart = HOP_APART;
+        for (int[] w : waters) {
+            double apart = Double.MAX_VALUE;
+            for (int[] h : hunted) apart = Math.min(apart, Math.hypot(w[0] - h[0], w[1] - h[1]));
+            if (apart >= bestApart && (best == null || apart > bestApart)) {
+                best = w;
+                bestApart = apart;
+            }
+        }
+        return best;
+    }
+}

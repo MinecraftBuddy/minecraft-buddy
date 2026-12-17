@@ -86,8 +86,11 @@ public class KillAndLootTask extends ResourceTask {
 
     @Override
     protected boolean shouldAvoidPickingUp(AltoClef mod) {
-        return false;
+        return _fishHunt != null && _fishHunt.holds(mod);
     }
+
+    // (Tuning fish_swim, off) the swim after salmon and cod of this hunt, made at its first use
+    private adris.altoclef.tasks.entity.FishHuntTask _fishHunt;
 
     @Override
     protected void onResourceStart(AltoClef mod) {
@@ -146,6 +149,13 @@ public class KillAndLootTask extends ResourceTask {
         if (mobSearchTick(mod, chase)) {
             setDebugState("Given up: no " + adris.altoclef.util.helpers.MobSearch.kindName(_toKill) + " in sight, the order ends");
             return null;
+        }
+        if (_onlyId < 0 && adris.altoclef.tasks.entity.FishHuntTask.hunts(_toKill) && adris.altoclef.util.helpers.FishSwim.on()) {
+            if (_fishHunt == null) _fishHunt = new adris.altoclef.tasks.entity.FishHuntTask(_toKill, _itemTargets);
+            if (_fishHunt.takes(mod)) {
+                setDebugState("Hunting " + _toKill.getSimpleName() + " by swimming");
+                return _fishHunt;
+            }
         }
         if (!chase) {
             if (isInWrongDimension(mod)) {
