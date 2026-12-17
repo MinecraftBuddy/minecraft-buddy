@@ -47,4 +47,13 @@ public class CampRefillTest {
         assertTrue(CampRefill.due(true, false, 0, 61, CampRefill.TOO_HIGH, 1));
         assertFalse(CampRefill.due(true, false, 0, 61, 0, CampRefill.MAX));
     }
+
+    // the dig is at the last place far enough from the shore's edge, none with no such place
+    @Test
+    public void digsInlandOfTheEdge() {
+        double[] fromLast = {40, 31, 25, 12, 9, 3, 0};
+        assertEquals(4, CampRefill.inland(fromLast, CampRefill.INLAND));
+        assertEquals(2, CampRefill.inland(fromLast, CampRefill.FURTHER));
+        assertEquals(-1, CampRefill.inland(new double[]{12, 0}, CampRefill.FURTHER));
+    }
 }

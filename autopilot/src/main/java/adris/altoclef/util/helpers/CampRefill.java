@@ -24,6 +24,9 @@ public final class CampRefill {
     public static final int DRY = 24;
     // the dig is this far from the shore's edge at least where the walk came that way, in a band this wide
     public static final int INLAND = 8;
+    // a dry dig there goes on once this far back from the shore's edge: an island of a few basalt gave 17 of 91 under a ghast, and
+    // the fortress was dropped for it (realfort-bijvul-proef run 2, 17 Dec 2026)
+    public static final int FURTHER = 24;
     public static final int BAND = 12;
     // ticks for the walk back over the bridge
     public static final long BACK_TICKS = 60 * 20;
@@ -42,6 +45,13 @@ public final class CampRefill {
 
     public static int want(int left) {
         return Math.max(LEAST, Math.min(MOST, left + OVER));
+    }
+
+    // where to dig: the last of these places at least apart from the last one (the shore's edge; distances of each from it, the last
+    // is 0), -1 for none
+    public static int inland(double[] fromLast, int apart) {
+        for (int i = fromLast.length - 1; i >= 0; i--) if (fromLast[i] >= apart) return i;
+        return -1;
     }
 
     // back for blocks now: overSea on the bridge with the last ones, or stuck after the walk back from its end. tipOver: the

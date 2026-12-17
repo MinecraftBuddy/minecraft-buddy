@@ -42,6 +42,8 @@ final class CampRefillStep {
     private int _tipLeft;
     private long _tipSince;
     private boolean _dry;
+    // this refill went further back after a dry dig already
+    private boolean _further;
 
     void stuck(BlockPos feet) {
         _stuckAt = feet.immutable();
@@ -87,7 +89,9 @@ final class CampRefillStep {
             _tip = tip.immutable();
             _tipLeft = left;
             _tipSince = _since = now;
-            _back = inland();
+            _further = false;
+            _back = inland(CampRefill.INLAND);
+            if (_back == null) _back = _firm.get(0);
             _backWalk = new GetWithinRangeOfBlockTask(_back, 2);
             log(spare + " blocks at " + tip.toShortString() + (stuck ? ", no way on over the lava sea" : " on the bridge") + " and " + left
                     + " to go to the spawner at " + spawner.toShortString() + ": back to firm ground at " + _back.toShortString() + " for " + _want
@@ -116,17 +120,26 @@ final class CampRefillStep {
         if (_dig.isActive()) return new IdleTask();
         _dig = null;
         _dry = spare - _had < CampRefill.DRY && spare < _want;
+        BlockPos further = _dry && !_further ? inland(CampRefill.FURTHER) : null;
+        if (further != null) {
+            _further = true;
+            _dry = false;
+            log(_had + " to " + spare + " blocks in " + (now - _since) / 20 + " s at " + feet.toShortString() + ", a dry dig: further back at "
+                    + further.toShortString());
+            _since = now;
+            _back = further;
+            _backWalk = new GetWithinRangeOfBlockTask(_back, 2);
+            return _backWalk;
+        }
         log(_had + " to " + spare + " blocks in " + (now - _since) / 20 + " s at " + feet.toShortString() + (_dry ? ", a dry dig" : ", on to the camp again"));
         return null;
     }
 
     // some way in from the shore's edge, over the ground the walk came
-    private BlockPos inland() {
+    private BlockPos inland(int apart) {
         BlockPos last = _firm.get(_firm.size() - 1);
-        for (int i = _firm.size() - 1; i >= 0; i--) {
-            if (!_firm.get(i).closerThan(last, CampRefill.INLAND)) return _firm.get(i);
-        }
-        return _firm.get(0);
+        int i = CampRefill.inland(_firm.stream().mapToDouble(p -> Math.sqrt(p.distSqr(last))).toArray(), apart);
+        return i < 0 ? null : _firm.get(i);
     }
 
     // natural ground, no block of the buddy's own and no fortress floor
