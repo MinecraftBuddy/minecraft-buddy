@@ -73,12 +73,26 @@ public final class BiomeWant {
             Map.entry("pale_oak_leaves", PALE_OAK));
 
     /**
-     * (the buddy's Places) Every biome-bound block of MAP (id without the namespace) and the biomes it grows in, read-only:
-     * what a place the buddy remembers offers an order, and which orders need one.
+     * (with fish_swim) Cod, by item id: it lives in the sea alone, all but the frozen and the warm one, and a beach borders just
+     * those (26.3's OverworldBiomeBuilder.pickBeachBiome: snowy beach by the frozen sea, desert by the warm one). The flight lands
+     * on the sand and the fish hunt looks for the water from there. With no sea in view the order wandered the land for its whole
+     * half hour (realfort-vis-proef run 2, vis2 run 2, vis3 run 2, 17 Dec 2026). Salmon lives in rivers too, found on foot.
+     */
+    static final Map<String, Where> FISH = Map.of("cod", where(List.of("beach"), "sand"));
+
+    private static Where entry(String id) {
+        Where w = MAP.get(id);
+        return w != null ? w : FishSwim.on() ? FISH.get(id) : null;
+    }
+
+    /**
+     * (the buddy's Places) Every biome-bound block of MAP (id without the namespace), and cod with fish_swim on, and the biomes
+     * it grows in, read-only: what a place the buddy remembers offers an order, and which orders need one.
      */
     public static Map<String, Set<String>> biomesByBlock() {
         Map<String, Set<String>> out = new java.util.TreeMap<>();
         for (Map.Entry<String, Where> e : MAP.entrySet()) out.put(e.getKey(), e.getValue().biomes());
+        if (FishSwim.on()) for (Map.Entry<String, Where> e : FISH.entrySet()) out.put(e.getKey(), e.getValue().biomes());
         return java.util.Collections.unmodifiableMap(out);
     }
 
@@ -86,7 +100,7 @@ public final class BiomeWant {
     public static Where of(String... blockIds) {
         Set<String> biomes = new LinkedHashSet<>(), signs = new LinkedHashSet<>();
         for (String id : blockIds) {
-            Where w = MAP.get(id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id);
+            Where w = entry(id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id);
             if (w == null) continue;
             biomes.addAll(w.biomes());
             signs.addAll(w.signs());
@@ -125,8 +139,8 @@ public final class BiomeWant {
         wander(ids, now);
     }
 
-    /** The same by block ids (no namespace), for the test. */
-    static synchronized void wander(String[] ids, long now) {
+    /** The same by ids (no namespace): the hunt after cod, and the test. */
+    public static synchronized void wander(String[] ids, long now) {
         if (!kept()) return;
         Where w = of(ids);
         if (w == null) return;

@@ -131,10 +131,11 @@ public final class BiomeLine {
         };
     }
 
-    /** What a line looks for: the warm side, the mountains away from the sea, or no side (straight outward). */
-    enum Aim { WARM, MOUNTAIN, OUTWARD }
+    /** What a line looks for: the warm side, the mountains away from the sea, the sea, or no side (straight outward). */
+    enum Aim { WARM, MOUNTAIN, OUTWARD, SEA }
 
     static Aim aim(Set<String> biomes) {
+        if (biomes.contains("beach")) return Aim.SEA;
         // cherry groves and pale gardens lie up in the mountains, never by the sea
         if (biomes.contains("cherry_grove") || biomes.contains("pale_garden")) return Aim.MOUNTAIN;
         // the dark forest follows humidity, which changes every thousand blocks or so: no side to read from the rings
@@ -222,6 +223,10 @@ public final class BiomeLine {
                 double l = Math.hypot(hx, hz);
                 // mountains on the sea's side cancel out: no side then
                 if (l > 0.1) return new Heading(hx / l, hz / l, m != null && o != null ? "mountain+ocean" : m != null ? "mountain" : "ocean");
+            }
+            case SEA -> {
+                double[] o = seen.toward(Band.OCEAN, baseX, baseZ);
+                if (o != null) return new Heading(o[0], o[1], "ocean");
             }
             case OUTWARD -> {
             }

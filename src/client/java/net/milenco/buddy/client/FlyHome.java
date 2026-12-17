@@ -111,7 +111,7 @@ final class FlyHome {
 	static final long DAY_LAST = 10_000, DAY_LAND = 11_500;
 	/** The items whose order may scout, by name (the rockets the pass takes): the biome-bound blocks and the dyes from cactus. */
 	private static final String[] SCOUT_ITEMS = { "red_sand", "cactus", "acacia", "cherry", "jungle", "cocoa", "bamboo", "melon",
-		"mangrove", "dark_oak", "pale_oak", "green_", "lime_", "cyan_" };
+		"mangrove", "dark_oak", "pale_oak", "green_", "lime_", "cyan_", "cod" };
 
 	private static Mission mission = Mission.HOME;
 	private static adris.altoclef.util.helpers.BiomeWant.Where scoutWhere;

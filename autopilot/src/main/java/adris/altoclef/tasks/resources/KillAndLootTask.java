@@ -176,6 +176,9 @@ public class KillAndLootTask extends ResourceTask {
                 return dig;
             }
             setDebugState("Searching for mob...");
+            // (fish_swim) cod with no sea in view: the wander's rings and the flight's line are for the sea's shore (BiomeWant.FISH)
+            if (_toKill == net.minecraft.world.entity.animal.fish.Cod.class && mod.getWorld() != null)
+                adris.altoclef.util.helpers.BiomeWant.wander(new String[]{"cod"}, mod.getWorld().getGameTime());
             return new TimeoutWanderTask();
         }
         // We found the mob!
