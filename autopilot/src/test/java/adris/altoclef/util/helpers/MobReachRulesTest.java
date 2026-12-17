@@ -382,4 +382,13 @@ public class MobReachRulesTest {
         assertFalse(MobReachRules.hitKeeps(true, 10));
         assertFalse(MobReachRules.hitKeeps(false, Provocations.NEVER));
     }
+
+    // lit_keeps_reach: a creeper whose fuse burned within 10 s reaches us
+    @Test
+    public void aLitFuseKeepsTheCreeperReachable() {
+        assertTrue(MobReachRules.litKeeps(0));
+        assertTrue(MobReachRules.litKeeps(200));
+        assertFalse(MobReachRules.litKeeps(201));
+        assertFalse(MobReachRules.litKeeps(-1));
+    }
 }

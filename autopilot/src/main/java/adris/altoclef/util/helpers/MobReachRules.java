@@ -102,6 +102,14 @@ public final class MobReachRules {
         return !ranged && sinceHit >= 0 && sinceHit <= HIT_KEEPS_TICKS;
     }
 
+    // (Tuning lit_keeps_reach) a creeper whose fuse burned within this many ticks stood within three blocks of us with a clear
+    // line (the game's SwellGoal): no stall verdict for it
+    public static final long LIT_KEEPS_TICKS = 200;
+
+    public static boolean litKeeps(long sinceLit) {
+        return sinceLit >= 0 && sinceLit <= LIT_KEEPS_TICKS;
+    }
+
     public static double stallExemptRange(boolean fleeing) {
         return stallExemptRange(fleeing, false);
     }

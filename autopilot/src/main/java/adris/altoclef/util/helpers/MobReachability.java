@@ -60,6 +60,8 @@ public class MobReachability {
 
     private final HashMap<Integer, Cached> _verdicts = new HashMap<>();
     private final HashMap<Integer, Sight> _sight = new HashMap<>();
+    // (lit_keeps_reach) the last tick each creeper's fuse was burning
+    private final HashMap<Integer, Long> _lit = new HashMap<>();
     private final MobReachRules.StallTracker _stall = new MobReachRules.StallTracker();
     // the defense chain says so every tick: we are running, so a mob that keeps pace is not stuck (MobReachRules.FLEEING_STALL_RANGE)
     private volatile boolean _fleeing;
@@ -74,6 +76,9 @@ public class MobReachability {
 
     // can it walk up and hit us. this is the one that decides whether we are allowed to go chase it
     public boolean canWalkToPlayer(AltoClef mod, Mob mob) {
+        if (mob instanceof Creeper creeper && (creeper.getSwellDir() > 0 || creeper.isIgnited() || creeper.getSwelling(1) > 0.001)) {
+            _lit.put(mob.getId(), mod.getWorld().getGameTime());
+        }
         if (isUngated(mob)) return true;
         LocalPlayer player = mod.getPlayer();
         // hitting what is adjacent is always fine, no matter how weird the rest of the geometry is. needs a clear swing
@@ -88,6 +93,14 @@ public class MobReachability {
         // hit, the stance stayed calm, and three hoglins took the buddy from 20 to 0 (heel-120 r2)
         if (Tuning.get("hit_keeps_reach", 0) > 0
                 && MobReachRules.hitKeeps(isRanged(mob), mod.getEntityTracker().getProvocations().sinceHit(mob.getId(), now))) {
+            _verdicts.put(mob.getId(), new Cached(now, Verdict.REACHABLE));
+            return true;
+        }
+        // (Tuning lit_keeps_reach, a fix of 17 Dec 2026, on) the same for a creeper that lit a moment ago: one stepped away from
+        // read "it can't reach us (stalled)" 5 s later at 6.5 blocks, the cover's creeper veto no longer saw it, a pillbox was
+        // begun beside it and its blast killed the buddy from 20 hp (realfort-nachtbed.A r46)
+        Long lit = mob instanceof Creeper ? _lit.get(mob.getId()) : null;
+        if (lit != null && Tuning.get("lit_keeps_reach", 0) > 0 && MobReachRules.litKeeps(now - lit)) {
             _verdicts.put(mob.getId(), new Cached(now, Verdict.REACHABLE));
             return true;
         }
@@ -134,6 +147,7 @@ public class MobReachability {
         _fleeing = false;
         _verdicts.clear();
         _sight.clear();
+        _lit.clear();
         _stall.clear();
         _logged.clear();
         _enclosedTick = Long.MIN_VALUE;
@@ -240,6 +254,7 @@ public class MobReachability {
         _lastPrune = now;
         _verdicts.values().removeIf(c -> now - c.tick > FORGET_AFTER);
         _sight.values().removeIf(s -> now - s.tick > FORGET_AFTER);
+        _lit.values().removeIf(t -> now < t || now - t > MobReachRules.LIT_KEEPS_TICKS);
         _stall.prune(now);
         // the log set has no timestamps, so it just goes when it gets silly
         if (_logged.size() > 512) _logged.clear();
