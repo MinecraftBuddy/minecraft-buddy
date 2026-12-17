@@ -1,0 +1,157 @@
+package adris.altoclef.tasks.resources;
+
+import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
+import adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask;
+import adris.altoclef.tasks.movement.IdleTask;
+import adris.altoclef.tasks.speedrun.gamer.tasks.NetherBlockRestock;
+import adris.altoclef.tasksystem.Task;
+import adris.altoclef.util.helpers.CampRefill;
+import adris.altoclef.util.helpers.PlacedByUs;
+import adris.altoclef.util.helpers.SeaStuck;
+import baritone.pathing.movement.CliffAvoidance;
+import baritone.utils.BlockStateInterface;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+
+// (Tuning camp_refill; CampRefill has the numbers and why) the part of the walk to a blaze camp that goes back over its own
+// bridge to firm ground, digs blocks there and hands the walk back: the bridge stands, so the way out is mostly laid
+final class CampRefillStep {
+    // firm ground the camp walk came over, the last of it last
+    private final List<BlockPos> _firm = new ArrayList<>();
+    private static final int FIRM_APART = 3;
+    private static final int FIRM_KEPT = 16;
+    private BlockPos _fortress;
+    private int _refills;
+    private boolean _over;
+    // the end of the bridge the searches gave up on (the survival chain's sea stuck), till the next tick of the walk
+    private BlockPos _stuckAt;
+    private BlockPos _back;
+    private Task _backWalk;
+    private NetherBlockRestock _dig;
+    private long _since;
+    private int _want;
+    private int _stopAt;
+    private int _had;
+    // the bridge's end left for blocks, and the way left from it: the log says when the walk is past it
+    private BlockPos _tip;
+    private int _tipLeft;
+    private long _tipSince;
+    private boolean _dry;
+
+    void stuck(BlockPos feet) {
+        _stuckAt = feet.immutable();
+    }
+
+    boolean busy() {
+        return _back != null || _dig != null;
+    }
+
+    // once after a dig that gave next to nothing: the spawner is dropped as without it
+    boolean takeDry() {
+        boolean dry = _dry;
+        _dry = false;
+        return dry;
+    }
+
+    // the step to take in place of the walk to this spawner's camp, null for the walk itself
+    Task step(AltoClef mod, BlockPos spawner) {
+        LocalPlayer player = mod.getPlayer();
+        long now = mod.getWorld().getGameTime();
+        BlockPos feet = player.blockPosition();
+        int spare = mod.getClientBaritone().getInventoryBehavior().spareThrowawayCount();
+        if (now % 5 == 0) _over = overSea(mod, feet);
+        if (!busy()) {
+            if (player.onGround() && !_over) firm(mod, feet, now);
+            if (_fortress == null || Math.sqrt(_fortress.distSqr(spawner)) > CampRefill.FORTRESS) {
+                _fortress = spawner.immutable();
+                _refills = 0;
+                _tip = null;
+            }
+            if (_tip != null && left(feet, spawner) < _tipLeft - 1) {
+                log("past the old end at " + _tip.toShortString() + ", " + (now - _tipSince) / 20 + " s after it was left, " + spare + " blocks");
+                _tip = null;
+            }
+            boolean stuck = _stuckAt != null;
+            BlockPos tip = stuck ? _stuckAt : feet;
+            _stuckAt = null;
+            int left = left(tip, spawner);
+            if (_firm.isEmpty() || !CampRefill.due(_over, stuck, spare, left, tip.getY() - spawner.getY(), _refills)) return null;
+            _refills++;
+            _want = CampRefill.want(left);
+            _had = spare;
+            _tip = tip.immutable();
+            _tipLeft = left;
+            _tipSince = _since = now;
+            _back = inland();
+            _backWalk = new GetWithinRangeOfBlockTask(_back, 2);
+            log(spare + " blocks at " + tip.toShortString() + (stuck ? ", no way on over the lava sea" : " on the bridge") + " and " + left
+                    + " to go to the spawner at " + spawner.toShortString() + ": back to firm ground at " + _back.toShortString() + " for " + _want
+                    + " (refill " + _refills + " of " + CampRefill.MAX + ")");
+        }
+        if (_back != null) {
+            if (feet.closerThan(_back, 3) && !_over) {
+                _back = null;
+                _backWalk = null;
+                _since = now;
+                _dig = new NetherBlockRestock(CampRefill.BAND, true);
+                // (the dig counts every placeable block in the bag, the walk only those no recipe keeps)
+                _stopAt = _want + Math.max(0, NetherBlockRestock.heldThrowaways(mod) - spare);
+            } else if (now - _since > CampRefill.BACK_TICKS) {
+                log("not back at " + _back.toShortString() + " in " + CampRefill.BACK_TICKS / 20 + " s, the walk goes on as it is");
+                _back = null;
+                _backWalk = null;
+                return null;
+            } else {
+                return _backWalk;
+            }
+        }
+        Task dig = _dig.tick(mod, _stopAt, _stopAt, now / 20.0);
+        if (dig != null) return dig;
+        // (nothing to dig in view for a moment: the wait for more, not a walk back onto the bridge)
+        if (_dig.isActive()) return new IdleTask();
+        _dig = null;
+        _dry = spare - _had < CampRefill.DRY && spare < _want;
+        log(_had + " to " + spare + " blocks in " + (now - _since) / 20 + " s at " + feet.toShortString() + (_dry ? ", a dry dig" : ", on to the camp again"));
+        return null;
+    }
+
+    // some way in from the shore's edge, over the ground the walk came
+    private BlockPos inland() {
+        BlockPos last = _firm.get(_firm.size() - 1);
+        for (int i = _firm.size() - 1; i >= 0; i--) {
+            if (!_firm.get(i).closerThan(last, CampRefill.INLAND)) return _firm.get(i);
+        }
+        return _firm.get(0);
+    }
+
+    // natural ground, no block of the buddy's own and no fortress floor
+    private void firm(AltoClef mod, BlockPos feet, long now) {
+        if (!_firm.isEmpty() && _firm.get(_firm.size() - 1).closerThan(feet, FIRM_APART)) return;
+        BlockPos floor = feet.below();
+        BlockState state = mod.getWorld().getBlockState(floor);
+        if (!state.isSolid() || state.is(Blocks.NETHER_BRICKS)
+                || PlacedByUs.GLOBAL.recentWithin(floor.getX(), floor.getY(), floor.getZ(), now, PlacedByUs.KEEP_TICKS)) return;
+        _firm.add(feet.immutable());
+        if (_firm.size() > FIRM_KEPT) _firm.remove(0);
+    }
+
+    private static boolean overSea(AltoClef mod, BlockPos feet) {
+        if (!mod.getPlayer().onGround() || mod.getPlayer().isInLava()) return false;
+        CliffAvoidance.Cells cells = CliffAvoidance.of(new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));
+        boolean fortress = CliffAvoidance.onFortressBricks(mod.getWorld().getBlockState(feet.below()));
+        return SeaStuck.overSea(cells, fortress, feet.getX(), feet.getY(), feet.getZ());
+    }
+
+    private static int left(BlockPos from, BlockPos to) {
+        return CampRefill.left(to.getX() - from.getX(), to.getY() - from.getY(), to.getZ() - from.getZ());
+    }
+
+    private static void log(String line) {
+        Debug.logInternal(CampRefill.SWITCH + ": " + line);
+    }
+}

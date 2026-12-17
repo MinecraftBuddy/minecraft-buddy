@@ -1,0 +1,53 @@
+package adris.altoclef.util.helpers;
+
+/**
+ * (the buddy's fork, Tuning camp_refill, off: 17 Dec 2026) the walk to a blaze camp goes back for blocks before its bridge over
+ * the lava sea ends in the air, in numbers; CampRefillStep does the walking. With the bag empty short of the fortress the walk
+ * stood 90 s, both spawners were dropped for the run and the sweep walked off, its bag full again minutes later: 10 of 37 anchor
+ * runs that ran dry over the lava sea stalled (two cells short of the deck in realfort-voorraad.B run 5).
+ */
+public final class CampRefill {
+    public static final String SWITCH = "camp_refill";
+    // on the bridge: back with this many left, while there is more than that to go
+    public static final int LAST = 8;
+    // after the sea-stuck walk back: for blocks with fewer than the way left and this
+    public static final int SPARE = 8;
+    // the bag filled to the way left and this, within the two ends. under 64 the pathing makes each block dearer (BridgeBudget)
+    public static final int OVER = 32;
+    public static final int LEAST = 64;
+    public static final int MOST = 127;
+    // the bridge's end this much over the spawner is too high, not too short: more blocks would only make it longer (site b4)
+    public static final int TOO_HIGH = 6;
+    // refills at one fortress (its spawners lie this near together), and fewer blocks gained than this is a dry dig
+    public static final int MAX = 2;
+    public static final double FORTRESS = 128;
+    public static final int DRY = 24;
+    // the dig is this far from the shore's edge at least where the walk came that way, in a band this wide
+    public static final int INLAND = 8;
+    public static final int BAND = 12;
+    // ticks for the walk back over the bridge
+    public static final long BACK_TICKS = 60 * 20;
+
+    private CampRefill() {
+    }
+
+    public static boolean on() {
+        return Tuning.get(SWITCH, 0) > 0;
+    }
+
+    // the blocks the way to the spawner may take: a bridge goes square, and one a block up
+    public static int left(int dx, int dy, int dz) {
+        return Math.abs(dx) + Math.abs(dz) + Math.max(0, dy);
+    }
+
+    public static int want(int left) {
+        return Math.max(LEAST, Math.min(MOST, left + OVER));
+    }
+
+    // back for blocks now: overSea on the bridge with the last ones, or stuck after the walk back from its end. tipOver: the
+    // bridge's end over the spawner's level
+    public static boolean due(boolean overSea, boolean stuck, int spare, int left, int tipOver, int refills) {
+        if (refills >= MAX || tipOver > TOO_HIGH) return false;
+        return overSea && spare <= LAST && left > LAST || stuck && spare < left + SPARE && spare < MOST - OVER;
+    }
+}

@@ -757,6 +757,9 @@ public final class Tuning {
             // (17 Dec 2026, a fix) and one dropped with under 48 blocks in the bag once it holds 96 (CampStallRules.takeBackBag): the
             // bridge ate the bag just short of the fortress, and the sweep walked away from it with 150 to 336 new blocks
             java.util.Map.entry("camp_takeback_bag", 1.0),
+            // (17 Dec 2026, off, under test) the walk to a blaze camp goes back over its own bridge and digs blocks before the bag
+            // is empty over the lava sea (CampRefill, CampRefillStep)
+            java.util.Map.entry("camp_refill", 0.0),
             // (13 Dec 2026, a fault fix) with no spawner held, after 4 no-path bans on blazes more than 3 above with no rod and no
             // blaze in a bite for 60 s, those above and past a bite are let go for up to 5 minutes and the sweep goes on
             // (BlazeAboveHold): the potions went on blazes above with no path at a3 and a5, nothing handed the wheel back

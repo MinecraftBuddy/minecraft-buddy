@@ -1,0 +1,50 @@
+package adris.altoclef.util.helpers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+// the camp walk's way back for blocks (camp_refill)
+public class CampRefillTest {
+
+    // the tip of realfort-voorraad.B run 5: 4485 67 -1147 to the spawner at 4476 67 -1199
+    @Test
+    public void theWayLeftIsSquareAndUp() {
+        assertEquals(61, CampRefill.left(-9, 0, -52));
+        assertEquals(66, CampRefill.left(-9, 5, -52));
+        assertEquals(61, CampRefill.left(-9, -20, -52));
+    }
+
+    @Test
+    public void theBagIsFilledToTheWayAndSomeOver() {
+        assertEquals(93, CampRefill.want(61));
+        assertEquals(CampRefill.LEAST, CampRefill.want(5));
+        assertEquals(CampRefill.MOST, CampRefill.want(200));
+    }
+
+    @Test
+    public void backFromTheBridgeWithTheLastBlocks() {
+        assertTrue(CampRefill.due(true, false, 8, 61, 0, 0));
+        assertFalse(CampRefill.due(true, false, 9, 61, 0, 0));
+        assertFalse(CampRefill.due(true, false, 8, 8, 0, 0));
+        // on firm ground with a thin bag the walk goes on: the bridge may never come
+        assertFalse(CampRefill.due(false, false, 0, 61, 0, 0));
+    }
+
+    @Test
+    public void backAfterASeaStuckWithTooFew() {
+        assertTrue(CampRefill.due(false, true, 33, 61, 0, 0));
+        assertFalse(CampRefill.due(false, true, 70, 61, 0, 0));
+        assertFalse(CampRefill.due(false, true, 100, 200, 0, 0));
+    }
+
+    // a bridge 19 over the spawner is too high, not too short (site b4), and two refills are all a fortress gets
+    @Test
+    public void notFromAboveNorAThirdTime() {
+        assertFalse(CampRefill.due(true, false, 0, 61, 19, 0));
+        assertTrue(CampRefill.due(true, false, 0, 61, CampRefill.TOO_HIGH, 1));
+        assertFalse(CampRefill.due(true, false, 0, 61, 0, CampRefill.MAX));
+    }
+}

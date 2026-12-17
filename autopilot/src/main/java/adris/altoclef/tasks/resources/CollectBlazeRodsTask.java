@@ -2887,6 +2887,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private long _campWalkStallRods;
     private boolean _campRodsKeptSaid;
     private int _campWalkRods = -1;
+    // (Tuning camp_refill) the walk's way back for blocks
+    private final CampRefillStep _campRefill = new CampRefillStep();
     private long _campWalkAt = -1;
     private boolean _campWalkNear;
     // (Tuning camp_level_first, CampLevelFirst) the camp walk's last tick (whether it is under way when the survival chain
@@ -3222,6 +3224,12 @@ public class CollectBlazeRodsTask extends ResourceTask {
         return true;
     }
 
+    // (Tuning camp_refill) the survival chain's sea stuck on the walk to a camp: blocks for the bridge may be what it is short of
+    public void campRefillAsk(AltoClef mod, BlockPos feet) {
+        long now = mod.getWorld().getGameTime();
+        if (_campWalkFor != null && _campWalkTick >= 0 && now - _campWalkTick <= adris.altoclef.util.helpers.CampLevelFirst.WALK_RECENT) _campRefill.stuck(feet);
+    }
+
     // (Tuning camp_level_first, CampLevelFirst) the survival chain's sea-stuck walk back started again from about the same
     // stand (SeaStuckRepeat): when the camp walk is under way and its camp lies CampLevelFirst.DROP or more below the feet,
     // the walk goes down to the spawner's level first, its sub-goal picked at the walk's next tick, from the firm ground the
@@ -3361,6 +3369,28 @@ public class CollectBlazeRodsTask extends ResourceTask {
             campCeilingBegin(mod);
         }
         _campWalkTick = mod.getWorld().getGameTime();
+        // (Tuning camp_refill) back for blocks before the bridge ends in the air; the walk's clocks wait meanwhile
+        if (adris.altoclef.util.helpers.CampRefill.on() && _foundBlazeSpawner != null) {
+            boolean was = _campRefill.busy();
+            Task refill = _campRefill.step(mod, _foundBlazeSpawner);
+            if (_campRefill.takeDry()) {
+                BlockPos spawner = _foundBlazeSpawner.immutable();
+                double best = _campWalkBest != null ? _campWalkBest : mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp));
+                campDrop(mod, spawner, adris.altoclef.util.helpers.CampStallRules.forRun(best, _campFarDropped.contains(spawner)), "camp_refill");
+                return null;
+            }
+            if (refill != null) {
+                _campWalkAt = -1;
+                setDebugState("Back for blocks before the bridge goes on");
+                return refill;
+            }
+            if (was) {
+                _campWalkBest = null;
+                _campWalkStall = 0;
+                _campWalkStallAll = 0;
+                _campWalkStallRods = 0;
+            }
+        }
         campRouteLevel(mod);
         if (_campCeiling && _foundBlazeSpawner != null) {
             adris.altoclef.util.helpers.CampCeiling.walking(adris.altoclef.util.helpers.CampCeiling.ceiling(_foundBlazeSpawner.getY()),

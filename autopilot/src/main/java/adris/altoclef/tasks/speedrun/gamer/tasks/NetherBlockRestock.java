@@ -24,6 +24,18 @@ public class NetherBlockRestock {
     private static final int LOCAL_SEARCH = 8;
     private final NetherRestock restock = new NetherRestock();
     private MineAndCollectTask task;
+    // how far round the start the first dig goes, and whether it takes basalt and blackstone as well as netherrack
+    private final int band;
+    private final boolean stone;
+
+    public NetherBlockRestock() {
+        this(NetherRestock.BAND_RADIUS, false);
+    }
+
+    public NetherBlockRestock(int band, boolean stone) {
+        this.band = band;
+        this.stone = stone;
+    }
 
     public boolean isActive() {
         return restock.isActive();
@@ -81,8 +93,8 @@ public class NetherBlockRestock {
             boolean keepOwn = NetherRestock.keepOwnOn();
             // the same array counts and digs, two lists would disagree on done and hand a finished task back every tick
             task = new MineAndCollectTask(new ItemTarget[]{new ItemTarget(placeable, stopAt)},
-                    MiningRequirement.WOOD).noReserve().onlyWhere(p -> (strict ? NetherRestock.inRestockBand(origin, p)
-                            && mod.getWorld().getBlockState(p).is(Blocks.NETHERRACK)
+                    MiningRequirement.WOOD).noReserve().onlyWhere(p -> (strict ? NetherRestock.inRestockBand(origin, p, band)
+                            && digs(mod.getWorld().getBlockState(p))
                             : NetherRestock.inReach(mod.getPlayer().getEyePosition(), p))
                             && NetherRestock.keepsFooting(feetY(mod), p, solidBelow(mod, p))
                             && !(keepColumn && NetherRestock.underFeet(mod.getPlayer().getBlockX(), feetY(mod), mod.getPlayer().getBlockZ(), p))
@@ -100,6 +112,10 @@ public class NetherBlockRestock {
         // a walk off the span. it stands down instead and the dry clock runs out with us still on our feet (the task is not
         // ticked, so it keeps saying it is wandering until the clock ends the dig)
         return on && !exhausted ? task : null;
+    }
+
+    private boolean digs(net.minecraft.world.level.block.state.BlockState state) {
+        return state.is(Blocks.NETHERRACK) || stone && (state.is(Blocks.BASALT) || state.is(Blocks.BLACKSTONE));
     }
 
     // (restock_keep_own) a column under the body's box, or a block of our own below the feet's row

@@ -83,6 +83,10 @@ public final class NetherRestock {
     static final int BAND_ABOVE = 4;
 
     public static boolean inRestockBand(BlockPos origin, BlockPos pos) {
+        return inRestockBand(origin, pos, BAND_RADIUS);
+    }
+
+    public static boolean inRestockBand(BlockPos origin, BlockPos pos, int radius) {
         int dy = pos.getY() - origin.getY();
         if (dy < -BAND_BELOW || dy > BAND_ABOVE) {
             return false;
@@ -92,7 +96,7 @@ public final class NetherRestock {
         if (dx == 0 && dz == 0 && dy == -1) {
             return false;
         }
-        return dx * dx + dz * dz <= BAND_RADIUS * BAND_RADIUS;
+        return dx * dx + dz * dz <= radius * radius;
     }
 
     // the band is only a search cap. what we walk on is judged live: level with the feet or above is a wall, below the feet
