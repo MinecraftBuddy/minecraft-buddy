@@ -49,6 +49,8 @@ final class PlaceBook {
 	private final Map<Long, short[]> cells = new HashMap<>();
 	private int chunks;
 	private boolean dirty;
+	/** The file's time when this book was read from it or last written to it (PlaceBook.timeOf), 0 for no file. */
+	long fileTime;
 
 	// ---------- cells ----------
 
@@ -269,6 +271,11 @@ final class PlaceBook {
 		}
 		b.dirty = false;
 		return b;
+	}
+
+	/** The file's last change in milliseconds, 0 when there is none. */
+	static long timeOf(Path f) throws IOException {
+		return Files.exists(f) ? Files.getLastModifiedTime(f).toMillis() : 0;
 	}
 
 	/** The book in this file; an empty one where there is no file. Throws on a file that cannot be read or is no JSON. */

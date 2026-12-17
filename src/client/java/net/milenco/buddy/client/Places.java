@@ -143,7 +143,9 @@ final class Places {
 		return BOOKS.computeIfAbsent(server + "|" + dim, k -> {
 			Path f = file(server, dim);
 			try {
-				return PlaceBook.read(f);
+				PlaceBook b = PlaceBook.read(f);
+				b.fileTime = PlaceBook.timeOf(f);
+				return b;
 			} catch (Exception e) {
 				// a file that is no book is kept aside (.bad), not written over with an empty one at the next save
 				try {
@@ -161,12 +163,18 @@ final class Places {
 
 	/** The books that changed to disk, and the panel's list when it changed. */
 	private static void save() {
-		for (Map.Entry<String, PlaceBook> e : BOOKS.entrySet()) {
-			if (!e.getValue().dirty()) continue;
+		for (var it = BOOKS.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<String, PlaceBook> e = it.next();
+			PlaceBook b = e.getValue();
+			if (!b.dirty()) continue;
 			String[] k = e.getKey().split("\\|", 2);
 			try {
-				e.getValue().write(file(k[0], k[1]));
-				e.getValue().saved();
+				Path f = file(k[0], k[1]);
+				// the file put in its place by someone else since (the rig, the next run's base): that one stays and is read anew
+				if (PlaceBook.timeOf(f) != b.fileTime) { it.remove(); continue; }
+				b.write(f);
+				b.fileTime = PlaceBook.timeOf(f);
+				b.saved();
 			} catch (Exception ex) {
 				Exchange.emit("error", "msg", "places: " + ex.getMessage());
 			}
@@ -268,6 +276,12 @@ final class Places {
 	 */
 	static synchronized boolean giveKnown(String item, BlockPos base) {
 		if (!used() || (Alto.freshNewRun() && !keep())) return false;
+		// a fresh run that keeps the places is asked here before its memories are forgotten (forgetRun): the books in memory are
+		// the run before's, the files this base's
+		if (Alto.freshNewRun()) {
+			forgetBooks();
+			Structures.forgetBooks();
+		}
 		Set<String> want = wanted(item);
 		if (want.isEmpty()) return false;
 		double[] from = fromOrder(base);

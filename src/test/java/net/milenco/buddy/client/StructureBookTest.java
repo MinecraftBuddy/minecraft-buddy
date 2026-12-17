@@ -450,6 +450,45 @@ class StructureBookTest {
 		assertTrue(((java.util.Map<?, ?>) structures.get(null)).isEmpty());
 	}
 
+	/** A file put in a book's place by someone else (the rig, the next run's base) is not written over: the book goes, the file stays. */
+	@Test
+	@SuppressWarnings("unchecked")
+	void aFilePutInItsPlaceStays(@TempDir java.nio.file.Path dir) throws Exception {
+		java.lang.reflect.Field books = Structures.class.getDeclaredField("BOOKS"), config = AfkConfig.class.getDeclaredField("instance");
+		java.lang.reflect.Method book = Structures.class.getDeclaredMethod("book", String.class, String.class), save = Structures.class.getDeclaredMethod("save");
+		java.lang.reflect.Field dirty = StructureBook.class.getDeclaredField("dirty");
+		for (var o : List.of(books, config, dirty)) o.setAccessible(true);
+		book.setAccessible(true);
+		save.setAccessible(true);
+		Object before = config.get(null);
+		var c = AfkConfig.class.getDeclaredConstructor();
+		c.setAccessible(true);
+		AfkConfig mine = c.newInstance();
+		mine.exchangeDir = dir.toString();
+		config.set(null, mine);
+		java.nio.file.Path f = dir.resolve("places/test/minecraft_overworld.structures.json");
+		try {
+			Structures.forgetBooks();
+			// a book of its own: written, and written again after its own save
+			Object b = book.invoke(null, "test", "minecraft:overworld");
+			for (int i = 0; i < 2; i++) {
+				dirty.set(b, true);
+				save.invoke(null);
+				assertTrue(java.nio.file.Files.exists(f));
+				assertTrue(!(boolean) dirty.get(b));
+			}
+			java.nio.file.Files.writeString(f, "{\"v\":1,\"structures\":[]} ");
+			java.nio.file.Files.setLastModifiedTime(f, java.nio.file.attribute.FileTime.fromMillis(1_000_000L));
+			dirty.set(b, true);
+			save.invoke(null);
+			assertTrue(java.nio.file.Files.readString(f).endsWith(" "));
+			assertTrue(((java.util.Map<?, ?>) books.get(null)).isEmpty());
+		} finally {
+			Structures.forgetBooks();
+			config.set(null, before);
+		}
+	}
+
 	/** Structures is ticked whatever the buddy does: it links without the autopilot's jar (not on the test classpath). */
 	@Test
 	void structuresLinksWithoutTheAutopilot() throws Exception {

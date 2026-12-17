@@ -227,7 +227,9 @@ final class Structures {
 		return BOOKS.computeIfAbsent(server + "|" + dim, k -> {
 			Path f = file(server, dim);
 			try {
-				return StructureBook.read(f);
+				StructureBook b = StructureBook.read(f);
+				b.fileTime = PlaceBook.timeOf(f);
+				return b;
 			} catch (Exception e) {
 				// a file that is no book is kept aside (.bad), not written over with an empty one at the next save
 				try {
@@ -245,12 +247,18 @@ final class Structures {
 
 	/** The books that changed, to disk. */
 	private static void save() {
-		for (Map.Entry<String, StructureBook> e : BOOKS.entrySet()) {
-			if (!e.getValue().dirty()) continue;
+		for (var it = BOOKS.entrySet().iterator(); it.hasNext(); ) {
+			Map.Entry<String, StructureBook> e = it.next();
+			StructureBook b = e.getValue();
+			if (!b.dirty()) continue;
 			String[] k = e.getKey().split("\\|", 2);
 			try {
-				e.getValue().write(file(k[0], k[1]));
-				e.getValue().saved();
+				Path f = file(k[0], k[1]);
+				// the file put in its place by someone else since (the rig, the next run's base): that one stays and is read anew
+				if (PlaceBook.timeOf(f) != b.fileTime) { it.remove(); continue; }
+				b.write(f);
+				b.fileTime = PlaceBook.timeOf(f);
+				b.saved();
 			} catch (Exception ex) {
 				Exchange.emit("error", "msg", "structures: " + ex.getMessage());
 			}

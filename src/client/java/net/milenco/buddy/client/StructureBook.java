@@ -377,6 +377,8 @@ final class StructureBook {
 	 */
 	private final Map<Long, Long> readAt = new HashMap<>();
 	private boolean dirty;
+	/** The file's time when this book was read from it or last written to it (PlaceBook.timeOf), 0 for no file. */
+	long fileTime;
 	private long changes;
 
 	/** The chunk was read since the book was begun (in this game). */
