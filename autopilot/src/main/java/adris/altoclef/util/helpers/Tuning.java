@@ -907,6 +907,10 @@ public final class Tuning {
             // walk): a cobblestone order climbed out of its shaft on its own 64, came home short three times and ended at the
             // mine (box 1, 3 of 13 cobblestone orders in a night)
             java.util.Map.entry("home_keeps_goods", 1.0),
+            // (17 Dec 2026, a fix) the walk home that stalls below the bed with fewer blocks to place than the height left gets
+            // them first (HomeWalkTask, HomeClimb): a base 65 blocks up was never reached, the pillar ended in the air with an
+            // empty bag and the wander dug it down again (a real client's rounds of 15 Dec 2026)
+            java.util.Map.entry("home_climb_blocks", 1.0),
             // (1 Dec 2026, a fix, read by the buddy: Alto.noBallWanted) an order from a base asks the route for no slime ball: the
             // blind slime dig at y -17 is the bare playthrough's (steering 212); a lean base's blaze rod order dug 20 minutes at
             // y -17 in both runs of its smoke instead of going through the base's portal

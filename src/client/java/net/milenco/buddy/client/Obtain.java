@@ -2478,7 +2478,8 @@ final class Obtain {
 		// the clock of the way in the overworld: the ticks it runs without getting nearer the bed, in all tries and in this one
 		// (counted only while it runs here, not while the night's rules above hold it)
 		HomeWay verdict = HomeWay.GO_ON;
-		if (homeFirstHere && d >= 0) {
+		// (not while it gets the blocks for a climb to the bed: home_climb_blocks)
+		if (homeFirstHere && d >= 0 && !Alto.homeGathers(p.level().getGameTime())) {
 			if (nearer(d, homeFirstBest)) { homeFirstBest = d; homeFirstStill = 0; } else homeFirstStill++;
 			if (nearer(d, homeFirstTryBest)) { homeFirstTryBest = d; homeFirstTryStill = 0; } else homeFirstTryStill++;
 			verdict = homeWay(homeFirstStill, homeFirstTryStill, homeFirstTries);

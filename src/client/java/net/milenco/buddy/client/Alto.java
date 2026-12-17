@@ -1369,8 +1369,17 @@ final class Alto {
 	// Object, not Task, as the return type: a task type returned as its supertype Task made the verifier load both, so the
 	// mod no longer linked without the autopilot, AutopilotLinkTest; the cast to Task where it is used checks at run time)
 	private static Object walkHome(net.minecraft.core.BlockPos bed, boolean overworld) {
+		// (home_climb_blocks, on) the same walk, the blocks for a climb to a bed on a height got first where it stalls without them
+		if (overworld && adris.altoclef.util.helpers.Tuning.get("home_climb_blocks", 0) > 0) return homeWalk(bed);
 		if (overworld) return new adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask(bed, 3);
 		return new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD);
+	}
+
+	private static Object homeWalk(net.minecraft.core.BlockPos bed) { return new adris.altoclef.tasks.movement.HomeWalkTask(bed); }
+
+	/** Whether the walk home gets blocks for its climb now (home_climb_blocks): no time without getting nearer the bed. */
+	static boolean homeGathers(long now) {
+		return present() && adris.altoclef.tasks.movement.HomeWalkTask.gathering(now);
 	}
 
 	/** In the nether, eatable food under this sends it home for more: two or three minutes of a blaze fight's healing. */
