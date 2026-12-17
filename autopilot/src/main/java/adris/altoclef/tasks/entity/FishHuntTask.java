@@ -59,9 +59,9 @@ public class FishHuntTask extends Task {
     private boolean _rising;
     private boolean _begun;
     private Entity _target;
-    // the water gone to and since when, its walk, and the fish it is about when one was in sight there (-1 for none)
+    // the water gone to and by when, its walk, and the fish it is about when one was in sight there (-1 for none)
     private int[] _hop;
-    private long _hopSince;
+    private long _hopUntil;
     private int _hopFish = -1;
     private Task _hopWalk;
     // the walk off the shore, made anew each 3 s as the fish moves
@@ -70,6 +70,7 @@ public class FishHuntTask extends Task {
     private boolean _keysHeld;
     private long _drownedAt = Long.MIN_VALUE / 2;
     private long _tookAt = Long.MIN_VALUE / 2;
+    private long _soughtAt = Long.MIN_VALUE / 2;
 
     public FishHuntTask(Class<?> kind, ItemTarget[] wanted) {
         _kind = kind;
@@ -105,8 +106,15 @@ public class FishHuntTask extends Task {
             return took(true, now);
         }
         if (_rising || player.isUnderWater()) return took(true, now);
-        // no hop before the first fish was swum at: till then the walk of the hunt above looks for the water
-        if (!_begun) return took(false, now);
+        // till the first water is reached: a fish in sight, else the nearest water of the kind's in view. with neither the wander of
+        // the hunt above looks on
+        if (!_begun) {
+            if (_hop == null && !far(player, world, now) && now - _soughtAt >= FishSwim.SEEK_TICKS) {
+                _soughtAt = now;
+                seek(player, world, now);
+            }
+            return took(_hop != null, now);
+        }
         if (_hop == null && !far(player, world, now) && _tally.moveOn(now)) hop(player, world, now);
         return took(_hop != null || !_tally.moveOn(now), now);
     }
@@ -193,9 +201,38 @@ public class FishHuntTask extends Task {
         return true;
     }
 
+    // the nearest water of the kind's in the loaded chunks, a column each. cod live in the sea alone, and an order of them wandered
+    // the land round the base for five minutes (realfort-vis-proef run 2)
+    private void seek(LocalPlayer player, ClientLevel world, long now) {
+        int cx = player.getBlockX() >> 4, cz = player.getBlockZ() >> 4;
+        int[] best = null;
+        double bestAway = Double.MAX_VALUE;
+        for (int dx = -FishSwim.SEEK_CHUNKS; dx <= FishSwim.SEEK_CHUNKS; dx++) {
+            for (int dz = -FishSwim.SEEK_CHUNKS; dz <= FishSwim.SEEK_CHUNKS; dz++) {
+                int x = (cx + dx) * 16 + 8, z = (cz + dz) * 16 + 8;
+                double away = Math.hypot(x - player.getX(), z - player.getZ());
+                if (away < bestAway && water(world, x, z)) {
+                    best = new int[]{x, z};
+                    bestAway = away;
+                }
+            }
+        }
+        if (best == null) return;
+        log(String.format(Locale.ROOT, "to the nearest %s water at %d %d, %.0f blocks off", name(), best[0], best[1], bestAway));
+        go(best[0], best[1], -1, now);
+    }
+
+    // a column of the kind's water, three deep or more, under open sky
+    private boolean water(ClientLevel world, int x, int z) {
+        if (!world.hasChunk(x >> 4, z >> 4)) return false;
+        BlockPos top = new BlockPos(x, world.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
+        return world.getFluidState(top).is(FluidTags.WATER) && world.getFluidState(top.below(2)).is(FluidTags.WATER)
+                && world.getBiome(top).unwrapKey().filter((_kind == Salmon.class ? SALMON : COD)::contains).isPresent();
+    }
+
     private void go(int x, int z, int fish, long now) {
         _hop = new int[]{x, z};
-        _hopSince = now;
+        _hopUntil = now + FishSwim.walkTicks(Math.hypot(x - Minecraft.getInstance().player.getX(), z - Minecraft.getInstance().player.getZ()));
         _hopFish = fish;
         _hopWalk = new GetToXZTask(x, z);
     }
@@ -205,16 +242,12 @@ public class FishHuntTask extends Task {
         int[] here = {player.getBlockX(), player.getBlockZ()};
         _hunted.add(here);
         if (_hunted.size() > 12) _hunted.remove(0);
-        Set<ResourceKey<Biome>> home = _kind == Salmon.class ? SALMON : COD;
         List<int[]> waters = new ArrayList<>();
         for (int far = FishSwim.HOP_NEAR; far <= FishSwim.HOP_FAR; far += 8) {
             for (int i = 0; i < 24; i++) {
                 double a = Math.PI * 2 * i / 24;
                 int x = here[0] + (int) Math.round(Math.cos(a) * far), z = here[1] + (int) Math.round(Math.sin(a) * far);
-                if (!world.hasChunk(x >> 4, z >> 4)) continue;
-                BlockPos top = new BlockPos(x, world.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
-                if (!world.getFluidState(top).is(FluidTags.WATER) || !world.getFluidState(top.below(2)).is(FluidTags.WATER)) continue;
-                if (world.getBiome(top).unwrapKey().filter(home::contains).isPresent()) waters.add(new int[]{x, z});
+                if (water(world, x, z)) waters.add(new int[]{x, z});
             }
         }
         int[] next = FishSwim.next(waters, _hunted);
@@ -253,7 +286,8 @@ public class FishHuntTask extends Task {
                 return null;
             }
             boolean there = Math.hypot(player.getX() - _hop[0], player.getZ() - _hop[1]) <= 6;
-            if (there || now - _hopSince > FishSwim.HOP_TICKS) {
+            if (there || now > _hopUntil) {
+                _begun |= there;
                 // (a fish not swum at from there, or not reached, is let alone for a while)
                 if (_hopFish >= 0) _tally.missed(_hopFish, now);
                 else _tally.arrived(now);

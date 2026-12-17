@@ -63,6 +63,12 @@ public class FishSwimTest {
     }
 
     @Test
+    public void aFarSeaGetsItsTime() {
+        assertTrue(FishSwim.walkTicks(48) >= 1100);
+        assertTrue(FishSwim.walkTicks(190) >= 2800);
+    }
+
+    @Test
     public void alongTheRiver() {
         List<int[]> waters = List.of(new int[]{50, 0}, new int[]{-50, 0}, new int[]{0, 30});
         assertArrayEquals(new int[]{50, 0}, FishSwim.next(waters, List.of(new int[]{0, 0}, new int[]{-40, 0})));

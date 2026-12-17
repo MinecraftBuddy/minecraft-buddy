@@ -33,7 +33,9 @@ public final class FishSwim {
     public static final int HOP_NEAR = 48;
     public static final int HOP_FAR = 64;
     public static final double HOP_APART = 40;
-    public static final long HOP_TICKS = 1200;
+    // the first water is looked for this often, in the chunks this far round
+    public static final long SEEK_TICKS = 100;
+    public static final int SEEK_CHUNKS = 12;
     // no hunt in the water with a drowned with a trident within this, or with DROWNED_PACK of any, nor for DROWNED_TICKS after. a
     // plain one is the fight's: in diamond its blow took 0.7, and with one in sight nearly all day in a river the swim stood
     // still for three of its first four minutes (realfort-vis-proef run 1)
@@ -53,6 +55,11 @@ public final class FishSwim {
     // too dangerous to swim here: the drowned within DROWNED, and those of them with a trident
     public static boolean unsafe(int drowned, int tridents) {
         return tridents > 0 || drowned >= DROWNED_PACK;
+    }
+
+    // the time for a walk and swim this far: half a minute and the way at under two blocks a second
+    public static long walkTicks(double blocks) {
+        return 600 + Math.round(blocks * 12);
     }
 
     // up for air now: from AIR_UP on until AIR_DOWN is back
