@@ -105,4 +105,27 @@ public class TotemRulesTest {
         assertFalse(TotemRules.overDig(false, true, false, false, 1, Double.POSITIVE_INFINITY, false, TotemRules.OVER_DIG_TICKS, true));
         assertFalse(TotemRules.overDig(false, true, false, false, 1, Double.POSITIVE_INFINITY, false, 0, false));
     }
+
+    // (the critic, 18 Dec 00:50) a wither skeleton's blow: 8 raw, 4.48 through iron on Normal, 2.24 through diamond, 7.68 through iron on Hard
+    @Test
+    public void aBlowPerArmourAndDifficulty() {
+        assertTrue(Math.abs(TotemRules.rawFromIron(4.48) - 8) < 0.01);
+        assertTrue(Math.abs(TotemRules.blow(4.48, 2, 15, 0) - 4.48) < 0.01);
+        assertTrue(Math.abs(TotemRules.blow(4.48, 2, 20, 8) - 2.24) < 0.01);
+        assertTrue(Math.abs(TotemRules.blow(4.48, 3, 15, 0) - 7.68) < 0.01);
+        assertTrue(TotemRules.blow(4.48, 0, 15, 0) == 0);
+        assertTrue(Math.abs(TotemRules.onDifficulty(8, 1) - 5) < 1e-9);
+        assertTrue(Math.abs(TotemRules.onDifficulty(1, 1) - 1) < 1e-9);
+        assertTrue(Math.abs(TotemRules.hitOf("wither_skeleton", 1) - 4.48) < 1e-9);
+        assertTrue(TotemRules.hitOf("no_such_mob", 1) > 0);
+    }
+
+    // totem7 run 1: cornered at 2 hp, a wither skeleton's blow through diamond is 2.24: it kills; at 3 it does not
+    @Test
+    public void aBlowThatKills() {
+        assertTrue(TotemRules.meleeKills(2, 2.24));
+        assertFalse(TotemRules.meleeKills(3, 2.24));
+        assertFalse(TotemRules.meleeKills(2, 0));
+        assertFalse(TotemRules.meleeKills(0, 2.24));
+    }
 }

@@ -27,6 +27,7 @@ public final class TotemHand {
     private long _overDigAt = Long.MIN_VALUE / 2;
     private long _foeAt = Long.MIN_VALUE / 2;
     private boolean _lethalSaid;
+    private boolean _meleeHeld;
     // (TotemRules.lethal) the totem in the hotbar holds the hand through a tick of wither, fire or lava that would kill: no bite or
     // drink starts (FoodChain.eatingBlocked) and no weapon is swapped in (AbstractKillEntityTask.equipWeapon). set every tick
     private static volatile boolean _holdsThrough;
@@ -69,11 +70,27 @@ public final class TotemHand {
         }
         boolean fireRes = player.hasEffect(MobEffects.FIRE_RESISTANCE);
         var wither = player.getEffect(MobEffects.WITHER);
-        boolean lethal = TotemRules.lethal(player.getHealth() + player.getAbsorptionAmount(), wither == null ? -1 : wither.getAmplifier(),
+        float life = player.getHealth() + player.getAbsorptionAmount();
+        boolean tickKills = TotemRules.lethal(life, wither == null ? -1 : wither.getAmplifier(),
                 player.isOnFire() && !fireRes, player.isInLava() && !fireRes);
+        // (the critic, 18 Dec 2026 00:50) the nearest melee mob's next blow, worked out for this armour and difficulty
+        var melee = nearestMeleeFoe(mod, player);
+        double meleeAt = melee == null ? Double.POSITIVE_INFINITY : melee.distanceTo(player);
+        double blow = 0;
+        if (melee != null && meleeAt <= (_meleeHeld ? TotemRules.MELEE_OUT : TotemRules.MELEE_IN)) {
+            String kind = BuiltInRegistries.ENTITY_TYPE.getKey(melee.getType()).getPath();
+            int size = melee instanceof net.minecraft.world.entity.monster.cubemob.Slime slime ? slime.getSize() : 1;
+            blow = TotemRules.blow(TotemRules.hitOf(kind, size), mod.getWorld().getDifficulty().getId(), player.getArmorValue(),
+                    player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+        }
+        boolean blowKills = TotemRules.meleeKills(life, blow);
+        _meleeHeld = blowKills;
+        boolean lethal = tickKills || blowKills;
         _holdsThrough = lethal;
-        if (lethal && !_lethalSaid) log("holds through the next tick at hp " + String.format("%.1f", player.getHealth() + player.getAbsorptionAmount())
-                + (wither != null ? ", withered" : "") + (player.isInLava() ? ", in lava" : player.isOnFire() ? ", on fire" : "")
+        if (lethal && !_lethalSaid) log("holds through at hp " + String.format("%.1f", life)
+                + (blowKills ? ", the blow of a " + BuiltInRegistries.ENTITY_TYPE.getKey(melee.getType()).getPath() + " at "
+                + String.format("%.1f", meleeAt) + " does " + String.format("%.1f", blow) : "")
+                + (tickKills && wither != null ? ", withered" : "") + (tickKills && player.isInLava() ? ", in lava" : tickKills && player.isOnFire() ? ", on fire" : "")
                 + ", for " + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath());
         _lethalSaid = lethal;
         if (!TotemRules.wants(mode == CombatCommit.Mode.RUN, mode == CombatCommit.Mode.FIGHT, player.getHealth(), burns, lethal)) {
@@ -127,7 +144,7 @@ public final class TotemHand {
         }
         if (selected != slot) {
             if (!_said) {
-                log("in the hand at hp " + Math.round(player.getHealth()) + (lethal ? ", the next tick kills" : mode == CombatCommit.Mode.RUN ? ", a run" : ", burning or poisoned")
+                log("in the hand at hp " + Math.round(player.getHealth()) + (blowKills ? ", the next blow kills" : lethal ? ", the next tick kills" : mode == CombatCommit.Mode.RUN ? ", a run" : ", burning or poisoned")
                         + ", for " + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath());
             }
             _said = true;
@@ -139,14 +156,24 @@ public final class TotemHand {
     // the nearest mob that hits by hand and stands about level, in blocks; looked at in a run at the last health only. not a creeper
     // (its blast comes through the stand) nor a blaze (it shoots from far off)
     private static double nearestMelee(AltoClef mod, LocalPlayer player) {
-        double best = Double.POSITIVE_INFINITY;
+        var foe = nearestMeleeFoe(mod, player);
+        return foe == null ? Double.POSITIVE_INFINITY : foe.distanceTo(player);
+    }
+
+    private static net.minecraft.world.entity.LivingEntity nearestMeleeFoe(AltoClef mod, LocalPlayer player) {
+        net.minecraft.world.entity.LivingEntity best = null;
+        double bestAt = Double.POSITIVE_INFINITY;
         for (var e : new java.util.ArrayList<>(mod.getEntityTracker().getHostiles())) {
             if (!(e instanceof net.minecraft.world.entity.LivingEntity foe) || !foe.isAlive()) continue;
             if (e instanceof net.minecraft.world.entity.monster.Creeper || e instanceof net.minecraft.world.entity.monster.Blaze
                     || e instanceof net.minecraft.world.entity.monster.Ghast) continue;
             if (foe.getMainHandItem().is(Items.BOW) || foe.getMainHandItem().is(Items.CROSSBOW)) continue;
             if (Math.abs(foe.getY() - player.getY()) >= TotemRules.OVER_DIG_RISE) continue;
-            best = Math.min(best, foe.distanceTo(player));
+            double at = foe.distanceTo(player);
+            if (at < bestAt) {
+                bestAt = at;
+                best = foe;
+            }
         }
         return best;
     }

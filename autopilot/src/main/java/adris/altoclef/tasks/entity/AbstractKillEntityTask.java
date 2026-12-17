@@ -80,8 +80,8 @@ public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
         if (mod.getFoodChain() != null && mod.getFoodChain().fireDrinkHolds()) {
             return true;
         }
-        // (Tuning totem_hand) the next tick of wither, fire or lava kills: the totem keeps the hand, a sword stops no such tick
-        // (TotemRules.lethal)
+        // (Tuning totem_hand) the next tick of wither, fire or lava or the next blow kills: the totem keeps the hand and no swing
+        // goes out, which would open the shield (TotemRules.lethal, meleeKills)
         if (adris.altoclef.control.TotemHand.holdsThrough()) {
             return true;
         }

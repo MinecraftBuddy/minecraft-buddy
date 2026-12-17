@@ -26,6 +26,10 @@ public final class TotemRules {
     public static final int OVER_DIG_REST = 100;
     // (the critic, 17 Dec 2026 23:55) the ticks a bite or a drink takes (32) and a margin: what wither, fire and lava do in them
     public static final int LETHAL_TICKS = 36;
+    // (the critic, 18 Dec 2026 00:50) a melee mob about level whose next blow kills, in a fight too: in at MELEE_IN blocks, out at
+    // MELEE_OUT (each swap back resets the sword's charge)
+    public static final double MELEE_IN = 3.5;
+    public static final double MELEE_OUT = 5;
 
     private TotemRules() {
     }
@@ -93,6 +97,45 @@ public final class TotemRules {
                                   boolean lethal) {
         return digs && !otherUse && !escapes && held < OVER_DIG_TICKS
                 && (lethal || run && hp <= OVER_DIG_HP && foe <= (holding ? OVER_DIG_OUT : OVER_DIG_IN));
+    }
+
+    // one blow of a kind's melee as MobThreat has it (through iron 15 on Normal); a hostile kind with no row: a plain melee mob
+    public static double hitOf(String kind, int size) {
+        return MobThreat.known(kind) ? MobThreat.of(kind, size).hit() : MobThreat.ANY.hit();
+    }
+
+    // the raw damage of a hit that does `iron` through armour 15 and no toughness (MobThreat's rows): afterArmour turned round
+    public static double rawFromIron(double iron) {
+        double lo = 0, hi = 100;
+        for (int i = 0; i < 60; i++) {
+            double mid = (lo + hi) / 2;
+            if (DangerMeter.afterArmour(mid, 15, 0) < iron) lo = mid;
+            else hi = mid;
+        }
+        return (lo + hi) / 2;
+    }
+
+    // a mob's raw damage on the difficulty (26.3 Player.hurt: Easy min(d / 2 + 1, d), Hard d x 1.5, Peaceful none); id as Difficulty
+    public static double onDifficulty(double raw, int difficulty) {
+        return switch (difficulty) {
+            case 0 -> 0;
+            case 1 -> Math.min(raw / 2 + 1, raw);
+            case 3 -> raw * 1.5;
+            default -> raw;
+        };
+    }
+
+    // (the critic, 18 Dec 2026 00:50) the next blow of that kind through the buddy's own armour on the world's difficulty: a wither
+    // skeleton's through diamond on Normal is 2.24, through iron on Hard 7.68; a fixed line would take the sword from fights it wins.
+    // Enchanted protection is left out, so the blow is counted a little high
+    public static double blow(double iron, int difficulty, double armour, double toughness) {
+        return DangerMeter.afterArmour(onDifficulty(rawFromIron(iron), difficulty), armour, toughness);
+    }
+
+    // totem7-proef run 1: cornered at 2 hp by three wither skeletons, the totem gave the hand to the sword and the next blow killed.
+    // The totem and the shield hold till the pop, and no swing opens the shield (TotemHand.holdsThrough). hp with the absorption
+    public static boolean meleeKills(float hp, double blow) {
+        return hp > 0 && blow > 0 && hp <= blow;
     }
 
     // a totem went off: one fewer than a tick ago, from the hand, and the hp of one that went off (1, and what came since)

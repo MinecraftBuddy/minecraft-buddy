@@ -312,6 +312,9 @@ public class KillAura {
         if (!(entity instanceof LargeFireball)) {
             mod.getControllerExtras().aimAt(entity, CombatAim.Priority.AURA);
         }
+        // (Tuning totem_hand) the next tick or blow kills: the totem has the hand and the shield stays up, a punch would open it
+        // (TotemHand.holdsThrough; the kill tasks wait in equipWeapon)
+        if (adris.altoclef.control.TotemHand.holdsThrough()) return;
         if (inFieldRange(mod, entity)) {
             if (entity instanceof LargeFireball) {
                 // the buddy's fork: MobDefenseChain.punchGhastBall has it, aimed. this swing went out blind, and a ball sent off
