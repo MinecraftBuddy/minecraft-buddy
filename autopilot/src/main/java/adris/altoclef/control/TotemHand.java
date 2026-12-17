@@ -22,6 +22,10 @@ public final class TotemHand {
     private long _broughtAt = Long.MIN_VALUE / 2;
     private boolean _said;
     private int _takes;
+    // ticks the totem stood before a dig, and the last of them
+    private int _overDig;
+    private long _overDigAt = Long.MIN_VALUE / 2;
+    private long _foeAt = Long.MIN_VALUE / 2;
 
     public void tick(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
@@ -68,6 +72,33 @@ public final class TotemHand {
         }
         var keys = mod.getClientBaritone().getInputOverrideHandler();
         boolean working = keys.isInputForcedDown(Input.CLICK_LEFT) || keys.isInputForcedDown(Input.CLICK_RIGHT);
+        float health = player.getHealth() + player.getAbsorptionAmount();
+        double foe = health <= TotemRules.OVER_DIG_HP && mode == CombatCommit.Mode.RUN ? nearestMelee(mod, player) : Double.POSITIVE_INFINITY;
+        if (foe <= TotemRules.OVER_DIG_OUT) _foeAt = now;
+        if (now - _foeAt > TotemRules.OVER_DIG_REST) _overDig = 0;
+        boolean holding = now - _overDigAt <= 1;
+        // (digs: the path breaks a block now, or took a tool for one this moment; the pause below lets both go. not any item with
+        // the tool component: a sword has one, and a run's blow at a small cube needs it)
+        var hand = player.getMainHandItem();
+        boolean digs = holding || keys.isInputForcedDown(Input.CLICK_LEFT) || _takenAt >= 0 && now - _takenAt < TotemRules.YIELD_TICKS
+                && (hand.is(net.minecraft.tags.ItemTags.PICKAXES) || hand.is(net.minecraft.tags.ItemTags.SHOVELS) || hand.is(net.minecraft.tags.ItemTags.AXES));
+        boolean otherUse = keys.isInputForcedDown(Input.CLICK_RIGHT) || player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                || mod.getMLGBucketChain().isFallingOhNo(mod);
+        boolean escapes = player.isInLava() || player.isInWall() || !player.onGround();
+        if (TotemRules.overDig(mode == CombatCommit.Mode.RUN, digs, otherUse, escapes, health, foe, holding, _overDig)) {
+            var path = mod.getClientBaritone().getPathingBehavior();
+            path.requestPause();
+            // (a pause lands only where the path may stop, else the path takes its tool back this same tick)
+            if (path.isSafeToCancel()) {
+                if (!holding) log("before the dig at hp " + String.format("%.1f", health) + ", a foe at " + String.format("%.1f", foe));
+                _overDig++;
+                _overDigAt = now;
+                inventory.setSelectedSlot(slot);
+                _slot = slot;
+                _said = true;
+                return;
+            }
+        }
         if (TotemRules.yields(player.isUsingItem(), working, mod.getMLGBucketChain().isFallingOhNo(mod), _takenAt < 0 ? -1 : now - _takenAt)) {
             // (a shield up is an item in use too, but of the other hand: changing the slot leaves it up)
             if (!(player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND && !working
@@ -82,6 +113,21 @@ public final class TotemHand {
             inventory.setSelectedSlot(slot);
         }
         _slot = slot;
+    }
+
+    // the nearest mob that hits by hand and stands about level, in blocks; looked at in a run at the last health only. not a creeper
+    // (its blast comes through the stand) nor a blaze (it shoots from far off)
+    private static double nearestMelee(AltoClef mod, LocalPlayer player) {
+        double best = Double.POSITIVE_INFINITY;
+        for (var e : new java.util.ArrayList<>(mod.getEntityTracker().getHostiles())) {
+            if (!(e instanceof net.minecraft.world.entity.LivingEntity foe) || !foe.isAlive()) continue;
+            if (e instanceof net.minecraft.world.entity.monster.Creeper || e instanceof net.minecraft.world.entity.monster.Blaze
+                    || e instanceof net.minecraft.world.entity.monster.Ghast) continue;
+            if (foe.getMainHandItem().is(Items.BOW) || foe.getMainHandItem().is(Items.CROSSBOW)) continue;
+            if (Math.abs(foe.getY() - player.getY()) >= TotemRules.OVER_DIG_RISE) continue;
+            best = Math.min(best, foe.distanceTo(player));
+        }
+        return best;
     }
 
     // into the hotbar, once, with nothing about and the feet still

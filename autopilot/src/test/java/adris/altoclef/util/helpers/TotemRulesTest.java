@@ -42,4 +42,21 @@ public class TotemRulesTest {
         // thrown away or put in a chest at full health
         assertFalse(TotemRules.popped(1, 0, true, 20));
     }
+
+    @Test
+    public void beforeADigWhenTheNextBlowKills() {
+        assertTrue(TotemRules.overDig(true, true, false, false, 1.1F, 4.4, false, 0));
+        // in at 4.5, and held until 6
+        assertFalse(TotemRules.overDig(true, true, false, false, 1.1F, 5.5, false, 0));
+        assertTrue(TotemRules.overDig(true, true, false, false, 1.1F, 5.5, true, 5));
+        assertFalse(TotemRules.overDig(true, true, false, false, 1.1F, 6.5, true, 5));
+        // two blows away from death the dig goes on
+        assertFalse(TotemRules.overDig(true, true, false, false, 9F, 2.0, false, 0));
+        // a block put down or food, a dig out of lava or a wall, outside a run, no dig, past its time
+        assertFalse(TotemRules.overDig(true, true, true, false, 1.1F, 2.0, false, 0));
+        assertFalse(TotemRules.overDig(true, true, false, true, 1.1F, 2.0, false, 0));
+        assertFalse(TotemRules.overDig(false, true, false, false, 1.1F, 2.0, false, 0));
+        assertFalse(TotemRules.overDig(true, false, false, false, 1.1F, 2.0, false, 0));
+        assertFalse(TotemRules.overDig(true, true, false, false, 1.1F, 2.0, true, TotemRules.OVER_DIG_TICKS));
+    }
 }

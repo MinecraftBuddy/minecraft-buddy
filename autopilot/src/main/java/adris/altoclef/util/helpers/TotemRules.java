@@ -15,6 +15,16 @@ public final class TotemRules {
     // from the bag into the hotbar: standing still with nothing about, one try in this many ticks
     public static final int BRING_TICKS = 200;
 
+    // (the critic, 17 Dec 2026) a melee mob whose next blow kills goes before a dig: in at OVER_DIG_IN blocks, out at OVER_DIG_OUT, the
+    // path paused for at most OVER_DIG_TICKS until none was near for OVER_DIG_REST ticks. No line asked: a dig stands in its own
+    // corner, which hid the skeleton of run 4 until two ticks before its blow
+    public static final double OVER_DIG_IN = 4.5;
+    public static final double OVER_DIG_OUT = 6;
+    public static final double OVER_DIG_RISE = 2.4;
+    public static final float OVER_DIG_HP = 5.5F;
+    public static final int OVER_DIG_TICKS = 40;
+    public static final int OVER_DIG_REST = 100;
+
     private TotemRules() {
     }
 
@@ -31,6 +41,15 @@ public final class TotemRules {
     // the hand is somebody else's now: an item in use, a block being broken or placed, a fall with the bucket, or taken a moment ago
     public static boolean yields(boolean using, boolean working, boolean falling, long sinceTaken) {
         return using || working || falling || sinceTaken >= 0 && sinceTaken < YIELD_TICKS;
+    }
+
+    // the totem before the path's dig: a run that ended at a wall took the pickaxe at 1 hp with a wither skeleton 9 blocks off, and
+    // its blow came 45 ticks later on the pickaxe (totem-proef run 4, 17 Dec 2026). only once the next blow kills (hp with the
+    // absorption): from 10 hp two blows would use the ticks up and the third would find the pickaxe again. escapes: a dig out of
+    // lava, a wall or in the air, which goes on. a block put down or food keeps the hand. foe: the nearest, in blocks
+    public static boolean overDig(boolean run, boolean digs, boolean otherUse, boolean escapes, float hp, double foe, boolean holding, int held) {
+        return run && digs && !otherUse && !escapes && hp <= OVER_DIG_HP && foe <= (holding ? OVER_DIG_OUT : OVER_DIG_IN)
+                && held < OVER_DIG_TICKS;
     }
 
     // a totem went off: one fewer than a tick ago, from the hand, and the hp of one that went off (1, and what came since)
