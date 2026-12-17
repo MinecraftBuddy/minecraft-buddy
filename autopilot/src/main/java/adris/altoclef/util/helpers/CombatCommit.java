@@ -1717,6 +1717,60 @@ public final class CombatCommit {
         return event;
     }
 
+    // (the buddy's fork, Tuning witch_strike, off; WitchRules.strike; the brain hands it in before each step) out of a witch's cover
+    // with the hp back, the witch in sight within STRIKE_RANGE is walked up to and fought, once an exit. outAt: when that cover was
+    // left, the rest of the facts as witch_close_fight's. the witch struck at, -1 for none; when it was last within STRIKE_REACH
+    // and last had a line; when the last strike began
+    private boolean strikeKey;
+    private long strikeOutAt = Long.MIN_VALUE / 2;
+    private boolean strikeBlade;
+    private boolean strikeWeak;
+    private boolean strikePoisoned;
+    private int strikeId = -1;
+    private long strikeNearAt;
+    private long strikeLineAt;
+    private long strikeSpentAt = Long.MIN_VALUE / 2;
+
+    public void witchStrikeFacts(boolean on, long outAt, boolean blade, boolean weak, boolean poisoned) {
+        strikeKey = on;
+        strikeOutAt = outAt;
+        strikeBlade = blade;
+        strikeWeak = weak;
+        strikePoisoned = poisoned;
+    }
+
+    // (witch_strike) the nearest witch to strike at, for a run reason of the witch's own (its line, its throw) or none
+    private Foe strikeFoe(Tick t, Why run) {
+        if (!WitchRules.strikeArmed(strikeKey, t.now(), strikeOutAt, strikeSpentAt)) return null;
+        if (run != Why.NONE && run != Why.SHOT && run != Why.LOBBER) return null;
+        if (meter != null || endermanAbout(t) != null || t.creeperRepeat()) return null;
+        Foe best = null;
+        for (Foe foe : t.foes()) {
+            if (foe.kind() == Kind.LOBBER && strikeHolds(t, foe, foe.sight()) && (best == null || foe.distance() < best.distance())) best = foe;
+        }
+        return best;
+    }
+
+    private boolean strikeHolds(Tick t, Foe witch, boolean line) {
+        boolean creeper = false;
+        for (Foe foe : t.foes()) creeper |= foe.creeper() && foe.distance() <= LOW_HP_RANGE;
+        boolean lava = (t.way() != null && t.way().lavaClose()) || (skel != null && skel.lavaNear());
+        return WitchRules.strike(witch.distance(), witch.y(), t.health(), strikePoisoned, line, skel != null && skel.shut(), strikeBlade,
+                strikeWeak, creeper, lava, otherShooterLine(t.foes(), witch));
+    }
+
+    private Event startStrike(Tick t, Foe witch, Why run) {
+        idleNote = String.format(java.util.Locale.ROOT, "witch_strike: %d s out of the witch cover, a witch %.1f blocks off with a line: "
+                + "struck down before its throw [%s] (hp %.1f)", (t.now() - strikeOutAt) / 20, witch.distance(), run, t.health());
+        Event event = startFight(t, witch, Why.HIT, Event.FIGHT_START, false);
+        strikeId = witch.id();
+        // (one an exit, however it ends: the stall rule may end it before the rule's own let go, and the next tick struck again)
+        strikeSpentAt = t.now();
+        strikeNearAt = t.now();
+        strikeLineAt = t.now();
+        return event;
+    }
+
     // another shooter with a line on the buddy within FOE_RANGE: a foe that shoots with its line (another witch, a skeleton, a
     // blaze), or a skeleton of the kinds the brain saw with one
     private boolean otherShooterLine(List<Foe> foes, Foe witch) {
@@ -2712,6 +2766,9 @@ public final class CombatCommit {
         // goes in and its throws land, and a run takes them in the back
         Foe closeWitch = witchCloseFoe(t, run);
         if (closeWitch != null) return startWitchClose(t, closeWitch, run);
+        // (witch_strike) the same for the witch that waited by the cover just left
+        Foe struck = strikeFoe(t, run);
+        if (struck != null) return startStrike(t, struck, run);
         // (skel_cover) hurt under skeletons' arrows is the cover, not a run through their lines
         if (coverInstead(t, run, LOW_HP_RANGE)) {
             skelNote(t, coverName(t) + " instead of a run [" + run + "]");
@@ -3481,6 +3538,9 @@ public final class CombatCommit {
                 bail = Why.NONE;
             }
         }
+        // (witch_strike) nor is the strike for the witch's own line and throw while its conditions hold; low hp ends it as any fight
+        if (target != null && target.id() == strikeId && held == null && meter == null && (bail == Why.SHOT || bail == Why.LOBBER)
+                && strikeHolds(t, target, target.sight() || t.now() - strikeLineAt < WitchRules.STRIKE_LINE_TICKS)) bail = Why.NONE;
         // the lone wither skeleton corner is one skeleton's: a crowd turning up is a crowd again, latch or no latch (loneWither
         // says no to a crowd too, so the stay below lets it go)
         if (bail == Why.NONE && witherCorner && meter == null && crowded(t.health(), t.foes(), false, true)) bail = Why.CROWD;
@@ -3622,6 +3682,18 @@ public final class CombatCommit {
                 idleNote = String.format(java.util.Locale.ROOT, "witch_close_fight: the witch %s, no walk after it (hp %.1f)",
                         lineGone ? "out of its line" : String.format(java.util.Locale.ROOT, "%.1f blocks off", target.distance()), t.health());
                 witchCloseId = -1;
+                return end(t, Event.FIGHT_CLEARED);
+            }
+        }
+        // (witch_strike) a dash, no chase: not within STRIKE_REACH for STRIKE_CLOSE_TICKS, or no line for STRIKE_LINE_TICKS, lets go
+        if (target.id() == strikeId) {
+            if (target.sight()) strikeLineAt = t.now();
+            if (target.distance() <= WitchRules.STRIKE_REACH) strikeNearAt = t.now();
+            boolean blind = t.now() - strikeLineAt >= WitchRules.STRIKE_LINE_TICKS;
+            if (blind || t.now() - strikeNearAt >= WitchRules.STRIKE_CLOSE_TICKS) {
+                idleNote = String.format(java.util.Locale.ROOT, "witch_strike: let go, the witch %s (%.1f blocks off, hp %.1f)",
+                        blind ? "out of sight" : "not reached", target.distance(), t.health());
+                strikeId = -1;
                 return end(t, Event.FIGHT_CLEARED);
             }
         }
@@ -3868,6 +3940,7 @@ public final class CombatCommit {
         // (a chain keeps the hold while its chaser lives, heldChaser lets it go; a fight from no fight has none, end cleared it)
         // a new fight with a mob we once gave up on is a clean slate with it (it hit us since, or we are boxed in with it)
         ignored.remove(foe.id());
+        strikeId = -1;
         noteChase(t);
         // (a chain in a fast corner is still that corner. wiping it here left cornered on with nothing able to ever end it, and
         // took the heavy bail with it)

@@ -520,7 +520,8 @@ hunted; their meat is picked up.
 - **Witches**: a witch's throw, or poison with a witch within 16 blocks, sends the buddy into the same cover: two down with
   the top shut, or blocks round the head where the ground will not dig. No run from a witch, except in water or with lava
   close. The buddy eats in cover and comes out once the poison is over, the health is back and no witch has had the buddy
-  in sight for 5 seconds. A witch within reach is fought with a sword or an axe when no other shooter has the buddy in
+  in sight for 5 seconds. With the switch `witch_strike` (off, under test) a witch still within 10 blocks then is walked up
+  to and fought at once, before its next throw. A witch within reach is fought with a sword or an axe when no other shooter has the buddy in
   sight, and with bare hands too when the buddy is cornered. While poisoned, a witch 5 blocks or more off, or out of sight,
   puts off no meal, and under 10 health a golden apple goes down.
 - **Blocks round the head**: on flat ground the buddy first steps to the middle of the block, then puts up the four sides

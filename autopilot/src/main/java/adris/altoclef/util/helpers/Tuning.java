@@ -2233,6 +2233,11 @@ public final class Tuning {
             // walked after (WitchRules.closeFight, CombatCommit). a draw run at 6.8 hp took the witch cover with the witch 1.2 to 1.9
             // off; the hands were off while the pillbox went in, the hole stayed open, and its harming potions killed the buddy
             java.util.Map.entry("witch_close_fight", 0.0),
+            // (off: 17 Dec 2026) for 20 s after a witch's cover is left with the hp back, a witch in sight within 10 on about the same
+            // floor is walked up to and fought, once an exit: 16 hp or more, a blade, no poison or weakness, no creeper close, no lava,
+            // no other shooter's line; let go when not reached in 4 s or out of sight for 2 (WitchRules.strike, CombatCommit). of 44
+            // such exits in five days 21 took the same witch's potions within a minute, two deaths
+            java.util.Map.entry("witch_strike", 0.0),
             // (29 Nov 2026, a fix, rule 55) the sea-stuck watch counts a stand with a drop of 10 or more under its floor as one
             // over the sea, fortress brick left out (SeaStuck.overSea, CliffAvoidance.deepUnder): a bridge's tip 29 blocks over
             // an island was never "over the sea", so the walk back never came and a ghast's ball knocked the buddy off

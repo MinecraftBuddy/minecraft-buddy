@@ -324,6 +324,8 @@ public final class SkelCover {
         private double witchLineDist = Double.POSITIVE_INFINITY;
         private double witchNearest = Double.POSITIVE_INFINITY;
         private long witchLineAt = Long.MIN_VALUE / 2;
+        // (witch_strike) when a witch's cover was last left because the hp was back
+        private long witchOutAt = Long.MIN_VALUE / 2;
         private boolean witch;
         // (mounted_no_run, MountRules) the mounts' side, handed in before each step: the key, a mounted melee mob wants the cover
         // this tick, the nearest mounted melee mob (infinity for none); when one was last within RANGE, and whether this stretch
@@ -504,15 +506,15 @@ public final class SkelCover {
                     nearSince = -1;
                 }
                 if (hp >= FULL_HP && witchClear && !nearHold) {
-                    away(now, String.format(Locale.ROOT, "hp %.1f", hp) + witchSaid(), 0, hp, failed);
+                    hpAway(now, String.format(Locale.ROOT, "hp %.1f", hp) + witchSaid(), hp, failed);
                     return;
                 }
                 if (hp >= hpLine && lineGone && witchClear && !nearHold) {
-                    away(now, String.format(Locale.ROOT, "hp %.1f, no line for %d s", hp, LINE_GONE_TICKS / 20) + witchSaid(), 0, hp, failed);
+                    hpAway(now, String.format(Locale.ROOT, "hp %.1f, no line for %d s", hp, LINE_GONE_TICKS / 20) + witchSaid(), hp, failed);
                     return;
                 }
             } else if (hp >= hpLine && witchClear) {
-                away(now, String.format(Locale.ROOT, "hp %.1f", hp) + witchSaid(), 0, hp, failed);
+                hpAway(now, String.format(Locale.ROOT, "hp %.1f", hp) + witchSaid(), hp, failed);
                 return;
             }
             if (failed != null) {
@@ -591,6 +593,7 @@ public final class SkelCover {
         public void reset() {
             on = false;
             witch = false;
+            witchOutAt = Long.MIN_VALUE / 2;
             mount = false;
             mountAt = Long.MIN_VALUE / 2;
             witchLineAt = Long.MIN_VALUE / 2;
@@ -620,6 +623,18 @@ public final class SkelCover {
                 note = String.format(Locale.ROOT, "%s: %s, but night on the surface at %.1f hp: the cover is held until dawn (night_hole_bedless)",
                         name(), why, hp);
             }
+        }
+
+        // an exit with the hp back; a witch's cover notes it (not where the night keeps the cover shut)
+        private void hpAway(long now, String why, float hp, String failed) {
+            boolean from = witch;
+            away(now, why, 0, hp, failed);
+            if (from && !on) witchOutAt = now;
+        }
+
+        // (witch_strike) the tick a witch's cover was last left with the hp back, far in the past for never
+        public long witchOutAt() {
+            return witchOutAt;
         }
 
         private void leave(long now, String why, long retry) {

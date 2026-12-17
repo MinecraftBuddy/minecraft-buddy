@@ -1287,6 +1287,12 @@ final class CombatBrain {
             boolean witchClose = WitchRules.closeFightOn();
             boolean witchNear = witchClose && witchWithin(foes, WitchRules.CLOSE_KEEP);
             _commit.witchCloseFacts(witchClose, witchNear && hasBlade(mod), witchNear && player.hasEffect(MobEffects.WEAKNESS));
+            // (Tuning witch_strike, off: out of a witch's cover with the hp back, the witch near by is struck down) asked only while
+            // the exit still counts, with a witch in range
+            boolean strike = WitchRules.strikeOn() && now - _cover.witchOutAt() <= WitchRules.STRIKE_ARM_TICKS
+                    && witchWithin(foes, WitchRules.STRIKE_RANGE);
+            _commit.witchStrikeFacts(strike, _cover.witchOutAt(), strike && hasBlade(mod), strike && player.hasEffect(MobEffects.WEAKNESS),
+                    strike && player.hasEffect(MobEffects.POISON));
             // (Tuning wither_gap) the world's side of a gap that holds, handed over before the step as the perch's is
             if (_commit.gapping()) _commit.gapFacts(gapFacts(player, foes));
             // (Tuning pack_run_early, a fix of 3 Dec 2026, on: the pack of wither skeletons on our floor, PackRunEarly) the nether only

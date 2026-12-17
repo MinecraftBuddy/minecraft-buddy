@@ -38,6 +38,21 @@ public class SkelCoverWitchTest {
         assertEquals("witch cover: 1 witch with a line within 8.0 at 14.0 hp, poisoned, taking cover", h.takeNote());
     }
 
+    // (witch_strike) the exit with the hp back is noted with its tick, another exit is not
+    @Test
+    public void theExitWithTheHpBackIsNoted() {
+        SkelCover.Hold h = taken();
+        assertTrue(h.witchOutAt() < 0);
+        tick(h, 201, 20, false, 0, 10);
+        assertFalse(h.on());
+        assertEquals(201, h.witchOutAt());
+        SkelCover.Hold run = taken();
+        run.interrupt(150, "a run took over");
+        assertTrue(run.witchOutAt() < 0);
+        h.reset();
+        assertTrue(h.witchOutAt() < 0);
+    }
+
     @Test
     public void fullHpIsNoWayOutWhileThePoisonIsOn() {
         SkelCover.Hold h = taken();

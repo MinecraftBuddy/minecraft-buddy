@@ -65,6 +65,39 @@ public final class WitchRules {
         return stuck || !otherLine;
     }
 
+    // (witch_strike, off: 17 Dec 2026) out of a witch's cover at the hp line the witch that stands near is struck down, not waited
+    // for. shut in there is never a line, so "no witch's line for 5 s" came true with the witch still about (it forgets an unseen
+    // target after 3 s and strolls within 10 blocks): of 44 such exits in five days of logs 21 took the same witch's potions within
+    // a minute, about 25 hp each, two deaths. it was in sight about 5 s before its first hit, and no rule did anything in that time.
+    // each new attack of a witch begins with 3 s before the throw, four diamond hits kill it, and the fights begun within reach at
+    // 18 hp or more (47) had no death in 15 s. once an exit, for STRIKE_ARM_TICKS after it
+    public static boolean strikeOn() {
+        return Tuning.get("witch_strike", 0) > 0;
+    }
+
+    public static final long STRIKE_ARM_TICKS = 400;
+    // a witch throws from 10; more than three up or down is a climb, not a dash
+    public static final double STRIKE_RANGE = 10;
+    public static final double STRIKE_HEIGHT = 3;
+    public static final float STRIKE_HP = 16;
+    // let go when not this near for STRIKE_CLOSE_TICKS, or with no line for STRIKE_LINE_TICKS
+    public static final double STRIKE_REACH = 4.5;
+    public static final long STRIKE_CLOSE_TICKS = 80;
+    public static final long STRIKE_LINE_TICKS = 40;
+
+    // (witch_strike) the exit of a witch's cover at outAt still arms the strike, and the last one began before it
+    public static boolean strikeArmed(boolean key, long now, long outAt, long spentAt) {
+        return key && outAt > spentAt && now >= outAt && now - outAt <= STRIKE_ARM_TICKS;
+    }
+
+    // (witch_strike) this witch is struck down now: in range and on about our floor with a line, the hp for a throw on the way in, no
+    // poison running, and closeFight's own conditions
+    public static boolean strike(double distance, double dy, float hp, boolean poisoned, boolean line, boolean shut, boolean blade,
+                                 boolean weak, boolean creeperClose, boolean lavaClose, boolean otherLine) {
+        return Math.abs(dy) <= STRIKE_HEIGHT && hp >= STRIKE_HP && !poisoned
+                && closeFight(true, distance, STRIKE_RANGE, line, shut, blade, weak, creeperClose, lavaClose, otherLine, false);
+    }
+
     // (poison_eat) poisoned, a witch 5 or more off or with no line keeps no meal shut; a golden apple under 10 hp
     public static boolean poisonEatOn() {
         return Tuning.get("poison_eat", 0) > 0;
