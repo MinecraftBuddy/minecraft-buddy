@@ -72,4 +72,13 @@ public class CliffDropNearTest {
         assertTrue(CliffAvoidance.deepUnder(ten, 0, 81, 0, 10));
         assertFalse(CliffAvoidance.deepUnder(nine, 0, 81, 0, 10));
     }
+
+    // a step on the rim: ground right under it, the drop beside it (nether_bridge_stone)
+    @Test
+    public void aRimsStepHasTheDropBesideIt() {
+        CliffAvoidance.Cells rim = (x, y, z) -> z >= 0 && y <= 80 || y <= 30 ? Cell.SOLID : Cell.OPEN;
+        assertFalse(CliffAvoidance.deepUnder(rim, 0, 81, 0, 10));
+        assertTrue(CliffAvoidance.deepBeside(rim, 0, 81, 0, 10));
+        assertFalse(CliffAvoidance.deepBeside(rim, 0, 81, 3, 10));
+    }
 }

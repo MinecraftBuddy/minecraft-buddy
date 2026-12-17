@@ -156,6 +156,17 @@ public final class CliffAvoidance {
         return true;
     }
 
+    // the same for the floor of a rim: open beside the floor cell, and deep from there down. a body that sneaks out over the edge to
+    // bridge on hangs over that drop, so with the floor broken it falls all of it (realfort-terug-proef run 1, 48 blocks)
+    public static boolean deepBeside(Cells cells, int x, int y, int z, int depth) {
+        for (int[] side : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            if (cells.at(x + side[0], y - 1, z + side[1]) == Cell.OPEN && deepUnder(cells, x + side[0], y, z + side[1], depth)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // (Tuning partial_path_firm) feet at (x, y, z) stand firm: a floor at y - 1 that is there now (not one a bridge step is
     // still to place), and under it no lava sea nor a drop of depth or more (deepUnder), unless the floor is fortress brick,
     // the floor the sea is crossed on

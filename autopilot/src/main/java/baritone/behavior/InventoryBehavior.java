@@ -559,7 +559,10 @@ public final class InventoryBehavior extends Behavior implements Helper {
         }
         boolean nether = ExperimentalMovement.inNether(ctx.world());
         // the cell is the floor of feet one above it: deepUnder counts the open cells from under the cell down
-        boolean deep = nether && CliffAvoidance.deepUnder(CliffAvoidance.of(baritone.bsi), x, y + 1, z, ThrowawayPicks.DEEP_DROP);
+        // (a rim's step too, with the drop beside it and solid ground right under it)
+        CliffAvoidance.Cells cells = CliffAvoidance.of(baritone.bsi);
+        boolean deep = nether && (CliffAvoidance.deepUnder(cells, x, y + 1, z, ThrowawayPicks.DEEP_DROP)
+                || CliffAvoidance.deepBeside(cells, x, y + 1, z, ThrowawayPicks.DEEP_DROP));
         return ThrowawayPicks.stoneFirst(order, nether, deep, BLAST_PROOF_STONES,
                 InventoryBehavior::blastProof, this::heldCount, ThrowawayPicks.STONE_FLOOR);
     }
@@ -604,7 +607,7 @@ public final class InventoryBehavior extends Behavior implements Helper {
                 if (!item.equals(picked)) {
                     bridgeStoneLoggedAt = now;
                     logDebug("bridging with " + BuiltInRegistries.ITEM.getKey(picked).getPath() + ", not " + BuiltInRegistries.ITEM.getKey(item).getPath()
-                            + ": lava or a drop of " + ThrowawayPicks.DEEP_DROP + " or more under the cell, a ghast's ball cannot break it (nether_bridge_stone)");
+                            + ": lava or a drop of " + ThrowawayPicks.DEEP_DROP + " or more under or beside the cell, a ghast's ball cannot break it (nether_bridge_stone)");
                 }
                 return;
             }
