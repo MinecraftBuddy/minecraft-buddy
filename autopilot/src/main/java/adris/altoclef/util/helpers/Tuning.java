@@ -1076,6 +1076,9 @@ public final class Tuning {
             java.util.Map.entry("creeper_dry_engaged", 1.0),
             // (1 Dec 2026, a fix) a creeper shot or struck dead starts the dry clock again (CreeperBowHunt.dryKillOn)
             java.util.Map.entry("creeper_dry_kill", 1.0),
+            // (17 Dec 2026, a fix) the dry give-up waits for the dark when nightfall is within five minutes or just past
+            // (CreeperBowHunt.waitsForDark)
+            java.util.Map.entry("creeper_dry_dusk", 1.0),
             // (1 Dec 2026, a fix) a kill task right on top of its mob with no shot and a walk child live counts as the stuck wait
             // (WaitCap.stuck): the cap's approach, then the ban; a drowned's 20 s of free hits, akker2 A run 7
             java.util.Map.entry("keep_child_stall", 1.0),

@@ -582,4 +582,53 @@ public class CreeperBowHuntTest {
         is(Act.SHOOT, 1, CreeperBowHunt.plan(List.of(calm(1, 17, false)), 1, true, true, -1, -1, true));
         is(Act.LEAVE, 2, CreeperBowHunt.plan(List.of(calm(1, 17, true), new Seen(2, 5, true, true, true, true)), 1, true, false, -1, -1, true));
     }
+
+    // (creeper_dry_dusk) ten dry minutes near nightfall or just past it go on into the dark; in the morning, or with five dark
+    // minutes among them, they end the hunt as before, and twenty end it at any hour
+    @Test
+    public void theDryGiveUpWaitsForTheDark() {
+        long ten = CreeperBowHunt.DRY_TICKS;
+        assertTrue(CreeperBowHunt.waitsForDark(ten, 0, 7_000));
+        assertTrue(CreeperBowHunt.waitsForDark(ten, 0, 12_900));
+        assertTrue(CreeperBowHunt.waitsForDark(ten, 1_400, 14_400));
+        assertFalse(CreeperBowHunt.waitsForDark(ten, 0, 6_999));
+        assertFalse(CreeperBowHunt.waitsForDark(ten, 0, 23_500));
+        assertFalse(CreeperBowHunt.waitsForDark(ten, CreeperBowHunt.DARK_ENOUGH, 19_000));
+        assertFalse(CreeperBowHunt.waitsForDark(CreeperBowHunt.DRY_MOST, 0, 12_900));
+    }
+
+    // a hunt begun at noon with nothing: past nightfall at 13,000 and five dark minutes on it gives up, once, with the minutes
+    @Test
+    public void aDryDayEndsAfterFiveDarkMinutes() {
+        Tally t = new Tally();
+        long noon = 2_000, end = -1;
+        String why = null;
+        for (long now = 0; now <= CreeperBowHunt.DRY_MOST && why == null; now++) {
+            long clock = noon + now;
+            t.hunted(now);
+            t.watched(now, CreeperBowHunt.dark(clock));
+            why = t.check(now, clock);
+            if (now == CreeperBowHunt.DRY_TICKS) assertTrue(t.waits());
+            end = clock;
+        }
+        assertEquals(CreeperBowHunt.NIGHTFALL + CreeperBowHunt.DARK_ENOUGH, end, 1);
+        assertEquals("14 game minutes of the creeper hunt without a gunpowder", why);
+        assertNull(t.check(CreeperBowHunt.DRY_MOST, 1_000));
+    }
+
+    // a gunpowder in the dark starts both clocks again; two blasts that hurt never wait
+    @Test
+    public void aGunpowderStartsTheDarkClockAgain() {
+        Tally t = new Tally();
+        t.gunpowder(0);
+        for (long now = 0; now <= CreeperBowHunt.DRY_TICKS; now++) {
+            t.hunted(now);
+            t.watched(now, true);
+        }
+        t.gunpowder(1);
+        assertEquals(0, t.dry());
+        assertFalse(t.waits());
+        assertNull(t.check(CreeperBowHunt.DRY_TICKS + 1, 13_500));
+        assertFalse(t.waits());
+    }
 }

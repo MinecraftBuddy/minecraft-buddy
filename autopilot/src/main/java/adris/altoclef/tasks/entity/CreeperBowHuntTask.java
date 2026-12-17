@@ -650,7 +650,8 @@ public class CreeperBowHuntTask extends Task {
         LocalPlayer player = mod.getPlayer();
         if (player == null || mod.getWorld() == null) return;
         long now = mod.getWorld().getGameTime();
-        t.watched(now);
+        long dayTime = mod.getWorld().getOverworldClockTime();
+        t.watched(now, CreeperBowHunt.dark(dayTime));
         int gunpowder = mod.getItemStorage().getItemCount(Items.GUNPOWDER);
         int gained = t.gunpowder(gunpowder);
         if (gained > 0) log("gunpowder " + gunpowder + " (+" + gained + ")");
@@ -695,7 +696,9 @@ public class CreeperBowHuntTask extends Task {
                     e.arrows, e.arrows == 1 ? "" : "s", GameClock.since(e.since, now) / 20, CreeperBowHunt.num(e.from), t.totals()));
         }
         dropChecks(mod, now);
-        String why = t.check(now);
+        boolean waited = t.waits();
+        String why = t.check(now, CreeperBowHunt.duskOn() ? Math.floorMod(dayTime, 24000L) : -1);
+        if (!waited && t.waits()) log("no gunpowder in " + CreeperBowHunt.DRY_TICKS / 1200 + " game minutes, the night is near or just fell: the hunt goes on (creeper_dry_dusk)");
         if (why != null) log("gives up: " + why + " (" + t.totals() + ")");
         if (t.untaken(now)) {
             log("nobody ended the order for the give-up yet: its task stops, the reason waits for whoever ends the order");

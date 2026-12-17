@@ -638,9 +638,10 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
 
 - From a stocked base, on normal difficulty: in practice ore, wood, stone, the nether's plain things, blaze rods and most
   mob drops come home about 9 times in 10. Something of a far biome comes home about 3 times in 10 when the buddy has to
-  search, far more often once it knows a place. Slime balls, and gunpowder by day, seldom. The estimate at the order says
-  it per item. From nothing to iron, diamonds and obsidian works too; the stronghold, the End, the dragon and an End city
-  are in the plan and partly in the code, not yet proven in the game.
+  search, far more often once it knows a place. Slime balls seldom. Gunpowder comes fastest at night: a hunt that finds
+  none in the ten minutes before nightfall goes on into the dark. The estimate at the order says it per item. From
+  nothing to iron, diamonds and obsidian works too; the stronghold, the End, the dragon and an End city are in the plan
+  and partly in the code, not yet proven in the game.
 - **Away from the base an order takes what it needs where it stands, also out of a build.** Within 64 blocks of the
   base's bed only ground, small plants and leaves in the way are broken, and wool blocks are never taken anywhere.
   Farther off, logs, leaves or glass of a build, yours or another player's, count as free to take. Every asked order

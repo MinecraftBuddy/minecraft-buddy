@@ -228,8 +228,37 @@ public final class CreeperBowHunt {
     public static String giveUpWhy(int blasts, long dryTicks, boolean engagedNow) {
         if (blasts >= BLASTS) return blasts + " creeper blasts hurt the buddy";
         if (engagedNow && dryTicks < DRY_TICKS + DRY_GRACE_TICKS) return null;
-        if (dryTicks >= DRY_TICKS) return DRY_TICKS / 1200 + " game minutes of the creeper hunt without a gunpowder";
+        if (dryTicks >= DRY_TICKS) return dryTicks / 1200 + " game minutes of the creeper hunt without a gunpowder";
         return null;
+    }
+
+    // (Tuning creeper_dry_dusk, a fix of 17 Dec 2026, on) the dry give-up waits for the dark when it is near: creepers come out on
+    // the surface at nightfall, and the order gave up minutes before it or just after. Of 148 hunts where the night stays, 9 of
+    // the 19 give-ups fell from five minutes before dusk on with less than five dark minutes in them, and 19 of the 25 hunts
+    // that walked into the dusk dry had gunpowder within ten minutes, 15 of them within three
+    public static final String DUSK_SWITCH = "creeper_dry_dusk";
+    // the clock of the day at nightfall and at first light, and how long before nightfall the wait may begin (five minutes)
+    public static final long NIGHTFALL = 13_000;
+    public static final long FIRST_LIGHT = 23_000;
+    public static final long DUSK_NEAR = 6_000;
+    // dry minutes in the dark that are enough to give up on (five), and the dry clock's end whatever the hour (twenty minutes)
+    public static final long DARK_ENOUGH = 6_000;
+    public static final long DRY_MOST = 24_000;
+
+    public static boolean duskOn() {
+        return Tuning.get(DUSK_SWITCH, 0) > 0;
+    }
+
+    public static boolean dark(long dayTime) {
+        long t = Math.floorMod(dayTime, 24000L);
+        return t >= NIGHTFALL && t < FIRST_LIGHT;
+    }
+
+    // whether a hunt that is dry this long, this much of it in the dark, goes on for the night
+    public static boolean waitsForDark(long dryTicks, long darkTicks, long dayTime) {
+        if (dryTicks >= DRY_MOST || darkTicks >= DARK_ENOUGH) return false;
+        long t = Math.floorMod(dayTime, 24000L);
+        return t >= NIGHTFALL - DUSK_NEAR && t < FIRST_LIGHT;
     }
 
     // (Tuning creeper_day_below, off: test kruitdag, the critic's way of 30 Nov 2026) by day the walk goes to a creeper the client
@@ -667,6 +696,9 @@ public final class CreeperBowHunt {
         private long _lastHunt = Long.MIN_VALUE;
         private long _lastWatch = Long.MIN_VALUE;
         private long _dry;
+        // (creeper_dry_dusk) the part of it in the dark, and whether the wait for the dark was said
+        private long _dryDark;
+        private boolean _waits;
         private int _gunpowder = -1;
         private int _arrows = -1;
         private int _blasts;
@@ -691,7 +723,7 @@ public final class CreeperBowHunt {
             _since = -1;
             _lastHunt = Long.MIN_VALUE;
             _lastWatch = Long.MIN_VALUE;
-            _dry = 0;
+            dryAgain();
             _gunpowder = -1;
             _arrows = -1;
             _blasts = 0;
@@ -729,8 +761,22 @@ public final class CreeperBowHunt {
         // one watch tick: the clock without a gunpowder runs while the hunt is under way (a gap between two watches counts up to
         // HUNT_GAP)
         public void watched(long now) {
-            if (live(now) && _lastWatch != Long.MIN_VALUE) _dry += Math.min(GameClock.since(_lastWatch, now), HUNT_GAP);
+            watched(now, false);
+        }
+
+        public void watched(long now, boolean dark) {
+            if (live(now) && _lastWatch != Long.MIN_VALUE) {
+                long step = Math.min(GameClock.since(_lastWatch, now), HUNT_GAP);
+                _dry += step;
+                if (dark) _dryDark += step;
+            }
             _lastWatch = now;
+        }
+
+        private void dryAgain() {
+            _dry = 0;
+            _dryDark = 0;
+            _waits = false;
         }
 
         public long dry() {
@@ -742,7 +788,7 @@ public final class CreeperBowHunt {
             int before = _gunpowder;
             _gunpowder = count;
             if (before < 0 || count <= before) return 0;
-            _dry = 0;
+            dryAgain();
             return count - before;
         }
 
@@ -784,7 +830,7 @@ public final class CreeperBowHunt {
             if (_target == id) _target = -1;
             // (Tuning creeper_dry_kill) a kill starts the dry clock again: a creeper drops 0 to 2, so a kill with none is luck,
             // not a hunt that has stopped working
-            if (dryKillOn() && (how == End.SHOT || how == End.STRUCK)) _dry = 0;
+            if (dryKillOn() && (how == End.SHOT || how == End.STRUCK)) dryAgain();
             return e;
         }
 
@@ -832,9 +878,18 @@ public final class CreeperBowHunt {
 
         // the give-up, once an order: its reason the first time a count reaches its limit, null otherwise
         public String check(long now) {
+            return check(now, -1);
+        }
+
+        // dayTime the clock of the day, -1 for a give-up that does not wait for the dark (creeper_dry_dusk)
+        public String check(long now, long dayTime) {
             if (_gaveUp) return null;
             String why = giveUpWhy(_blasts, _dry, dryEngagedOn() && !_engaged.isEmpty());
             if (why == null) return null;
+            if (dayTime >= 0 && _blasts < BLASTS && waitsForDark(_dry, _dryDark, dayTime)) {
+                _waits = true;
+                return null;
+            }
             _gaveUp = true;
             _giveUp = why;
             _giveUpAt = now;
@@ -843,6 +898,11 @@ public final class CreeperBowHunt {
 
         public boolean gaveUp() {
             return _gaveUp;
+        }
+
+        // a dry give-up waits for the dark now
+        public boolean waits() {
+            return _waits;
         }
 
         // the reason for whoever ends the order (the buddy's Obtain), once; null when there is none waiting. only the one who
