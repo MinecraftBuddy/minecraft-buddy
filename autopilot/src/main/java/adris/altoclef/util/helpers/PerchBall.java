@@ -10,6 +10,10 @@ import baritone.pathing.movement.CliffAvoidance.Cells;
 // deep drop a body that stands still for the ball is the one the blast reaches: realfort-t2d r44 stood still on its own pillar
 // top with the shield up (the ball paused the path) and the blocked ball's push threw it 44 blocks down into lava.
 // - perch_ball_no_stand (on): on such a stand a ghast's ball neither pauses the path nor raises the shield; the punch stays
+// - perch_ball_punch (on): on such a stand a ball is punched at any distance it can be. GhastBallPlan gave a ball with no tick
+//   between the punch's minimum and the arm's reach to the shield, which does not go up here, so nothing met it: over 60 hours
+//   279 balls went that way and 48 burst on the buddy, against 3 of the 34 punched (17 Dec 2026). punched late a ball bursts at
+//   worst where it would have
 // - perch_climb_on (on): on such a stand with the path's goal close above (within CLIMB_SIDE sideways, CLIMB_CAP up) and the
 //   climb left shorter than the way down to the shelter's ground, the ghast shelter lets the climb go on: r44 dug its own
 //   pillar down 21 blocks in the ghast's sight, 16 under the portal, to go back to ground 55 below
@@ -27,6 +31,15 @@ public final class PerchBall {
 
     public static boolean noStandOn() {
         return Tuning.get("perch_ball_no_stand", 0) > 0;
+    }
+
+    public static boolean punchOn() {
+        return noStandOn() && Tuning.get("perch_ball_punch", 0) > 0;
+    }
+
+    // the nearest a ball is still punched: none on such a stand
+    public static double punchMin(boolean perch, double min) {
+        return perch ? 0 : min;
     }
 
     public static boolean climbOn() {

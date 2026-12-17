@@ -883,8 +883,11 @@ public class MobDefenseChain extends SingleTaskChain {
                 double closing = moved.subtract(me).dot(eye.subtract(box.getCenter()).normalize());
                 // the window's top: the arm's reach, or where the server's ball, lead ticks ahead, is in the punch's reach
                 double top = Math.min(armReach, PUNCH_REACH + lead * speed);
+                // (perch_ball_punch) no shield on a narrow stand over the sea: the punch at any distance, PerchBall
+                boolean perch = adris.altoclef.util.helpers.PerchBall.punchOn() && onPerch(mod);
+                if (perch) _ballShield.remove(ball.getId());
                 if (!_ballShield.containsKey(ball.getId()) && adris.altoclef.util.helpers.GhastBallPlan.shield(gap, closing, speed,
-                        punchMin, top, adris.altoclef.util.helpers.GhastBallPlan.SHIELD_RAISE_TICKS + lead + 4)) {
+                        adris.altoclef.util.helpers.PerchBall.punchMin(perch, punchMin), top, adris.altoclef.util.helpers.GhastBallPlan.SHIELD_RAISE_TICKS + lead + 4)) {
                     _ballShield.put(ball.getId(), now);
                     Debug.logInternal("combat: a ghast's ball at " + String.format("%.1f", gap) + ", "
                             + adris.altoclef.util.helpers.GhastBallPlan.ticksToHit(gap, closing, speed)
@@ -918,7 +921,8 @@ public class MobDefenseChain extends SingleTaskChain {
         // it instead. punched at 2.6 to 3.2, as our copy is late, the ball burst on the buddy four times in ten, the server's
         // ball already at it: twice the knock into the lava, once its death; none of twelve punched from 3.5 to 4.0 did. the
         // shield takes the ball's damage, not its knock, and takes a few ticks to come up)
-        if (bestGap < adris.altoclef.util.helpers.Tuning.get("ghast_punch_min", 0) && !_punched.containsKey(best.getId())) {
+        if (bestGap < adris.altoclef.util.helpers.Tuning.get("ghast_punch_min", 0) && !_punched.containsKey(best.getId())
+                && !(adris.altoclef.util.helpers.PerchBall.punchOn() && onPerch(mod))) {
             _ballInsideAt = now;
             if (best.getId() != _punchSkipLoggedId) {
                 _punchSkipLoggedId = best.getId();

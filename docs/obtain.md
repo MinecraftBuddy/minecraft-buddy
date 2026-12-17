@@ -420,9 +420,10 @@ gate lacks is fetched by safer steps first, all of it planned together.
   burning at 10, a thrown one in the middle of a fight too. At the spawner it goes down in lava at once, or when the buddy burns and the health falls. No pillbox
   goes up where nearly every blaze would see it built: the buddy builds one out of the spawner's range where one fits,
   and otherwise fights from the open. A ghast's fireball is punched back only while it is more than about three blocks
-  off; closer, the shield goes up. With a ghast in sight, or one seen in the last three seconds, the buddy neither
-  bridges nor stands by a drop of about ten blocks or more, or over lava: it goes back to solid ground with room on all
-  sides, four blocks from any drop, and waits there until the ghast is dead, 64 blocks off or out of sight for ten
+  off; closer, the shield goes up. On a one-wide bridge or pillar over the lava sea the shield stays down, as the blast
+  pushes the buddy off all the same: there every ball in reach is punched back. With a ghast in sight, or one seen in the
+  last three seconds, the buddy neither bridges nor stands by a drop of about ten blocks or more, or over lava: it goes
+  back to solid ground with room on all sides, four blocks from any drop, and waits there until the ghast is dead, 64 blocks off or out of sight for ten
   seconds, two minutes at most. The same ghast sending the buddy back into cover within half a minute doubles that wait,
   to 20 and then 40 seconds, in the same cover. When the walk to the spawner gets stuck twice at the same spot out over
   the lava sea, with the spawner ten or more blocks below, the buddy first goes down to the spawner's level: onto the

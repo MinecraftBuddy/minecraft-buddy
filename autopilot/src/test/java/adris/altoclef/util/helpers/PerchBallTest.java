@@ -70,4 +70,16 @@ public class PerchBallTest {
         assertEquals(16, PerchBall.goalUp(dy -> dy >= 16));
         assertEquals(0, PerchBall.goalUp(dy -> false));
     }
+
+    // a ball that jumps the punch's window is nobody's on a narrow stand, where no shield goes up: there it is punched at any
+    // distance, elsewhere the shield keeps it
+    @Test
+    public void everyBallIsPunchedOnANarrowStand() {
+        double min = 3.3, reach = 4.0, lead = 10;
+        for (double gap = 6.0; gap < 9.6; gap += 0.1) {
+            assertFalse(GhastBallPlan.shield(gap, 1.3, 1.3, PerchBall.punchMin(true, min), reach, lead));
+        }
+        assertTrue(GhastBallPlan.shield(9.6, 1.3, 1.3, PerchBall.punchMin(false, min), reach, lead));
+        assertEquals(min, PerchBall.punchMin(false, min), 0);
+    }
 }

@@ -809,6 +809,7 @@ public final class Tuning {
             // pauses the path nor raises the shield (the punch stays): the blast pushes a still body off whatever the shield
             // blocked, as on realfort-t2d r44's pillar top (PerchBall, MobDefenseChain.onPerch)
             java.util.Map.entry("perch_ball_no_stand", 1.0),
+            java.util.Map.entry("perch_ball_punch", 1.0),
             // (13 Dec 2026, same) on such a stand with the path's goal within 3 sideways and 24 up, and that climb shorter than the
             // way down, the ghast shelter lets the climb go on: r44's shelter dug its own pillar down 16 under the portal
             // (PerchBall.climbShorter, GhastShelterChain.perchClimb)
