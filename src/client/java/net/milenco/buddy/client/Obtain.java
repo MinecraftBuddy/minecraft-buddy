@@ -413,6 +413,17 @@ final class Obtain {
 
 	static void start(String it, int n, String who) { start(it, n, who, null); }
 
+	/** (order_stops_chores, on) whether a new order stops a chest visit, a chore and a furnace round under way. On without the
+	 * autopilot too. */
+	static boolean stopsChores() {
+		if (!Alto.present()) return true;
+		try {
+			return adris.altoclef.util.helpers.Tuning.get("order_stops_chores", 1) > 0;
+		} catch (LinkageError e) {
+			return true;
+		}
+	}
+
 	/**
 	 * (steering 212) The bed of the base this order is fetched from, null for an order without one (then nothing below is
 	 * different): the loadout is packed from its chests first (packPending, Alto.pack), and the order is done only once the
@@ -536,6 +547,14 @@ final class Obtain {
 		// the route through the overworld off until the order's danger is known (deepOrder), and where the order began
 		ObtainRoute.reset(p != null && p.level().dimension().equals(Level.OVERWORLD));
 		if (on()) stop("a new order");
+		// (order_stops_chores, on; a fault fix of 17 Dec 2026) a chest visit, a chore or a furnace round under way when the
+		// order begins would go on beside it: their menus come before the order's in Follow.tick, so the chest the pack or
+		// the store opens was taken over and the goods moved before the store counted them ('done' with nothing stored)
+		if (stopsChores()) {
+			Stash.stop("an order");
+			Chores.stop("an order");
+			Ovens.stop("an order");
+		}
 		// what this order starts with, one event, and on a fresh run (the practice rig) all of it forgotten first
 		Alto.orderStart();
 		// nothing of the base broken or built while the order runs (after the stop above, which clears the last order's)
