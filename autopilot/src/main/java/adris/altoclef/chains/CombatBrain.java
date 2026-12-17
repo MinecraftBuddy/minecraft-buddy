@@ -1287,12 +1287,14 @@ final class CombatBrain {
             boolean witchClose = WitchRules.closeFightOn();
             boolean witchNear = witchClose && witchWithin(foes, WitchRules.CLOSE_KEEP);
             _commit.witchCloseFacts(witchClose, witchNear && hasBlade(mod), witchNear && player.hasEffect(MobEffects.WEAKNESS));
-            // (Tuning witch_strike, off: out of a witch's cover with the hp back, the witch near by is struck down) asked only while
-            // the exit still counts, with a witch in range
-            boolean strike = WitchRules.strikeOn() && now - _cover.witchOutAt() <= WitchRules.STRIKE_ARM_TICKS
-                    && witchWithin(foes, WitchRules.STRIKE_RANGE);
-            _commit.witchStrikeFacts(strike, _cover.witchOutAt(), strike && hasBlade(mod), strike && player.hasEffect(MobEffects.WEAKNESS),
-                    strike && player.hasEffect(MobEffects.POISON));
+            // (Tuning witch_strike, off: out of a witch's cover with the hp back, at 2 on sight too, the witch near by is struck down)
+            // asked only with a witch in range while it may start: not in water, not seated, not on the wing
+            boolean strikeSight = WitchRules.strikeOnSight();
+            boolean strike = WitchRules.strikeOn() && (strikeSight || now - _cover.witchOutAt() <= WitchRules.STRIKE_ARM_TICKS)
+                    && witchWithin(foes, WitchRules.STRIKE_RANGE) && !player.isInWater() && !player.isPassenger() && !player.isFallFlying();
+            _commit.witchStrikeFacts(strike, strikeSight, _cover.witchOutAt(), strike && hasBlade(mod),
+                    strike && player.hasEffect(MobEffects.WEAKNESS), strike && player.hasEffect(MobEffects.POISON),
+                    strike && raiderAbout(mod));
             // (Tuning wither_gap) the world's side of a gap that holds, handed over before the step as the perch's is
             if (_commit.gapping()) _commit.gapFacts(gapFacts(player, foes));
             // (Tuning pack_run_early, a fix of 3 Dec 2026, on: the pack of wither skeletons on our floor, PackRunEarly) the nether only
@@ -2113,6 +2115,13 @@ final class CombatBrain {
     }
 
     // (witch_close_fight) a witch among the foes within this many blocks
+    // (witch_strike) a raider that is no witch within STRIKE_RAID_RANGE: this witch is a raid's or a patrol's
+    private static boolean raiderAbout(AltoClef mod) {
+        return !mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.raid.Raider.class,
+                mod.getPlayer().getBoundingBox().inflate(WitchRules.STRIKE_RAID_RANGE),
+                raider -> raider.isAlive() && !(raider instanceof net.minecraft.world.entity.monster.Witch)).isEmpty();
+    }
+
     private static boolean witchWithin(List<Foe> foes, double range) {
         for (Foe foe : foes) {
             if (foe.kind() == Kind.LOBBER && foe.distance() <= range) return true;

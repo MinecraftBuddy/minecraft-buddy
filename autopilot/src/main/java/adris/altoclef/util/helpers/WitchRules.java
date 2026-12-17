@@ -70,32 +70,58 @@ public final class WitchRules {
     // target after 3 s and strolls within 10 blocks): of 44 such exits in five days of logs 21 took the same witch's potions within
     // a minute, about 25 hp each, two deaths. it was in sight about 5 s before its first hit, and no rule did anything in that time.
     // each new attack of a witch begins with 3 s before the throw, four diamond hits kill it, and the fights begun within reach at
-    // 18 hp or more (47) had no death in 15 s. once an exit, for STRIKE_ARM_TICKS after it
+    // 18 hp or more (47) had no death in 15 s. once an exit, for STRIKE_ARM_TICKS after it.
+    // at 2 also on sight, before any cover: the cover goes in under the throws and its poison runs on in the hole, so it costs the
+    // hp of the fight, 40 s, and leaves the witch by the hole (realfort-heks4-proef runs 2 and 3: 94 hp in two covers; a pillbox at
+    // 19 hp with the witch 3.7 off, 0.5 hp left). of 110 unhurt first sights within 10 at 16 hp or more 75% were hit within 60 s
     public static boolean strikeOn() {
         return Tuning.get("witch_strike", 0) > 0;
+    }
+
+    public static boolean strikeOnSight() {
+        return Tuning.get("witch_strike", 0) >= 2;
     }
 
     public static final long STRIKE_ARM_TICKS = 400;
     // a witch throws from 10; more than three up or down is a climb, not a dash
     public static final double STRIKE_RANGE = 10;
     public static final double STRIKE_HEIGHT = 3;
+    // poisoned, its next throws are harming ones: 6 and the poison's 2.4 every 3 s, so two more hearts to start with
     public static final float STRIKE_HP = 16;
-    // let go when not this near for STRIKE_CLOSE_TICKS, or with no line for STRIKE_LINE_TICKS
+    public static final float STRIKE_HP_POISONED = 18;
+    // no start with this many melee mobs within STRIKE_CROWD_RANGE, or with another raider (a raid's witch) within STRIKE_RAID_RANGE
+    public static final int STRIKE_CROWD = 2;
+    public static final double STRIKE_CROWD_RANGE = 8;
+    public static final double STRIKE_RAID_RANGE = 16;
+    // kept while within STRIKE_KEEP; let go when not within STRIKE_REACH for STRIKE_CLOSE_TICKS, or with no line for STRIKE_LINE_TICKS
+    public static final double STRIKE_KEEP = 12;
     public static final double STRIKE_REACH = 4.5;
-    public static final long STRIKE_CLOSE_TICKS = 80;
+    public static final long STRIKE_CLOSE_TICKS = 120;
     public static final long STRIKE_LINE_TICKS = 40;
+    // one strike a witch in this long
+    public static final long STRIKE_AGAIN_TICKS = 1200;
 
-    // (witch_strike) the exit of a witch's cover at outAt still arms the strike, and the last one began before it
-    public static boolean strikeArmed(boolean key, long now, long outAt, long spentAt) {
-        return key && outAt > spentAt && now >= outAt && now - outAt <= STRIKE_ARM_TICKS;
+    // (witch_strike) a strike at this witch may begin: the last one at it (spentAt) rested, or a witch's cover left at outAt since.
+    // one that never got within STRIKE_REACH (missed) rests its whole time: a witch on a ledge stays out of reach after a cover too
+    public static boolean strikeArmed(boolean key, boolean onSight, long now, long outAt, long spentAt, boolean missed) {
+        boolean rested = now - spentAt > STRIKE_AGAIN_TICKS;
+        if (!key || missed && !rested) return false;
+        return onSight && rested || outAt > spentAt && now >= outAt && now - outAt <= STRIKE_ARM_TICKS;
     }
 
     // (witch_strike) this witch is struck down now: in range and on about our floor with a line, the hp for a throw on the way in, no
-    // poison running, and closeFight's own conditions
+    // crowd, no raid, and closeFight's own conditions
     public static boolean strike(double distance, double dy, float hp, boolean poisoned, boolean line, boolean shut, boolean blade,
-                                 boolean weak, boolean creeperClose, boolean lavaClose, boolean otherLine) {
-        return Math.abs(dy) <= STRIKE_HEIGHT && hp >= STRIKE_HP && !poisoned
+                                 boolean weak, boolean creeperClose, boolean lavaClose, boolean otherLine, int melee, boolean raid) {
+        return Math.abs(dy) <= STRIKE_HEIGHT && hp >= (poisoned ? STRIKE_HP_POISONED : STRIKE_HP) && melee < STRIKE_CROWD && !raid
                 && closeFight(true, distance, STRIKE_RANGE, line, shut, blade, weak, creeperClose, lavaClose, otherLine, false);
+    }
+
+    // (witch_strike) the strike under way is not left for the witch's own line and throw. its throw landing, the poison and the hp
+    // under the start's line included: turning round 4 to 9 blocks off takes every next throw (low hp ends it as any fight). another
+    // shooter's line counts until the witch is in reach
+    public static boolean strikeKeeps(double distance, boolean line, boolean shut, boolean creeperClose, boolean lavaClose, boolean otherLine) {
+        return closeFight(true, distance, STRIKE_KEEP, line, shut, true, false, creeperClose, lavaClose, otherLine, distance <= STRIKE_REACH);
     }
 
     // (poison_eat) poisoned, a witch 5 or more off or with no line keeps no meal shut; a golden apple under 10 hp

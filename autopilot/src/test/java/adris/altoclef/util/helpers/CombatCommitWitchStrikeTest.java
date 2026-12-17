@@ -43,8 +43,27 @@ public class CombatCommitWitchStrikeTest {
         c.witchMeleeFacts(true, false);
         c.skelFacts(new CombatCommit.Skel(Set.of(), Set.of(), true, false, 0, true, SkelCover.CLOSE_HP, SkelCover.RANGE, true, false, true,
                 Set.of(WITCH), shut));
-        c.witchStrikeFacts(on, OUT, true, false, false);
+        facts(c, on, false, OUT, false);
         return c;
+    }
+
+    private static void facts(CombatCommit c, boolean on, boolean onSight, long outAt, boolean poisoned) {
+        c.witchStrikeFacts(on, onSight, outAt, true, false, poisoned, false);
+    }
+
+    // (witch_strike at 2) no cover left yet
+    private static CombatCommit onSight(boolean poisoned) {
+        CombatCommit c = machine(true, false);
+        facts(c, true, true, Long.MIN_VALUE / 2, poisoned);
+        return c;
+    }
+
+    private static Foe zombie(int id, double distance) {
+        return new Foe(id, distance, false, false, NEVER, Kind.NORMAL, distance - 0.5);
+    }
+
+    private static Foe skeleton(double distance) {
+        return new Foe(6, distance, true, false, NEVER, Kind.NORMAL, Double.POSITIVE_INFINITY, true, NEVER);
     }
 
     private static boolean strikes(CombatCommit c, long now, float hp, Foe... foes) {
@@ -74,13 +93,72 @@ public class CombatCommitWitchStrikeTest {
         // a creeper within 8, a skeleton with a line
         assertFalse(strikes(machine(true, false), NOW, 18.3f, witch(8), new Foe(7, 6, false, true, NEVER, Kind.NORMAL, 5.5)));
         assertFalse(strikes(machine(true, false), NOW, 18.3f, witch(8),
-                new Foe(6, 12, true, false, NEVER, Kind.NORMAL, Double.POSITIVE_INFINITY, true, NEVER)));
-        // no blade, weakness, poison still running
-        for (int i = 0; i < 3; i++) {
+                skeleton(12)));
+        // two melee mobs within 8; one, or the second further off, is no crowd
+        assertFalse(strikes(machine(true, false), NOW, 18.3f, witch(8), zombie(4, 7), zombie(5, 7.5)));
+        assertTrue(strikes(machine(true, false), NOW, 18.3f, witch(8), zombie(4, 7), zombie(5, 9)));
+        // no blade, weakness, a raid; poisoned under 18 hp
+        for (int i = 0; i < 4; i++) {
             CombatCommit c = machine(true, false);
-            c.witchStrikeFacts(true, OUT, i != 0, i == 1, i == 2);
-            assertFalse("case " + i, strikes(c, NOW, 18.3f, witch(8)));
+            c.witchStrikeFacts(true, false, OUT, i != 0, i == 1, i == 3, i == 2);
+            assertFalse("case " + i, strikes(c, NOW, 17.9f, witch(8)));
         }
+        CombatCommit poisoned = machine(true, false);
+        facts(poisoned, true, false, OUT, true);
+        assertTrue(strikes(poisoned, NOW, 18, witch(8)));
+    }
+
+    // at 2 the first sight is enough, the poison of its first throw too with 18 hp; at 1 only a cover's exit
+    @Test
+    public void onSight() {
+        assertTrue(strikes(onSight(false), NOW, 16, witch(8)));
+        assertTrue(strikes(onSight(true), NOW, 18, witch(8)));
+        assertFalse(strikes(onSight(true), NOW, 17.9f, witch(8)));
+        CombatCommit one = machine(true, false);
+        facts(one, true, false, Long.MIN_VALUE / 2, false);
+        assertFalse(strikes(one, NOW, 20, witch(8)));
+    }
+
+    // one a minute a witch, another witch at once; after a cover again sooner, unless the last one never got within reach
+    @Test
+    public void onceAMinuteAWitch() {
+        for (boolean reached : new boolean[]{true, false}) {
+            CombatCommit c = onSight(false);
+            assertTrue(strikes(c, NOW, 20, witch(8)));
+            long now = NOW;
+            if (reached) c.step(tick(++now, 20, witch(4), witch(4)));
+            while (c.mode() == Mode.FIGHT && now < NOW + 400) {
+                now++;
+                c.step(tick(now, 20, witch(7, 0, false), witch(7, 0, false)));
+            }
+            assertNotEquals(Mode.FIGHT, c.mode());
+            assertFalse(strikes(c, now + 20, 20, witch(8)));
+            facts(c, true, true, now + 30, false);
+            assertEquals("reached " + reached, reached, strikes(c, now + 40, 20, witch(8)));
+            if (!reached) assertTrue(strikes(c, NOW + WitchRules.STRIKE_AGAIN_TICKS + 1, 20, witch(8)));
+        }
+    }
+
+    // its throw, the poison and the hp under the start's line do not turn the buddy round 7 blocks off; a skeleton's line does
+    // while out of reach, and no more once there
+    @Test
+    public void keptThroughTheThrowNotThroughAnotherShooter() {
+        CombatCommit c = onSight(false);
+        assertTrue(strikes(c, NOW, 17, witch(9)));
+        facts(c, true, true, Long.MIN_VALUE / 2, true);
+        for (int i = 1; i <= 10; i++) {
+            Foe w = new Foe(WITCH, 7, true, false, i, Kind.LOBBER, 6.5, true, NEVER, false, null, false, 7, 0, 0, false);
+            c.step(tick(NOW + i, 11, w, w));
+            assertEquals("tick " + i, Mode.FIGHT, c.mode());
+        }
+        c.takeNote();
+        c.step(tick(NOW + 11, 11, witch(7), witch(7), skeleton(12)));
+        assertNotEquals(Mode.FIGHT, c.mode());
+
+        CombatCommit near = onSight(false);
+        assertTrue(strikes(near, NOW, 17, witch(5)));
+        near.step(tick(NOW + 1, 17, witch(3), witch(3), skeleton(12)));
+        assertEquals(Mode.FIGHT, near.mode());
     }
 
     // walked up to and hit, its throw on the way in no reason to turn round
@@ -104,7 +182,7 @@ public class CombatCommitWitchStrikeTest {
         assertTrue(String.valueOf(e), e == Event.FIGHT_TO_COVER || e == Event.FIGHT_TO_RUN);
     }
 
-    // a witch that keeps its distance, backing off as fast as the buddy comes: let go in 4 s at most
+    // a witch that keeps its distance, backing off as the buddy comes: let go in 6 s, and the lost rule (past 6 for 3 s) has no say
     @Test
     public void aDashAndNoChase() {
         CombatCommit c = machine(true, false);
@@ -112,8 +190,7 @@ public class CombatCommitWitchStrikeTest {
         long now = NOW;
         while (c.mode() == Mode.FIGHT && now < NOW + 200) {
             now++;
-            // (closing in slowly and within LOST_RANGE soon, so neither the stall rule nor the lost one has a say)
-            double d = Math.max(4.6, 9.9 - (now - NOW) * 0.1);
+            double d = Math.max(6.5, 9.9 - (now - NOW) * 0.1);
             c.step(tick(now, 18.3f, witch(d), witch(d)));
         }
         assertEquals(NOW + WitchRules.STRIKE_CLOSE_TICKS, now);
@@ -134,9 +211,10 @@ public class CombatCommitWitchStrikeTest {
         assertTrue("ended at " + (now - NOW), now <= NOW + WitchRules.STRIKE_CLOSE_TICKS);
         c.takeNote();
         for (int i = 1; i < 100; i++) assertFalse("again after " + i, strikes(c, now + i, 18.3f, witch(7)));
-        // the next cover arms the next one
-        c.witchStrikeFacts(true, now + 120, true, false, false);
-        assertTrue(strikes(c, now + 130, 18.3f, witch(7)));
+        // the next cover arms the next one, a minute after one that never got within reach
+        facts(c, true, false, NOW + WitchRules.STRIKE_AGAIN_TICKS - 100, false);
+        assertFalse(strikes(c, NOW + WitchRules.STRIKE_AGAIN_TICKS, 18.3f, witch(7)));
+        assertTrue(strikes(c, NOW + WitchRules.STRIKE_AGAIN_TICKS + 1, 18.3f, witch(7)));
     }
 
     @Test

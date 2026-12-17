@@ -1718,54 +1718,82 @@ public final class CombatCommit {
     }
 
     // (the buddy's fork, Tuning witch_strike, off; WitchRules.strike; the brain hands it in before each step) out of a witch's cover
-    // with the hp back, the witch in sight within STRIKE_RANGE is walked up to and fought, once an exit. outAt: when that cover was
-    // left, the rest of the facts as witch_close_fight's. the witch struck at, -1 for none; when it was last within STRIKE_REACH
-    // and last had a line; when the last strike began
+    // with the hp back (onSight: also before any cover) the witch in sight within STRIKE_RANGE is walked up to and fought.
+    // outAt: when that cover was left; raid: another raider about; the rest as witch_close_fight's. the witch struck at, -1 for
+    // none; when it was last within STRIKE_REACH and last had a line; when the last strike at each witch began, and those that
+    // never got within reach
     private boolean strikeKey;
+    private boolean strikeOnSight;
     private long strikeOutAt = Long.MIN_VALUE / 2;
     private boolean strikeBlade;
     private boolean strikeWeak;
     private boolean strikePoisoned;
+    private boolean strikeRaid;
     private int strikeId = -1;
     private long strikeNearAt;
     private long strikeLineAt;
-    private long strikeSpentAt = Long.MIN_VALUE / 2;
+    private final Map<Integer, Long> strikeSpent = new HashMap<>();
+    private final Set<Integer> strikeMissed = new HashSet<>();
 
-    public void witchStrikeFacts(boolean on, long outAt, boolean blade, boolean weak, boolean poisoned) {
+    public void witchStrikeFacts(boolean on, boolean onSight, long outAt, boolean blade, boolean weak, boolean poisoned, boolean raid) {
         strikeKey = on;
+        strikeOnSight = onSight;
         strikeOutAt = outAt;
         strikeBlade = blade;
         strikeWeak = weak;
         strikePoisoned = poisoned;
+        strikeRaid = raid;
     }
 
     // (witch_strike) the nearest witch to strike at, for a run reason of the witch's own (its line, its throw) or none
     private Foe strikeFoe(Tick t, Why run) {
-        if (!WitchRules.strikeArmed(strikeKey, t.now(), strikeOutAt, strikeSpentAt)) return null;
-        if (run != Why.NONE && run != Why.SHOT && run != Why.LOBBER) return null;
+        if (!strikeKey || run != Why.NONE && run != Why.SHOT && run != Why.LOBBER) return null;
         if (meter != null || endermanAbout(t) != null || t.creeperRepeat()) return null;
+        int melee = 0;
+        for (Foe foe : t.foes()) {
+            if (foe.melee() && foe.distance() <= WitchRules.STRIKE_CROWD_RANGE) melee++;
+        }
         Foe best = null;
         for (Foe foe : t.foes()) {
-            if (foe.kind() == Kind.LOBBER && strikeHolds(t, foe, foe.sight()) && (best == null || foe.distance() < best.distance())) best = foe;
+            if (foe.kind() != Kind.LOBBER || best != null && foe.distance() >= best.distance()) continue;
+            if (WitchRules.strikeArmed(true, strikeOnSight, t.now(), strikeOutAt, strikeSpent.getOrDefault(foe.id(), Long.MIN_VALUE / 2),
+                    strikeMissed.contains(foe.id()))
+                    && WitchRules.strike(foe.distance(), foe.y(), t.health(), strikePoisoned, foe.sight(), skel != null && skel.shut(), strikeBlade,
+                    strikeWeak, strikeCreeper(t), strikeLava(t), otherShooterLine(t.foes(), foe), melee, strikeRaid)) best = foe;
         }
         return best;
     }
 
-    private boolean strikeHolds(Tick t, Foe witch, boolean line) {
-        boolean creeper = false;
-        for (Foe foe : t.foes()) creeper |= foe.creeper() && foe.distance() <= LOW_HP_RANGE;
-        boolean lava = (t.way() != null && t.way().lavaClose()) || (skel != null && skel.lavaNear());
-        return WitchRules.strike(witch.distance(), witch.y(), t.health(), strikePoisoned, line, skel != null && skel.shut(), strikeBlade,
-                strikeWeak, creeper, lava, otherShooterLine(t.foes(), witch));
+    private boolean strikeCreeper(Tick t) {
+        for (Foe foe : t.foes()) {
+            if (foe.creeper() && foe.distance() <= LOW_HP_RANGE) return true;
+        }
+        return false;
+    }
+
+    private boolean strikeLava(Tick t) {
+        return (t.way() != null && t.way().lavaClose()) || (skel != null && skel.lavaNear());
+    }
+
+    private boolean strikeKeeps(Tick t, Foe witch) {
+        return WitchRules.strikeKeeps(witch.distance(), witch.sight() || t.now() - strikeLineAt < WitchRules.STRIKE_LINE_TICKS,
+                skel != null && skel.shut(), strikeCreeper(t), strikeLava(t), otherShooterLine(t.foes(), witch));
     }
 
     private Event startStrike(Tick t, Foe witch, Why run) {
-        idleNote = String.format(java.util.Locale.ROOT, "witch_strike: %d s out of the witch cover, a witch %.1f blocks off with a line: "
-                + "struck down before its throw [%s] (hp %.1f)", (t.now() - strikeOutAt) / 20, witch.distance(), run, t.health());
+        long out = t.now() - strikeOutAt;
+        String from = out >= 0 && out <= WitchRules.STRIKE_ARM_TICKS ? out / 20 + " s out of the witch cover"
+                : strikePoisoned || witch.sinceHit() <= WitchRules.HIT_TICKS ? "after its hit" : "on sight";
+        idleNote = String.format(java.util.Locale.ROOT, "witch_strike: %s, a witch %.1f blocks off with a line: "
+                + "struck down before its throw [%s] (hp %.1f)", from, witch.distance(), run, t.health());
         Event event = startFight(t, witch, Why.HIT, Event.FIGHT_START, false);
         strikeId = witch.id();
-        // (one an exit, however it ends: the stall rule may end it before the rule's own let go, and the next tick struck again)
-        strikeSpentAt = t.now();
+        // (spent from its start, however it ends: the stall rule may end it before the rule's own let go, and the next tick struck
+        // again. missed until it gets within reach)
+        strikeSpent.values().removeIf(at -> t.now() - at > WitchRules.STRIKE_AGAIN_TICKS);
+        strikeSpent.put(witch.id(), t.now());
+        strikeMissed.retainAll(strikeSpent.keySet());
+        strikeMissed.add(witch.id());
         strikeNearAt = t.now();
         strikeLineAt = t.now();
         return event;
@@ -3538,9 +3566,11 @@ public final class CombatCommit {
                 bail = Why.NONE;
             }
         }
-        // (witch_strike) nor is the strike for the witch's own line and throw while its conditions hold; low hp ends it as any fight
-        if (target != null && target.id() == strikeId && held == null && meter == null && (bail == Why.SHOT || bail == Why.LOBBER)
-                && strikeHolds(t, target, target.sight() || t.now() - strikeLineAt < WitchRules.STRIKE_LINE_TICKS)) bail = Why.NONE;
+        // (witch_strike) nor is the strike for the witch's own line and throw (WitchRules.strikeKeeps). low hp ends it at the hard
+        // line alone: its throw landing lifts the line to 12 (fleeLine), which turned the dash round at 11 hp half way
+        if (target != null && target.id() == strikeId && held == null && meter == null
+                && (bail == Why.SHOT || bail == Why.LOBBER || bail == Why.LOW_HP && t.health() > FLEE_HP)
+                && strikeKeeps(t, target)) bail = Why.NONE;
         // the lone wither skeleton corner is one skeleton's: a crowd turning up is a crowd again, latch or no latch (loneWither
         // says no to a crowd too, so the stay below lets it go)
         if (bail == Why.NONE && witherCorner && meter == null && crowded(t.health(), t.foes(), false, true)) bail = Why.CROWD;
@@ -3685,14 +3715,20 @@ public final class CombatCommit {
                 return end(t, Event.FIGHT_CLEARED);
             }
         }
-        // (witch_strike) a dash, no chase: not within STRIKE_REACH for STRIKE_CLOSE_TICKS, or no line for STRIKE_LINE_TICKS, lets go
+        // (witch_strike) a dash, no chase: not within STRIKE_REACH for STRIKE_CLOSE_TICKS, no line for STRIKE_LINE_TICKS, or another
+        // shooter's line while still out of reach, lets go
         if (target.id() == strikeId) {
             if (target.sight()) strikeLineAt = t.now();
-            if (target.distance() <= WitchRules.STRIKE_REACH) strikeNearAt = t.now();
+            boolean near = target.distance() <= WitchRules.STRIKE_REACH;
+            if (near) {
+                strikeNearAt = t.now();
+                strikeMissed.remove(target.id());
+            }
             boolean blind = t.now() - strikeLineAt >= WitchRules.STRIKE_LINE_TICKS;
-            if (blind || t.now() - strikeNearAt >= WitchRules.STRIKE_CLOSE_TICKS) {
+            boolean shot = !near && otherShooterLine(t.foes(), target);
+            if (blind || shot || t.now() - strikeNearAt >= WitchRules.STRIKE_CLOSE_TICKS) {
                 idleNote = String.format(java.util.Locale.ROOT, "witch_strike: let go, the witch %s (%.1f blocks off, hp %.1f)",
-                        blind ? "out of sight" : "not reached", target.distance(), t.health());
+                        blind ? "out of sight" : shot ? "not reached before another shooter's line" : "not reached", target.distance(), t.health());
                 strikeId = -1;
                 return end(t, Event.FIGHT_CLEARED);
             }
@@ -3700,7 +3736,8 @@ public final class CombatCommit {
         // out of play: wandered off past LOST_RANGE and not hitting us. if it wants another go, that is a new fight
         // (not a sniper we are still walking up to: it is far by design, an arrow in the air or a miss is no reason to lose it
         // after three seconds, only the stall rule below writes that one off)
-        if (target.distance() > LOST_RANGE && !(why == Why.PINNED && !contacted)) {
+        // (witch_strike: nor the witch dashed at, its own let go above has it: a dash up a slope was called lost 7 blocks off)
+        if (target.distance() > LOST_RANGE && !(why == Why.PINNED && !contacted) && target.id() != strikeId) {
             if (farSince < 0) farSince = t.now();
             if (t.now() - farSince >= LOST_TICKS && target.sinceHit() > LOST_TICKS) {
                 // boxed in, the second tier picks within 8, so a lost one would be picked again every few seconds. same
