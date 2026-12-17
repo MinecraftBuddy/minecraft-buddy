@@ -30,6 +30,7 @@ import net.minecraft.world.entity.animal.fish.Cod;
 import net.minecraft.world.entity.animal.fish.Salmon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Drowned;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.biome.Biome;
@@ -68,6 +69,8 @@ public class FishHuntTask extends Task {
     private Task _shoreWalk;
     private long _shoreAt;
     private boolean _keysHeld;
+    // last seated in a boat: from the boat's top it goes straight at the fish, with no walk made for it
+    private long _seatedAt = Long.MIN_VALUE / 2;
     // the land gone to from the drowned, picked anew each LEAVE_TICKS, and the places they were at: x, z, the tick
     private BlockPos _away;
     private Task _awayWalk;
@@ -89,7 +92,8 @@ public class FishHuntTask extends Task {
     public boolean takes(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
         ClientLevel world = mod.getWorld();
-        if (player == null || world == null || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD || player.isPassenger()) return false;
+        if (player == null || world == null || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD
+                || player.isPassenger() && !(player.getVehicle() instanceof AbstractBoat)) return false;
         long now = world.getGameTime();
         List<Drowned> drowned = world.getEntitiesOfClass(Drowned.class, player.getBoundingBox().inflate(FishSwim.DROWNED), Entity::isAlive);
         int tridents = (int) drowned.stream().filter(d -> d.getMainHandItem().is(Items.TRIDENT)).count();
@@ -335,6 +339,16 @@ public class FishHuntTask extends Task {
             setDebugState("Away from the drowned");
             return _awayWalk;
         }
+        // the walk over took a boat: out of it at the water gone to, or with a fish near. seated, the swim did nothing and the walk
+        // after the fish went round it for minutes with no path (realfort-vis2-proef run 6)
+        if (player.isPassenger() && (_target != null || _hop == null || there(player))) {
+            setDebugState("Out of the boat");
+            stopWalk(mod);
+            keys(mod, false, false);
+            key(mod, Input.SNEAK, true);
+            _seatedAt = now;
+            return null;
+        }
         if (_target == null) {
             release(mod);
             if (_hop == null) {
@@ -344,7 +358,7 @@ public class FishHuntTask extends Task {
                 if (player.isInWater()) key(mod, Input.JUMP, true);
                 return null;
             }
-            boolean there = Math.hypot(player.getX() - _hop[0], player.getZ() - _hop[1]) <= 6;
+            boolean there = there(player);
             if (there || now > _hopUntil) {
                 _begun |= there;
                 // (a fish not swum at from there, or not reached, is let alone for a while)
@@ -357,7 +371,7 @@ public class FishHuntTask extends Task {
             return _hopWalk;
         }
         boolean drop = _target instanceof ItemEntity;
-        if (!player.isInWater()) {
+        if (!player.isInWater() && now - _seatedAt > 60) {
             // the shore: the walk goes into the water by itself, over the fish
             release(mod);
             setDebugState("Into the water for a " + name());
@@ -378,6 +392,10 @@ public class FishHuntTask extends Task {
             _swungTick = now;
         }
         return null;
+    }
+
+    private boolean there(LocalPlayer player) {
+        return _hop != null && Math.hypot(player.getX() - _hop[0], player.getZ() - _hop[1]) <= 6;
     }
 
     // the head toward the point like a hand on a mouse, the sprint key once the eyes are under (no sprint begins in water with
