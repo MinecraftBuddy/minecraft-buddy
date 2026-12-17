@@ -89,6 +89,8 @@ public class AltoClef {
     private InputControls _inputControls;
     private final EdgeBrake _edgeBrake = new EdgeBrake();
     private final adris.altoclef.control.KnockSteer _knockSteer = new adris.altoclef.control.KnockSteer();
+    // (Tuning totem_hand) a totem of undying in the main hand while a run goes wrong
+    private final adris.altoclef.control.TotemHand _totemHand = new adris.altoclef.control.TotemHand();
     private SlotHandler _slotHandler;
     // Butler
     private Butler _butler;
@@ -240,6 +242,8 @@ public class AltoClef {
             adris.altoclef.tasks.entity.CreeperBowHuntTask.watch(this);
             // (base_guard_give_way) the base guard lets go a little when the buddy is shut in in the base, whoever has the wheel
             adris.altoclef.util.helpers.BaseGuard.watch(this);
+            // (totem_hand) after every chain had its say: the hand is the totem's only while nobody else uses it
+            _totemHand.tick(this);
             _monitors.onActiveTick(this);
         }
 

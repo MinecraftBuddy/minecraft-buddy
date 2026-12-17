@@ -357,7 +357,7 @@ public class SlotHandler {
         ItemStack stack = inventory.getItem(slot);
         String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         if (stack.getItem().components().has(net.minecraft.core.component.DataComponents.FOOD) || id.endsWith("_sword")
-                || stack.getItem() == Items.SHIELD || id.equals("cobblestone") || id.equals("netherrack") || id.equals("dirt")
+                || stack.getItem() == Items.SHIELD || stack.getItem() == Items.TOTEM_OF_UNDYING || id.equals("cobblestone") || id.equals("netherrack") || id.equals("dirt")
                 || id.equals("cobbled_deepslate")) return 100;
         String kind = id.contains("_") ? id.substring(id.lastIndexOf('_')) : "";
         if (kind.equals("_pickaxe") || kind.equals("_axe") || kind.equals("_shovel") || kind.equals("_hoe")) {
