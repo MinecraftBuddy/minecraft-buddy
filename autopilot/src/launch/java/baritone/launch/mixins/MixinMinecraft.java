@@ -99,6 +99,19 @@ public class MixinMinecraft {
         }
     }
 
+    // (Tuning packets_each_tick, PacketsEachTick) ahead of every tick of the frame's loop, so before anything that acts at the
+    // start of a tick
+    @Inject(
+            method = "runTick",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/Minecraft;tick()V"
+            )
+    )
+    private void altoclef$packetsBeforeTick(boolean advanceGameTime, CallbackInfo ci) {
+        adris.altoclef.util.helpers.PacketsEachTick.beforeTick((Minecraft) (Object) this);
+    }
+
     @Inject(
             method = "tick",
             at = @At("RETURN")

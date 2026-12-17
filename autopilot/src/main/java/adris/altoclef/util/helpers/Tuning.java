@@ -728,6 +728,10 @@ public final class Tuning {
             // eye's height is walled at once (SkelCoverTask, witch_side_wall's box), not after the settle and the witch's line:
             // realfort-trekzo3 r17's wall began 3 s late, the witch stood in the open cell by then and threw through it
             java.util.Map.entry("witch_side_now", 1.0),
+            // (17 Dec 2026, a fault fix, steering 243.1) the waiting packets are handled before every tick, not once a frame
+            // (PacketsEachTick): at ten frames a second two ticks ran in a row, and a knock that came just after the frame's
+            // packets missed both, Vulcan's Velocity A (95 flags since 10 Dec)
+            java.util.Map.entry(PacketsEachTick.SWITCH, 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),

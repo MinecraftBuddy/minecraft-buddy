@@ -260,6 +260,9 @@ public final class Monitors {
     public static void motionPacket(LocalPlayer player, net.minecraft.world.phys.Vec3 movement) {
         motionGround = player.onGround();
         motionIn = movement;
+        if (movement.y > 0.05 && adris.altoclef.util.helpers.PacketsEachTick.taking()) {
+            Debug.logInternal(String.format(Locale.ROOT, "[motionprobe] a knock of vy %.3f after the frame's packets, taken before the next tick (packets_each_tick)", movement.y));
+        }
     }
 
     // the ticks run after the packets they follow: the tick that takes a packet sees no move yet, the next two are the two
