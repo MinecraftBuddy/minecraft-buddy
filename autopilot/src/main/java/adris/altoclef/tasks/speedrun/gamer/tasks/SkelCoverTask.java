@@ -351,10 +351,17 @@ public final class SkelCoverTask extends Task {
             // an arrow does: the hole dug at 0.9 hp had its east side open into a cave, and the witch, a block lower, threw
             // through it for 6 s until the last splash (heel-58-mc2)
             boolean witchLine = witchSideWallOn() && now > builtAt + SETTLE_TICKS && !seen.get().witchLines().isEmpty();
+            // (Tuning witch_side_now, a fault fix of 17 Dec 2026, on) a witch's cover with its top shut and a side open at the eye's
+            // height is walled at once, with no wait for the settle and the witch's line: realfort-trekzo3 r17 dug its second hole
+            // beside the first one's column, the wall began 3 s later with the witch walked into that column, 4 of 5 cells went in,
+            // and the witch threw harming through the fifth (dead). a throw needs a line on its tick, its splash none
+            boolean sideNow = witch && witchSideNowOn() && player.onGround() && !shutIn(level, player.blockPosition());
+            if (sideNow && witchSideWallOn() && !boxing && boxFeet == null) witchLine = true;
             if (witchLine && !(arrow && shot > builtAt + SETTLE_TICKS)) {
                 if (!boxing && boxFeet == null && CornerWallTask.wallItems(mod).length > 0 && player.onGround()) {
-                    Debug.logInternal("combat: skeleton cover: a witch's line into the hole with its top shut, its open sides walled at "
-                            + player.blockPosition().toShortString() + " (witch_side_wall)");
+                    Debug.logInternal("combat: skeleton cover: " + (sideNow ? "a witch's hole with its top shut and a side open at the eye's height"
+                            : "a witch's line into the hole with its top shut") + ", its open sides walled at "
+                            + player.blockPosition().toShortString() + (sideNow ? " (witch_side_now)" : " (witch_side_wall)"));
                     dig = null;
                     startBox(player, seen.get());
                     return null;
@@ -760,6 +767,13 @@ public final class SkelCoverTask extends Task {
     // (pillbox_top_support) a side cell at the eye's height still open
     static boolean witchSideWallOn() {
         return adris.altoclef.util.helpers.Tuning.get("witch_side_wall", 0) > 0;
+    }
+
+    public static final String WITCH_SIDE_NOW = "witch_side_now";
+
+    // (witch_side_now) a witch's shut hole with a side open at the eye's height walls it at once (witch_side_wall's box)
+    static boolean witchSideNowOn() {
+        return adris.altoclef.util.helpers.Tuning.get(WITCH_SIDE_NOW, 0) > 0;
     }
 
     static boolean noBlockGiveUpOn() {

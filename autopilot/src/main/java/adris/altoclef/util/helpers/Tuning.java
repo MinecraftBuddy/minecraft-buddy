@@ -724,6 +724,10 @@ public final class Tuning {
             // (17 Dec 2026, a fault fix) witch_melee_reach's fight never starts out of a shut cover (WitchRules.reachWaits, CombatCommit):
             // realfort-trekzo3 r17 left a hole shut on every side for a witch 4.5 blocks off and died to its harming in the open
             java.util.Map.entry(WitchRules.REACH_SHUT, 1.0),
+            // (17 Dec 2026, a fault fix; critic 17 Dec 03:40 'change': fill, not dig) a witch's shut hole with a side open at the
+            // eye's height is walled at once (SkelCoverTask, witch_side_wall's box), not after the settle and the witch's line:
+            // realfort-trekzo3 r17's wall began 3 s late, the witch stood in the open cell by then and threw through it
+            java.util.Map.entry("witch_side_now", 1.0),
             // (29 Nov 2026, a fix) camp_stall's clock counts the chases between the walk's own ticks, a rod starting it again
             // (CampStallRules.clockTicks): blazes out of reach above held a run 15 minutes at one spawner
             java.util.Map.entry("camp_stall_gaps", 1.0),
