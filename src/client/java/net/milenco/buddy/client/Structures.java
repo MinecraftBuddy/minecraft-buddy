@@ -266,13 +266,13 @@ final class Structures {
 		return n;
 	}
 
-	/** (fresh_run) Forgotten with the places, at a run's first order, with this server's files, unless places_keep is on. */
+	/**
+	 * (fresh_run) Forgotten with the places, at a run's first order, with this server's files; with places_keep on the files
+	 * stay and are read again (Places.forgetRun).
+	 */
 	static synchronized void forgetRun() {
+		forgetBooks();
 		if (Places.keep()) return;
-		BOOKS.clear();
-		next = 0;
-		restUntil = 0;
-		readThisRound = false;
 		Path dir = Paths.get(AfkConfig.get().exchangeDir, "places", MapMemory.folder(Profiles.key()));
 		if (!Files.isDirectory(dir)) return;
 		try (var files = Files.list(dir)) {
@@ -280,6 +280,14 @@ final class Structures {
 		} catch (IOException e) {
 			Exchange.emit("error", "msg", "structures: not forgotten: " + e.getMessage());
 		}
+	}
+
+	/** The books in memory dropped: the next look reads the files. */
+	static synchronized void forgetBooks() {
+		BOOKS.clear();
+		next = 0;
+		restUntil = 0;
+		readThisRound = false;
 	}
 
 	/**

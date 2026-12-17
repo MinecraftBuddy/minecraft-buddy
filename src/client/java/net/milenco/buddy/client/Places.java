@@ -31,7 +31,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * (the autopilot's places_known, on) An order with no place given, for a block that grows in some biomes only, gets the
  * nearest known place of such a biome through the order's one seam for a place (Alto.givePlace), when it lies within
  * PlaceBook.reach of where the order begins. (places_keep, off) The memory is one of the run memories: with fresh_run on
- * (the practice rig) it is forgotten at a run's first order, its files too, unless places_keep is on.
+ * (the practice rig) it is forgotten at a run's first order, its files too, unless places_keep is on (then read from them again).
  * <p>
  * The panel's list is {@code places.json} in the exchange folder (summary): each biome known that an order can use, how far
  * from the base, and what it offers; and the structures seen (Structures).
@@ -183,14 +183,14 @@ final class Places {
 		return n;
 	}
 
-	/** (fresh_run) Forgotten at a run's first order, with this server's files, unless places_keep is on (RunMemories). */
+	/**
+	 * (fresh_run) Forgotten at a run's first order, with this server's files (RunMemories). With places_keep on the files stay
+	 * and are read again: the rig puts the ones of the base the run starts from in their place, and the books in memory, still
+	 * those of the run before at another base, were used and written over them.
+	 */
 	static synchronized void forgetRun() {
+		forgetBooks();
 		if (keep()) return;
-		BOOKS.clear();
-		next = 0;
-		restUntil = 0;
-		foundThisRound = false;
-		summaryKey = "";
 		Path dir = Paths.get(AfkConfig.get().exchangeDir, "places", MapMemory.folder(Profiles.key()));
 		if (!Files.isDirectory(dir)) return;
 		try (var files = Files.list(dir)) {
@@ -198,6 +198,15 @@ final class Places {
 		} catch (IOException e) {
 			Exchange.emit("error", "msg", "places: not forgotten: " + e.getMessage());
 		}
+	}
+
+	/** The books in memory dropped: the next look reads the files. */
+	static synchronized void forgetBooks() {
+		BOOKS.clear();
+		next = 0;
+		restUntil = 0;
+		foundThisRound = false;
+		summaryKey = "";
 	}
 
 	// ---------- lookups ----------

@@ -591,7 +591,7 @@ start in seconds) only the first order that sees the token, so a second order in
 Then the autopilot's known block positions, portals used, land and water chunks, bans, Baritone's
 cached world of that server (in memory and its region files on disk), the brewing stand and portal frame it keeps, the
 route's marks, the fortress sweep and its files, and the buddy's own marks (the portal room, the last open sky, failures,
-bad stands, a bed refused, junk thrown) are forgotten, and so are the places and structures seen, their files too, unless `places_keep=1`. An order left open at a disconnect is taken up within the same
+bad stands, a bed refused, junk thrown) are forgotten, and so are the places and structures seen, their files too, unless `places_keep=1` (then the files are read again). An order left open at a disconnect is taken up within the same
 run and dropped when it belongs to an earlier one. Off by
 default: a buddy on a real server keeps what it learnt. Every order's start writes one `run_memory` event either way:
 each memory's size before anything is cleared, the positions known of nether wart, spawners, portals, chests, brewing

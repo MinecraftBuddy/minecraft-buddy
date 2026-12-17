@@ -435,6 +435,21 @@ class StructureBookTest {
 		assertTrue(RunMemories.ALL.stream().noneMatch(x -> x.name().contains("structure")));
 	}
 
+	/** With places_keep on a fresh run reads the files again: a book of the run before stays in neither memory. */
+	@Test
+	@SuppressWarnings("unchecked")
+	void aFreshRunDropsTheBooksInMemory() throws Exception {
+		java.lang.reflect.Field places = Places.class.getDeclaredField("BOOKS"), structures = Structures.class.getDeclaredField("BOOKS");
+		places.setAccessible(true);
+		structures.setAccessible(true);
+		((java.util.Map<String, PlaceBook>) places.get(null)).put("test|minecraft:overworld", new PlaceBook());
+		((java.util.Map<String, StructureBook>) structures.get(null)).put("test|minecraft:overworld", new StructureBook());
+		Places.forgetBooks();
+		Structures.forgetBooks();
+		assertTrue(((java.util.Map<?, ?>) places.get(null)).isEmpty());
+		assertTrue(((java.util.Map<?, ?>) structures.get(null)).isEmpty());
+	}
+
 	/** Structures is ticked whatever the buddy does: it links without the autopilot's jar (not on the test classpath). */
 	@Test
 	void structuresLinksWithoutTheAutopilot() throws Exception {
