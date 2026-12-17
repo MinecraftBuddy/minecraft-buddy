@@ -133,6 +133,9 @@ public class MobDefenseChain extends SingleTaskChain {
     private double _drawImpactTicks = Double.POSITIVE_INFINITY;
     // the drawer last logged, so a held draw is one line
     private int _drawLoggedId = -1;
+    // (land_trident_limit) the ticks stood on land for raised tridents, and the last of them
+    private int _tridentStood = 0;
+    private long _tridentStoodAt = Long.MIN_VALUE / 2;
     // what that closest one was and how far, for the shield line
     private Type _impactType;
     private double _impactDist;
@@ -518,7 +521,14 @@ public class MobDefenseChain extends SingleTaskChain {
                 boolean stand = !fighting && !(mode == CombatCommit.Mode.RUN && runShieldNoPause());
                 boolean wet = waterShieldNoPause() && player.isInWater();
                 if (!_shielding && stand && wet) Debug.logInternal("combat: shield in the water, no stand (water_shield_no_pause)");
-                startShielding(mod, adris.altoclef.util.helpers.WaterShield.standsStill(stand, wet));
+                boolean stands = adris.altoclef.util.helpers.WaterShield.standsStill(stand, wet);
+                if (stands && drawer instanceof Drowned) {
+                    _tridentStood = adris.altoclef.util.helpers.WaterShield.stood(_tridentStood, nowTick - _tridentStoodAt);
+                    _tridentStoodAt = nowTick;
+                    if (_tridentStood == adris.altoclef.util.helpers.WaterShield.LAND_STAND_TICKS && landTridentLimit())
+                        Debug.logInternal("combat: stood 3 s for a raised trident, the path goes on (land_trident_limit)");
+                }
+                startShielding(mod, stands);
             }
         } else {
             stopShielding(mod);
@@ -1049,6 +1059,10 @@ public class MobDefenseChain extends SingleTaskChain {
         return adris.altoclef.util.helpers.Tuning.get("run_shield_no_pause", 0) > 0;
     }
 
+    static boolean landTridentLimit() {
+        return adris.altoclef.util.helpers.Tuning.get("land_trident_limit", 0) > 0;
+    }
+
     static boolean waterShieldNoPause() {
         return adris.altoclef.util.helpers.Tuning.get("water_shield_no_pause", 0) > 0;
     }
@@ -1079,6 +1093,9 @@ public class MobDefenseChain extends SingleTaskChain {
             boolean trident = e instanceof Drowned && ((Mob) e).getUseItem().is(Items.TRIDENT);
             if (!bow && !trident) continue;
             if (adris.altoclef.util.helpers.WaterShield.tridentSkipped(waterShieldNoPause(), trident, player.isInWater(), mod.getClientBaritone().getPathingBehavior().isPathing())) continue;
+            // (land_trident_limit: hasPath and not isPathing, the stand itself pauses the path)
+            if (adris.altoclef.util.helpers.WaterShield.landTridentSkipped(landTridentLimit(), trident, mode != CombatCommit.Mode.NONE,
+                    mod.getClientBaritone().getPathingBehavior().hasPath(), _tridentStood, mod.getWorld().getGameTime() - _tridentStoodAt)) continue;
             Mob shooter = (Mob) e;
             if (!shooter.isAlive() || !shooter.isUsingItem()) continue;
             int drawn = trident ? BOW_RELEASE_TICKS : shooter.getTicksUsingItem();

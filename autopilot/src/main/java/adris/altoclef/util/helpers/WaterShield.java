@@ -21,4 +21,24 @@ public final class WaterShield {
     public static boolean tridentSkipped(boolean on, boolean trident, boolean inWater, boolean pathing) {
         return on && trident && inWater && pathing;
     }
+
+    /** Ticks in all the buddy stands with the shield up for raised tridents on dry land before its path goes on. */
+    public static final int LAND_STAND_TICKS = 60;
+    /** Ticks after the last of that stand in which a raised trident raises no shield on land while a path waits. */
+    public static final int LAND_REST_TICKS = 200;
+
+    /**
+     * (Tuning land_trident_limit, a fix of 17 Dec 2026, on) the same lock on dry land with nothing committed: a drowned in the
+     * water ten blocks off kept its trident up, and the buddy stood for it on a live path for two and a half minutes, until a
+     * shield broke (heks6 run 9). A stand of three seconds, then the path goes on for ten before the next one.
+     * {@code stood}: the ticks stood so far ({@link #stood}); {@code since}: ticks since the last of them.
+     */
+    public static boolean landTridentSkipped(boolean on, boolean trident, boolean committed, boolean hasPath, int stood, long since) {
+        return on && trident && !committed && hasPath && stood >= LAND_STAND_TICKS && since <= LAND_REST_TICKS;
+    }
+
+    /** The count of ticks stood with this one added: from one again after a rest. */
+    public static int stood(int before, long since) {
+        return since < 0 || since > LAND_REST_TICKS ? 1 : before + 1;
+    }
 }

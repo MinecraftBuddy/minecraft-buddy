@@ -1839,6 +1839,9 @@ public final class Tuning {
             // in the water a shield never holds sneak nor pauses the path, and a drowned's raised trident raises none while a path is
             // under way: the stand sank the buddy and held it afloat 45 s under three drowned, MobDefenseChain (10 Dec 2026)
             java.util.Map.entry("water_shield_no_pause", 1.0),
+            // on dry land, nothing committed and a path waiting, the stand for a drowned's raised trident lasts three seconds, then
+            // the path goes on for ten: it stood two and a half minutes for one in the water ten blocks off, WaterShield (17 Dec 2026)
+            java.util.Map.entry("land_trident_limit", 1.0),
             // in the nether the scaffold a placing task collects is netherrack alone: the squashed dirt-first task wandered the
             // nether for dirt while the frame home waited on one cell, PlaceBlockTask (10 Dec 2026)
             java.util.Map.entry("nether_scaffold_netherrack", 1.0),
