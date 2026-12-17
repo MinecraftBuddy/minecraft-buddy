@@ -26,11 +26,15 @@ import baritone.pathing.movement.MovementHelper;
 import baritone.pathing.movement.MovementState;
 import com.google.common.collect.ImmutableSet;
 import java.util.Set;
+import java.util.function.IntPredicate;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class MovementDownward extends Movement {
+
+    // how far down a hanging vine is followed to the floor it ends on
+    private static final int CLIMB_LOOK = 48;
 
     private int numTicks = 0;
 
@@ -59,7 +63,7 @@ public class MovementDownward extends Movement {
             return COST_INF;
         }
         if (!MovementHelper.canWalkOn(context, x, y - 2, z)) {
-            return COST_INF;
+            return vineDown(context, x, y, z) ? LADDER_DOWN_ONE_COST : COST_INF;
         }
         BlockState down = context.get(x, y - 1, z);
         Block downBlock = down.getBlock();
@@ -72,6 +76,29 @@ public class MovementDownward extends Movement {
             // diving out from under a boat is leaving it, same as climbing out. the cell below has water over it so it is never a row
             return FALL_N_BLOCKS_COST[1] + context.boatHandoff(x, y, z, x, y - 1, z) + MovementHelper.waterBreakCost(context, x, y, z, hardness) - MovementHelper.breakWaitCredit(context, hardness, FALL_N_BLOCKS_COST[1]);
         }
+    }
+
+    // (Tuning vine_down, a fix of 17 Dec 2026, on) down a hanging vine or ladder with no floor two below, when it reaches one:
+    // without this move a cell in a vine had none at all with no block beside or over it to use. A buddy that had climbed the
+    // vines of the jungle tree its base stands on hung under the base's own floor for the rest of the run, 17 cells of vine
+    // below it and two thousand searches that failed from their first cell
+    private static boolean vineDown(CalculationContext context, int x, int y, int z) {
+        return MovementHelper.isClimbable(context.get(x, y, z).getBlock())
+                && adris.altoclef.util.helpers.Tuning.get("vine_down", 0) > 0
+                && climbsDown(y, at -> MovementHelper.isClimbable(context.get(x, at, z).getBlock()),
+                at -> MovementHelper.canWalkOn(context, x, at, z));
+    }
+
+    static boolean climbsDown(int y, IntPredicate climbable, IntPredicate floor) {
+        if (!climbable.test(y) || !climbable.test(y - 1)) {
+            return false;
+        }
+        for (int at = y - 2; at >= y - CLIMB_LOOK; at--) {
+            if (!climbable.test(at)) {
+                return floor.test(at);
+            }
+        }
+        return false;
     }
 
     // (Tuning downward_on_cell, a fix of 20 Nov 2026, on) the block under src is broken only with the feet on src: a descend that

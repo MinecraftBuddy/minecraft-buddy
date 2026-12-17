@@ -961,6 +961,9 @@ public final class Tuning {
             // time outs in 20 minutes were all let off, so every replan from the cell took the same two ascends. Off: let off
             // always, as before
             java.util.Map.entry("climb_timeout_cap", 1.0),
+            // (17 Dec 2026, a fix) down a hanging vine or ladder that ends on a floor is a move, whatever the height (MovementDownward).
+            // Off: only with the floor two below, as before
+            java.util.Map.entry("vine_down", 1.0),
             // (1 Dec 2026, a fix, rule 55) the first sea-stuck repeat of a blaze camp walk whose camp lies 10 or more below the
             // feet sends the walk down to the spawner's level first: the fortress floor when known on the buddy's side, else
             // firm ground at that level dug down to through the rock, its own cap 90 s with no step nearer (CampLevelFirst). A

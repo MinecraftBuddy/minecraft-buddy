@@ -7,6 +7,7 @@ import baritone.api.BaritoneAPI;
 import baritone.api.Settings;
 import baritone.api.pathing.calc.IPath;
 import baritone.api.pathing.goals.Goal;
+import baritone.api.pathing.goals.GoalBlock;
 import baritone.api.pathing.goals.GoalNear;
 import baritone.api.utils.BetterBlockPos;
 import baritone.pathing.movement.CalculationContext;
@@ -292,6 +293,26 @@ public class VineLogPathTest {
         }
         for (String m : now.moves) {
             assertTrue(m, m.startsWith("TRAVERSE") || m.startsWith("DIAGONAL"));
+        }
+    }
+
+    // (vine_down) a vine hanging free under a floor, as under a base built on a jungle tree: nothing beside any of its cells
+    @Test
+    public void aHangingVineIsAWayDown() {
+        MapWorld w = new MapWorld();
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -12; z <= 12; z++) {
+                w.set(x, 63, z, Blocks.GRASS_BLOCK.defaultBlockState());
+                w.set(x, 81, z, Blocks.BEDROCK.defaultBlockState());
+            }
+        }
+        for (int y = 64; y <= 80; y++) {
+            vine(w, 0, y, 0, Direction.NORTH);
+        }
+        Result r = path(w, new BetterBlockPos(0, 78, 0), new GoalBlock(6, 64, 0));
+        assertTrue(r.found && r.inGoal);
+        for (int i = 0; i < 12; i++) {
+            assertEquals("DOWNWARD", r.moves.get(i));
         }
     }
 
