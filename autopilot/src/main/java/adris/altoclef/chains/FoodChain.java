@@ -418,6 +418,9 @@ public class FoodChain extends SingleTaskChain {
         } else {
             _fireCuts.clear();
         }
+        // (Tuning drink_look_away, a fix, on) a block that opens or works when clicked takes the press before the potion does: the
+        // brewing stand the potions came from opened at each press and no drink began (anchor run 113, 18 Dec 2026)
+        if (Tuning.get("drink_look_away", 0) > 0) LookHelper.tryAvoidingInteractable(mod);
         startEat(mod, Items.POTION);
     }
 

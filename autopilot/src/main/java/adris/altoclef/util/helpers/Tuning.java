@@ -2301,7 +2301,12 @@ public final class Tuning {
             // search tier with none is passed over (AbstractNodeCostSearch.bestSoFar): the search's fallback sent the buddy
             // sneak-bridging dozens of blocks out over the sea toward a far goal, where every search then failed and a ghast's
             // ball knocked the buddy off. a full path to the goal still crosses as the search priced it
-            java.util.Map.entry("partial_path_firm", 0.0));
+            java.util.Map.entry("partial_path_firm", 0.0),
+            // (18 Dec 2026, a fix, on) a drink looks away from a block that opens or works when clicked, as a bite does (FoodChain.tryDrink,
+            // LookHelper.tryAvoidingInteractable): the anchor's run 113 took its potions from the brewing stand and pressed the drink with
+            // the stand in the crosshair, so each press opened the stand and no drink began: 33 presses in 3 minutes, and 24 of the
+            // anti-cheat's flags of that night (Bad Packets M, each about 95 ms after a press)
+            java.util.Map.entry("drink_look_away", 1.0));
 
     private static Path file;
     private static Properties props = new Properties();
