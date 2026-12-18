@@ -197,6 +197,20 @@ final class ObtainKit {
 		return null;
 	}
 
+	/**
+	 * (the autopilot's pack_order_makings) What the order's own plan takes out of the base's chests, item to count, in the
+	 * plan's order: the stocking pass packs it (BasePack.forOrder), so the buddy never walks home for it mid-order. The planner
+	 * uses the bag first and the base before any way of making, so each take is what the recipe tree lacks, at the highest
+	 * step the base holds (the chains themselves before their iron). Empty for no plan, or one with no way to the item.
+	 */
+	static java.util.Map<String, Integer> orderTakes(ObtainPlan.Plan plan) {
+		java.util.Map<String, Integer> out = new java.util.LinkedHashMap<>();
+		if (plan == null || !plan.ok() || plan.steps() == null) return out;
+		for (ObtainPlan.Step s : plan.steps())
+			if (s.act() == ObtainPlan.Act.TAKE && s.count() > 0 && !s.item().startsWith("@")) out.merge(s.item(), s.count(), Integer::sum);
+		return out;
+	}
+
 	private static final java.util.Set<String> SHOVEL_ITEMS = java.util.Set.of("sand", "red_sand", "gravel", "flint", "soul_sand",
 		"soul_soil", "clay_ball", "clay", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "snowball", "snow_block", "mud");
 

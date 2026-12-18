@@ -145,6 +145,29 @@ public final class BasePack {
         return line + "|" + plain(id);
     }
 
+    // (pack_order_makings, on) what the order's own recipe tree takes from the base is packed with the loadout
+    public static boolean orderMakings() {
+        return Tuning.get("pack_order_makings", 0) > 0;
+    }
+
+    // the name of an order's line, "for the order: iron_ingot"
+    public static final String FOR_ORDER = "for the order: ";
+
+    // the order's takes from the base (item to count, as the buddy's planner plays the order out with the bag and the base
+    // as they are; the planner uses the bag first, so a take is what the bag lacks) as lines: one an item, met once the bag
+    // holds what it holds now and the take on top, so a take brings what the recipe takes and no more. whole: the order's
+    // makings are no stock (a nearly full bag still takes them) and no better tier stands in. an item twice in takes is one
+    // line of the sum; nothing taken, no line. in the takes' order
+    public static List<Line> forOrder(java.util.Map<String, Integer> takes, ToIntFunction<String> bag) {
+        java.util.Map<String, Integer> sum = new java.util.LinkedHashMap<>();
+        if (takes != null) takes.forEach((id, n) -> {
+            if (id != null && n != null && n > 0) sum.merge(plain(id), n, Integer::sum);
+        });
+        List<Line> out = new ArrayList<>();
+        sum.forEach((id, n) -> out.add(Line.whole(FOR_ORDER + id, List.of(id), bag.applyAsInt(id) + n)));
+        return out;
+    }
+
     // the lines the bag does not meet: what the base did not have, for the pass's event
     public static List<String> missing(List<Line> lines, ToIntFunction<String> bag) {
         List<String> out = new ArrayList<>();

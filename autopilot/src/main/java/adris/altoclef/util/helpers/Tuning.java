@@ -2313,7 +2313,13 @@ public final class Tuning {
             // (ObtainSweep.forest, its own memory), walks to the forest it saw, and only then wanders as before. the old wander
             // was Baritone's explore round the start, rings of about 250 blocks, smaller than the nether's biomes: a forest 460
             // blocks off was found by chance
-            java.util.Map.entry("forest_sweep", 0.0));
+            java.util.Map.entry("forest_sweep", 0.0),
+            // (18 Dec 2026, a fix, on; read by the buddy, Alto.pack) the pack takes from the base what the order's own recipe tree
+            // takes from it, once every container is looked into (BasePack.forOrder): the buddy's planner plays the order out with
+            // the bag as packed and the base as read, and its takes become lines, each the count the recipe needs. A warped
+            // hanging sign order stripped its stems in the nether, then walked home for the chains' iron and ran out of time at the
+            // base's chest
+            java.util.Map.entry("pack_order_makings", 1.0));
 
     private static Path file;
     private static Properties props = new Properties();

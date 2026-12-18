@@ -62,6 +62,26 @@ final class ObtainPlan {
 		default boolean known(String place) { return false; }
 	}
 
+	/**
+	 * The same world with the base's chests as {@code base} says (the stocking pass reads them itself, and knows what it took
+	 * out of them already).
+	 */
+	static Have withBase(Have h, java.util.function.ToIntFunction<String> base) {
+		return new Have() {
+			public int inv(String item) { return h.inv(item); }
+			public int worn(String item) { return h.worn(item); }
+			public int base(String item) { return Math.max(0, base.applyAsInt(item)); }
+			public boolean station(String block) { return h.station(block); }
+			public Nature.Dim dim() { return h.dim(); }
+			public double near(String block) { return h.near(block); }
+			public double nearMob(String mob) { return h.nearMob(mob); }
+			public boolean blocked(String way) { return h.blocked(way); }
+			public boolean silk() { return h.silk(); }
+			public boolean portal(Nature.Dim to) { return h.portal(to); }
+			public boolean known(String place) { return h.known(place); }
+		};
+	}
+
 	enum Act {
 		/** Out of a chest of the base. */ TAKE,
 		/** In the 2x2 grid or at a table. */ CRAFT,

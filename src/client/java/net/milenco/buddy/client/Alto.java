@@ -951,6 +951,32 @@ final class Alto {
 	 * (ObtainKit.loadout) taken line by line, the best tier first, the bag counted again after each take (the autopilot's
 	 * PackFromBaseTask). The bag is counted as the buddy's kit counts it: carried and worn, worn-out pieces not.
 	 */
+	/** (the autopilot's pack_order_makings) the order's recipe tree's takes in the pack; off without the autopilot (or an older one). */
+	static boolean packOrderMakingsOn() {
+		if (!present()) return false;
+		try {
+			return adris.altoclef.util.helpers.BasePack.orderMakings();
+		} catch (LinkageError e) {
+			return false;
+		}
+	}
+
+	/**
+	 * (the autopilot's pack_order_makings) The lines of what the order's own recipe tree takes from the base: the planner plays
+	 * the order out with the bag as packed so far and the base's containers as the pass read them, less what it took
+	 * (ObtainKit.orderTakes). A warped hanging sign order went to the nether for its stems and walked home mid-order for the
+	 * chains' iron, out of time at the base's chest.
+	 */
+	private static java.util.List<adris.altoclef.util.helpers.BasePack.Line> orderLines(java.util.function.ToIntFunction<String> base) {
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		if (p == null || Obtain.item() == null || !packOrderMakingsOn()) return java.util.List.of();
+		ObtainPlan.Plan plan = ObtainPlan.plan(Obtain.item(), Obtain.count(), ObtainPlan.withBase(new Obtain.GameHave(p), base));
+		java.util.Map<String, Integer> takes = ObtainKit.orderTakes(plan);
+		adris.altoclef.Debug.logInternal("base pack: the order's makings from the base " + (takes.isEmpty() ? "none" : takes)
+			+ (plan != null && !plan.ok() ? " (no plan: " + plan.missing() + ")" : "") + " (pack_order_makings)");
+		return adris.altoclef.util.helpers.BasePack.forOrder(takes, packBag(p));
+	}
+
 	/** (the autopilot's pack_order_tool) the order's own tool in the pack; off without the autopilot (or an older one). */
 	static boolean packOrderToolOn() {
 		if (!present()) return false;
@@ -1054,8 +1080,13 @@ final class Alto {
 		};
 		var task = new adris.altoclef.tasks.container.PackFromBaseTask(chests, lines, bag, more);
 		// (base_portal_cast) once every chest is looked into, for an order into the nether: the lava buckets of a cast at home,
-		// when no portal stands at the base and its obsidian is short of a frame
-		task.afterLooks(base -> fire ? portalLines(base, bed) : java.util.List.of());
+		// when no portal stands at the base and its obsidian is short of a frame; (pack_order_makings) and what the order's own
+		// recipe tree takes from the base
+		task.afterLooks(base -> {
+			java.util.List<adris.altoclef.util.helpers.BasePack.Line> after = new java.util.ArrayList<>(fire ? portalLines(base, bed) : java.util.List.of());
+			after.addAll(orderLines(base));
+			return after;
+		});
 		packTask = task;
 		// (eight game minutes: six chests looked into and some 25 takes)
 		return new Run(PACK, 8 * 60_000L, () -> task);

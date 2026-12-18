@@ -249,4 +249,39 @@ public class BasePackTest {
         // a line of three makes one with the plain constructor: nothing else counts
         assertEquals(List.of(), new BasePack.Line("bow", List.of("bow"), 1).counts());
     }
+
+    // (pack_order_makings) what the order's own recipe tree takes from the base: a line an item, met once the bag holds the
+    // take on top of what it holds now, taken whole
+    @Test
+    public void theOrdersMakingsAreTakenAsTheRecipeNeedsThem() {
+        assertTrue(BasePack.orderMakings());
+        Map<String, Integer> base = Map.of("iron_ingot", 10, "cobblestone", 64);
+        Map<String, Integer> takes = new java.util.LinkedHashMap<>();
+        takes.put("minecraft:iron_ingot", 3);
+        takes.put("cobblestone", 0);
+        List<BasePack.Line> lines = BasePack.forOrder(takes, id -> 0);
+        assertEquals(1, lines.size());
+        assertEquals(BasePack.FOR_ORDER + "iron_ingot", lines.get(0).name());
+        assertTrue(lines.get(0).whole());
+        assertFalse(lines.get(0).stock());
+        // three of the ten, and with a nearly full bag as well
+        assertEquals(new BasePack.Take(BasePack.FOR_ORDER + "iron_ingot", "iron_ingot", 3),
+                BasePack.next(lines, id -> 0, id -> base.getOrDefault(id, 0), new HashSet<>(), 1));
+        // taken: met
+        assertNull(BasePack.next(lines, id -> id.equals("iron_ingot") ? 3 : 0, id -> base.getOrDefault(id, 0), new HashSet<>(), 30));
+        assertEquals(List.of(), BasePack.missing(lines, id -> id.equals("iron_ingot") ? 3 : 0));
+    }
+
+    // the take is what the bag lacks (the planner used the bag first): an ingot in the bag and two to take make a line of three
+    @Test
+    public void theOrdersTakeComesOnTopOfTheBag() {
+        Map<String, Integer> bag = Map.of("iron_ingot", 1);
+        List<BasePack.Line> lines = BasePack.forOrder(Map.of("iron_ingot", 2), id -> bag.getOrDefault(id, 0));
+        assertEquals(3, lines.get(0).count());
+        assertEquals(new BasePack.Take(BasePack.FOR_ORDER + "iron_ingot", "iron_ingot", 2),
+                BasePack.next(lines, id -> bag.getOrDefault(id, 0), id -> 10, new HashSet<>(), 30));
+        // nothing to take, no line
+        assertEquals(List.of(), BasePack.forOrder(Map.of(), id -> 0));
+        assertEquals(List.of(), BasePack.forOrder(null, id -> 0));
+    }
 }
