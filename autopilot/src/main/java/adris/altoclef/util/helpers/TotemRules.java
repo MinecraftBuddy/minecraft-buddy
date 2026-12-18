@@ -63,6 +63,13 @@ public final class TotemRules {
         return rightClick || leftClick && !lethal;
     }
 
+    // a bite or drink of the main hand under way when the next tick or blow kills: ended, the totem takes the hand (totem9-proef
+    // run 5, 18 Dec 2026: a bite began the tick before the blow became lethal and kept the hand; the blow landed with beef in hand).
+    // A pop gives more than any meal finishing (regeneration II 45 s, absorption II, fire resistance); not mid fall with the bucket
+    public static boolean endsUse(boolean lethal, boolean mainHandUse, boolean falling) {
+        return lethal && mainHandUse && !falling;
+    }
+
     // lethal: a block put down keeps the hand for the tick of its click only (food and the sword do not take it then)
     public static boolean yields(boolean using, boolean working, boolean falling, long sinceTaken, boolean lethal) {
         return using || working || falling || sinceTaken >= 0 && sinceTaken < (lethal ? 2 : YIELD_TICKS);

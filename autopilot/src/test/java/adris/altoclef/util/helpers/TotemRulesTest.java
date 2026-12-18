@@ -138,4 +138,13 @@ public class TotemRulesTest {
         assertTrue(TotemRules.working(false, true, true));
         assertFalse(TotemRules.working(false, false, false));
     }
+
+    // totem9-proef run 5: a bite under way when the blow became lethal kept the hand; it ends now, but not mid fall with the bucket
+    @Test
+    public void aBiteEndsWhenLethal() {
+        assertTrue(TotemRules.endsUse(true, true, false));
+        assertFalse(TotemRules.endsUse(false, true, false));
+        assertFalse(TotemRules.endsUse(true, false, false));
+        assertFalse(TotemRules.endsUse(true, true, true));
+    }
 }

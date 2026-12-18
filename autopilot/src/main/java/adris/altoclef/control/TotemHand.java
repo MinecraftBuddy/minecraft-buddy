@@ -138,6 +138,15 @@ public final class TotemHand {
                 return;
             }
         }
+        boolean mainUse = player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                && !player.getUseItem().is(Items.TOTEM_OF_UNDYING);
+        if (TotemRules.endsUse(lethal, mainUse, mod.getMLGBucketChain().isFallingOhNo(mod))) {
+            log("ends the use of " + BuiltInRegistries.ITEM.getKey(player.getUseItem().getItem()).getPath() + " at hp "
+                    + String.format("%.1f", player.getHealth() + player.getAbsorptionAmount()) + ", the next " + (blowKills ? "blow" : "tick") + " kills");
+            mod.getInputControls().release(Input.CLICK_RIGHT);
+            mod.getController().releaseUsingItem(player);
+            working = false;
+        }
         if (TotemRules.yields(player.isUsingItem(), working, mod.getMLGBucketChain().isFallingOhNo(mod), _takenAt < 0 ? -1 : now - _takenAt, lethal)) {
             // (a shield up is an item in use too, but of the other hand: changing the slot leaves it up)
             if (!(player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND && !working
