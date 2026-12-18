@@ -235,6 +235,8 @@ public class ItemHelper {
             put(Items.STRIPPED_JUNGLE_LOG, Items.JUNGLE_LOG);
             put(Items.STRIPPED_SPRUCE_LOG, Items.SPRUCE_LOG);
             put(Items.STRIPPED_WARPED_STEM, Items.WARPED_STEM);
+            // a bamboo block is crafted (nine bamboo), never found standing: CollectStrippedBambooTask places one and strips it
+            put(Items.STRIPPED_BAMBOO_BLOCK, Items.BAMBOO_BLOCK);
         }
     };
     // This is kinda jank ngl

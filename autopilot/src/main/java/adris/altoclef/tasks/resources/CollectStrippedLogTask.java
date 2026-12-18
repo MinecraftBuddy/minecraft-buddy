@@ -22,7 +22,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class CollectStrippedLogTask extends ResourceTask {
-    private static final Item[] _axes = new Item[]{Items.WOODEN_AXE, Items.STONE_AXE, Items.GOLDEN_AXE, Items.IRON_AXE,
+    // package wide: the bamboo stripper (CollectStrippedBambooTask) strips with the same axes
+    static final Item[] _axes = new Item[]{Items.WOODEN_AXE, Items.STONE_AXE, Items.GOLDEN_AXE, Items.IRON_AXE,
             Items.DIAMOND_AXE, Items.NETHERITE_AXE};
     private final Item[] _strippedLogs;
     private final Item[] _strippableLogs;

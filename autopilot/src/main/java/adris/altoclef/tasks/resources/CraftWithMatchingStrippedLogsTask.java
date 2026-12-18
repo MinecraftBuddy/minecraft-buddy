@@ -36,6 +36,17 @@ public class CraftWithMatchingStrippedLogsTask extends CraftWithMatchingMaterial
         return TaskCatalogue.getItemTask(topUp.item(), topUp.target());
     }
 
+    // stripped bamboo comes from blocks crafted up front (CollectStrippedBambooTask), so it gets the count the crafts owe. the
+    // "until told to stop" count a standing log gets would have it craft a stack of blocks for one hanging sign
+    @Override
+    protected Task getAllSameResourcesTask(AltoClef mod) {
+        Item[] same = sameResourceMatches();
+        if (same.length == 1 && CollectStrippedBambooTask.isFor(same[0])) {
+            return TaskCatalogue.getItemTask(same[0], sameOwed(mod));
+        }
+        return super.getAllSameResourcesTask(mod);
+    }
+
     private static int logCount(AltoClef mod, Item stripped) {
         Item log = ItemHelper.strippedToLogs(stripped);
         return log == null ? 0 : StorageHelper.craftUsableCount(mod, log);

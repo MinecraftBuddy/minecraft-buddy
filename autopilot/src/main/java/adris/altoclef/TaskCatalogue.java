@@ -246,9 +246,11 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
             simple("stripped_logs", ItemHelper.STRIPPED_LOGS, CollectStrippedLogTask::new).dontMineIfPresent();
             // the nether's stripped stems go to the nether first, as their logs do: the strip task only strips stems standing in
             // sight, and an order for a warped hanging sign (six stripped stems) wandered the overworld for 40 minutes every time
-            // (0 of 12 on the rig, 1 to 7 Dec 2026)
+            // (0 of 12 on the rig, 1 to 7 Dec 2026). stripped bamboo has no log standing anywhere: its task crafts a bamboo
+            // block, places it and strips that
             for (CataloguedResource woodCatalogue : woodTasks("stripped_logs", wood -> wood.strippedLog,
-                    (wood, count) -> new CollectStrippedLogTask(wood.strippedLog, count), true)) {
+                    (wood, count) -> CollectStrippedBambooTask.isFor(wood.strippedLog) ? new CollectStrippedBambooTask(count)
+                            : new CollectStrippedLogTask(wood.strippedLog, count), true)) {
                 woodCatalogue.dontMineIfPresent();
             }
             // shapedRecipe2x2("stick", Items.STICK, 4, p, o, p, o);

@@ -144,6 +144,17 @@ public abstract class CraftWithMatchingMaterialsTask extends ResourceTask {
 
     }
 
+    // the "same" items the crafts still owed eat, a total for one type (what the bag holds is part of it), as onResourceTick
+    // works it out for getSpecificSameResourceTask
+    protected int sameOwed(AltoClef mod) {
+        int required = _target.getTargetCount() - mod.getItemStorage().getItemCount(_target);
+        return CraftMath.craftsFor(required, _recipe.outputCount()) * _sameResourcePerRecipe;
+    }
+
+    protected Item[] sameResourceMatches() {
+        return _sameResourceTarget.getMatches();
+    }
+
     // Virtual
     protected Task getAllSameResourcesTask(AltoClef mod) {
         ItemTarget infinityVersion = new ItemTarget(_sameResourceTarget, 999999);
