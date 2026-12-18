@@ -812,12 +812,17 @@ public class StorageHelper {
             // (not what is worn: armour is on for a reason. a bill for a spare golden helmet took the one on the head off
             // to count it, and the buddy went on in iron, among piglins. the bill makes a new one instead)
             if (WORN_SLOTS.contains(slot)) continue;
-            if (withItem.matches(getItemStackInSlot(slot).getItem())) {
+            // (18 Dec 2026) an empty slot holds nothing to move: a crop harvest's target of air (CollectWheatSeedsTask hands
+            // CollectCropTask [air] x 999, the seeds come as a side effect) matched every empty grid slot and the empty
+            // cursor, so ResourceTask moved "the cursor" into the bag every tick and the harvest never began (realfort-nooit
+            // r17, wheat_seeds 16: 30 minutes beside the bed)
+            ItemStack inSlot = getItemStackInSlot(slot);
+            if (!inSlot.isEmpty() && withItem.matches(inSlot.getItem())) {
                 return Optional.of(slot);
             }
         }
         // Consider Cursor slot only if we have our player inventory open AND we're not crafting it...
-        if (StorageHelper.isPlayerInventoryOpen() && withItem.matches(getItemStackInCursorSlot().getItem())) {
+        if (StorageHelper.isPlayerInventoryOpen() && !getItemStackInCursorSlot().isEmpty() && withItem.matches(getItemStackInCursorSlot().getItem())) {
             if (!mod.getUserTaskChain().getCurrentTask().thisOrChildSatisfies(task -> {
                 if (task instanceof CraftInInventoryTask invCraft) {
                     return withItem.matches(invCraft.getRecipeTarget().getOutputItem());
