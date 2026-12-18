@@ -10,10 +10,13 @@ import adris.altoclef.tasks.movement.TimeoutWanderTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
+import adris.altoclef.util.helpers.BiomeWant;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.MineAnchor;
 import adris.altoclef.util.helpers.TreeChop;
 import adris.altoclef.util.helpers.TreeStrikes;
+import adris.altoclef.util.helpers.WorldHelper;
+import baritone.api.utils.Dimension;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -235,7 +238,21 @@ public class CollectStrippedLogTask extends ResourceTask {
             return strip();
         }
         setDebugState("Searching log");
+        if (WorldHelper.getCurrentDimension() == Dimension.OVERWORLD && mod.getWorld() != null) {
+            sayWhatWeSearch(_strippableLogs, mod.getWorld().getGameTime());
+        }
         return new TimeoutWanderTask();
+    }
+
+    // (18 Dec 2026) the search for logs to strip says what it wanders for, every tick it wanders, as the log order's own wander
+    // does (MineAndCollectTask's getWanderTask): a cherry log is wanted in a cherry grove (BiomeWant), so the wander's rings
+    // time out into the order's line (BiomeLine), the buddy may fly that line, and a flight that finds none gives the order up
+    // ("no cherry log found"). without it an order of stripped cherry wood walked 9.3 km within a kilometre of the base for
+    // its whole 40 minutes, the elytra and the rockets packed and never used (realfort-idnaam2-proef r1). a log that grows
+    // anywhere (oak) is no want and changes nothing; the nether's stems are no want either, and they are searched in the
+    // nether, where no want is said
+    static void sayWhatWeSearch(Item[] strippableLogs, long gameTime) {
+        BiomeWant.wander(ItemHelper.itemsToBlocks(strippableLogs), gameTime);
     }
 
     @Override
