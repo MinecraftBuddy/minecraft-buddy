@@ -95,12 +95,29 @@ public interface MovementHelper extends ActionCosts, Helper {
         return state.getBlock() == Blocks.LAVA;
     }
 
+    // (the buddy's fork, Tuning portal_frame_keep, a fix, on: 18 Dec 2026) the obsidian of a lit nether portal's frame is never
+    // broken: a path down to a warped stem under the base portal's nether side mined the frame's bottom block, the portal went
+    // out and a new frame was built from the bag, whose far end came out 68 blocks from the base (realfort-hangbord5-proef
+    // run 2). A portal that stands is someone's way home, and an obsidian order takes none from it either
+    static boolean portalFrame(BlockStateInterface bsi, int x, int y, int z, BlockState state) {
+        if (state.getBlock() != Blocks.OBSIDIAN) return false;
+        boolean lit = portal(bsi.get0(x + 1, y, z)) || portal(bsi.get0(x - 1, y, z)) || portal(bsi.get0(x, y + 1, z))
+                || portal(bsi.get0(x, y - 1, z)) || portal(bsi.get0(x, y, z + 1)) || portal(bsi.get0(x, y, z - 1));
+        // (the switch asked last: Tuning.get is synchronized, and the pathing thread asks this of every obsidian it prices)
+        return lit && adris.altoclef.util.helpers.Tuning.get("portal_frame_keep", 1) > 0;
+    }
+
+    private static boolean portal(BlockState state) {
+        return state.getBlock() == Blocks.NETHER_PORTAL;
+    }
+
     static boolean avoidBreaking(CalculationContext context, int x, int y, int z, BlockState state) {
         // same as the one below except the "is this block ever ok to break" bit is precomputed instead of a list scan every time
         // (Tuning flow_escape_dig) with the feet in a current, the water round them lets a dig beside it go: FlowEscape.digPasses
         FlowEscape.Box dig = context.flowEscape != null && FlowEscape.digOn() ? context.flowEscape : null;
         return !context.bsi.worldBorder.canPlaceAt(x, z)
                 || context.precomputedData.neverBreak(context.bsi, state)
+                || portalFrame(context.bsi, x, y, z, state)
                 || lavaPoursIn(context.bsi, x, y + 1, z)
                 || avoidAdjacentBreaking(context.bsi, x, y + 1, z, true, dig)
                 || avoidAdjacentBreaking(context.bsi, x + 1, y, z, false, dig)
@@ -123,6 +140,7 @@ public interface MovementHelper extends ActionCosts, Helper {
                 || (b instanceof EndPortalFrameBlock && AltoClefSettings.getInstance().hasEndPortalFrameRules())
                 || b == Blocks.ICE // ice becomes water, and water can mess up the path
                 || b instanceof InfestedBlock // obvious reasons
+                || portalFrame(bsi, x, y, z, state)
                 || lavaPoursIn(bsi, x, y + 1, z)
                 // call context.get directly with x,y,z. no need to make 5 new BlockPos for no reason
                 || avoidAdjacentBreaking(bsi, x, y + 1, z, true)

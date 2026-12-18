@@ -764,6 +764,9 @@ public final class Tuning {
             // (18 Dec 2026, off, under test, with camp_refill) before the camp walk's bridge leaves firm ground: the blocks its
             // path will place, and some spare, against the bag; short, the difference is dug there first (CampRefill.gate)
             java.util.Map.entry("camp_bank_gate", 0.0),
+            // (18 Dec 2026, a fix) the obsidian of a lit nether portal's frame is never broken by a path or a mine
+            // (MovementHelper.portalFrame): a path to a stem under the base portal's nether side broke its frame
+            java.util.Map.entry("portal_frame_keep", 1.0),
             // (17 Dec 2026, a fix) in the nether the logs in the bag are placed once no other block is left to place
             // (InventoryBehavior.movementThrowaways, ThrowawayPicks.logsLast): a bridge over the lava sea ended two cells short
             // of the fortress with 16 logs in the bag, and a buddy with no block left could not get up the two it had dropped
