@@ -147,4 +147,14 @@ public class TotemRulesTest {
         assertFalse(TotemRules.endsUse(true, false, false));
         assertFalse(TotemRules.endsUse(true, true, true));
     }
+
+    // totem9-proef run 1, totem10-proef run 8: lethal dropped for a tick at 1 hp and the sword took the hand; it holds ten ticks now
+    @Test
+    public void lethalHoldsAMoment() {
+        assertTrue(TotemRules.lethalHeld(true, 1000));
+        assertTrue(TotemRules.lethalHeld(false, 1));
+        assertTrue(TotemRules.lethalHeld(false, TotemRules.LETHAL_HOLD_TICKS - 1));
+        assertFalse(TotemRules.lethalHeld(false, TotemRules.LETHAL_HOLD_TICKS));
+        assertFalse(TotemRules.lethalHeld(false, Long.MAX_VALUE / 2));
+    }
 }

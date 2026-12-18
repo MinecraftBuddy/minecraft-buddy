@@ -28,6 +28,8 @@ public final class TotemHand {
     private long _foeAt = Long.MIN_VALUE / 2;
     private boolean _lethalSaid;
     private boolean _meleeHeld;
+    // the last tick the next tick or blow killed (TotemRules.lethalHeld)
+    private long _lethalAt = Long.MIN_VALUE / 2;
     // (TotemRules.lethal) the totem in the hotbar holds the hand through a tick of wither, fire or lava that would kill: no bite or
     // drink starts (FoodChain.eatingBlocked) and no weapon is swapped in (AbstractKillEntityTask.equipWeapon). set every tick
     private static volatile boolean _holdsThrough;
@@ -86,6 +88,8 @@ public final class TotemHand {
         boolean blowKills = TotemRules.meleeKills(life, blow);
         _meleeHeld = blowKills;
         boolean lethal = tickKills || blowKills;
+        if (lethal) _lethalAt = now;
+        lethal = TotemRules.lethalHeld(lethal, now - _lethalAt);
         _holdsThrough = lethal;
         if (lethal && !_lethalSaid) log("holds through at hp " + String.format("%.1f", life)
                 + (blowKills ? ", the blow of a " + BuiltInRegistries.ENTITY_TYPE.getKey(melee.getType()).getPath() + " at "

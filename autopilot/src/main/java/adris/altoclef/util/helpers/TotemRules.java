@@ -152,6 +152,15 @@ public final class TotemRules {
         return hp > 0 && blow > 0 && hp <= blow;
     }
 
+    // (totem9-proef run 1, totem10-proef run 8, 18 Dec 2026) lethal dropped for a tick at 1 to 2 hp with the wither skeleton still at
+    // 2.3 (the foe a moment out of the tracker's list or a step too high), the sword took the hand for a second and the totem came
+    // back. Lethal holds LETHAL_HOLD_TICKS after it was last true; sinceLethal: the ticks since then
+    public static final int LETHAL_HOLD_TICKS = 10;
+
+    public static boolean lethalHeld(boolean lethal, long sinceLethal) {
+        return lethal || sinceLethal >= 0 && sinceLethal < LETHAL_HOLD_TICKS;
+    }
+
     // a totem went off: one fewer than a tick ago, from the hand, and the hp of one that went off (1, and what came since)
     // (hp 0: the death emptied the bag, no totem went off; totem8-proef run 2 logged one)
     public static boolean popped(int before, int now, boolean held, float hp) {
