@@ -42,6 +42,12 @@ public class TaskCatalogueNetherTest {
         // the nether woods' blocks come from lambdas, not the recipe helpers
         assertTrue(TaskCatalogue.needsNether(item("crimson_stairs")));
         assertTrue(TaskCatalogue.needsNether(item("warped_door")));
+        // a stripped stem is the nether's (the strip task strips stems standing in sight); a hanging sign takes six
+        assertTrue(TaskCatalogue.needsNether(item("stripped_warped_stem")));
+        assertTrue(TaskCatalogue.needsNether(item("stripped_crimson_stem")));
+        assertTrue(TaskCatalogue.needsNether(item("warped_hanging_sign")));
+        assertFalse(TaskCatalogue.needsNether(item("stripped_oak_log")));
+        assertFalse(TaskCatalogue.needsNether(item("birch_hanging_sign")));
     }
 
     // what a player fetches in the nether: the catalogue sends the autopilot there for each, so the buddy classes an order of
