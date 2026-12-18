@@ -98,6 +98,11 @@ public final class SurfaceWant {
 
     private static volatile Hold hold;
     private static volatile long givenUpAt = Long.MIN_VALUE;
+    // (18 Dec 2026) after any climb's end, no new one for this long: the wander's start and the climb's end read the sky one
+    // tick apart, and a climb begun 12 under the heightmap's surface ended at once 'sky in view', 1456 times in 30 minutes
+    // (realfort-oppervlak-proef run 1)
+    public static final long ENDED_HOLD = 30 * 20;
+    private static volatile long endedAt = Long.MIN_VALUE;
 
     private SurfaceWant() {
     }
@@ -133,6 +138,7 @@ public final class SurfaceWant {
     public static void clear() {
         hold = null;
         givenUpAt = Long.MIN_VALUE;
+        endedAt = Long.MIN_VALUE;
     }
 
     /** A climb out was given up at game tick now. */
@@ -140,9 +146,18 @@ public final class SurfaceWant {
         givenUpAt = now;
     }
 
-    /** A climb was given up less than GIVEN_UP_HOLD before now: no new one yet. */
+    /** A climb ended (any way) at game tick now. */
+    public static void ended(long now) {
+        endedAt = now;
+    }
+
+    /** A climb was given up less than GIVEN_UP_HOLD before now, or ended less than ENDED_HOLD before now: no new one yet. */
     public static boolean climbHeld(long now) {
-        return climbHeld(givenUpAt, now);
+        return climbHeld(givenUpAt, now) || endedHeld(endedAt, now);
+    }
+
+    static boolean endedHeld(long at, long now) {
+        return at != Long.MIN_VALUE && now >= at && now - at < ENDED_HOLD;
     }
 
     static boolean climbHeld(long at, long now) {

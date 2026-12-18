@@ -137,4 +137,18 @@ public class SurfaceWantTest {
         assertEquals("wander depth: feet y 70, surface y 70, sky open, surface want none (surface_wander on)",
                 SurfaceWant.depthLine(70, 70, true, null, true));
     }
+
+    // after any climb's end a new one waits half a minute (realfort-oppervlak-proef run 1: begun and ended 1456 times)
+    @Test
+    public void aClimbEndedHoldsTheNextHalfAMinute() {
+        assertTrue(SurfaceWant.endedHeld(1000, 1000));
+        assertTrue(SurfaceWant.endedHeld(1000, 1000 + SurfaceWant.ENDED_HOLD - 1));
+        assertFalse(SurfaceWant.endedHeld(1000, 1000 + SurfaceWant.ENDED_HOLD));
+        assertFalse(SurfaceWant.endedHeld(Long.MIN_VALUE, 1000));
+        SurfaceWant.clear();
+        SurfaceWant.ended(5000);
+        assertTrue(SurfaceWant.climbHeld(5100));
+        assertFalse(SurfaceWant.climbHeld(5000 + SurfaceWant.ENDED_HOLD));
+        SurfaceWant.clear();
+    }
 }

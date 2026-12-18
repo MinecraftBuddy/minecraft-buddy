@@ -83,7 +83,10 @@ public class SurfaceClimbTask extends Task {
         _tickAt = now;
         _tickX = mod.getPlayer().getX();
         _tickZ = mod.getPlayer().getZ();
-        if (mod.getWorld().canSeeSky(feet.above())) {
+        // (the sky as the climb's start saw it: sky light 15 over the head and no longer deep under the heightmap's surface. sky
+        // light alone flipped from one tick to the next 12 under that surface, and the climb ended as it began, 1456 times in
+        // 30 minutes: realfort-oppervlak-proef run 1)
+        if (mod.getWorld().canSeeSky(feet.above()) && !adris.altoclef.util.helpers.SurfaceWant.deep(feet.getY(), surface(mod, feet))) {
             return finish(End.SKY, now, feet, "sky in view at y " + feet.getY());
         }
         Task back = trailBack(mod, feet, now);

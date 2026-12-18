@@ -358,6 +358,7 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
         LocalPlayer player = mod.getPlayer();
         SurfaceClimbTask climb = _climb;
         if (climb != null && climb.isFinished(mod)) {
+            SurfaceWant.ended(climb.lastTick());
             if (climb.end() == SurfaceClimbTask.End.GIVEN_UP) {
                 Debug.logInternal("surface_wander: no climb for " + SurfaceWant.GIVEN_UP_HOLD / 1200 + " game minutes");
                 SurfaceWant.givenUp(climb.lastTick());
