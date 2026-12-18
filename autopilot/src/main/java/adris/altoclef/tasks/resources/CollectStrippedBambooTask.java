@@ -1,6 +1,7 @@
 package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.ResourceTask;
@@ -62,6 +63,15 @@ public class CollectStrippedBambooTask extends ResourceTask {
         return owed;
     }
 
+    // (18 Dec 2026) a placer runs only with a bamboo block in the bag. the placer's "place where we look" click puts a block down
+    // that it does not count as its own (the sneak it holds shows only a tick later), and then it puts down a second one: of six
+    // blocks three were stripped and three stood unstripped beside them, and the fourth placer, started on the last block,
+    // placed it the same way and then wandered with nothing to place for four minutes (bamboo hanging sign, lane t2). without
+    // a block the next step fetches more: the blocks standing about are mined back, or bamboo in the bag is crafted
+    static boolean placerMayRun(int blocksHeld) {
+        return blocksHeld > 0;
+    }
+
     @Override
     protected boolean shouldAvoidPickingUp(AltoClef mod) {
         return false;
@@ -80,11 +90,17 @@ public class CollectStrippedBambooTask extends ResourceTask {
         }
         int held = mod.getItemStorage().getItemCount(Items.STRIPPED_BAMBOO_BLOCK);
         if (_placer != null) {
-            if (!_placer.isFinished(mod)) {
+            boolean placed = _placer.isFinished(mod);
+            if (!placed && placerMayRun(mod.getItemStorage().getItemCount(Items.BAMBOO_BLOCK))) {
                 setDebugState("Placing a bamboo block to strip");
                 return _placer;
             }
-            _placed = _placer.getPlaced();
+            if (placed) {
+                _placed = _placer.getPlaced();
+            } else {
+                Debug.logInternal("bamboo: no bamboo block left in the bag for the placer, on to the next step");
+                dropChild(mod);
+            }
             _placer = null;
             _waitingForDrop = false;
         }
@@ -128,6 +144,11 @@ public class CollectStrippedBambooTask extends ResourceTask {
         if (hold > 0) {
             setDebugState("Getting bamboo blocks to strip");
             return TaskCatalogue.getItemTask(Items.BAMBOO_BLOCK, hold);
+        }
+        if (!placerMayRun(blocks)) {
+            // nothing owed and no block: the count is met, nothing to place
+            setDebugState("No bamboo block to place");
+            return null;
         }
         _begun = true;
         // (18 Dec 2026) the placer from before an interruption is still this task's stopped child, and PlaceBlockNearbyTask

@@ -71,6 +71,15 @@ public class CollectStrippedBambooTaskTest {
     }
 
     @Test
+    public void noPlacerRunsWithoutABambooBlock() {
+        assertFalse(CollectStrippedBambooTask.placerMayRun(0));
+        assertTrue(CollectStrippedBambooTask.placerMayRun(1));
+        // the bag ran dry mid batch: three stripped, the other three put down by the placer's own click and left standing.
+        // the placer is dropped and the next step fetches the three still owed
+        assertEquals(3, CollectStrippedBambooTask.blocksToHold(6, 3, 0, true));
+    }
+
+    @Test
     public void aHugeCountFetchesAStackAtATime() {
         int huge = 999999;
         assertEquals(CollectStrippedBambooTask.MAX_BATCH, CollectStrippedBambooTask.blocksToHold(huge, 0, 0, false));
