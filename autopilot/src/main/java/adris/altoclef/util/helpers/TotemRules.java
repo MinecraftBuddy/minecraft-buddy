@@ -56,7 +56,14 @@ public final class TotemRules {
         return yields(using, working, falling, sinceTaken, false);
     }
 
-    // lethal: a block put down or a dig keeps the hand for the tick of its click only (food and the sword do not take it then)
+    // what keeps the hand from the totem: a held click. lethal: a dig does not (totem8-proef run 2, 18 Dec 2026: the path held the left
+    // click on a block, the totem gave way to the pickaxe all along and the blow at 1.5 hp landed with the pickaxe in hand); a
+    // block put down keeps it for its click
+    public static boolean working(boolean leftClick, boolean rightClick, boolean lethal) {
+        return rightClick || leftClick && !lethal;
+    }
+
+    // lethal: a block put down keeps the hand for the tick of its click only (food and the sword do not take it then)
     public static boolean yields(boolean using, boolean working, boolean falling, long sinceTaken, boolean lethal) {
         return using || working || falling || sinceTaken >= 0 && sinceTaken < (lethal ? 2 : YIELD_TICKS);
     }
@@ -139,7 +146,8 @@ public final class TotemRules {
     }
 
     // a totem went off: one fewer than a tick ago, from the hand, and the hp of one that went off (1, and what came since)
+    // (hp 0: the death emptied the bag, no totem went off; totem8-proef run 2 logged one)
     public static boolean popped(int before, int now, boolean held, float hp) {
-        return held && now < before && hp <= 4;
+        return held && now < before && hp > 0 && hp <= 4;
     }
 }

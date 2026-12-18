@@ -108,7 +108,7 @@ public final class TotemHand {
             _slot = -1;
         }
         var keys = mod.getClientBaritone().getInputOverrideHandler();
-        boolean working = keys.isInputForcedDown(Input.CLICK_LEFT) || keys.isInputForcedDown(Input.CLICK_RIGHT);
+        boolean working = TotemRules.working(keys.isInputForcedDown(Input.CLICK_LEFT), keys.isInputForcedDown(Input.CLICK_RIGHT), lethal);
         float health = player.getHealth() + player.getAbsorptionAmount();
         double foe = health <= TotemRules.OVER_DIG_HP && mode == CombatCommit.Mode.RUN ? nearestMelee(mod, player) : Double.POSITIVE_INFINITY;
         if (foe <= TotemRules.OVER_DIG_OUT) _foeAt = now;
@@ -125,8 +125,9 @@ public final class TotemHand {
         if (TotemRules.overDig(mode == CombatCommit.Mode.RUN, digs, otherUse, escapes, health, foe, holding, _overDig, lethal)) {
             var path = mod.getClientBaritone().getPathingBehavior();
             path.requestPause();
-            // (a pause lands only where the path may stop, else the path takes its tool back this same tick)
-            if (path.isSafeToCancel()) {
+            // (a pause lands only where the path may stop, else the path takes its tool back this same tick; when the next tick or
+            // blow kills, the totem takes the hand mid-movement too, and the path's tool switch waits: MovementHelper)
+            if (path.isSafeToCancel() || lethal) {
                 if (!holding) log("before the dig at hp " + String.format("%.1f", health) + (foe <= TotemRules.OVER_DIG_OUT
                         ? ", a foe at " + String.format("%.1f", foe) : ", the next tick kills"));
                 _overDig++;

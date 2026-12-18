@@ -1006,6 +1006,10 @@ public interface MovementHelper extends ActionCosts, Helper {
         if (AltoClefSettings.getInstance().isInteractionPaused()) {
             return; // paused means hands off the hotbar
         }
+        // (the buddy's fork, Tuning totem_hand) the next tick or blow kills: the totem keeps the hand, the dig goes on by hand
+        if (adris.altoclef.control.TotemHand.holdsThrough()) {
+            return;
+        }
         if (Baritone.settings().autoTool.value && !Baritone.settings().assumeExternalAutoTool.value) {
             // the state, not the block: the Block overload rebuilds a default state and loses what a forced tool predicate looks at
             ctx.player().getInventory().setSelectedSlot(ts.getBestSlot(b, preferSilkTouch, false));

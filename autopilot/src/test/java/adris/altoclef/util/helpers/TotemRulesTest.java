@@ -41,6 +41,7 @@ public class TotemRulesTest {
         assertFalse(TotemRules.popped(1, 1, true, 1));
         // thrown away or put in a chest at full health
         assertFalse(TotemRules.popped(1, 0, true, 20));
+        assertFalse(TotemRules.popped(1, 0, true, 0));
     }
 
     @Test
@@ -127,5 +128,14 @@ public class TotemRulesTest {
         assertFalse(TotemRules.meleeKills(3, 2.24));
         assertFalse(TotemRules.meleeKills(2, 0));
         assertFalse(TotemRules.meleeKills(0, 2.24));
+    }
+
+    // totem8-proef run 2: the path's held left click kept the pickaxe in hand at 1.5 hp; when lethal only a block put down keeps it
+    @Test
+    public void aDigGivesWayWhenLethal() {
+        assertTrue(TotemRules.working(true, false, false));
+        assertFalse(TotemRules.working(true, false, true));
+        assertTrue(TotemRules.working(false, true, true));
+        assertFalse(TotemRules.working(false, false, false));
     }
 }
