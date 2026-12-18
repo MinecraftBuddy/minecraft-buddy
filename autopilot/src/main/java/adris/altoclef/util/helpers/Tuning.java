@@ -767,6 +767,16 @@ public final class Tuning {
             // (18 Dec 2026, a fix) the obsidian of a lit nether portal's frame is never broken by a path or a mine
             // (MovementHelper.portalFrame): a path to a stem under the base portal's nether side broke its frame
             java.util.Map.entry("portal_frame_keep", 1.0),
+            // (18 Dec 2026, off, under test) a wander for something only on the surface (SurfaceWant: flowers, cane, cactus,
+            // pumpkin, melon, bamboo, berries, cocoa, the biome-bound trees) keeps to the surface: the explore's heuristic aims at
+            // the surface over each node's column instead of y 64 (ExploreProcess.SurfaceGoal), and a wander 8 or more under the
+            // surface with no sky in view climbs out first (SurfaceClimbTask), no new climb for 15 minutes after one given up.
+            // realfort-nooit r14 (orange tulips) spent its last 13 minutes in dripstone caves, realfort-idnaam5-proef r2 (stripped
+            // acacia) was in one when its flight came due. the wander's depth line is written with the switch off too
+            java.util.Map.entry(SurfaceWant.SWITCH, 0.0),
+            // (18 Dec 2026, off, under test) the four tulips are wanted in the flower forest, the tulip itself the flight's sign
+            // (BiomeWant.TULIPS): the order gets the line and the flight there instead of walking the plains' noise patches
+            java.util.Map.entry(BiomeWant.TULIP_SWITCH, 0.0),
             // (17 Dec 2026, a fix) in the nether the logs in the bag are placed once no other block is left to place
             // (InventoryBehavior.movementThrowaways, ThrowawayPicks.logsLast): a bridge over the lava sea ended two cells short
             // of the fortress with 16 logs in the bag, and a buddy with no block left could not get up the two it had dropped

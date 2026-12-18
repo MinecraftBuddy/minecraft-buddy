@@ -38,9 +38,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntBinaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.ChunkSource;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public final class ExploreProcess extends BaritoneProcessHelper implements IExploreProcess {
 
@@ -213,7 +217,8 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
                 case GO -> {
                     emptyScans = 0;
                     scannedFrontier = scan.found();
-                    frontierGoals = scan.found().stream().map(chunk -> frontierGoal(chunk, chunkX, chunkZ)).toArray(Goal[]::new);
+                    SurfaceAim aim = surfaceAim();
+                    frontierGoals = scan.found().stream().map(chunk -> frontierGoal(chunk, chunkX, chunkZ, aim)).toArray(Goal[]::new);
                 }
                 case AWAIT -> frontierAge = 0;
                 case EMPTY -> emptyScans++;
@@ -241,11 +246,11 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
         return goalHold.tick(ctx.player().getBlockX(), ctx.player().getBlockY(), ctx.player().getBlockZ());
     }
 
-    private static Goal frontierGoal(ChunkPos chunk, int originChunkX, int originChunkZ) {
+    private static Goal frontierGoal(ChunkPos chunk, int originChunkX, int originChunkZ, SurfaceAim aim) {
         int offset = Baritone.settings().worldExploringChunkOffset.value << 4;
         int centerX = (chunk.x() << 4) + 8 + (chunk.x() < originChunkX ? -offset : offset);
         int centerZ = (chunk.z() << 4) + 8 + (chunk.z() < originChunkZ ? -offset : offset);
-        return createGoal(centerX, centerZ);
+        return createGoal(centerX, centerZ, aim);
     }
 
     // the rings, but only out to the land we know plus one. waiting for 10 chunks out here is what froze the client: with
@@ -336,7 +341,8 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
             }
             if (centers.size() >= count) {
                 unreachable.aimAt(aimed);
-                return centers.stream().map(pos -> createGoal(pos.getX(), pos.getZ())).toArray(Goal[]::new);
+                SurfaceAim aim = surfaceAim();
+                return centers.stream().map(pos -> createGoal(pos.getX(), pos.getZ(), aim)).toArray(Goal[]::new);
             }
             if (centers.isEmpty()) {
                 // we have explored everything from 0 to dist inclusive
@@ -346,7 +352,10 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
         }
     }
 
-    private static Goal createGoal(int x, int z) {
+    private static Goal createGoal(int x, int z, SurfaceAim aim) {
+        if (aim != null) {
+            return new SurfaceGoal(x, z, aim);
+        }
         if (Baritone.settings().exploreMaintainY.value == -1) {
             return new GoalXZ(x, z);
         }
@@ -358,6 +367,99 @@ public final class ExploreProcess extends BaritoneProcessHelper implements IExpl
                 return super.heuristic(x, y, z) + GoalYLevel.calculate(Baritone.settings().exploreMaintainY.value, y);
             }
         };
+    }
+
+    // the buddy's fork, Tuning surface_wander (off: 18 Dec 2026): while a wander for something only on the surface is under way
+    // (SurfaceWant) in the overworld, each goal's heuristic aims at the surface over the node's column, weighted SURFACE_WEIGHT,
+    // instead of at exploreMaintainY. the 64 rule above y 64 rewards going down, and dripstone caves lie under high inland
+    // land: realfort-nooit r14's tulip wander spent the last 13 of its 30 minutes in them. a heuristic, not a node cost (the
+    // explore's goals are minutes away, and CliffAvoidance's costs run only where cliffEdges is set). decided here, on the game
+    // thread, when the goals are made: null keeps the 64 rule. the goal is held GOAL_HOLD_TICKS at most, so a want that lapsed
+    // keeps its aim ten seconds at most
+    static final double SURFACE_WEIGHT = 2;
+
+    private SurfaceAim surfaceAim() {
+        Level world = ctx.world();
+        if (world == null || world.dimension() != Level.OVERWORLD) {
+            return null;
+        }
+        if (!adris.altoclef.util.helpers.SurfaceWant.active(world.getGameTime()) || !adris.altoclef.util.helpers.SurfaceWant.on()) {
+            return null;
+        }
+        ChunkSource chunks = world.getChunkSource();
+        return new SurfaceAim((x, z) -> surfaceOf(chunks, x, z));
+    }
+
+    // the feet's height on the surface over the column (x, z): the client's MOTION_BLOCKING_NO_LEAVES heightmap, which the server
+    // sends with every chunk; UNKNOWN for a chunk the client does not hold, or one with no such heightmap. runs on the path
+    // thread: a lookup in the chunk source that loads nothing (as BlockStateInterface reads) and a read of the heightmap's own
+    // array; nothing is primed
+    static int surfaceOf(ChunkSource chunks, int x, int z) {
+        LevelChunk chunk = chunks.getChunk(x >> 4, z >> 4, false);
+        if (chunk == null || chunk.isEmpty() || !chunk.hasPrimedHeightmap(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES)) {
+            return SurfaceAim.UNKNOWN;
+        }
+        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15) + 1;
+    }
+
+    // what a node at height y adds to a goal's heuristic: SURFACE_WEIGHT times the climb or drop to the surface over its column,
+    // or with that unknown the 64 rule as before (nothing with exploreMaintainY at -1). pure
+    static double surfaceTerm(int surfaceY, int y, int maintainY) {
+        if (surfaceY != SurfaceAim.UNKNOWN) {
+            return SURFACE_WEIGHT * GoalYLevel.calculate(surfaceY, y);
+        }
+        return maintainY == -1 ? 0 : GoalYLevel.calculate(maintainY, y);
+    }
+
+    // (surface_wander) the surface's height over a column for one batch of goals. the members of a GoalComposite each ask for
+    // the same node one after the other, so the last column read is kept: one immutable record behind a volatile, as the path
+    // thread asks and a status line on the game thread may too. a column of a chunk not held is not kept, it may arrive
+    static final class SurfaceAim {
+
+        static final int UNKNOWN = Integer.MIN_VALUE;
+        private final IntBinaryOperator read;
+        private volatile Column last;
+
+        private record Column(int x, int z, int y) {
+        }
+
+        SurfaceAim(IntBinaryOperator read) {
+            this.read = read;
+        }
+
+        int surfaceY(int x, int z) {
+            Column c = last;
+            if (c != null && c.x() == x && c.z() == z) {
+                return c.y();
+            }
+            int y = read.applyAsInt(x, z);
+            if (y != UNKNOWN) {
+                last = new Column(x, z, y);
+            }
+            return y;
+        }
+    }
+
+    // a GoalXZ whose heuristic aims at the surface (surfaceTerm). equal to another at the same x and z, as GoalXZ is: a new
+    // batch at the same chunks is no new goal
+    static final class SurfaceGoal extends GoalXZ {
+
+        private final SurfaceAim aim;
+
+        SurfaceGoal(int x, int z, SurfaceAim aim) {
+            super(x, z);
+            this.aim = aim;
+        }
+
+        @Override
+        public double heuristic(int x, int y, int z) {
+            return super.heuristic(x, y, z) + surfaceTerm(aim.surfaceY(x, z), y, Baritone.settings().exploreMaintainY.value);
+        }
+
+        @Override
+        public String toString() {
+            return super.toString() + " at the surface";
+        }
     }
 
     // the buddy's fork, Tuning explore_ban (on by default, 9 Nov 2026): a chunk the plain rings aimed at and no path reached

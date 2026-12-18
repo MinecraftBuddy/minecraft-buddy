@@ -253,6 +253,9 @@ public class CollectStrippedLogTask extends ResourceTask {
     // nether, where no want is said
     static void sayWhatWeSearch(Item[] strippableLogs, long gameTime) {
         BiomeWant.wander(ItemHelper.itemsToBlocks(strippableLogs), gameTime);
+        // (surface_wander) an acacia log grows on the surface only (SurfaceWant): realfort-idnaam5-proef r2's search was in a
+        // dripstone cave when its flight came due
+        adris.altoclef.util.helpers.SurfaceWant.wander(ItemHelper.itemsToBlocks(strippableLogs), gameTime);
     }
 
     @Override

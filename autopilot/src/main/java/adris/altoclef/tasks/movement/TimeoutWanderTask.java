@@ -13,6 +13,7 @@ import adris.altoclef.trackers.MiscBlockTracker;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.PortalExit;
+import adris.altoclef.util.helpers.SurfaceWant;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.util.progresscheck.MovementProgressChecker;
 import adris.altoclef.util.slots.Slot;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.FlowerBlock;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import java.util.Optional;
@@ -76,6 +78,12 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     // starts again round the new one
     private boolean _onLine;
     private boolean _lineMoved;
+    // (surface_wander's measurement) when the depth line was written last, by the game clock
+    private long _depthLogAt = Long.MIN_VALUE;
+    // (Tuning surface_wander, off) the climb out under way. static: the mine task makes a new wander each time it comes back
+    // from a block it saw (realfort-nooit r14 began its wander 24 times in 30 minutes), and a climb begun afresh with each
+    // would start its stuck clock afresh and never be given up (SurfaceWant.resumes)
+    private static SurfaceClimbTask _climb;
 
     public TimeoutWanderTask(float distanceToWander, boolean increaseRange) {
         _distanceToWander = distanceToWander;
@@ -313,6 +321,73 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
         if (was && !_onLine) _lineMoved = true;
     }
 
+    // (surface_wander's measurement, written with the switch off too: 18 Dec 2026) in the overworld, at the wander's start and
+    // then once a game minute: the feet's height, the surface's over their column, the sky, and what the wander looks for when
+    // that only grows on the surface (SurfaceWant). realfort-nooit r14's tulip wander spent its last 13 minutes in dripstone
+    // caves, and nothing in the log said how deep a wander went
+    private void depthLog(AltoClef mod, boolean start) {
+        if (mod.getWorld() == null || mod.getPlayer() == null
+                || WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.OVERWORLD) {
+            return;
+        }
+        long now = mod.getWorld().getGameTime();
+        if (!start && _depthLogAt != Long.MIN_VALUE && now >= _depthLogAt && now - _depthLogAt < 1200) {
+            return;
+        }
+        _depthLogAt = now;
+        BlockPos feet = mod.getPlayer().blockPosition();
+        int surface = mod.getWorld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ());
+        Debug.logInternal(SurfaceWant.depthLine(feet.getY(), surface, mod.getWorld().canSeeSky(feet.above()), SurfaceWant.what(now),
+                SurfaceWant.on()));
+    }
+
+    // (Tuning surface_wander, off: 18 Dec 2026) an endless wander in the overworld for something only on the surface
+    // (SurfaceWant) with the feet DEEP or more under the surface over their column, out of the water, and no sky in view:
+    // up to the surface first (SurfaceClimbTask), then the explore on from there. realfort-idnaam5-proef r2 (stripped acacia)
+    // was in a dripstone cave at y 3-60 when its biome flight came due ('line waits: no open sky') and came out too late in
+    // the day for it. No new climb within GIVEN_UP_HOLD after one given up. null for no climb
+    private Task surfaceClimb(AltoClef mod) {
+        if (!Float.isInfinite(_distanceToWander) || WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.OVERWORLD) {
+            return null;
+        }
+        long now = mod.getWorld().getGameTime();
+        String what = SurfaceWant.what(now);
+        if (what == null || !SurfaceWant.on()) {
+            return null;
+        }
+        LocalPlayer player = mod.getPlayer();
+        SurfaceClimbTask climb = _climb;
+        if (climb != null && climb.isFinished(mod)) {
+            if (climb.end() == SurfaceClimbTask.End.GIVEN_UP) {
+                Debug.logInternal("surface_wander: no climb for " + SurfaceWant.GIVEN_UP_HOLD / 1200 + " game minutes");
+                SurfaceWant.givenUp(climb.lastTick());
+            }
+            _climb = climb = null;
+        }
+        if (climb != null && !SurfaceWant.resumes(climb.lastTick(), now, climb.across(player.getX(), player.getZ()))) {
+            // one an earlier wander left long ago or far off: its heights and clock are of another place
+            _climb = climb = null;
+        }
+        if (climb != null) {
+            return climb;
+        }
+        if (SurfaceWant.climbHeld(now) || player.isInWater()) {
+            return null;
+        }
+        BlockPos feet = player.blockPosition();
+        if (mod.getWorld().canSeeSky(feet.above())) {
+            return null;
+        }
+        int surface = mod.getWorld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ());
+        if (!SurfaceWant.deep(feet.getY(), surface)) {
+            return null;
+        }
+        Debug.logInternal("surface_wander: climb begins for " + what + ": feet y " + feet.getY() + ", surface y " + surface
+                + ", sky closed");
+        _climb = new SurfaceClimbTask(SurfaceWant.SWITCH, now, feet.getY());
+        return _climb;
+    }
+
     private boolean checkFailing(AltoClef mod) {
         Vec3 pos = mod.getPlayer().position();
         noteAt(pos.x(), pos.y(), pos.z());
@@ -353,12 +428,14 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
         } else {
             StorageHelper.closeScreen();
         }
+        depthLog(mod, true);
     }
 
     @Override
     protected Task onTick(AltoClef mod) {
         boolean failing = checkFailing(mod);
         lineTick(mod);
+        depthLog(mod, false);
         if (mod.getClientBaritone().getPathingBehavior().isPathing()) {
             _progressChecker.reset();
         }
@@ -436,6 +513,13 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
             mod.getClientBaritone().getExploreProcess().onLostControl();
             _reorigin = true;
             return land;
+        }
+        // (surface_wander) under the ground for something only on the surface: up first
+        Task up = surfaceClimb(mod);
+        if (up != null) {
+            setDebugState("Up to the surface first (surface_wander)");
+            mod.getClientBaritone().getExploreProcess().onLostControl();
+            return up;
         }
         setDebugState("Exploring.");
         // after a walk inland the explore starts from here, or it heads back out over the sea it came from

@@ -80,19 +80,42 @@ public final class BiomeWant {
      */
     static final Map<String, Where> FISH = Map.of("cod", where(List.of("beach"), "sand"));
 
+    /**
+     * (Tuning tulip_line, off: 18 Dec 2026) The four tulips, by block id: the flower forest grows all four, and a column there
+     * shows the wanted tulip itself on top (the sign a flight lands by). In the plains they grow only where a noise allows, so
+     * without the switch they walk; with it the order gets the line and the flight to a flower forest. An order of 16 orange
+     * tulips walked its 30 minutes, the last 13 in dripstone caves (realfort-nooit r14); red tulips the same (wide2/wide3 r25).
+     * The cornflower is no want: it grows in the plains and the meadow as well.
+     */
+    public static final String TULIP_SWITCH = "tulip_line";
+    private static final List<String> FLOWER_FOREST = List.of("flower_forest");
+    static final Map<String, Where> TULIPS = Map.of(
+            "red_tulip", where(FLOWER_FOREST, "red_tulip"),
+            "orange_tulip", where(FLOWER_FOREST, "orange_tulip"),
+            "white_tulip", where(FLOWER_FOREST, "white_tulip"),
+            "pink_tulip", where(FLOWER_FOREST, "pink_tulip"));
+
+    static boolean tulipLine() {
+        return Tuning.get(TULIP_SWITCH, 0) > 0;
+    }
+
     private static Where entry(String id) {
         Where w = MAP.get(id);
-        return w != null ? w : FishSwim.on() ? FISH.get(id) : null;
+        if (w == null && FishSwim.on()) w = FISH.get(id);
+        if (w == null && tulipLine()) w = TULIPS.get(id);
+        return w;
     }
 
     /**
-     * (the buddy's Places) Every biome-bound block of MAP (id without the namespace), and cod with fish_swim on, and the biomes
+     * (the buddy's Places) Every biome-bound block of MAP (id without the namespace), and cod with fish_swim on, the tulips with
+     * tulip_line on, and the biomes
      * it grows in, read-only: what a place the buddy remembers offers an order, and which orders need one.
      */
     public static Map<String, Set<String>> biomesByBlock() {
         Map<String, Set<String>> out = new java.util.TreeMap<>();
         for (Map.Entry<String, Where> e : MAP.entrySet()) out.put(e.getKey(), e.getValue().biomes());
         if (FishSwim.on()) for (Map.Entry<String, Where> e : FISH.entrySet()) out.put(e.getKey(), e.getValue().biomes());
+        if (tulipLine()) for (Map.Entry<String, Where> e : TULIPS.entrySet()) out.put(e.getKey(), e.getValue().biomes());
         return java.util.Collections.unmodifiableMap(out);
     }
 

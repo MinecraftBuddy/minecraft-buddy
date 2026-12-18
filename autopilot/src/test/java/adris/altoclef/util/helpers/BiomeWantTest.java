@@ -65,4 +65,35 @@ public class BiomeWantTest {
         assertEquals("ocean", BiomeLine.heading(BiomeLine.Aim.SEA, 0, 0, 10, 0, seen).bent());
         assertEquals(1, BiomeLine.heading(BiomeLine.Aim.SEA, 0, 0, 10, 0, seen).dz(), 1e-9);
     }
+
+    // (tulip_line, off) the tulips are wanted in the flower forest, each tulip its own sign; the cornflower walks either way
+    @Test
+    public void tulipsAreLookedForInTheFlowerForestWithTheSwitchOn() throws Exception {
+        assertNull("off by default", BiomeWant.of("orange_tulip"));
+        assertFalse(BiomeWant.biomesByBlock().containsKey("orange_tulip"));
+        String was = System.getProperty("buddy.tuning");
+        java.nio.file.Path tuning = java.nio.file.Files.createTempFile("tuning", ".properties");
+        java.nio.file.Files.writeString(tuning, BiomeWant.TULIP_SWITCH + "=1");
+        System.setProperty("buddy.tuning", tuning.toString());
+        assertEquals(1, Tuning.now(BiomeWant.TULIP_SWITCH, 0), 0);
+        try {
+            for (String tulip : new String[]{"red_tulip", "orange_tulip", "white_tulip", "pink_tulip"}) {
+                BiomeWant.Where w = BiomeWant.of("minecraft:" + tulip);
+                assertEquals(tulip, java.util.Set.of("flower_forest"), w.biomes());
+                assertEquals(tulip, java.util.Set.of(tulip), w.signs());
+                assertEquals(java.util.Set.of("flower_forest"), BiomeWant.biomesByBlock().get(tulip));
+            }
+            assertNull(BiomeWant.of("cornflower"));
+            // a flower forest is no warm, mountain or sea biome: the line heads outward
+            assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.of("orange_tulip").biomes()));
+            // the rest as before
+            assertEquals(java.util.Set.of("cherry_grove"), BiomeWant.of("cherry_leaves").biomes());
+        } finally {
+            java.nio.file.Files.writeString(tuning, "");
+            Tuning.now(BiomeWant.TULIP_SWITCH, 0);
+            java.nio.file.Files.deleteIfExists(tuning);
+            if (was == null) System.clearProperty("buddy.tuning");
+            else System.setProperty("buddy.tuning", was);
+        }
+    }
 }

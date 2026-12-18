@@ -2110,6 +2110,9 @@ public class MineAndCollectTask extends ResourceTask {
             // scouting flight may take it to such a biome (BiomeWant)
             if (WorldHelper.getCurrentDimension() == Dimension.OVERWORLD && mod.getWorld() != null) {
                 adris.altoclef.util.helpers.BiomeWant.wander(_blocks, mod.getWorld().getGameTime());
+                // (surface_wander) and a wander for something only on the surface says so: the wander's depth line, the
+                // explore's aim at the surface and the climb out read it (SurfaceWant)
+                adris.altoclef.util.helpers.SurfaceWant.wander(_blocks, mod.getWorld().getGameTime());
             }
             // (Tuning wart_fortress_search, a fault fix of 16 Dec 2026, on) nether wart grows in a fortress's gardens only: with
             // none in view the wander is the blaze rods' fortress search (the sweep of the structure cells, then the old search

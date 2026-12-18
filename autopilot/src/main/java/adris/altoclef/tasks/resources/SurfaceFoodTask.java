@@ -39,7 +39,7 @@ public class SurfaceFoodTask extends Task {
     // cover with an empty bag spent the whole three, and the climb, the one step that could fill the bag, was given up on its
     // first tick back and held off for 15 game minutes (look 140)
     private long _climbTickAt = Long.MIN_VALUE;
-    static final long PAUSE_GAP = 40;
+    public static final long PAUSE_GAP = 40;
     private boolean _givenUp;
     // when a climb was last given up (the game clock), for the buddy's deep food rule
     private static volatile long _givenUpAt = Long.MIN_VALUE;
@@ -50,19 +50,19 @@ public class SurfaceFoodTask extends Task {
      * down the shaft ten times in nine game minutes, the last into a cave with two skeletons and two zombies, dead with 38 food
      * points in the bag and the climb begun at full hunger (look 137; L102, L127, obsidiaan 17.B the same kind)
      */
-    static final long CLIMB_STUCK = 3 * 1200;
+    public static final long CLIMB_STUCK = 3 * 1200;
     /** How long after a climb given up the deep stretch's food rule sends no one up again (hunger and an empty bag still do). */
     static final long GIVEN_UP_HOLD = 15 * 1200;
 
     /** (food_climb_pause) the climb's clock moved on by a gap since its last tick ({@code lastTick}) longer than PAUSE_GAP. */
-    static long pausedOn(long bestAt, long lastTick, long now) {
+    public static long pausedOn(long bestAt, long lastTick, long now) {
         if (lastTick == Long.MIN_VALUE || now < lastTick) return bestAt;
         long gap = now - lastTick;
         return gap > PAUSE_GAP ? bestAt + gap : bestAt;
     }
 
     /** The climb has got no higher since {@code bestAt}, now {@code now}, for longer than CLIMB_STUCK. */
-    static boolean climbStuck(long bestAt, long now) {
+    public static boolean climbStuck(long bestAt, long now) {
         return now >= bestAt && now - bestAt > CLIMB_STUCK;
     }
 
@@ -84,7 +84,7 @@ public class SurfaceFoodTask extends Task {
     }
 
     /** The height to climb to: one above the highest block that stops motion over the column, at least the sea's level. */
-    static int climbTo(int surfaceTop, int seaLevel) {
+    public static int climbTo(int surfaceTop, int seaLevel) {
         return Math.max(surfaceTop, seaLevel) + 1;
     }
 
