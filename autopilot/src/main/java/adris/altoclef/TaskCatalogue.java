@@ -694,6 +694,30 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
                 shapedRecipe3x3("beetroot_soup", Items.BEETROOT_SOUP, 1, b, b, b, b, b, b, o, "bowl", o);
             }
         }
+        itemIdAliases();
+    }
+
+    // (18 Dec 2026) an entry of one item answers to that item's own id too, when the id is free: the wood entries go by
+    // prefix and kind (crimson_log, oak_stripped_logs), so an order by the id (crimson_stem, stripped_oak_log) found no
+    // entry and the buddy fetched it with its own step planner, with no kit packed from the base (realfort-bos-proef r3)
+    private static void itemIdAliases() {
+        for (Map.Entry<String, String> e : itemIdAliasesOf(_nameToItemMatches).entrySet()) {
+            alias(e.getKey(), e.getValue());
+        }
+    }
+
+    // the item id -> the catalogue name to alias, for every name of one item whose id is not a name already (the first name
+    // in sorted order when two names hold the same item)
+    static Map<String, String> itemIdAliasesOf(Map<String, Item[]> nameToItems) {
+        Map<String, String> out = new java.util.TreeMap<>();
+        for (String name : new java.util.TreeSet<>(nameToItems.keySet())) {
+            Item[] items = nameToItems.get(name);
+            if (items == null || items.length != 1 || items[0] == null) continue;
+            String id = BuiltInRegistries.ITEM.getKey(items[0]).getPath();
+            if (id.equals(name) || nameToItems.containsKey(id)) continue;
+            out.putIfAbsent(id, name);
+        }
+        return out;
     }
 
     private static CataloguedResource put(String name, Item[] matches, Function<Integer, ResourceTask> getTask) {
