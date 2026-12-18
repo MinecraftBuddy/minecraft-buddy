@@ -457,6 +457,13 @@ public class TakeAlongChain extends SingleTaskChain {
         Set<Kind> out = new HashSet<>();
         for (Item item : busyItems(mod)) {
             Kind kind = TakeAlongKinds.ofItem(item);
+            // (take_along_wood) a stripped log is the log kind's work: the user task mines the logs it strips
+            if (kind == null && woodOn()) {
+                String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
+                if (path.startsWith("stripped_") && path.endsWith("_log")) {
+                    kind = TakeAlongKinds.of(TakeAlongRules.LOG);
+                }
+            }
             if (kind != null) {
                 out.add(kind);
             }
@@ -1199,8 +1206,7 @@ public class TakeAlongChain extends SingleTaskChain {
         Set<String> names = new HashSet<>();
         for (RecipeBill.Node node : bill.nodes()) {
             if (node.kind() == null && TakeAlongRules.LOG.equals(TakeAlongRules.raw(node.name()))) {
-                String n = node.name().startsWith("minecraft:") ? node.name().substring("minecraft:".length()) : node.name();
-                names.add(n);
+                names.add(woodLog(node.name()));
             }
         }
         if (names.contains(TakeAlongRules.LOG)) {
@@ -1213,6 +1219,14 @@ public class TakeAlongChain extends SingleTaskChain {
             }
         }
         return out;
+    }
+
+    // the wood's own log for a log leaf: a stripped log is the log an axe strips (stripped_acacia_log -> acacia_log), which is
+    // what a take-along can mine for it; realfort-oppervlak6-proef r3 still began on oak 148 times while the leaf's name matched
+    // no log and so every log counted
+    static String woodLog(String name) {
+        String n = name.startsWith("minecraft:") ? name.substring("minecraft:".length()) : name;
+        return n.startsWith("stripped_") && n.endsWith("_log") ? n.substring("stripped_".length()) : n;
     }
 
     private static boolean woodOn() {

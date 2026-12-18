@@ -70,6 +70,32 @@ public class TakeAlongWoodTest {
         assertEquals(Set.of(Items.ACACIA_LOG), woods);
     }
 
+    // a stripped acacia log is a leaf of its own (stripping is no recipe): its wood is acacia
+    private static final RecipeBill.Book STRIPPED = new RecipeBill.Book() {
+        @Override
+        public RecipeBill.Way wayOf(String name) {
+            return null;
+        }
+
+        @Override
+        public int gatherTier(String name) {
+            return "stripped_acacia_log".equals(name) ? 0 : -1;
+        }
+
+        @Override
+        public int held(String name) {
+            return 0;
+        }
+    };
+
+    @Test
+    public void aStrippedAcaciaOrderTakesAcaciaLogs() {
+        // realfort-oppervlak6-proef r3: the leaf's name matched no log, so every log counted and the oak began 148 detours
+        assertEquals(Set.of(Items.ACACIA_LOG), TakeAlongChain.logItems(RecipeBill.of(Map.of("stripped_acacia_log", 4), STRIPPED, NEAR)));
+        assertEquals("acacia_log", TakeAlongChain.woodLog("minecraft:stripped_acacia_log"));
+        assertEquals("oak_log", TakeAlongChain.woodLog("oak_log"));
+    }
+
     @Test
     public void aBillThatNamesNoWoodTakesEveryLog() {
         assertTrue(TakeAlongChain.logItems(RecipeBill.of(Map.of("stick", 4), ANY, NEAR)).isEmpty());
