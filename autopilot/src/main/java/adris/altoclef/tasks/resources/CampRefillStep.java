@@ -184,13 +184,16 @@ final class CampRefillStep {
         }
         String[] why = new String[1];
         int[] ahead = ahead(mod, camp, why);
-        if (ahead == null) return gateWhy(now, why[0].substring(0, Math.min(12, why[0].length())), why[0] + " at " + feet.toShortString() + ", " + spare + " blocks");
-        int places = ahead[0];
-        int tipOver = ahead[1] - spawner.getY();
+        // the crossing read off the ground, as the path's segments see only a few blocks of it
+        int ground = CampRefill.crossing(CliffAvoidance.of(new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true)),
+                feet.getX(), feet.getY(), feet.getZ(), camp.getX(), camp.getY(), camp.getZ());
+        int places = Math.max(ground, ahead == null ? 0 : ahead[0]);
+        int tipOver = ahead == null ? camp.getY() - spawner.getY() : ahead[1] - spawner.getY();
+        String count = "the ground " + ground + ", the path's segments " + (ahead == null ? "none (" + why[0] + ")" : String.valueOf(ahead[0]));
         if (!CampRefill.gate(true, spare, places, tipOver, _refills, _gated, _reached)) {
-            return gateWhy(now, "rule", "the rule says no at " + feet.toShortString() + ": " + spare + " blocks in the bag, the path places "
-                    + places + " more, its last " + tipOver + " over the spawner at " + spawner.toShortString() + " (too high over "
-                    + CampRefill.TOO_HIGH + "), refills " + _refills + ", reached " + _reached);
+            return gateWhy(now, places <= 0 ? "none" : "rule", "the rule says no at " + feet.toShortString() + ": " + spare
+                    + " blocks in the bag, " + places + " to place (" + count + "), the end " + tipOver + " over the spawner at "
+                    + spawner.toShortString() + " (too high over " + CampRefill.TOO_HIGH + "), refills " + _refills + ", reached " + _reached);
         }
         _gateWhyKind = null;
         _gated = true;
@@ -206,8 +209,8 @@ final class CampRefillStep {
         _back = here || _firm.isEmpty() ? feet.immutable() : inland(CampRefill.INLAND);
         if (_back == null) _back = feet.immutable();
         _backWalk = new GetWithinRangeOfBlockTask(_back, 2);
-        log("the check before the sea: " + spare + " blocks in the bag, the path to the camp at " + camp.toShortString() + " places "
-                + places + " more (its last " + tipOver + " over the spawner at " + spawner.toShortString() + "): dig to " + _want + " at "
+        log("the check before the sea: " + spare + " blocks in the bag, the way to the camp at " + camp.toShortString() + " places "
+                + places + " more (" + count + "; the end " + tipOver + " over the spawner at " + spawner.toShortString() + "): dig to " + _want + " at "
                 + _back.toShortString() + (here ? ", here" : "") + " first");
         return _backWalk;
     }

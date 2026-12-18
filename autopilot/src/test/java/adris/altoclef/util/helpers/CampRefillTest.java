@@ -94,4 +94,21 @@ public class CampRefillTest {
         assertFalse(CampRefill.gate(true, 0, 0, 1, 0, false, false));
         assertEquals(125, CampRefill.want(93));
     }
+
+    // the crossing read off the ground: a shore at x <= 0 (floor y 63), the lava sea at y 30 and under beyond it, a deck again from
+    // x 41 on; the feet at y 64 on the shore, the camp at y 64 on the deck 45 out
+    @Test
+    public void theCrossingIsReadOffTheGround() {
+        baritone.pathing.movement.CliffAvoidance.Cells cells = (x, y, z) -> {
+            if (x <= 0 || x >= 41) return y <= 63 ? baritone.pathing.movement.CliffAvoidance.Cell.SOLID : baritone.pathing.movement.CliffAvoidance.Cell.OPEN;
+            return y <= 30 ? baritone.pathing.movement.CliffAvoidance.Cell.LAVA : baritone.pathing.movement.CliffAvoidance.Cell.OPEN;
+        };
+        assertEquals(40, CampRefill.crossing(cells, 0, 64, 0, 45, 64, 0));
+        // a diagonal line steps along x and z: 40 open columns along x, and the z steps over the sea besides
+        int diag = CampRefill.crossing(cells, 0, 64, 0, 45, 64, 20);
+        assertTrue(String.valueOf(diag), diag >= 40 && diag <= 60);
+        // the climb up counts too; on the shore alone nothing
+        assertEquals(43, CampRefill.crossing(cells, 0, 64, 0, 45, 67, 0));
+        assertEquals(0, CampRefill.crossing(cells, 0, 64, 0, -10, 64, 5));
+    }
 }

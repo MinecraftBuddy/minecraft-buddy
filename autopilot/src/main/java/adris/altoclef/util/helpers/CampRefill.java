@@ -1,5 +1,7 @@
 package adris.altoclef.util.helpers;
 
+import baritone.pathing.movement.CliffAvoidance;
+
 /**
  * (the buddy's fork, Tuning camp_refill, off: 17 Dec 2026) the walk to a blaze camp goes back for blocks before its bridge over
  * the lava sea ends in the air, in numbers; CampRefillStep does the walking. With the bag empty short of the fortress the walk
@@ -46,6 +48,30 @@ public final class CampRefill {
     // the blocks the way to the spawner may take: a bridge goes square, and one a block up
     public static int left(int dx, int dy, int dz) {
         return Math.abs(dx) + Math.abs(dz) + Math.max(0, dy);
+    }
+
+    // (18 Dec 2026) the blocks a bridge from the feet (x0, y0, z0) to (x1, y1, z1) places, read off the ground: the columns on a
+    // stepwise line between them (one step along x or z at a time, as a bridge goes) whose feet level, taken evenly from y0 to y1,
+    // stands over the sea or a deep drop (SeaStuck.overSea), and the climb up. the path's own count saw only its current and next
+    // segment, 2-9 blocks of a crossing (realfort-bijvul8-proef). pure
+    public static int crossing(CliffAvoidance.Cells cells, int x0, int y0, int z0, int x1, int y1, int z1) {
+        int ax = Math.abs(x1 - x0), az = Math.abs(z1 - z0);
+        int sx = Integer.signum(x1 - x0), sz = Integer.signum(z1 - z0);
+        int n = ax + az;
+        int x = x0, z = z0, doneX = 0, doneZ = 0, count = 0;
+        for (int i = 1; i <= n; i++) {
+            // the step that keeps the line nearest the straight one
+            if (doneX < ax && ((long) doneX * az <= (long) doneZ * ax || doneZ >= az)) {
+                x += sx;
+                doneX++;
+            } else {
+                z += sz;
+                doneZ++;
+            }
+            int y = y0 + (int) Math.round((double) (y1 - y0) * i / n);
+            if (SeaStuck.overSea(cells, false, x, y, z, true)) count++;
+        }
+        return count + Math.max(0, y1 - y0);
     }
 
     public static int want(int left) {
