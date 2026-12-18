@@ -40,6 +40,12 @@ public interface LookHelper {
      * @return an optional rotation if reachable, otherwise empty
      */
     static Optional<Rotation> getReach(BlockPos target, Direction side) {
+        return getReach(target, side, false);
+    }
+
+    // (the buddy's fork) crouched: the reach from the eye as it is when crouching, whether the buddy crouches yet or not
+    // (baritone's wouldSneak). a click made crouched is measured so, or the crouch itself takes the block out of reach
+    static Optional<Rotation> getReach(BlockPos target, Direction side, boolean crouched) {
         // Get the player context
         IPlayerContext context = BaritoneAPI.getProvider().getPrimaryBaritone().getPlayerContext();
 
@@ -49,7 +55,7 @@ public interface LookHelper {
         // Check if the side is null
         if (side == null) {
             // Calculate the reachable rotation from the player's position to the target position
-            reachableRotation = RotationUtils.reachable(context, target);
+            reachableRotation = RotationUtils.reachable(context, target, crouched);
         } else {
             // Calculate the center offset vector based on the side direction
             Vec3i sideVector = side.getUnitVec3i();
@@ -61,7 +67,7 @@ public interface LookHelper {
 
             // Calculate the reachable rotation from the player's position to the side point
             reachableRotation = RotationUtils.reachableOffset(context, target, sidePoint,
-                    context.playerController().getBlockReachDistance(), false);
+                    context.playerController().getBlockReachDistance(), crouched);
 
             // Check if the reachable rotation is present
             if (reachableRotation.isPresent()) {

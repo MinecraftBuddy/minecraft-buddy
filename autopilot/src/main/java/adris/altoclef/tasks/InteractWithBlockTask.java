@@ -266,6 +266,34 @@ public class InteractWithBlockTask extends Task {
         return this;
     }
 
+    // (the buddy's fork, a fix of 18 Dec 2026) a click that works only crouched: an axe on a log or a stem with a shield in the
+    // off hand strips nothing unless the server knows the player sneaks (the game's playerHasBlockingItemUseIntent). the sneak
+    // after a click went down in the click's own tick, and the server learns of it from the input sent after the click, so the
+    // first click never stripped; and at the edge of reach the crouch (eyes 1.62 to 1.27 over the feet) took the stem out of
+    // reach, the next tick let go of the sneak and walked, stood up, clicked again without it: 17,661 clicks on one warped stem
+    // 4.8 blocks up in 30 minutes, never stripped (warped hanging sign, lane t4). with this the reach is measured from the
+    // crouched eye, and the sneak goes down a tick before the click
+    private boolean _crouchReach;
+
+    public InteractWithBlockTask crouchReach() {
+        _crouchReach = true;
+        return this;
+    }
+
+    // the reach is measured crouched: only for a click that sneaks
+    static boolean reachesCrouched(boolean crouchReach, boolean shiftClick, boolean scoop) {
+        return crouchReach && sneaksAfterClick(shiftClick, scoop);
+    }
+
+    // the click waits a tick for the sneak the server has not heard of yet
+    static boolean crouchesFirst(boolean reachesCrouched, boolean sneaking) {
+        return reachesCrouched && !sneaking;
+    }
+
+    public BlockPos target() {
+        return _target;
+    }
+
     // the click waits for the equip to show: always with onlyWith, else for EQUIP_PATIENCE misses and then clicks anyway
     static boolean waitsForEquip(boolean onlyWith, int misses) {
         return onlyWith || misses < EQUIP_PATIENCE;
@@ -537,7 +565,8 @@ public class InteractWithBlockTask extends Task {
             if (task._toUse != null && !task._toUse.equals(_toUse)) return false;
             if (!task._target.equals(_target)) return false;
             if (!task._interactInput.equals(_interactInput)) return false;
-            return task._walkInto == _walkInto && task._scoop == _scoop && task._stayPut == _stayPut && task._onlyWith == _onlyWith && task._goalFirst == _goalFirst && Objects.equals(task._goalFor, _goalFor);
+            return task._walkInto == _walkInto && task._scoop == _scoop && task._stayPut == _stayPut && task._onlyWith == _onlyWith && task._goalFirst == _goalFirst
+                    && task._crouchReach == _crouchReach && Objects.equals(task._goalFor, _goalFor);
         }
         return false;
     }
@@ -629,6 +658,11 @@ public class InteractWithBlockTask extends Task {
                     }
                 } else {
                     mod.getSlotHandler().forceDeequipRightClickableItem();
+                }
+                // (crouchReach) the sneak first, the click once the player tick has sent it
+                if (crouchesFirst(reachesCrouched(_crouchReach, _shiftClick, _scoop), mod.getPlayer().isShiftKeyDown())) {
+                    mod.getInputControls().hold(Input.SNEAK);
+                    return ClickResponse.WAIT_FOR_CLICK;
                 }
                 // (left_click_pace) between two left clicks the click counts as under way, so its timeout runs on as before
                 long now = mod.getWorld().getGameTime();
@@ -756,7 +790,7 @@ public class InteractWithBlockTask extends Task {
     }
 
     public Optional<Rotation> getCurrentReach() {
-        return LookHelper.getReach(_target, _direction);
+        return LookHelper.getReach(_target, _direction, reachesCrouched(_crouchReach, _shiftClick, _scoop));
     }
 
     public enum ClickResponse {

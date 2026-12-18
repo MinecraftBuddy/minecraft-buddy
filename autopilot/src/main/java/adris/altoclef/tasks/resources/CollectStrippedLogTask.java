@@ -1,6 +1,7 @@
 package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.ResourceTask;
@@ -13,7 +14,9 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.MineAnchor;
 import adris.altoclef.util.helpers.TreeChop;
 import adris.altoclef.util.helpers.TreeStrikes;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -52,6 +55,30 @@ public class CollectStrippedLogTask extends ResourceTask {
     // (seconds), and the old pick spent that time stripping every other log on the tree. this one we look at ourselves
     private BlockPos _lastStripped;
 
+    // (18 Dec 2026) a log the strip never took on is given up: its click went out STRIP_CLICKS ticks and the bark stayed, or
+    // the click task gave it up (no way there, a stalled walk, a click timeout) STRIP_GIVE_UPS times. the click task's own
+    // blacklist wants four strikes and got three in 30 minutes, and on each wander's end the same log was clicked again
+    // (warped hanging sign, lane t4). a log given up is banned and never picked again by this task
+    static final int STRIP_CLICKS = 40;
+    static final int STRIP_GIVE_UPS = 2;
+    private final Set<BlockPos> _givenUp = new HashSet<>();
+    private BlockPos _watched;
+    private int _stripClicks;
+    private int _stripGiveUps;
+    private int _giveUpsSeen;
+
+    static boolean logGivenUp(int clicks, int giveUps) {
+        return clicks >= STRIP_CLICKS || giveUps >= STRIP_GIVE_UPS;
+    }
+
+    // (18 Dec 2026) the drops wait this long at most: the six stems of a column lay on the floor while the strip clicked one
+    // it never took for 30 minutes, and despawned (items go at five minutes)
+    static final int DROP_WAIT_TICKS = 60 * 20;
+
+    static boolean dropsMayWait(int oldestAge) {
+        return oldestAge < DROP_WAIT_TICKS;
+    }
+
     // the drops wait while the tree still has bark on it, they fall to the floor anyway and walking down for each one is
     // the walk the strip-chop-strip order is here to save. once the tree is done (or the floor already covers it) they go
     @Override
@@ -62,8 +89,50 @@ public class CollectStrippedLogTask extends ResourceTask {
         if (enoughOnFloor(mod)) {
             return false;
         }
+        if (!dropsMayWait(oldestDropAge(mod))) {
+            return false;
+        }
         boolean standing = isStripped(mod, _lastStripped) || isStrippable(mod, _lastStripped);
         return standing || nextInTree(mod, _lastStripped).isPresent();
+    }
+
+    // the age in ticks of the oldest stripped drop by the tree, 0 for none
+    private int oldestDropAge(AltoClef mod) {
+        ItemTarget stripped = new ItemTarget(_strippedLogs);
+        int oldest = 0;
+        for (ItemEntity drop : mod.getEntityTracker().getDroppedItems()) {
+            if (stripped.matches(drop.getItem().getItem()) && TreeStrikes.sameTree(_lastStripped, drop.blockPosition())) {
+                oldest = Math.max(oldest, drop.getAge());
+            }
+        }
+        return oldest;
+    }
+
+    // the strip clicks on _lastStripped so far: the ticks a click went out, and the click task's give-ups on it
+    private void watchStrip() {
+        if (_lastStripped == null || !_lastStripped.equals(_watched)) {
+            _watched = _lastStripped;
+            _stripClicks = 0;
+            _stripGiveUps = 0;
+            _giveUpsSeen = InteractWithBlockTask.clicksGivenUp;
+            return;
+        }
+        if (subTask() instanceof InteractWithBlockTask click && click.isActive() && _lastStripped.equals(click.target())
+                && click.getClickStatus() == InteractWithBlockTask.ClickResponse.CLICK_ATTEMPTED) {
+            _stripClicks++;
+        }
+        int giveUps = InteractWithBlockTask.clicksGivenUp;
+        if (giveUps != _giveUpsSeen) {
+            if (_lastStripped.equals(InteractWithBlockTask.givenUpAt)) {
+                _stripGiveUps++;
+            }
+            _giveUpsSeen = giveUps;
+        }
+    }
+
+    private Task strip() {
+        setDebugState("Stripping log");
+        return new InteractWithBlockTask(new ItemTarget(_axes), _lastStripped).crouchReach();
     }
 
     // held plus the stripped drops lying around the tree already covers the count
@@ -101,7 +170,7 @@ public class CollectStrippedLogTask extends ResourceTask {
     private Optional<BlockPos> nextInTree(AltoClef mod, BlockPos last) {
         Block[] strippable = ItemHelper.itemsToBlocks(_strippableLogs);
         return MineAnchor.nearest(last, mod.getBlockTracker().getKnownLocations(strippable), true, last.getX() + 0.5, last.getY() + 0.5, last.getZ() + 0.5,
-                check -> !mod.getBlockTracker().unreachable(check) && mod.getBlockTracker().blockIsValid(check, strippable));
+                check -> !_givenUp.contains(check) && !mod.getBlockTracker().unreachable(check) && mod.getBlockTracker().blockIsValid(check, strippable));
     }
 
     @Override
@@ -128,14 +197,22 @@ public class CollectStrippedLogTask extends ResourceTask {
         if (_lastStripped != null && mod.getBlockTracker().unreachable(_lastStripped)) {
             _lastStripped = null;
         }
+        watchStrip();
+        if (_lastStripped != null && isStrippable(mod, _lastStripped) && logGivenUp(_stripClicks, _stripGiveUps)) {
+            Debug.logInternal("strip: " + _lastStripped.toShortString() + " given up (" + _stripClicks + " clicks, " + _stripGiveUps
+                    + " give-ups), banned");
+            _givenUp.add(_lastStripped);
+            mod.getBlockTracker().requestBlockUnreachable(_lastStripped, 0, "the strip never took");
+            _lastStripped = null;
+            watchStrip();
+        }
         boolean haveLast = _lastStripped != null;
         switch (TreeChop.stripStep(haveLast, haveLast && isStripped(mod, _lastStripped), haveLast && isStrippable(mod, _lastStripped))) {
             case BREAK:
                 setDebugState("Breaking the log we stripped");
                 return new DestroyBlockTask(_lastStripped);
             case STRIP:
-                setDebugState("Stripping log");
-                return new InteractWithBlockTask(new ItemTarget(_axes), _lastStripped);
+                return strip();
             default:
                 break;
         }
@@ -150,12 +227,12 @@ public class CollectStrippedLogTask extends ResourceTask {
                     return new MineAndCollectTask(new ItemTarget(_strippedLogs), ItemHelper.itemsToBlocks(_strippedLogs), MiningRequirement.HAND);
                 }
             }
-            next = mod.getBlockTracker().getNearestTracking(ItemHelper.itemsToBlocks(_strippableLogs));
+            next = mod.getBlockTracker().getNearestTracking(p -> !_givenUp.contains(p), ItemHelper.itemsToBlocks(_strippableLogs));
         }
         if (next.isPresent()) {
             _lastStripped = next.get();
-            setDebugState("Stripping log");
-            return new InteractWithBlockTask(new ItemTarget(_axes), _lastStripped);
+            watchStrip();
+            return strip();
         }
         setDebugState("Searching log");
         return new TimeoutWanderTask();
