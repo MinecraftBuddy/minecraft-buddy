@@ -729,6 +729,11 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.BiomeLine.on();
 	}
 
+	/** A tulip with the autopilot's tulip_line on (off): bound to the flower forest, as FlyHome's scout items are by name. */
+	static boolean tulipBound(String item) {
+		return item != null && item.endsWith("_tulip") && present() && adris.altoclef.util.helpers.BiomeWant.of(item) != null;
+	}
+
 	/** The autopilot's fly_line switch (off): after the rings, the order's line is flown instead of walked (FlyHome's line, FlyLine). */
 	static boolean flyLineOn() {
 		return present() && adris.altoclef.util.helpers.BiomeLine.flyOn();
@@ -1061,7 +1066,7 @@ final class Alto {
 				&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA)) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"),
-				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn())));
+				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn(), tulipBound(Obtain.item()))));
 		}
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;

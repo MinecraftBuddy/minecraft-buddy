@@ -135,6 +135,9 @@ class FlyHomeTest {
 		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("salmon", true, true));
 		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("smooth_red_sandstone", false));
 		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("diamond", true));
+		// a tulip only when bound (the autopilot's tulip_line on)
+		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("orange_tulip", true, true));
+		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("orange_tulip", true, true, true));
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("cherry_log", true, true));
 		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("diamond", true, true));
 		assertEquals(FlyHome.SCOUT_ROCKETS, FlyHome.rocketsFor("cherry_log", true, false));

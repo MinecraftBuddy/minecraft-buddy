@@ -242,8 +242,18 @@ final class FlyHome {
 
 	/** As rocketsFor(item, scoutOn), and LINE_ROCKETS for a biome-bound item with fly_line on. */
 	static int rocketsFor(String item, boolean scoutOn, boolean lineOn) {
-		if (lineOn && scoutItem(item)) return LINE_ROCKETS;
-		return scoutOn && scoutItem(item) ? SCOUT_ROCKETS : ROCKETS;
+		return rocketsFor(item, scoutOn, lineOn, false);
+	}
+
+	/**
+	 * As rocketsFor(item, scoutOn, lineOn); bound: the autopilot knows a biome for the item beyond SCOUT_ITEMS (a tulip with its
+	 * tulip_line on, Alto.tulipBound). 64 rockets never flew a tulip's line: three runs of orange tulips, the line "not flown: too
+	 * few rockets" (18 Dec 2026).
+	 */
+	static int rocketsFor(String item, boolean scoutOn, boolean lineOn, boolean bound) {
+		boolean scout = bound || scoutItem(item);
+		if (lineOn && scout) return LINE_ROCKETS;
+		return scoutOn && scout ? SCOUT_ROCKETS : ROCKETS;
 	}
 
 	static boolean scoutItem(String item) {
