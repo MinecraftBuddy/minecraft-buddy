@@ -22,13 +22,17 @@ public final class NetherSweepPlanner {
     public enum Goal {
         FORTRESS,
         // a warped forest is where the endermen are, the sweep doubles as the search for one
-        WARPED
+        WARPED,
+        // (Tuning forest_sweep) a crimson forest, for an order of its blocks: the obtain path's forest sweep (ObtainSweep).
+        // the speedrun never looks for one
+        CRIMSON
     }
 
     public enum Sight {
         FORTRESS,
         BASTION,
-        WARPED
+        WARPED,
+        CRIMSON
     }
 
     public enum Kind {
@@ -149,6 +153,8 @@ public final class NetherSweepPlanner {
     private static final int EXHAUSTED_BLOCKS = 192;
     // nylium this close to a forest we couldn't reach is that same forest behind that same rock
     static final int WARPED_EXHAUSTED_BLOCKS = 64;
+    // the same for a crimson forest
+    static final int CRIMSON_EXHAUSTED_BLOCKS = WARPED_EXHAUSTED_BLOCKS;
     // not asked for this long = something else had the wheel
     private static final double IDLE_SECONDS = 5;
     private static final int MAX_GAP_RESETS = 2;
@@ -274,7 +280,35 @@ public final class NetherSweepPlanner {
     }
 
     public boolean goalMet(Goal goal) {
-        return goal == Goal.FORTRESS ? !state.fortress.isEmpty() : state.warpedForest != null;
+        return switch (goal) {
+            case FORTRESS -> !state.fortress.isEmpty();
+            case WARPED -> state.warpedForest != null;
+            case CRIMSON -> state.crimsonForest != null;
+        };
+    }
+
+    // a forest goal: walked on the portal's leash (WARPED_LEASH_RINGS) when the sweep is not anchored, and its sighting is a
+    // spot, not a structure
+    public static boolean isForest(Goal goal) {
+        return goal == Goal.WARPED || goal == Goal.CRIMSON;
+    }
+
+    // the forest the sweep reported for a forest goal, null with none (and for the fortress)
+    public RunState.Pos forest(Goal goal) {
+        return switch (goal) {
+            case FORTRESS -> null;
+            case WARPED -> state.warpedForest;
+            case CRIMSON -> state.crimsonForest;
+        };
+    }
+
+    // the sighting a goal is met by
+    public static Sight sightOf(Goal goal) {
+        return switch (goal) {
+            case FORTRESS -> Sight.FORTRESS;
+            case WARPED -> Sight.WARPED;
+            case CRIMSON -> Sight.CRIMSON;
+        };
     }
 
     // asks the source for each kind of sighting and records what it says. true = something new went into the RunState
@@ -299,6 +333,7 @@ public final class NetherSweepPlanner {
             case FORTRESS -> reportFortress(pos, key);
             case BASTION -> reportBastion(pos, key);
             case WARPED -> reportWarped(pos);
+            case CRIMSON -> reportCrimson(pos);
         };
     }
 
@@ -365,6 +400,33 @@ public final class NetherSweepPlanner {
     public void giveUpWarped(RunState.Pos spot) {
         state.warpedExhausted.add(spot);
         state.warpedForest = null;
+    }
+
+    // (Tuning forest_sweep) the crimson forest's three, as the warped forest's above
+    private boolean reportCrimson(RunState.Pos pos) {
+        if (state.crimsonForest != null || isGivenUpCrimson(pos)) {
+            return false;
+        }
+        state.crimsonForest = pos;
+        return true;
+    }
+
+    public boolean isGivenUpCrimson(RunState.Pos pos) {
+        return nearAny(state.crimsonExhausted, pos, CRIMSON_EXHAUSTED_BLOCKS);
+    }
+
+    public void giveUpCrimson(RunState.Pos spot) {
+        state.crimsonExhausted.add(spot);
+        state.crimsonForest = null;
+    }
+
+    // a forest goal's give-up, either kind
+    public void giveUpForest(Goal goal, RunState.Pos spot) {
+        if (goal == Goal.WARPED) {
+            giveUpWarped(spot);
+        } else if (goal == Goal.CRIMSON) {
+            giveUpCrimson(spot);
+        }
     }
 
     // the spawner ran dry (or we could not reach it): forget the fortress it sits in so the search looks for another cell.
@@ -527,8 +589,8 @@ public final class NetherSweepPlanner {
             return new Action(Kind.FOUND, px, pz, "found");
         }
         // a cell the fortress sweep left half walked can be past the leash by the time the goal flips to the warped forest. it is
-        // not visited (the fortress sweep may still want it), just not ours to walk
-        if (goal == Goal.WARPED && cell != null && state.netherPortal != null
+        // not visited (the fortress sweep may still want it), just not ours to walk (a crimson forest's sweep the same)
+        if (isForest(goal) && cell != null && state.netherPortal != null
                 && !NetherComplexGrid.inLeash(cell, NetherComplexGrid.cellOf(state.netherPortal.x, state.netherPortal.z), WARPED_LEASH_RINGS)) {
             cell = null;
             pocketDropped = false;
@@ -609,14 +671,14 @@ public final class NetherSweepPlanner {
         boolean anchored = portalRings >= 0 && portal != null;
         // the warped forest search walks cells nearest the player, so every pick pulled it farther out. a miss falls through to
         // a forest-less pearl hunt anyway, so it stays near the portal (the fortress is not leashed, it really is far)
-        boolean leashed = !anchored && goal == Goal.WARPED && portal != null;
+        boolean leashed = !anchored && isForest(goal) && portal != null;
         Optional<Cell> next = anchored ? nearPortal(portal, spent, waiting)
                 : leashed ? grid.nextCellWithin(px, pz, spent, waiting, portal, portal, WARPED_LEASH_RINGS)
                 : grid.nextCell(px, pz, spent, waiting, portal);
         if (next.isEmpty()) {
             int side = 2 * portalRings + 1;
             return new Action(Kind.FAIL, px, pz, anchored ? "swept the " + side * side + " cells round the portal and found nothing"
-                    : leashed ? "warped sweep: past the portal leash" : "ran out of cells");
+                    : leashed ? (goal == Goal.CRIMSON ? "crimson" : "warped") + " sweep: past the portal leash" : "ran out of cells");
         }
         cell = next.get();
         cellStartX = px;

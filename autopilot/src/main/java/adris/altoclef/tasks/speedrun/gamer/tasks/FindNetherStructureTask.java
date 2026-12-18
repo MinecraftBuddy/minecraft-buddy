@@ -36,6 +36,8 @@ public class FindNetherStructureTask extends Task {
         this.clock = clock;
         if (goal == Goal.WARPED) {
             step = "Looking for a warped forest";
+        } else if (goal == Goal.CRIMSON) {
+            step = "Looking for a crimson forest";
         }
     }
 
@@ -126,6 +128,10 @@ public class FindNetherStructureTask extends Task {
 
     @Override
     protected String toHudString() {
-        return goal == Goal.WARPED ? "Searching for a warped forest" : "Searching for a Nether fortress";
+        return switch (goal) {
+            case WARPED -> "Searching for a warped forest";
+            case CRIMSON -> "Searching for a crimson forest";
+            case FORTRESS -> "Searching for a Nether fortress";
+        };
     }
 }

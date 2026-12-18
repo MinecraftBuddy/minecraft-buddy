@@ -86,7 +86,10 @@ public class NetherPhase implements PhaseHandler {
     public static final Block[] FORTRESS = {Blocks.NETHER_BRICKS, Blocks.NETHER_BRICK_FENCE, Blocks.NETHER_BRICK_STAIRS};
     // plain blackstone is not here on purpose: basalt deltas are full of it and would read as bastions all day
     public static final Block[] BASTION = {Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.GILDED_BLACKSTONE};
-    private static final Block[] WARPED = {Blocks.WARPED_NYLIUM};
+    public static final Block[] WARPED = {Blocks.WARPED_NYLIUM};
+    // (Tuning forest_sweep) a crimson forest's floor, as the warped one's: crimson nylium grows in the crimson forest only.
+    // the obtain path's forest sweep tracks it (ObtainSweep), the speedrun never does
+    public static final Block[] CRIMSON = {Blocks.CRIMSON_NYLIUM};
     private static final Block[] TRACKED = {Blocks.NETHER_BRICKS, Blocks.NETHER_BRICK_FENCE, Blocks.NETHER_BRICK_STAIRS,
             Blocks.POLISHED_BLACKSTONE_BRICKS, Blocks.GILDED_BLACKSTONE, Blocks.WARPED_NYLIUM, Blocks.NETHER_GOLD_ORE};
     // blocks in #guarded_by_piglins that sit around the nether (the tag also has chests and gold blocks, nobody breaks those by accident)
@@ -1233,10 +1236,13 @@ public class NetherPhase implements PhaseHandler {
         }
     }
 
+    // the speedrun's sightings, rotated through by scanSights (a crimson forest is the obtain path's alone)
+    private static final Sight[] SCANNED = {Sight.FORTRESS, Sight.BASTION, Sight.WARPED};
+
     // what the tracker knows is out there. one kind per scan, rotating: each one sorts its blocks and the bastion and forest ones
     // count crowds too, and there is no rush on any of it
     private void scanSights(AltoClef mod, GamerContext ctx) {
-        Sight sight = Sight.values()[rotation++ % Sight.values().length];
+        Sight sight = SCANNED[rotation++ % SCANNED.length];
         if (planner.scan(s -> seen(mod, s, planner), sight)) {
             if (sight == Sight.WARPED) {
                 logWarpedForest(mod, ctx.state().warpedForest);
@@ -1263,6 +1269,7 @@ public class NetherPhase implements PhaseHandler {
             case FORTRESS -> FORTRESS;
             case BASTION -> BASTION;
             case WARPED -> WARPED;
+            case CRIMSON -> CRIMSON;
         };
         List<BlockPos> known = mod.getBlockTracker().getKnownLocations(blocks);
         // the cluster count wants every block, known bastion or not: a few of them can sit on the near side of the 64 line
@@ -1274,6 +1281,8 @@ public class NetherPhase implements PhaseHandler {
             known = known.stream().filter(p -> !planner.isKnownBastion(new RunState.Pos(p.getX(), p.getY(), p.getZ()))).toList();
         } else if (sight == Sight.WARPED) {
             known = known.stream().filter(p -> !planner.isGivenUpWarped(new RunState.Pos(p.getX(), p.getY(), p.getZ()))).toList();
+        } else if (sight == Sight.CRIMSON) {
+            known = known.stream().filter(p -> !planner.isGivenUpCrimson(new RunState.Pos(p.getX(), p.getY(), p.getZ()))).toList();
         }
         List<BlockPos> near = StrongholdScan.nearest(known, mod.getPlayer().blockPosition(), SCAN_CANDIDATES);
         for (BlockPos p : near) {
@@ -1298,6 +1307,8 @@ public class NetherPhase implements PhaseHandler {
             case FORTRESS -> true;
             case BASTION -> bastionCluster(all, p);
             case WARPED -> bastionCluster(all, p, WARPED_MIN_BLOCKS);
+            // a crimson forest's edge is a sliver the same way: the warped forest's crowd
+            case CRIMSON -> bastionCluster(all, p, WARPED_MIN_BLOCKS);
         };
     }
 

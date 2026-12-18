@@ -57,6 +57,8 @@ public class RunState {
     public List<Pos> bastion = new ArrayList<>();
     public Pos spawner;
     public Pos warpedForest;
+    // (Tuning forest_sweep) the crimson forest the obtain path's forest sweep saw; the speedrun never sets it
+    public Pos crimsonForest;
 
     // stronghold
     public List<Ray> strongholdRays = new ArrayList<>();
@@ -224,6 +226,8 @@ public class RunState {
     public List<Pos> fortressExhausted = new ArrayList<>();
     // warped forests the walk never reached, same idea
     public List<Pos> warpedExhausted = new ArrayList<>();
+    // crimson forests the walk never reached (forest_sweep)
+    public List<Pos> crimsonExhausted = new ArrayList<>();
 
     // w6
     // the extra bed near the portal took too long (or could not be placed): go to the End without a spawn bed

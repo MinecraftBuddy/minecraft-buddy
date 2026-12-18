@@ -2306,7 +2306,14 @@ public final class Tuning {
             // LookHelper.tryAvoidingInteractable): the anchor's run 113 took its potions from the brewing stand and pressed the drink with
             // the stand in the crosshair, so each press opened the stand and no drink began: 33 presses in 3 minutes, and 24 of the
             // anti-cheat's flags of that night (Bad Packets M, each about 95 ms after a press)
-            java.util.Map.entry("drink_look_away", 1.0));
+            java.util.Map.entry("drink_look_away", 1.0),
+            // (off: a switched rule for a paired A/B block, 18 Dec 2026) an order for a block of one nether forest (crimson or warped
+            // stems, hyphae, nylium, fungus, vines, wart blocks, warped roots; shroomlight alone counts as crimson) with none in
+            // view sweeps the structure cells round the portal for that forest's nylium, as the wart's fortress search does
+            // (ObtainSweep.forest, its own memory), walks to the forest it saw, and only then wanders as before. the old wander
+            // was Baritone's explore round the start, rings of about 250 blocks, smaller than the nether's biomes: a forest 460
+            // blocks off was found by chance
+            java.util.Map.entry("forest_sweep", 0.0));
 
     private static Path file;
     private static Properties props = new Properties();

@@ -36,6 +36,11 @@ import net.minecraft.world.level.block.Blocks;
 // nearest the portal the buddy came in by first, its own cell first, and only its 3x3 (anchor, RINGS): then the sweep gives
 // up. a fortress the old search drops (camp_stall, sea_stuck_drop_chunk) or whose walk gains nothing is given up here too,
 // and the sweep walks on to its next cell
+//
+// (Tuning forest_sweep, 18 Dec 2026, off) the same sweep looks for a crimson or a warped forest, for an order of a block that
+// grows in one only (forestFor): its own memory and planner, keyed apart from the fortress sweep's (forest), leashed to the
+// same portal, its scan reporting only that forest's nylium. the old wander was Baritone's explore round the start, rings of
+// about 250 blocks, smaller than the nether's biomes, so a forest 460 blocks off was found by chance
 public final class ObtainSweep {
     private static final Map<String, ObtainSweep> BY_WORLD = new HashMap<>();
 
@@ -82,8 +87,12 @@ public final class ObtainSweep {
     static final int SCAN_TICKS = 20;
     // the game time may go back this much (a lag, a rounding) before it is proof of another world (ticks)
     static final long TIME_SLACK = 1200;
+    // (forest_sweep) a forest the sweep saw counts as reached this close (blocks, flat)
+    static final int FOREST_ARRIVE = 8;
 
     private final String key;
+    // what this sweep looks for: FORTRESS (with bastions to keep clear of), or a forest (forest_sweep)
+    private final Goal goal;
     private final Path file;
     private RunState state;
     private NetherSweepPlanner planner;
@@ -100,24 +109,46 @@ public final class ObtainSweep {
     // (Tuning sweep_hand_keep) when a remembered fortress goes to the old search and when it comes back
     private final HandOver hand = new HandOver();
 
-    private ObtainSweep(String key, Path file) {
+    private ObtainSweep(String key, Path file, Goal goal) {
         this.key = key;
         this.file = file;
+        this.goal = goal;
     }
 
     // the sweep of the world we are in, made or loaded once per server and dimension
     static ObtainSweep of(AltoClef mod) {
-        String key = RunStateStore.fingerprint() + "|" + WorldHelper.getCurrentDimension();
+        return of(mod, Goal.FORTRESS);
+    }
+
+    // (forest_sweep) the forest sweep of the world we are in for a forest goal (WARPED or CRIMSON), made or loaded once per
+    // server, dimension and goal. its key and file are its own, so its visited cells and the fortress sweep's never mix
+    static ObtainSweep forest(AltoClef mod, Goal goal) {
+        if (!NetherSweepPlanner.isForest(goal)) throw new IllegalArgumentException("not a forest: " + goal);
+        return of(mod, goal);
+    }
+
+    private static ObtainSweep of(AltoClef mod, Goal goal) {
+        // the fortress sweep's key is the one it always had, so its memory on disk is kept
+        String key = RunStateStore.fingerprint() + "|" + WorldHelper.getCurrentDimension() + (goal == Goal.FORTRESS ? "" : "|" + goal);
         ObtainSweep s = BY_WORLD.get(key);
         if (s == null) {
             Path gamer = RunStateStore.resolvePath(mod);
             Path file = gamer.resolveSibling("obtain-sweep-" + Integer.toHexString(key.hashCode()) + ".json");
-            s = new ObtainSweep(key, file);
+            s = new ObtainSweep(key, file, goal);
             s.load(mod);
             BY_WORLD.put(key, s);
         }
         s.checkWorld(mod);
         return s;
+    }
+
+    // the name the log lines go by
+    private String tag() {
+        return switch (goal) {
+            case FORTRESS -> "fortress sweep";
+            case WARPED -> "warped forest sweep";
+            case CRIMSON -> "crimson forest sweep";
+        };
     }
 
     // the bastion blocks the sweep remembers for the world we are in, without making or loading its memory (none when the sweep
@@ -130,8 +161,9 @@ public final class ObtainSweep {
     private void load(AltoClef mod) {
         RunStateStore.Loaded loaded = RunStateStore.load(file, key);
         build(mod, loaded.state());
-        Debug.logInternal("fortress sweep: " + (loaded.resumed() ? "the memory of " + key + " loaded, " + state.visitedCells.size()
-                + " cells, " + state.fortress.size() + " fortresses" : "a fresh memory for " + key));
+        Debug.logInternal(tag() + ": " + (loaded.resumed() ? "the memory of " + key + " loaded, " + state.visitedCells.size()
+                + " cells, " + (goal == Goal.FORTRESS ? state.fortress.size() + " fortresses"
+                : (planner.forest(goal) != null ? "a forest known" : "no forest known")) : "a fresh memory for " + key));
     }
 
     private void build(AltoClef mod, RunState s) {
@@ -145,11 +177,11 @@ public final class ObtainSweep {
         walk.reset();
         handed = null;
         startedAt = mod.getWorld().getGameTime();
-        find = new FindNetherStructureTask(planner, Goal.FORTRESS, () -> (mod.getWorld().getGameTime() - startedAt) / 20.0);
+        find = new FindNetherStructureTask(planner, goal, () -> (mod.getWorld().getGameTime() - startedAt) / 20.0);
     }
 
     private void forget(AltoClef mod, String proof) {
-        Debug.logInternal("fortress sweep: the world of " + key + " changed (" + proof + "), its memory forgotten");
+        Debug.logInternal(tag() + ": the world of " + key + " changed (" + proof + "), its memory forgotten");
         RunState fresh = new RunState();
         fresh.fingerprint = key;
         build(mod, fresh);
@@ -190,6 +222,18 @@ public final class ObtainSweep {
         // ago", so the scan never ran; Recent)
         if (!Recent.due(now, lastScan, SCAN_TICKS)) return;
         lastScan = now;
+        if (goal != Goal.FORTRESS) {
+            // (forest_sweep) a forest sweep reports its own forest only
+            if (planner.scan(s -> NetherPhase.seen(mod, s, planner), NetherSweepPlanner.sightOf(goal))) {
+                RunState.Pos f = planner.forest(goal);
+                Debug.logInternal(String.format(java.util.Locale.ROOT, "%s: a forest seen at %d %d %d, %.0f blocks off", tag(),
+                        f.x, f.y, f.z, Math.sqrt(mod.getPlayer().blockPosition().distSqr(new BlockPos(f.x, f.y, f.z)))));
+                save(mod, true);
+            } else {
+                save(mod, false);
+            }
+            return;
+        }
         Sight sight = rotation++ % 2 == 0 ? Sight.FORTRESS : Sight.BASTION;
         if (planner.scan(s -> NetherPhase.seen(mod, s, planner), sight)) save(mod, true);
         else {
@@ -281,6 +325,55 @@ public final class ObtainSweep {
         }
     }
 
+    // (forest_sweep) the blocks a forest sweep's sighting needs tracked while it runs
+    static void trackForest(AltoClef mod, Goal goal, boolean on) {
+        net.minecraft.world.level.block.Block[] floor = goal == Goal.CRIMSON ? NetherPhase.CRIMSON : NetherPhase.WARPED;
+        if (on) {
+            mod.getBlockTracker().trackBlock(floor);
+        } else {
+            mod.getBlockTracker().stopTracking(floor);
+        }
+    }
+
+    // (forest_sweep) a forest sweep's step: the walk through the next cell while no forest is known, then the walk to the forest
+    // it saw. null once the buddy stands within FOREST_ARRIVE of that forest (forestReached) or when the sweep gave up
+    // (failed()). a walk to the forest that stalls (the fortress walk's clock) gives that forest up, and the sweep walks on
+    Task forestStep(AltoClef mod) {
+        anchor(mod);
+        long now = mod.getWorld().getGameTime();
+        // (each pass either returns or gives up the forest, so it ends)
+        while (true) {
+            RunState.Pos f = planner.forest(goal);
+            if (f == null) break;
+            double d = flatDistance(mod, f);
+            if (d <= FOREST_ARRIVE) {
+                walk.reset();
+                return null;
+            }
+            boolean stalled = adris.altoclef.util.helpers.Tuning.get("sweep_walk_detour", 1) > 0
+                    ? walk.stalled(f, d, mod.getPlayer().getX(), mod.getPlayer().getZ(), now) : walk.stalled(f, d, now);
+            if (!stalled) return new GetToXZTask(f.x, f.z, FOREST_ARRIVE);
+            Debug.logInternal(tag() + ": the forest at " + f.x + " " + f.y + " " + f.z + " given up, the walk to it came no closer than "
+                    + Math.round(walk.best()) + " blocks, " + Math.round(d) + " blocks off");
+            planner.giveUpForest(goal, f);
+            walk.reset();
+            save(mod, true);
+        }
+        walk.reset();
+        if (find.failure() != null) return null;
+        return find;
+    }
+
+    // (forest_sweep) the forest the sweep saw when the buddy stands within FOREST_ARRIVE of it, else null
+    RunState.Pos forestReached(AltoClef mod) {
+        RunState.Pos f = planner.forest(goal);
+        return f != null && flatDistance(mod, f) <= FOREST_ARRIVE ? f : null;
+    }
+
+    private static double flatDistance(AltoClef mod, RunState.Pos f) {
+        return Math.hypot(mod.getPlayer().getX() - (f.x + 0.5), mod.getPlayer().getZ() - (f.z + 0.5));
+    }
+
     // the sweep's step: null when a fortress is known near (the old search takes it from there), else the walk to a
     // remembered one or through the next cell; failed() when the sweep gave up
     Task step(AltoClef mod) {
@@ -352,7 +445,7 @@ public final class ObtainSweep {
             build(mod, state);
         }
         state.netherPortal = new RunState.Pos(at.getX(), at.getY(), at.getZ());
-        Debug.logInternal("fortress sweep: anchored at " + (in != null ? "the portal the buddy came in by" : "where the sweep began, no portal known")
+        Debug.logInternal(tag() + ": anchored at " + (in != null ? "the portal the buddy came in by" : "where the sweep began, no portal known")
                 + " at " + at.toShortString() + ", cell " + NetherComplexGrid.cellOf(at.getX(), at.getZ()).key() + " and the cells round it"
                 + (was != null ? " (was " + was.x + " " + was.z + ")" : ""));
         save(mod, true);
@@ -594,6 +687,28 @@ public final class ObtainSweep {
         int takeBacks() {
             return takeBacks;
         }
+    }
+
+    // ---- (forest_sweep) which forest an order's blocks grow in (26.3 worldgen): a block of one forest only names that forest;
+    // shroomlight alone (a huge fungus's, either forest's) the crimson one, the commoner; crimson roots also grow in the soul
+    // sand valley, so they name none. null when the blocks name no forest or both. pure, for the test
+    static final java.util.Set<String> CRIMSON_ONLY = java.util.Set.of("crimson_stem", "crimson_hyphae", "crimson_nylium",
+            "crimson_fungus", "weeping_vines", "weeping_vines_plant", "nether_wart_block");
+    static final java.util.Set<String> WARPED_ONLY = java.util.Set.of("warped_stem", "warped_hyphae", "warped_nylium",
+            "warped_fungus", "warped_roots", "twisting_vines", "twisting_vines_plant", "warped_wart_block");
+
+    static Goal forestFor(java.util.Collection<String> blockPaths) {
+        boolean crimson = false, warped = false, shroomlight = false;
+        for (String path : blockPaths) {
+            String p = path.startsWith("minecraft:") ? path.substring("minecraft:".length()) : path;
+            crimson |= CRIMSON_ONLY.contains(p);
+            warped |= WARPED_ONLY.contains(p);
+            shroomlight |= p.equals("shroomlight");
+        }
+        if (crimson && warped) return null;
+        if (crimson) return Goal.CRIMSON;
+        if (warped) return Goal.WARPED;
+        return shroomlight ? Goal.CRIMSON : null;
     }
 
     boolean failed() {

@@ -1108,4 +1108,163 @@ public class NetherSweepPlannerTest {
         assertEquals(Kind.GOTO, a.kind());
         return p.currentCellKey();
     }
+
+    // ---- (Tuning forest_sweep) the crimson forest: the warped forest's rules, kept apart from it
+
+    @Test
+    public void crimsonForestIsRecordedOnceAndDoesNotStopTheSweep() {
+        assertTrue(planner.report(Sight.CRIMSON, pos(30, 30)));
+        assertFalse(planner.report(Sight.CRIMSON, pos(900, 900)));
+        assertEquals(pos(30, 30), state.crimsonForest);
+        assertEquals(pos(30, 30), planner.forest(Goal.CRIMSON));
+        // looking for a fortress: still sweeping
+        assertEquals(Kind.GOTO, planner.step(Goal.FORTRESS, 0, 0, 0).kind());
+        // looking for a crimson forest: done
+        assertEquals(Kind.FOUND, planner.step(Goal.CRIMSON, 0, 0, 1).kind());
+    }
+
+    @Test
+    public void theTwoForestsAreKeptApart() {
+        assertTrue(planner.report(Sight.WARPED, pos(30, 30)));
+        assertNull(state.crimsonForest);
+        assertNull(planner.forest(Goal.CRIMSON));
+        assertFalse(planner.goalMet(Goal.CRIMSON));
+        assertEquals(Kind.GOTO, planner.step(Goal.CRIMSON, 0, 0, 0).kind());
+        assertTrue(planner.report(Sight.CRIMSON, pos(500, 30)));
+        assertEquals(pos(30, 30), state.warpedForest);
+        planner.giveUpForest(Goal.CRIMSON, pos(500, 30));
+        assertNull(state.crimsonForest);
+        assertEquals(pos(30, 30), state.warpedForest);
+        assertTrue(state.warpedExhausted.isEmpty());
+        assertFalse(planner.isGivenUpWarped(pos(500, 30)));
+    }
+
+    @Test
+    public void aCrimsonForestGivenUpOnIsForgottenAndTheSweepGoesAgain() {
+        planner.report(Sight.CRIMSON, pos(30, 30));
+        assertEquals(Kind.FOUND, planner.step(Goal.CRIMSON, 0, 0, 0).kind());
+        planner.giveUpCrimson(pos(30, 30));
+        assertNull(state.crimsonForest);
+        assertEquals(List.of(pos(30, 30)), state.crimsonExhausted);
+        assertFalse(planner.goalMet(Goal.CRIMSON));
+        assertEquals(Kind.GOTO, planner.step(Goal.CRIMSON, 0, 0, 1).kind());
+    }
+
+    @Test
+    public void crimsonNyliumNearAGivenUpForestIsTheSameForest() {
+        planner.report(Sight.CRIMSON, pos(30, 30));
+        planner.giveUpForest(Goal.CRIMSON, pos(30, 30));
+        assertTrue(planner.isGivenUpCrimson(pos(93, 30)));
+        assertFalse(planner.report(Sight.CRIMSON, pos(93, 30)));
+        assertNull(state.crimsonForest);
+        // 64 out is somewhere else
+        assertFalse(planner.isGivenUpCrimson(pos(94, 30)));
+        assertTrue(planner.report(Sight.CRIMSON, pos(94, 30)));
+        assertEquals(pos(94, 30), state.crimsonForest);
+    }
+
+    @Test
+    public void aGivenUpCrimsonForestSurvivesARelog() {
+        planner.report(Sight.CRIMSON, pos(30, 30));
+        planner.giveUpCrimson(pos(30, 30));
+        planner.report(Sight.CRIMSON, pos(800, 30));
+        RunState back = new Gson().fromJson(RunStateStore.toJson(state), RunState.class);
+        assertEquals(state.crimsonExhausted, back.crimsonExhausted);
+        assertEquals(pos(800, 30), back.crimsonForest);
+        NetherSweepPlanner again = new NetherSweepPlanner(back, cfg, ROW, 12);
+        assertTrue(again.isGivenUpCrimson(pos(40, 30)));
+        assertTrue(again.goalMet(Goal.CRIMSON));
+    }
+
+    @Test
+    public void aSaveFromBeforeTheCrimsonForestStillLoads() {
+        RunState old = new Gson().fromJson("{}", RunState.class);
+        assertTrue(old.crimsonExhausted.isEmpty());
+        assertNull(old.crimsonForest);
+    }
+
+    @Test
+    public void scanningForTheCrimsonForestRecordsOnlyIt() {
+        Map<Sight, RunState.Pos> seen = new EnumMap<>(Sight.class);
+        seen.put(Sight.FORTRESS, pos(150, 40));
+        seen.put(Sight.WARPED, pos(300, 40));
+        seen.put(Sight.CRIMSON, pos(2000, 40));
+        assertTrue(planner.scan(seeing(seen), Sight.CRIMSON));
+        assertTrue(state.fortress.isEmpty());
+        assertNull(state.warpedForest);
+        assertEquals(pos(2000, 40), state.crimsonForest);
+    }
+
+    @Test
+    public void theForestGoalsAndTheirSightings() {
+        assertTrue(NetherSweepPlanner.isForest(Goal.WARPED));
+        assertTrue(NetherSweepPlanner.isForest(Goal.CRIMSON));
+        assertFalse(NetherSweepPlanner.isForest(Goal.FORTRESS));
+        assertEquals(Sight.CRIMSON, NetherSweepPlanner.sightOf(Goal.CRIMSON));
+        assertEquals(Sight.WARPED, NetherSweepPlanner.sightOf(Goal.WARPED));
+        assertEquals(Sight.FORTRESS, NetherSweepPlanner.sightOf(Goal.FORTRESS));
+        assertNull(planner.forest(Goal.FORTRESS));
+    }
+
+    @Test
+    public void theCrimsonForestHasItsOwnCellCap() {
+        NetherSweepPlanner two = new NetherSweepPlanner(state, cfg, ROW, 2);
+        Action a = stepUntilDone(two, Goal.WARPED, 0);
+        assertEquals(Kind.FAIL, a.kind());
+        // the warped forest search used its two cells, the crimson one still has its own two
+        assertEquals(Kind.GOTO, two.step(Goal.CRIMSON, 500, 500, 20001).kind());
+        assertEquals(1, two.cellsStarted(Goal.CRIMSON));
+        assertEquals(2, two.cellsStarted(Goal.WARPED));
+    }
+
+    @Test
+    public void theCrimsonSweepStaysWithinOneRingOfThePortalAndFailsPastIt() {
+        state.netherPortal = pos(0, 0);
+        state.visitedCells.add("0,0");
+        state.visitedCells.add("1,0");
+        Action a = planner.step(Goal.CRIMSON, 0, 0, 0);
+        assertEquals(Kind.FAIL, a.kind());
+        assertEquals("crimson sweep: past the portal leash", a.why());
+    }
+
+    @Test
+    public void aFortressCellPastTheLeashIsLetGoWhenTheGoalFlipsToCrimson() {
+        state.netherPortal = pos(0, 0);
+        state.visitedCells.add("0,0");
+        state.visitedCells.add("1,0");
+        assertEquals(2000, planner.step(Goal.FORTRESS, 0, 0, 0).x());
+        Action a = planner.step(Goal.CRIMSON, 0, 0, 1);
+        assertEquals(Kind.FAIL, a.kind());
+        assertFalse(state.visitedCells.contains("2,0"));
+    }
+
+    @Test
+    public void theCrimsonSweepOnThePortalLeashSweepsTheNineRoundThePortal() {
+        // the obtain path's forest sweep (ObtainSweep.forest) is leashed as its fortress sweep is
+        state.netherPortal = pos(EDGE_X, MID_Z);
+        Cell own = NetherComplexGrid.cellOf(EDGE_X, MID_Z);
+        NetherSweepPlanner real = new NetherSweepPlanner(state, cfg);
+        real.leashToPortal(1);
+        List<String> started = new java.util.ArrayList<>();
+        int px = EDGE_X, pz = MID_Z;
+        Action a;
+        int steps = 0;
+        double now = 0;
+        while ((a = real.step(Goal.CRIMSON, px, pz, now)).kind() == Kind.GOTO) {
+            if (started.isEmpty() || !started.get(started.size() - 1).equals(real.currentCellKey())) {
+                started.add(real.currentCellKey());
+            }
+            px = a.x();
+            pz = a.z();
+            now += 1;
+            assertTrue("never ends", ++steps < 1000);
+        }
+        assertEquals(own.key(), started.get(0));
+        assertEquals(9, new java.util.HashSet<>(started).size());
+        for (String key : started) {
+            assertTrue(key, NetherComplexGrid.inLeash(Cell.parse(key), own, 1));
+        }
+        assertEquals(Kind.FAIL, a.kind());
+        assertEquals("swept the 9 cells round the portal and found nothing", a.why());
+    }
 }

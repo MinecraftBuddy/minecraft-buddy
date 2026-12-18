@@ -11,7 +11,9 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.BanPolicy;
 import adris.altoclef.trackers.Bans;
 import adris.altoclef.trackers.EntityTracker;
+import adris.altoclef.tasks.speedrun.gamer.RunState;
 import adris.altoclef.tasks.speedrun.gamer.SmeltSurface;
+import adris.altoclef.tasks.speedrun.gamer.tasks.NetherSweepPlanner;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.MiningRequirement;
 import adris.altoclef.util.helpers.AntiXray;
@@ -2117,6 +2119,13 @@ public class MineAndCollectTask extends ResourceTask {
                     && Arrays.asList(_blocks).contains(net.minecraft.world.level.block.Blocks.NETHER_WART)) {
                 return wartFortressSearch(mod);
             }
+            // (Tuning forest_sweep, 18 Dec 2026, off) a block that grows in one nether forest only: with none in view the wander
+            // is that forest's sweep of the structure cells round the portal (ObtainSweep.forest), not Baritone's explore round
+            // the start, whose rings of about 250 blocks are smaller than the nether's biomes
+            if (forestSweepOn() && WorldHelper.getCurrentDimension() == Dimension.NETHER) {
+                Task forest = forestSweep(mod);
+                if (forest != null) return forest;
+            }
             // the buddy's fork: with ores hidden from the client (legitMine) a walk over the ground never shows one. down to
             // the ore's height and a branch mine there instead
             if (Baritone.settings().legitMine.value && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) {
@@ -2562,6 +2571,11 @@ public class MineAndCollectTask extends ResourceTask {
                 ObtainSweep.track(mod, false);
                 _wartSweepTracking = false;
             }
+            // (forest_sweep) the same for the forest sweep's nylium
+            if (_forestTracking != null) {
+                ObtainSweep.trackForest(mod, _forestTracking, false);
+                _forestTracking = null;
+            }
         }
 
         // (wart_fortress_search) the old search, kept across wanders so it goes on round the same fortress, and whether the
@@ -2594,6 +2608,55 @@ public class MineAndCollectTask extends ResourceTask {
             }
             setDebugState("Searching for a fortress/Traveling around the fortress, for its nether wart");
             return _wartSearcher;
+        }
+
+        // (forest_sweep) the forest whose nylium is tracked for the sweep (null: none), and the old wander's turn: once the buddy
+        // stood at the forest the sweep saw, or the sweep gave up, the old wander goes on from there for this order
+        private NetherSweepPlanner.Goal _forestTracking;
+        private boolean _forestDone;
+        // the hand-over is said once per order, not again after each interruption
+        private boolean _forestSaid;
+
+        static boolean forestSweepOn() {
+            return adris.altoclef.util.helpers.Tuning.get("forest_sweep", 0) > 0;
+        }
+
+        // (forest_sweep) the forest sweep's step for the forest the blocks name, null for the old wander: no forest named, the
+        // buddy at the forest the sweep saw, or the sweep gave up
+        private Task forestSweep(AltoClef mod) {
+            if (_forestDone) return null;
+            List<String> paths = new ArrayList<>();
+            for (Block b : _blocks) {
+                paths.add(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).getPath());
+            }
+            NetherSweepPlanner.Goal goal = ObtainSweep.forestFor(paths);
+            if (goal == null) return null;
+            if (_forestTracking != goal) {
+                if (_forestTracking != null) ObtainSweep.trackForest(mod, _forestTracking, false);
+                ObtainSweep.trackForest(mod, goal, true);
+                _forestTracking = goal;
+            }
+            if (!_forestSaid) {
+                _forestSaid = true;
+                Debug.logInternal("forest sweep: none of " + String.join(", ", paths) + " in view, the " + goal.name().toLowerCase(java.util.Locale.ROOT)
+                        + " forest sweep round the portal (forest_sweep)");
+            }
+            ObtainSweep sweep = ObtainSweep.forest(mod, goal);
+            sweep.scan(mod);
+            Task walk = sweep.forestStep(mod);
+            if (walk != null) {
+                setDebugState(walk instanceof adris.altoclef.tasks.movement.GetToXZTask
+                        ? "Walking to the " + goal.name().toLowerCase(java.util.Locale.ROOT) + " forest the sweep saw"
+                        : "Sweeping the nether's structure cells for a " + goal.name().toLowerCase(java.util.Locale.ROOT) + " forest");
+                return walk;
+            }
+            _forestDone = true;
+            ObtainSweep.trackForest(mod, goal, false);
+            _forestTracking = null;
+            RunState.Pos at = sweep.forestReached(mod);
+            Debug.logInternal("forest sweep: " + (at != null ? "at the forest at " + at.x + " " + at.y + " " + at.z + " and none in view"
+                    : sweep.failed() ? "gave up (" + sweep.failure() + ")" : "no walk") + ", the old wander from here (forest_sweep)");
+            return null;
         }
 
         @Override
