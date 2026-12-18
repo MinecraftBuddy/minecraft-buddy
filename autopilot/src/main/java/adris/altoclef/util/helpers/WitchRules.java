@@ -65,7 +65,7 @@ public final class WitchRules {
         return stuck || !otherLine;
     }
 
-    // (witch_strike, off: 17 Dec 2026) out of a witch's cover at the hp line the witch that stands near is struck down, not waited
+    // (witch_strike, at 3 by default since 18 Dec 2026) out of a witch's cover at the hp line the witch that stands near is struck down, not waited
     // for. shut in there is never a line, so "no witch's line for 5 s" came true with the witch still about (it forgets an unseen
     // target after 3 s and strolls within 10 blocks): of 44 such exits in five days of logs 21 took the same witch's potions within
     // a minute, about 25 hp each, two deaths. it was in sight about 5 s before its first hit, and no rule did anything in that time.

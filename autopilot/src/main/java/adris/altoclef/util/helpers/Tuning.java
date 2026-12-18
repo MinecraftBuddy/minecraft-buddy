@@ -2262,13 +2262,15 @@ public final class Tuning {
             // walked after (WitchRules.closeFight, CombatCommit). a draw run at 6.8 hp took the witch cover with the witch 1.2 to 1.9
             // off; the hands were off while the pillbox went in, the hole stayed open, and its harming potions killed the buddy
             java.util.Map.entry("witch_close_fight", 0.0),
-            // (off: 17 Dec 2026) 1: for 20 s after a witch's cover is left with the hp back, a witch in sight within 10 on about the
+            // (on at 3 since 18 Dec 2026: realfort-heks6, 25 pairs against 0, every witch with a skeleton beside it: 19 s of defence a
+            // witch against 50, 3.5 hp lost a witch against 11.6, no death against 3; the bar set beforehand was a third fewer seconds
+            // and no more hp) 1: for 20 s after a witch's cover is left with the hp back, a witch in sight within 10 on about the
             // same floor is walked up to and fought: 16 hp or more (18 poisoned), a blade, no weakness, no creeper close, no lava, no
             // other shooter's line, no second melee mob within 8, no raid; let go when not reached in 6 s or out of sight for 2
             // (WitchRules.strike, CombatCommit). of 44 such exits in five days 21 took the same witch's potions within a minute, two
             // deaths. 2: on sight and after a hit too, before any cover, once a minute a witch. 3: past the line of one plain skeleton
             // or stray too, in 16 armour or more
-            java.util.Map.entry("witch_strike", 0.0),
+            java.util.Map.entry("witch_strike", 3.0),
             // (on since 17 Dec 2026, tested by orders of 16: salmon 3 of 3 and cod 3 of 3 home) salmon and cod are swum after under water, by day in open water, with a breath at 150 of 300 air and
             // on to other water after 3 misses (FishSwim, FishHuntTask): the walk finds no path to a fish under water (16 salmon: 8 in
             // 32 minutes)

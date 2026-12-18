@@ -1305,7 +1305,7 @@ final class CombatBrain {
             boolean witchClose = WitchRules.closeFightOn();
             boolean witchNear = witchClose && witchWithin(foes, WitchRules.CLOSE_KEEP);
             _commit.witchCloseFacts(witchClose, witchNear && hasBlade(mod), witchNear && player.hasEffect(MobEffects.WEAKNESS));
-            // (Tuning witch_strike, off: out of a witch's cover with the hp back, at 2 on sight too, the witch near by is struck down)
+            // (Tuning witch_strike, at 3 by default: out of a witch's cover with the hp back, at 2 on sight too, the witch near by is struck down)
             // asked only with a witch in range while it may start: not in water, not seated, not on the wing
             boolean strikeSight = WitchRules.strikeOnSight();
             boolean strike = WitchRules.strikeOn() && (strikeSight || now - _cover.witchOutAt() <= WitchRules.STRIKE_ARM_TICKS)
