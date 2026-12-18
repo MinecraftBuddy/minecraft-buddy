@@ -116,6 +116,14 @@ public class CollectStrippedLogTask extends ResourceTask {
             setDebugState("Getting axe for stripping");
             return TaskCatalogue.getItemTask(Items.WOODEN_AXE, 1);
         }
+        // (18 Dec 2026) the nether's stems: with none of them nor their stripped kind in view in the wrong dimension, there first.
+        // the catalogue's forced dimension is a flag each task reads itself, as CollectCropTask does; without this an order of
+        // warped hanging signs wandered the overworld for 40 minutes (realfort-hangbord-proef, 3 runs of 4)
+        if (isInWrongDimension(mod) && !mod.getBlockTracker().anyFound(ItemHelper.itemsToBlocks(_strippedLogs))
+                && !mod.getBlockTracker().anyFound(ItemHelper.itemsToBlocks(_strippableLogs))) {
+            setDebugState("To the dimension the stems grow in");
+            return getToCorrectDimensionTask(mod);
+        }
         // strip one, break it, strip the next one. the world says what the log is right now, the tracker would be seconds late
         if (_lastStripped != null && mod.getBlockTracker().unreachable(_lastStripped)) {
             _lastStripped = null;
