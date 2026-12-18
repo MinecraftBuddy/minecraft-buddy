@@ -130,6 +130,11 @@ public class CollectStrippedBambooTask extends ResourceTask {
             return TaskCatalogue.getItemTask(Items.BAMBOO_BLOCK, hold);
         }
         _begun = true;
+        // (18 Dec 2026) the placer from before an interruption is still this task's stopped child, and PlaceBlockNearbyTask
+        // equals any other placer of the same block, so Task.tick kept ticking the old one while this task waited on the new
+        // one, which never ran: every block went down and none was stripped, then "Nothing to place" for 13 minutes
+        // (realfort-bambord-proef r1). the old child goes first, so the placer asked is the placer ticked
+        dropChild(mod);
         _placer = new PlaceBlockNearbyTask(Blocks.BAMBOO_BLOCK);
         setDebugState("Placing a bamboo block to strip");
         return _placer;
