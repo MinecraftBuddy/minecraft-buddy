@@ -163,6 +163,9 @@ public final class TotemHand {
             }
             _said = true;
             inventory.setSelectedSlot(slot);
+            // (18 Dec 2026) when the next tick or blow kills the slot goes to the server now, not with the next tick's game mode:
+            // totem13-proef run 2 held the totem three ticks before the blow that killed it, and no totem went off
+            if (lethal) mod.getClientBaritone().getPlayerContext().playerController().syncHeldItem();
         }
         _slot = slot;
     }

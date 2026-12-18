@@ -1,7 +1,7 @@
 package adris.altoclef.util.helpers;
 
 /**
- * (the buddy's fork, Tuning totem_hand, off: 17 Dec 2026) when a totem of undying is held in the main hand, in numbers; TotemHand
+ * (the buddy's fork, Tuning totem_hand, 17 Dec 2026, on since 18 Dec) when a totem of undying is held in the main hand, in numbers; TotemHand
  * does the holding. Of 53 deaths in 72 hours 38 stood at 8 hp or less for two seconds or more, 31 of them in a run, the sword idle in
  * the hand in 13. The game takes a totem from either hand, so the shield stays where it is and nothing is clicked.
  */

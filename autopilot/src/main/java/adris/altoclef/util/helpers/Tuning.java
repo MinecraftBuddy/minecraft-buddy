@@ -2313,7 +2313,12 @@ public final class Tuning {
             // (ObtainSweep.forest, its own memory), walks to the forest it saw, and only then wanders as before. the old wander
             // was Baritone's explore round the start, rings of about 250 blocks, smaller than the nether's biomes: a forest 460
             // blocks off was found by chance
-            java.util.Map.entry("forest_sweep", 0.0));
+            java.util.Map.entry("forest_sweep", 0.0),
+            // (on, 18 Dec 2026: the totem asked along on a nether order when the base holds one, steering 234) TotemHand: a totem in the
+            // bag goes into the main hand in a run at 10 hp or less and holds it while the next tick or blow kills. The smokes over
+            // three wither skeletons at 2 hp: 21 pops, alive a minute later after 18; 8 ordinary orders with a totem in the base, 7
+            // home and no hand that flipped. With no totem in the bag it does nothing
+            java.util.Map.entry(TotemRules.SWITCH, 1.0));
 
     private static Path file;
     private static Properties props = new Properties();
