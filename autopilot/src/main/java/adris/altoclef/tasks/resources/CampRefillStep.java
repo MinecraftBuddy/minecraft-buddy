@@ -55,6 +55,11 @@ final class CampRefillStep {
     // (camp_bank_gate) the check before the sea was made at this fortress, and the dig under way is that check's
     private boolean _gated;
     private boolean _gating;
+    // (camp_bank_gate) why the check did not act, logged when the reason's kind changes or every GATE_WHY_EVERY ticks: a smoke where it
+    // never acted could not tell why (realfort-bijvul7-proef, 18 Dec 2026)
+    private static final long GATE_WHY_EVERY = 600;
+    private String _gateWhyKind;
+    private long _gateWhyAt = Long.MIN_VALUE;
 
     void stuck(BlockPos feet) {
         _stuckAt = feet.immutable();
@@ -92,6 +97,7 @@ final class CampRefillStep {
                 _tip = null;
                 _reached = false;
                 _gated = false;
+                _gateWhyKind = null;
             }
             if (!_reached && left(feet, spawner) <= CampRefill.REACHED) _reached = true;
             if (_tip != null && left(feet, spawner) < _tipLeft - 1) {
@@ -172,12 +178,21 @@ final class CampRefillStep {
     // (camp_bank_gate) the check before the sea: with the feet on firm ground and the walk's path to the camp placing more than
     // the bag holds and some spare, the difference is dug here (or a little back from the shore) before the bridge begins
     private Task gate(AltoClef mod, BlockPos spawner, BlockPos camp, BlockPos feet, int spare, long now) {
-        if (!mod.getPlayer().onGround() || _over || mod.getPlayer().isInLava()) return null;
-        int[] ahead = ahead(mod, camp);
-        if (ahead == null) return null;
+        if (!mod.getPlayer().onGround() || _over || mod.getPlayer().isInLava()) {
+            return gateWhy(now, "ground", "not on firm ground (" + (_over ? "over the sea" : mod.getPlayer().isInLava() ? "in lava" : "in the air")
+                    + ") at " + feet.toShortString() + ", " + spare + " blocks");
+        }
+        String[] why = new String[1];
+        int[] ahead = ahead(mod, camp, why);
+        if (ahead == null) return gateWhy(now, why[0].substring(0, Math.min(12, why[0].length())), why[0] + " at " + feet.toShortString() + ", " + spare + " blocks");
         int places = ahead[0];
         int tipOver = ahead[1] - spawner.getY();
-        if (!CampRefill.gate(true, spare, places, tipOver, _refills, _gated, _reached)) return null;
+        if (!CampRefill.gate(true, spare, places, tipOver, _refills, _gated, _reached)) {
+            return gateWhy(now, "rule", "the rule says no at " + feet.toShortString() + ": " + spare + " blocks in the bag, the path places "
+                    + places + " more, its last " + tipOver + " over the spawner at " + spawner.toShortString() + " (too high over "
+                    + CampRefill.TOO_HIGH + "), refills " + _refills + ", reached " + _reached);
+        }
+        _gateWhyKind = null;
         _gated = true;
         _gating = true;
         _want = CampRefill.want(places);
@@ -199,17 +214,36 @@ final class CampRefillStep {
 
     // the blocks the current path and the next one planned will still place on the way to the camp, and the height the last of them
     // puts the feet at; null when the pathing walks elsewhere or places nothing
-    private static int[] ahead(AltoClef mod, BlockPos camp) {
+    private Task gateWhy(long now, String kind, String text) {
+        if (!kind.equals(_gateWhyKind) || now - _gateWhyAt >= GATE_WHY_EVERY) {
+            _gateWhyKind = kind;
+            _gateWhyAt = now;
+            log("the check before the sea, not now: " + text);
+        }
+        return null;
+    }
+
+    private static int[] ahead(AltoClef mod, BlockPos camp, String[] why) {
         baritone.behavior.PathingBehavior pathing = mod.getClientBaritone().getPathingBehavior();
         baritone.pathing.path.PathExecutor current = pathing.getCurrent();
-        if (current == null || current.getPath() == null || !current.getPath().getGoal().isInGoal(camp)) return null;
+        if (current == null || current.getPath() == null) {
+            why[0] = "no path under way";
+            return null;
+        }
+        if (!current.getPath().getGoal().isInGoal(camp)) {
+            why[0] = "the path's goal (" + current.getPath().getGoal() + ") does not hold the camp " + camp.toShortString();
+            return null;
+        }
         BlockStateInterface bsi = new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true);
         java.util.Set<BlockPos> place = new java.util.HashSet<>();
         int[] lastY = {Integer.MIN_VALUE};
         count(current.getPath(), Math.max(0, current.getPosition()), bsi, place, lastY);
         baritone.pathing.path.PathExecutor next = pathing.getNext();
         if (next != null && next.getPath() != null) count(next.getPath(), 0, bsi, place, lastY);
-        if (place.isEmpty()) return null;
+        if (place.isEmpty()) {
+            why[0] = "the path places nothing (" + (next != null && next.getPath() != null ? "with" : "no") + " next path)";
+            return null;
+        }
         return new int[]{place.size(), lastY[0] + 1};
     }
 
