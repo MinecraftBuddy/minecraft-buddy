@@ -3375,7 +3375,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         // (Tuning camp_refill) back for blocks before the bridge ends in the air; the walk's clocks wait meanwhile
         if (adris.altoclef.util.helpers.CampRefill.on() && _foundBlazeSpawner != null) {
             boolean was = _campRefill.busy();
-            Task refill = _campRefill.step(mod, _foundBlazeSpawner);
+            Task refill = _campRefill.step(mod, _foundBlazeSpawner, camp);
             if (_campRefill.takeDry()) {
                 BlockPos spawner = _foundBlazeSpawner.immutable();
                 double best = _campWalkBest != null ? _campWalkBest : mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp));

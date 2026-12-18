@@ -80,4 +80,21 @@ public final class CampRefill {
         if (refills >= MAX || tipOver > TOO_HIGH || reached && left <= NEAR) return false;
         return overSea && spare <= LAST && left > LAST || stuck && spare < left + SPARE && spare < MOST - OVER;
     }
+
+    // (Tuning camp_bank_gate, off: 18 Dec 2026) the check before the sea, once a fortress: the blocks the camp walk's path will
+    // still place and SPARE against the bag, while the feet are on firm ground. The pathing counts no placements against the bag
+    // (BridgeBudget only makes them dearer), so a bridge longer than the bag is begun and ends in the air: 5 of 30 runs of
+    // realfort-voorraad's arm A stood 2 minutes or more at 3 or fewer blocks, 3 of them lost (look 217 the same, 22 Nov)
+    public static final String GATE_SWITCH = "camp_bank_gate";
+
+    public static boolean gateOn() {
+        return on() && Tuning.get(GATE_SWITCH, 0) > 0;
+    }
+
+    // places: the path's placements ahead; tipOver: the last of them over the spawner's level, as for due (a bridge high over the
+    // spawner is too high, not too short: site b4)
+    public static boolean gate(boolean firm, int spare, int places, int tipOver, int refills, boolean gated, boolean reached) {
+        if (!firm || gated || reached || refills >= MAX || tipOver > TOO_HIGH || places <= 0) return false;
+        return places + SPARE > spare && spare < MOST - OVER;
+    }
 }

@@ -52,6 +52,9 @@ final class CampRefillStep {
     private boolean _dry;
     // this refill went further back after a dry dig already
     private boolean _further;
+    // (camp_bank_gate) the check before the sea was made at this fortress, and the dig under way is that check's
+    private boolean _gated;
+    private boolean _gating;
 
     void stuck(BlockPos feet) {
         _stuckAt = feet.immutable();
@@ -70,6 +73,11 @@ final class CampRefillStep {
 
     // the step to take in place of the walk to this spawner's camp, null for the walk itself
     Task step(AltoClef mod, BlockPos spawner) {
+        return step(mod, spawner, null);
+    }
+
+    // camp: where the walk goes; the check before the sea counts only a path to it
+    Task step(AltoClef mod, BlockPos spawner, BlockPos camp) {
         LocalPlayer player = mod.getPlayer();
         long now = mod.getWorld().getGameTime();
         BlockPos feet = player.blockPosition();
@@ -83,11 +91,16 @@ final class CampRefillStep {
                 _refills = 0;
                 _tip = null;
                 _reached = false;
+                _gated = false;
             }
             if (!_reached && left(feet, spawner) <= CampRefill.REACHED) _reached = true;
             if (_tip != null && left(feet, spawner) < _tipLeft - 1) {
                 log("past the old end at " + _tip.toShortString() + ", " + (now - _tipSince) / 20 + " s after it was left, " + spare + " blocks");
                 _tip = null;
+            }
+            if (camp != null && !_gated && now % 10 == 0 && CampRefill.gateOn()) {
+                Task gate = gate(mod, spawner, camp, feet, spare, now);
+                if (gate != null) return gate;
             }
             boolean stuck = _stuckAt != null;
             BlockPos tip = stuck ? _stuckAt : feet;
@@ -102,6 +115,7 @@ final class CampRefillStep {
             _tipSince = now;
             clock(now);
             _further = false;
+            _gating = false;
             _back = inland(CampRefill.INLAND);
             if (_back == null) _back = _firm.get(0);
             _backWalk = new GetWithinRangeOfBlockTask(_back, 2);
@@ -147,10 +161,66 @@ final class CampRefillStep {
             return _backWalk;
         }
         log(_had + " to " + spare + " blocks in " + (now - _since) / 20 + " s (" + _ran / 20 + " s of digging) at " + feet.toShortString()
-                + (_dry ? ", a dry dig" : ", on to the camp again"));
-        // (a camp that was reached is not dropped for a dry dig: its own clocks say when it gives nothing)
-        if (_reached) _dry = false;
+                + (_dry ? ", a dry dig" : ", on to the camp again") + (_gating ? " (the check before the sea)" : ""));
+        // (a camp that was reached is not dropped for a dry dig: its own clocks say when it gives nothing; nor one whose check
+        // before the sea dug little: the bridge is not begun, and the refill on it still can)
+        if (_reached || _gating) _dry = false;
+        _gating = false;
         return null;
+    }
+
+    // (camp_bank_gate) the check before the sea: with the feet on firm ground and the walk's path to the camp placing more than
+    // the bag holds and some spare, the difference is dug here (or a little back from the shore) before the bridge begins
+    private Task gate(AltoClef mod, BlockPos spawner, BlockPos camp, BlockPos feet, int spare, long now) {
+        if (!mod.getPlayer().onGround() || _over || mod.getPlayer().isInLava()) return null;
+        int[] ahead = ahead(mod, camp);
+        if (ahead == null) return null;
+        int places = ahead[0];
+        int tipOver = ahead[1] - spawner.getY();
+        if (!CampRefill.gate(true, spare, places, tipOver, _refills, _gated, _reached)) return null;
+        _gated = true;
+        _gating = true;
+        _want = CampRefill.want(places);
+        _had = spare;
+        _tip = null;
+        clock(now);
+        // (no step further back after a dry dig here: the walk goes on, and the refill on the bridge is still there)
+        _further = true;
+        BlockPos last = _firm.isEmpty() ? null : _firm.get(_firm.size() - 1);
+        boolean here = last != null && last.closerThan(feet, 3) && _room.contains(last);
+        _back = here || _firm.isEmpty() ? feet.immutable() : inland(CampRefill.INLAND);
+        if (_back == null) _back = feet.immutable();
+        _backWalk = new GetWithinRangeOfBlockTask(_back, 2);
+        log("the check before the sea: " + spare + " blocks in the bag, the path to the camp at " + camp.toShortString() + " places "
+                + places + " more (its last " + tipOver + " over the spawner at " + spawner.toShortString() + "): dig to " + _want + " at "
+                + _back.toShortString() + (here ? ", here" : "") + " first");
+        return _backWalk;
+    }
+
+    // the blocks the current path and the next one planned will still place on the way to the camp, and the height the last of them
+    // puts the feet at; null when the pathing walks elsewhere or places nothing
+    private static int[] ahead(AltoClef mod, BlockPos camp) {
+        baritone.behavior.PathingBehavior pathing = mod.getClientBaritone().getPathingBehavior();
+        baritone.pathing.path.PathExecutor current = pathing.getCurrent();
+        if (current == null || current.getPath() == null || !current.getPath().getGoal().isInGoal(camp)) return null;
+        BlockStateInterface bsi = new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true);
+        java.util.Set<BlockPos> place = new java.util.HashSet<>();
+        int[] lastY = {Integer.MIN_VALUE};
+        count(current.getPath(), Math.max(0, current.getPosition()), bsi, place, lastY);
+        baritone.pathing.path.PathExecutor next = pathing.getNext();
+        if (next != null && next.getPath() != null) count(next.getPath(), 0, bsi, place, lastY);
+        if (place.isEmpty()) return null;
+        return new int[]{place.size(), lastY[0] + 1};
+    }
+
+    private static void count(baritone.api.pathing.calc.IPath path, int from, BlockStateInterface bsi, java.util.Set<BlockPos> place, int[] lastY) {
+        java.util.List<baritone.api.pathing.movement.IMovement> movements = path.movements();
+        for (int i = from; i < movements.size(); i++) {
+            if (!(movements.get(i) instanceof baritone.pathing.movement.Movement movement)) continue;
+            for (BlockPos p : movement.toPlace(bsi)) {
+                if (place.add(p.immutable())) lastY[0] = p.getY();
+            }
+        }
     }
 
     private void clock(long now) {

@@ -77,4 +77,21 @@ public class CampRefillTest {
         assertEquals(4, CampRefill.inland(fromLast, new boolean[]{true, false, false, false, false, true, true}, CampRefill.INLAND));
         assertEquals(-1, CampRefill.inland(new double[]{3, 0}, new boolean[]{true, true}, CampRefill.INLAND));
     }
+
+    // the check before the sea: a path placing 93 with 64 in the bag digs first (t2i run 10: a bridge of 60 at y 97 ran dry with
+    // 62 cobblestone), one placing 50 goes on, and only on firm ground, once a fortress, not with the bag near full nor from high up
+    @Test
+    public void theCheckBeforeTheSea() {
+        assertTrue(CampRefill.gate(true, 64, 93, 1, 0, false, false));
+        assertTrue(CampRefill.gate(true, 64, 57, 1, 0, false, false));
+        assertFalse(CampRefill.gate(true, 64, 56, 1, 0, false, false));
+        assertFalse(CampRefill.gate(false, 64, 93, 1, 0, false, false));
+        assertFalse(CampRefill.gate(true, 64, 93, 1, 0, true, false));
+        assertFalse(CampRefill.gate(true, 64, 93, 1, 0, false, true));
+        assertFalse(CampRefill.gate(true, 64, 93, 19, 0, false, false));
+        assertFalse(CampRefill.gate(true, 64, 93, 1, CampRefill.MAX, false, false));
+        assertFalse(CampRefill.gate(true, CampRefill.MOST - CampRefill.OVER, 200, 1, 0, false, false));
+        assertFalse(CampRefill.gate(true, 0, 0, 1, 0, false, false));
+        assertEquals(125, CampRefill.want(93));
+    }
 }
