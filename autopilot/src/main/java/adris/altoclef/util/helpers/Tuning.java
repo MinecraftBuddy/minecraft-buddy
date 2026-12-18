@@ -1511,6 +1511,10 @@ public final class Tuning {
             // a take-along of blocks that ends "done" with nothing got bans what is left, as a timeout does: a cluster seen
             // through water began again every 7 s with no pickup, TakeAlongChain (look 115)
             java.util.Map.entry("take_along_done_ban", 1.0),
+            // a take-along of logs counts and takes only the woods the order's bill names: with oak in the bag an acacia
+            // order's take-along began on every oak cluster and ended done at once, 117 restarts in a run (18 Dec 2026,
+            // realfort-oppervlak4-proef r3), TakeAlongChain
+            java.util.Map.entry("take_along_wood", 1.0),
             // a take-along that ends blocked (in water, lava or fire, or no tool) bans what is left too: one began dry, went into water
             // on its way to a flint, ended, and began again after every cooldown, 264 times in 28 minutes, TakeAlongChain (look 194)
             java.util.Map.entry("take_along_blocked_ban", 1.0),

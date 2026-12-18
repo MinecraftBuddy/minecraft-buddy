@@ -94,6 +94,13 @@ public class TakeAlongChain extends SingleTaskChain {
     private long _rulesCooldown = Long.MIN_VALUE;
     private final DetourRules.Tally _tally = new DetourRules.Tally();
     private Map<String, Wish> _wishes = Map.of();
+    // (Tuning take_along_wood, a fault fix of 18 Dec 2026, on) the woods the order's bill names for its logs: the bill keeps one
+    // wood's logs apart from the others' (RecipeBill: the main wood takes the generic share, no pooling), while the take-along
+    // folds every log into one kind. so an acacia order with 14 oak logs in the bag counted the oak as its logs, began a detour
+    // on each oak or spruce cluster, found it done on the first tick ("targets log 14->3"), banned it and began again: 117
+    // restarts of the user task in realfort-oppervlak4-proef r3 and 29 in r4, each a new wander centre. empty: every log
+    // counts, as before
+    private static volatile Set<Item> _logItems = Set.of();
     // the wishes a drop answers: the bill's made items too (TakeAlongRules.dropWishes)
     private Map<String, Wish> _dropWishes = Map.of();
     private long _wishesOrder = -1;
@@ -426,11 +433,13 @@ public class TakeAlongChain extends SingleTaskChain {
             Map<String, Integer> all = order.all();
             RecipeBill.Bill allBill = all.isEmpty() ? null : GatherBillTask.billFor(mod, all);
             _wishes = TakeAlongRules.wishes(nowBill, allBill, order.values());
+            _logItems = woodOn() ? logItems(allBill) : Set.of();
             _dropWishes = TakeAlongRules.dropWishes(nowBill, allBill, order.values());
         } catch (RuntimeException e) {
             Debug.logWarning("take along: the bill for the wishes failed, " + e);
             _wishes = Map.of();
             _dropWishes = Map.of();
+            _logItems = Set.of();
         }
     }
 
@@ -649,6 +658,10 @@ public class TakeAlongChain extends SingleTaskChain {
                 continue;
             }
             for (Block b : kind.blocks()) {
+                // (take_along_wood) an acacia order's take-along takes acacia, never the oak beside it
+                if (TakeAlongRules.LOG.equals(kind.raw()) && !_logItems.isEmpty() && !_logItems.contains(b.asItem())) {
+                    continue;
+                }
                 wanted.put(b, kind);
             }
         }
@@ -793,7 +806,7 @@ public class TakeAlongChain extends SingleTaskChain {
             heldAtStart.put(kind, count(mod, kind));
             // arrays of our own: two miners with the same blocks are the same task to the task system, and the user task's
             // must never be ours
-            parts.add(new MineAndCollectTask(new ItemTarget(kind.drops().clone(), t.target()), kind.blocks().clone(), kind.requirement()));
+            parts.add(new MineAndCollectTask(new ItemTarget(drops(kind).clone(), t.target()), blocks(kind).clone(), kind.requirement()));
         }
         Detour d = new Detour(TakeAlong.nextId(), ch, feet, lo, hi, budget, target, heldAtStart, now, null);
         _detour = d;
@@ -1017,7 +1030,7 @@ public class TakeAlongChain extends SingleTaskChain {
         List<Item> items = new ArrayList<>();
         d.target.forEach((kind, target) -> {
             if (count(mod, kind) < target) {
-                items.addAll(List.of(kind.drops()));
+                items.addAll(List.of(drops(kind)));
             }
         });
         if (items.isEmpty()) {
@@ -1155,7 +1168,55 @@ public class TakeAlongChain extends SingleTaskChain {
     // ---- the bag
 
     private static int count(AltoClef mod, Kind kind) {
-        return mod.getItemStorage().getItemCount(kind.drops());
+        return mod.getItemStorage().getItemCount(drops(kind));
+    }
+
+    // a kind's drops as the order counts them: for the logs only the woods its bill names (take_along_wood)
+    private static Item[] drops(Kind kind) {
+        Set<Item> woods = _logItems;
+        if (woods.isEmpty() || !TakeAlongRules.LOG.equals(kind.raw())) {
+            return kind.drops();
+        }
+        return java.util.Arrays.stream(kind.drops()).filter(woods::contains).toArray(Item[]::new);
+    }
+
+    // a kind's blocks as the order wants them: for the logs only its woods' (take_along_wood)
+    private static Block[] blocks(Kind kind) {
+        Set<Item> woods = _logItems;
+        if (woods.isEmpty() || !TakeAlongRules.LOG.equals(kind.raw())) {
+            return kind.blocks();
+        }
+        return java.util.Arrays.stream(kind.blocks()).filter(b -> woods.contains(b.asItem())).toArray(Block[]::new);
+    }
+
+    // the log items of the woods the bill's leaves name (acacia_log for an acacia order); empty when it names none, so every
+    // log counts
+    static Set<Item> logItems(RecipeBill.Bill bill) {
+        Kind logs = TakeAlongKinds.of(TakeAlongRules.LOG);
+        if (bill == null || logs == null) {
+            return Set.of();
+        }
+        Set<String> names = new HashSet<>();
+        for (RecipeBill.Node node : bill.nodes()) {
+            if (node.kind() == null && TakeAlongRules.LOG.equals(TakeAlongRules.raw(node.name()))) {
+                String n = node.name().startsWith("minecraft:") ? node.name().substring("minecraft:".length()) : node.name();
+                names.add(n);
+            }
+        }
+        if (names.contains(TakeAlongRules.LOG)) {
+            return Set.of();
+        }
+        Set<Item> out = new HashSet<>();
+        for (Item item : logs.drops()) {
+            if (names.contains(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath())) {
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    private static boolean woodOn() {
+        return adris.altoclef.util.helpers.Tuning.get("take_along_wood", 1) > 0;
     }
 
     // the best speed something in the bag breaks the kind's block with while still getting the drop: 1 by hand where a hand
@@ -1183,7 +1244,7 @@ public class TakeAlongChain extends SingleTaskChain {
             if (stack.isEmpty() || stack.getCount() >= stack.getMaxStackSize()) {
                 continue;
             }
-            for (Item drop : kind.drops()) {
+            for (Item drop : drops(kind)) {
                 if (stack.is(drop)) {
                     return true;
                 }
