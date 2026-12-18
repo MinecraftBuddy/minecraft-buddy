@@ -28,6 +28,30 @@ public final class HomeClimb {
     private HomeClimb() {
     }
 
+    // (a fault fix of 18 Dec 2026) a block the gather leaves alone: too high over the feet, in the column under the body, or one
+    // the buddy placed itself. the nearest cobblestone to a buddy on its pillar is the pillar: the gather mined it from the top,
+    // the scaffold beside it next, and went down with it to a 1x1 perch 18 above the ground with no block left to place
+    public static boolean refusesBlock(int feetY, int y, boolean underBody, boolean placedByUs) {
+        return y > feetY + TOO_HIGH || underBody || placedByUs;
+    }
+
+    // (Tuning home_climb_wood) planks a log is cut into
+    public static final int PLANKS_PER_LOG = 4;
+    // the ticks one walk home may spend cutting logs (a full inventory, a craft that never ends)
+    public static final int CUT_TICKS = 30 * 20;
+
+    // (home_climb_wood) the logs of one kind that may be cut for the climb: what the bag holds above what is kept of it (an
+    // order's own logs are kept, all of a kind kept without a number is MAX_VALUE)
+    public static int cuttable(int held, int kept) {
+        return (int) Math.max(0L, (long) held - kept);
+    }
+
+    // (home_climb_wood) whether the walk cuts logs into planks now: with fewer blocks to place than the climb left may take, as
+    // long as this walk has not given cutting up
+    public static boolean cutsLogs(boolean on, boolean gaveUp, int spare, int need, int logs) {
+        return on && !gaveUp && logs > 0 && spare < need;
+    }
+
     // the blocks a climb from these feet to the bed's height takes at the most, after this many gathers: one a block up, and
     // the margins. 0 without a climb
     public static int need(int feetY, int bedY, int gathers) {

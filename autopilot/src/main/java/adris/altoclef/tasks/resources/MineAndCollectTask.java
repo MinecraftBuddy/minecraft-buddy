@@ -851,8 +851,9 @@ public class MineAndCollectTask extends ResourceTask {
             if (cityWool(mod, check)) return false;
             // (Tuning base_grounds) an order's wool blocks anywhere, and leaves round its base, are no target
             if (adris.altoclef.util.helpers.BaseGuard.refusesTarget(mod.getWorld(), check)) return false;
-            // (Tuning home_climb_blocks) the blocks for the climb home come from the ground, not from the pillar it left hanging
-            if (adris.altoclef.tasks.movement.HomeWalkTask.refusesTarget(mod.getPlayer().getBlockY(), check.getY(), mod.getWorld().getGameTime())) return false;
+            // (Tuning home_climb_blocks) the blocks for the climb home come from the ground: not from the pillar it left hanging,
+            // nor from under its feet, nor from a block it placed itself
+            if (adris.altoclef.tasks.movement.HomeWalkTask.refusesBlock(mod, check)) return false;
             // (Tuning exposed_targets_only) a kind the anti-xray hides counts only with an open face: the local pick reads the
             // world, not the tracker, and the world is full of fakes in the rock
             if (!AntiXray.countsHere(mod.getWorld(), check)) return false;

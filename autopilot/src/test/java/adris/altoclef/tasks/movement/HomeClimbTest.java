@@ -122,6 +122,46 @@ public class HomeClimbTest {
         assertEquals(HomeClimb.need(100, 122, 1), HomeClimb.needBeside(100, 122, 1, 5));
     }
 
+    // the gather left the run's own pillar alone: its top under the feet, the scaffold beside it, a block of its own at any row
+    @Test
+    public void theGatherLeavesItsOwnPillarAndScaffold() {
+        // on the pillar at y 138: the pillar's cobblestone at 133 is in the column under the body
+        assertTrue(HomeClimb.refusesBlock(138, 133, true, true));
+        assertTrue(HomeClimb.refusesBlock(138, 133, true, false));
+        // a scaffold block of its own beside the pillar, below the feet and at them
+        assertTrue(HomeClimb.refusesBlock(131, 127, false, true));
+        assertTrue(HomeClimb.refusesBlock(127, 127, false, true));
+        // the old rule stays: nothing too high over the feet
+        assertTrue(HomeClimb.refusesBlock(127, 127 + HomeClimb.TOO_HIGH + 1, false, false));
+        // the ground's own stone beside it is the gather's
+        assertFalse(HomeClimb.refusesBlock(127, 125, false, false));
+        assertFalse(HomeClimb.refusesBlock(127, 127 + HomeClimb.TOO_HIGH, false, false));
+    }
+
+    // the logs that may be cut: what is held above what the order keeps
+    @Test
+    public void onlyLogsAboveWhatIsKeptAreCut() {
+        assertEquals(14, HomeClimb.cuttable(14, 0));
+        assertEquals(4, HomeClimb.cuttable(20, 16));
+        assertEquals(0, HomeClimb.cuttable(16, 16));
+        assertEquals(0, HomeClimb.cuttable(16, Integer.MAX_VALUE));
+    }
+
+    // the run's numbers: 28 cobblestone and 3 planks, 40 needed, 14 oak logs. cut, they make 59 planks, and the walk is not short
+    @Test
+    public void logsAreCutWhenTheClimbIsShort() {
+        int spare = 28 + 3;
+        int need = HomeClimb.need(127, 143, 0);
+        assertEquals(40, need);
+        assertTrue(HomeClimb.cutsLogs(true, false, spare, need, 14));
+        assertFalse(isShort(127, 143, 0, spare + HomeClimb.PLANKS_PER_LOG * 14));
+        // switched off, given up, nothing to cut, or blocks enough: no cut
+        assertFalse(HomeClimb.cutsLogs(false, false, spare, need, 14));
+        assertFalse(HomeClimb.cutsLogs(true, true, spare, need, 14));
+        assertFalse(HomeClimb.cutsLogs(true, false, spare, need, 0));
+        assertFalse(HomeClimb.cutsLogs(true, false, need, need, 14));
+    }
+
     private static boolean isShort(int feetY, int bedY, int gathers, int spare) {
         return spare < HomeClimb.need(feetY, bedY, gathers);
     }

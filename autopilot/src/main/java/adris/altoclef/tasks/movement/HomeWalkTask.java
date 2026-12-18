@@ -2,15 +2,24 @@ package adris.altoclef.tasks.movement;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.tasks.CraftInInventoryTask;
 import adris.altoclef.tasks.resources.GetBuildingMaterialsTask;
+import adris.altoclef.tasks.speedrun.gamer.tasks.NetherRestock;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.util.CraftingRecipe;
+import adris.altoclef.util.RecipeTarget;
 import adris.altoclef.util.helpers.BaseGuard;
+import adris.altoclef.util.helpers.ItemHelper;
+import adris.altoclef.util.helpers.PlacedByUs;
 import adris.altoclef.util.helpers.StorageHelper;
 import adris.altoclef.util.helpers.Tuning;
 import adris.altoclef.util.helpers.WorldHelper;
+import baritone.altoclef.AltoClefSettings;
 import baritone.api.pathing.goals.Goal;
 import baritone.api.utils.Dimension;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.phys.AABB;
 
 import java.util.Locale;
 
@@ -44,6 +53,12 @@ public class HomeWalkTask extends Task {
     private static volatile long gatheredAt = Long.MIN_VALUE;
     // the last game tick a walk home went up beside the base in (beside)
     private static volatile long besideAt = Long.MIN_VALUE;
+    // the last game tick a walk home ran in (woodClimbs)
+    private static volatile long walkedAt = Long.MIN_VALUE;
+    // (home_climb_wood) the ticks this walk spent cutting logs, and whether it gave cutting up
+    private int _cutTicks;
+    private boolean _noCut;
+    private Task _cut;
 
     public HomeWalkTask(BlockPos bed) {
         _bed = bed;
@@ -75,6 +90,31 @@ public class HomeWalkTask extends Task {
         return y > feetY + HomeClimb.TOO_HIGH && gathering(now);
     }
 
+    // (a fault fix of 18 Dec 2026) a block the gather under way leaves alone: too high over the feet, in the column under the
+    // body, or one the buddy placed itself in the last five minutes (its pillar and scaffold: HomeClimb.refusesBlock)
+    public static boolean refusesBlock(AltoClef mod, BlockPos pos) {
+        long now = mod.getWorld().getGameTime();
+        if (!gathering(now)) return false;
+        AABB body = mod.getPlayer().getBoundingBox();
+        // the row the feet are in, not the one the y rounds down to (on soul sand or a slab the block below is the floor)
+        int feetRow = (int) Math.ceil(mod.getPlayer().getY() - 0.01);
+        return HomeClimb.refusesBlock(mod.getPlayer().getBlockY(), pos.getY(),
+                NetherRestock.underBody(body.minX, body.maxX, body.minZ, body.maxZ, feetRow, pos),
+                PlacedByUs.GLOBAL.recentWithin(pos.getX(), pos.getY(), pos.getZ(), now, PlacedByUs.KEEP_TICKS));
+    }
+
+    // (Tuning home_climb_wood, a fault fix of 18 Dec 2026, on) whether the planks and logs in the bag are blocks to place now: a
+    // walk home runs (a fight or a meal between counts with it). a buddy with 14 logs in the bag went looking for stone, dug
+    // its own pillar for it and was stranded on a 1x1 perch with no block to place
+    public static boolean woodClimbs(long now) {
+        long at = walkedAt;
+        return at != Long.MIN_VALUE && now >= at && now - at <= 100 && woodOn();
+    }
+
+    public static boolean woodOn() {
+        return Tuning.get("home_climb_wood", 0) > 0;
+    }
+
     // whether a walk home is getting blocks for its climb now
     public static boolean gathering(long now) {
         long at = gatheredAt;
@@ -97,10 +137,18 @@ public class HomeWalkTask extends Task {
 
     @Override
     protected Task onTick(AltoClef mod) {
+        long now = mod.getWorld().getGameTime();
+        // (before the count: the planks and logs count in spare from the walk's first tick)
+        walkedAt = now;
         int feet = mod.getPlayer().blockPosition().getY();
         int spare = mod.getClientBaritone().getInventoryBehavior().spareThrowawayCount();
-        long now = mod.getWorld().getGameTime();
         if (_beside) besideAt = now;
+        // (home_climb_wood) short of blocks for the climb left, the logs in the bag are cut into planks first, four for each
+        // (begun on the ground: a craft opens the inventory, and that is never done in a jump). the planks then count in spare
+        if (_cut != null || mod.getPlayer().onGround()) {
+            Task cut = cut(mod, feet, spare, now);
+            if (cut != null) return cut;
+        }
         if (_gather != null) {
             boolean enough = spare >= need(mod, feet, _more);
             if (spare > _most) {
@@ -170,6 +218,47 @@ public class HomeWalkTask extends Task {
             }
         }
         return _walk;
+    }
+
+    // (home_climb_wood) the cut of the logs, while the climb is short of blocks and the bag holds logs above what is kept. one
+    // kind at a time, its craft kept to its end: its count asked is fixed when it starts
+    private Task cut(AltoClef mod, int feet, int spare, long now) {
+        if (_cut != null && !_cut.isFinished(mod) && !_noCut) return cutting(now);
+        _cut = null;
+        int need = need(mod, feet, 0);
+        // (the cheap half first: most ticks of a walk home have blocks enough)
+        if (!HomeClimb.cutsLogs(woodOn(), _noCut, spare, need, 1)) return null;
+        AltoClefSettings alto = AltoClefSettings.getInstance();
+        for (Item log : ItemHelper.LOG) {
+            Item plank = ItemHelper.logToPlanks(log);
+            if (plank == null || mod.getItemStorage().getItemCount(log) <= 0) continue;
+            // counted the way the craft counts, the grid's logs too
+            int logs = HomeClimb.cuttable(StorageHelper.craftUsableCount(mod, log), alto.reservedCount(log));
+            if (!HomeClimb.cutsLogs(woodOn(), _noCut, spare, need, logs)) continue;
+            Debug.logInternal(String.format(Locale.ROOT, "home climb: %d blocks to place, %d needed: cutting %d %s into planks (home_climb_wood)",
+                    spare, need, logs, ItemHelper.stripItemName(log)));
+            int target = StorageHelper.craftUsableCount(mod, plank) + HomeClimb.PLANKS_PER_LOG * logs;
+            CraftingRecipe recipe = CraftingRecipe.newShapedRecipe("planks", new Item[][]{{log}, null, null, null}, HomeClimb.PLANKS_PER_LOG);
+            // the no-collect craft: out of logs is the end, the catalogue's planks task would go and chop a tree
+            _cut = new CraftInInventoryTask(new RecipeTarget(plank, target, recipe), false, true);
+            return cutting(now);
+        }
+        return null;
+    }
+
+    // a tick of the cut under way, or the end of cutting for this walk once it took too long
+    private Task cutting(long now) {
+        if (++_cutTicks > HomeClimb.CUT_TICKS) {
+            _noCut = true;
+            _cut = null;
+            Debug.logInternal(String.format(Locale.ROOT, "home climb: cutting logs took over %d s, given up for this walk (home_climb_wood)",
+                    HomeClimb.CUT_TICKS / 20));
+            return null;
+        }
+        // the cut is part of getting the climb's blocks: the base's chest up there is not where they come from either
+        gatheredAt = now;
+        setDebugState("Logs into planks for the climb home");
+        return _cut;
     }
 
     // the blocks the way left may take, after this many gathers

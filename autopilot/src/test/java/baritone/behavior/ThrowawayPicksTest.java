@@ -374,4 +374,14 @@ public class ThrowawayPicksTest {
         // a recipe keeps them all
         assertEquals(list, ThrowawayPicks.logsLast(list, i -> false, java.util.List.of("oak_log"), i -> 0));
     }
+
+    // (home_climb_wood) a walk home places the planks, then the logs, after the rest, with cobblestone still held; the order's
+    // own logs, kept, are not among them
+    @Test
+    public void aWalkHomePlacesWoodAfterTheRest() {
+        java.util.List<String> list = java.util.List.of("cobblestone", "stone_bricks");
+        java.util.Map<String, Integer> spare = java.util.Map.of("oak_planks", 3, "oak_log", 14, "acacia_log", 0);
+        assertEquals(java.util.List.of("cobblestone", "stone_bricks", "oak_planks", "oak_log"),
+                ThrowawayPicks.logsLast(list, i -> false, java.util.List.of("oak_planks", "oak_log", "acacia_log"), i -> spare.getOrDefault(i, 0)));
+    }
 }

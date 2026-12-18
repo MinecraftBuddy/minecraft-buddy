@@ -430,9 +430,25 @@ public final class InventoryBehavior extends Behavior implements Helper {
         // (Tuning nether_logs_last) none of those left in the nether: the logs in the bag, above what a recipe keeps
         if (allowProtected && adris.altoclef.util.helpers.Tuning.get("nether_logs_last", 0) > 0 && ctx.world() != null
                 && ctx.world().dimension() == net.minecraft.world.level.Level.NETHER) {
-            return ThrowawayPicks.logsLast(usable, item -> heldCount(item) > 0, heldLogs(), item -> ThrowawayPicks.spare(heldCount(item), alto.reservedCount(item)));
+            usable = ThrowawayPicks.logsLast(usable, item -> heldCount(item) > 0, heldLogs(), item -> ThrowawayPicks.spare(heldCount(item), alto.reservedCount(item)));
+        }
+        // (Tuning home_climb_wood) on a walk home the planks and then the logs in the bag, above what the order keeps, are blocks
+        // to place after the rest, held or not: they count in the climb's blocks (HomeWalkTask cuts the logs into planks first
+        // where the climb is short)
+        if (allowProtected && ctx.world() != null && adris.altoclef.tasks.movement.HomeWalkTask.woodClimbs(ctx.world().getGameTime())) {
+            usable = ThrowawayPicks.logsLast(usable, item -> false, heldWood(), item -> ThrowawayPicks.spare(heldCount(item), alto.reservedCount(item)));
         }
         return usable;
+    }
+
+    // the planks in the bag, then the logs: planks are the ones a walk home cuts its logs into
+    private List<Item> heldWood() {
+        List<Item> wood = new ArrayList<>();
+        for (ItemStack stack : ctx.player().getInventory().getNonEquipmentItems()) {
+            if (stack.is(ItemTags.PLANKS) && stack.getItem() instanceof BlockItem && !wood.contains(stack.getItem())) wood.add(stack.getItem());
+        }
+        wood.addAll(heldLogs().stream().filter(item -> !wood.contains(item)).toList());
+        return wood;
     }
 
     private List<Item> heldLogs() {

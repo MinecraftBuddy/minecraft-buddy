@@ -2319,7 +2319,12 @@ public final class Tuning {
             // the bag as packed and the base as read, and its takes become lines, each the count the recipe needs. A warped
             // hanging sign order stripped its stems in the nether, then walked home for the chains' iron and ran out of time at the
             // base's chest
-            java.util.Map.entry("pack_order_makings", 1.0));
+            java.util.Map.entry("pack_order_makings", 1.0),
+            // (18 Dec 2026, a fault fix) on a walk home the planks and logs in the bag, above what the order keeps, are blocks to
+            // place after the rest, and with fewer blocks than the climb left may take the logs are cut into planks first
+            // (HomeWalkTask, InventoryBehavior.movementThrowaways). a buddy with 14 logs in the bag went looking for stone, dug
+            // its own pillar for it and was stranded on a 1x1 perch with no block to place
+            java.util.Map.entry("home_climb_wood", 1.0));
 
     private static Path file;
     private static Properties props = new Properties();
