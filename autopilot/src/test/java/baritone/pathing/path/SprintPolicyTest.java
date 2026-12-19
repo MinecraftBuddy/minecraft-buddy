@@ -312,4 +312,16 @@ public class SprintPolicyTest {
         assertTrue(SprintPolicy.centered(0.15, false));
         assertTrue(SprintPolicy.centered(0.0, false));
     }
+
+    // (trample_cost) a field one or two cells past the landing keeps the sprint off, one beside it or behind it does not
+    @Test
+    public void aFieldPastTheLandingKeepsTheSprintOff() {
+        for (int at : new int[]{1, 2}) {
+            assertTrue("field at " + at, SprintPolicy.cropPast((x, y, z) -> x == at && y == 63 && z == 0, 0, 64, 0, 1, 0));
+        }
+        assertFalse(SprintPolicy.cropPast((x, y, z) -> x == 3 && y == 63 && z == 0, 0, 64, 0, 1, 0));
+        assertFalse(SprintPolicy.cropPast((x, y, z) -> z == 1, 0, 64, 0, 1, 0));
+        assertFalse(SprintPolicy.cropPast((x, y, z) -> x < 0, 0, 64, 0, 1, 0));
+        assertFalse("straight down", SprintPolicy.cropPast((x, y, z) -> true, 0, 64, 0, 0, 0));
+    }
 }

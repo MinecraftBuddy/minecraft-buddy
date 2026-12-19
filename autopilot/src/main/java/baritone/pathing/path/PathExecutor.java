@@ -29,6 +29,7 @@ import baritone.api.utils.input.Input;
 import baritone.behavior.PathingBehavior;
 import baritone.pathing.calc.AbstractNodeCostSearch;
 import baritone.pathing.movement.LavaWake;
+import baritone.pathing.movement.CalculationContext;
 import baritone.pathing.movement.Movement;
 import baritone.pathing.movement.FailedMoves;
 import baritone.pathing.movement.MovementHelper;
@@ -128,6 +129,7 @@ public class PathExecutor implements IPathExecutor, Helper {
     private int shortcutEnd = -1;
     // see carefulSprint
     private int carefulAt = -1;
+    private int cropSaidAt = -1; // the movement cropPastLanding last said its line for
     private boolean carefulLava;
     private SprintJump flight;
     private GroundShortcut groundShortcut;
@@ -1045,6 +1047,9 @@ public class PathExecutor implements IPathExecutor, Helper {
                 logDebug("Sprinting would be unsafe");
                 return no("descend safe mode");
             }
+            if (cropPastLanding(current)) {
+                return no("a crop past the landing");
+            }
 
             if (pathPosition < path.length() - 2) {
                 IMovement next = path.movements().get(pathPosition + 1);
@@ -1106,6 +1111,9 @@ public class PathExecutor implements IPathExecutor, Helper {
             return true;
         }
         if (current instanceof MovementFall) {
+            if (cropPastLanding(current)) {
+                return no("a crop past the landing"); // the fall's own keys come down on its landing cell
+            }
             Pair<Vec3, BlockPos> data = overrideFall((MovementFall) current);
             if (data != null) {
                 BetterBlockPos fallDest = new BetterBlockPos(data.second());
@@ -1304,6 +1312,26 @@ public class PathExecutor implements IPathExecutor, Helper {
         double turn = SprintPolicy.turnDegrees(dir.getX(), dir.getZ(), nextDir.getX(), nextDir.getZ());
         return SprintPolicy.descendKeepsSprint(false, turn,
                 SprintPolicy.overshootSafe(new WorldTerrain(behavior.baritone.bsi), land.getX(), land.getY(), land.getZ(), dir.getX(), dir.getZ(), plannedDrop));
+    }
+
+    // (Tuning trample_cost, 19 Dec 2026) a sprint off a step or a drop comes down a cell or two past the landing, and where the
+    // path walks on over a field from there that is on the crop: no path named the landing, so no path paid for it, and the same
+    // wheat was trampled in half of the orders out of one base (realfort-tuin3-proef r2, r4). said once a movement
+    private boolean cropPastLanding(IMovement current) {
+        CalculationContext context = behavior.secretInternalGetCalculationContext();
+        if (context == null || context.trampleCost <= 0) {
+            return false;
+        }
+        BlockPos land = current.getDest();
+        BlockPos dir = current.getDirection();
+        BlockStateInterface bsi = behavior.baritone.bsi;
+        boolean crop = SprintPolicy.cropPast((x, y, z) -> context.trample(bsi.get0(x, y, z)) > 0,
+                land.getX(), land.getY(), land.getZ(), dir.getX(), dir.getZ());
+        if (crop && cropSaidAt != pathPosition) {
+            cropSaidAt = pathPosition;
+            logDebug("no sprint off the step to " + land.getX() + "," + land.getY() + "," + land.getZ() + ", a field lies past it (trample_cost)");
+        }
+        return crop;
     }
 
     // one answer to "should we do this the old careful way" for every rule that sprints where it used to stop: the nether,

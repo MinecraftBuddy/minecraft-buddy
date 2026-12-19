@@ -154,6 +154,24 @@ public final class SprintPolicy {
         return true;
     }
 
+    interface Crop {
+        boolean at(int x, int y, int z);
+    }
+
+    // a field in the floor of the OVERSHOOT_CELLS cells past a landing at (x, y, z), in the direction we are travelling: a sprint
+    // off the step or the drop above comes down there
+    static boolean cropPast(Crop crop, int x, int y, int z, int dirX, int dirZ) {
+        if (dirX == 0 && dirZ == 0) {
+            return false;
+        }
+        for (int k = 1; k <= OVERSHOOT_CELLS; k++) {
+            if (crop.at(x + dirX * k, y - 1, z + dirZ * k)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean descendKeepsSprint(boolean careful, double turn, boolean overshootSafe) {
         return !careful && overshootSafe && within(turn, DESCEND_MAX_TURN);
     }

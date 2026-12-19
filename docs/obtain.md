@@ -668,6 +668,8 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
   base's bed only ground, small plants and leaves in the way are broken, and wool blocks are never taken anywhere.
   Farther off, logs, leaves or glass of a build, yours or another player's, count as free to take. Every asked order
   says so before the yes. Until this is better, order only where that is fine.
+- **Fields**: a path prefers a way round farmland to a drop onto it, and the buddy does not sprint off a step with a field just past
+  it (the switch `trample_cost`). With no other way the path still crosses, and a landing can trample a crop.
 - A base the buddy cannot walk back to (high above the ground, behind a door it cannot open): the way home can fail. Home
   first gives up after a few minutes and says so; an order under way ends with the goods in the bag.
 - The pack takes more than a small order needs, the elytra and rockets among it. What you would not lose, switch off under
