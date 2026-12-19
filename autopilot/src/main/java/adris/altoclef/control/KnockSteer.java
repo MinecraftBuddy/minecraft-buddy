@@ -38,6 +38,11 @@ import net.minecraft.world.phys.Vec3;
 //   3. the stand is the block that carries the body. standing out over an edge the body's middle is over air: the steer aimed
 //      at that air (realfort-dag1222c r3). and the stand's top is where the feet stood: on soul sand the block under it was
 //      taken for the stand, and a hop on it for a fall
+// - (Tuning knock_steer_free, a fault fix of 19 Dec 2026, on) the body is the steer's alone while it steers. the two steers that
+//   missed after knock_steer_exact got a fifth of the push they reckoned with, and no sprint: one in the middle of a bite of
+//   beef (dag1223b-proef r6), one with a potion begun in the air (r2). so anything in use is let go of, not the shield alone,
+//   no bite starts (FoodChain.watchUse), a path found in the air does not take the keys over, and the knock's own tick is
+//   reckoned at the sneak's 0.3 when the body was crouched (LocalPlayer.aiStep sets crouching from the last tick's keys)
 public final class KnockSteer {
     public static final Object OWNER = new Object();
 
@@ -58,6 +63,8 @@ public final class KnockSteer {
     static final double INPUT_SCALE = 0.98;
     // the input with an item in use (a raised shield): UseEffects.DEFAULT
     static final double USE_SCALE = 0.2;
+    // the input while crouched: Attributes.SNEAKING_SPEED
+    static final double SNEAK_SCALE = 0.3;
     // the ticks after a fresh hurt the knock is looked for in (the motion packet can come a tick after the damage event)
     static final int ARMED_TICKS = 2;
     // (Tuning knock_arm_late, a fault fix of 16 Dec 2026, on) the motion came two ticks after the hurt: an arrow's knock on a
@@ -112,6 +119,11 @@ public final class KnockSteer {
         return adris.altoclef.util.helpers.Tuning.get("knock_steer_exact", 0) > 0;
     }
 
+    // the hands and the keys are the steer's alone (FoodChain asks too)
+    public static boolean freeOn() {
+        return adris.altoclef.util.helpers.Tuning.get("knock_steer_free", 0) > 0;
+    }
+
     // the smallest explosion push (blocks a tick) that arms the steer; whether it throws the body off is offTheStand's call
     static final double BLAST_MIN = 0.05;
 
@@ -138,13 +150,19 @@ public final class KnockSteer {
     // {x, z} after the landing's tick and {x, z} as that tick began, where the body must be over the stand already
     static double[] landing(double x, double y, double z, double vx, double vy, double vz, boolean onGround,
                             double strafe, double forward, float yawDeg, double top, double scale) {
+        return landing(x, y, z, vx, vy, vz, onGround, strafe, forward, yawDeg, top, scale, scale);
+    }
+
+    // the same with the first tick's input scaled by `first`
+    static double[] landing(double x, double y, double z, double vx, double vy, double vz, boolean onGround,
+                            double strafe, double forward, float yawDeg, double top, double scale, double first) {
         double rad = yawDeg * Math.PI / 180;
         double sin = Math.sin(rad), cos = Math.cos(rad);
         // LivingEntity.getInputVector: x' = x cos - z sin, z' = z cos + x sin
-        double wx = (strafe * cos - forward * sin) * scale, wz = (forward * cos + strafe * sin) * scale;
+        double wx = strafe * cos - forward * sin, wz = forward * cos + strafe * sin;
         boolean ground = onGround;
         for (int t = 0; t < HORIZON; t++) {
-            double a = ground ? GROUND : AIR;
+            double a = (ground ? GROUND : AIR) * (t == 0 ? first : scale);
             vx += wx * a;
             vz += wz * a;
             double x0 = x, z0 = z;
@@ -208,6 +226,13 @@ public final class KnockSteer {
         return sprint && INPUTS[pick][1] > 0 ? INPUT_SCALE * SPRINT : INPUT_SCALE;
     }
 
+    // the knock's own tick: crouched, the sneak's share with no sprint, a diagonal stretched to the unit square
+    // (LocalPlayer.modifyInputSpeedForSquareMovement)
+    static double firstScale(int pick, boolean sprint, boolean crouched) {
+        if (!crouched) return scale(pick, sprint);
+        return INPUT_SCALE * SNEAK_SCALE * (INPUTS[pick][0] != 0 && INPUTS[pick][1] != 0 ? Math.sqrt(2) : 1);
+    }
+
     // under x z: lava, or nothing to land on for DROP blocks below the top
     static boolean deepUnder(double x, double z, int top, Cells cells) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
@@ -227,11 +252,17 @@ public final class KnockSteer {
     // feet: the height the stand's top carries the feet at (top, less on soul sand and the like)
     static int best(double x, double y, double z, double vx, double vy, double vz, boolean onGround, float yaw, double feet, int top,
                     double cx, double cz, Cells cells, boolean sprint, boolean exact) {
+        return best(x, y, z, vx, vy, vz, onGround, yaw, feet, top, cx, cz, cells, sprint, exact, false);
+    }
+
+    static int best(double x, double y, double z, double vx, double vy, double vz, boolean onGround, float yaw, double feet, int top,
+                    double cx, double cz, Cells cells, boolean sprint, boolean exact, boolean crouched) {
         int bestI = -1;
         boolean bestSup = false;
         double bestD = Double.MAX_VALUE;
         for (int i = 0; i < INPUTS.length; i++) {
-            double[] land = landing(x, y, z, vx, vy, vz, onGround, INPUTS[i][0], INPUTS[i][1], yaw, feet, scale(i, sprint));
+            double[] land = landing(x, y, z, vx, vy, vz, onGround, INPUTS[i][0], INPUTS[i][1], yaw, feet,
+                    scale(i, sprint), firstScale(i, sprint, crouched));
             if (land == null) continue;
             boolean sup = onIt(land, top, cells, exact);
             double d = offCentre(land, cx, cz, exact);
@@ -312,6 +343,9 @@ public final class KnockSteer {
         Vec3 v = p.getDeltaMovement();
         // LocalPlayer.hasEnoughFoodToSprint: more than 6
         boolean sprint = exact && p.getFoodData().getFoodLevel() > 6;
+        boolean free = freeOn();
+        // the last tick's keys: this tick's move goes at them
+        boolean crouched = free && p.isShiftKeyDown();
         if (_ticks < 0) {
             // the knock's tick and the next: the motion packet can land a tick after the hurt. an explosion's push comes with its
             // own packet and is in the velocity already; with no hurt beside it (a blocked ball) it is said once, for the records
@@ -344,14 +378,15 @@ public final class KnockSteer {
             _lowered = 0;
             mod.getClientBaritone().getPathingBehavior().forceCancel();
             mod.getClientBaritone().getInputOverrideHandler().clearAllKeys();
-            int first = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _feet, _top, _standX + 0.5, _standZ + 0.5, cells, sprint, exact);
+            int first = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _feet, _top, _standX + 0.5, _standZ + 0.5, cells, sprint, exact, crouched);
             double[] none = landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), 0, 0, p.getYRot(), _feet);
             double[] aim = first < 0 ? null : landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), INPUTS[first][0], INPUTS[first][1],
-                    p.getYRot(), _feet, scale(first, sprint));
+                    p.getYRot(), _feet, scale(first, sprint), firstScale(first, sprint, crouched));
             Debug.logInternal(String.format(java.util.Locale.ROOT,
                     "knock steer: thrown off the stand at %d %d %d (velocity %.2f %.2f %.2f, hp %.1f, %s%s), steering back: %s, %s (knock_air_steer)",
                     _standX, _top - 1, _standZ, v.x, v.y, v.z, p.getHealth(), p.onGround() ? "on the ground" : "in the air",
-                    p.isUsingItem() && p.getUseItem().is(Items.SHIELD) ? ", the shield up: lowered" : "",
+                    p.isUsingItem() && p.getUseItem().is(Items.SHIELD) ? ", the shield up: lowered"
+                            : free && p.isUsingItem() ? ", " + itemName(p) + " in use: let go" : "",
                     none == null ? "none never comes down" : String.format(java.util.Locale.ROOT, "none lands %.2f off the centre", Math.hypot(none[0] - _standX - 0.5, none[1] - _standZ - 0.5)),
                     aim == null ? "no key lands" : String.format(java.util.Locale.ROOT, "%s lands %.2f off the centre%s", keyName(first),
                             offCentre(aim, _standX + 0.5, _standZ + 0.5, exact), onIt(aim, _top, cells, exact) ? ", on it" : ", still off")
@@ -377,12 +412,17 @@ public final class KnockSteer {
         }
         // the shield down first: a raised one leaves a fifth of the steer (the raises wait on steering() meanwhile). the key up,
         // and the use let go as a player lets go of right click
-        if (p.isUsingItem() && p.getUseItem().is(Items.SHIELD)) {
+        // (knock_steer_free) and so is anything else in use: a bite, a drink, a bow drawn
+        if (p.isUsingItem() && (free || p.getUseItem().is(Items.SHIELD))) {
+            if (p.getUseItem().is(Items.SHIELD)) _lowered++;
             mod.getInputControls().release(Input.CLICK_RIGHT);
             mod.getController().releaseUsingItem(p);
-            _lowered++;
         }
-        int pick = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _feet, _top, _standX + 0.5, _standZ + 0.5, cells, sprint, exact);
+        // (knock_steer_free) a search that ends while the body is in the air brings a path, and the path its own keys
+        if (free && _ticks > 0 && mod.getClientBaritone().getPathingBehavior().getCurrent() != null) {
+            mod.getClientBaritone().getPathingBehavior().forceCancel();
+        }
+        int pick = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _feet, _top, _standX + 0.5, _standZ + 0.5, cells, sprint, exact, crouched && _ticks == 0);
         hold(mod.getInputControls(), pick < 0 ? 0 : pick);
         // sneak cuts air input to 0.3, jump would throw the body up again on landing, sprint helps with forward alone
         InputControls keys = mod.getInputControls();
@@ -400,8 +440,13 @@ public final class KnockSteer {
                 p.getX() - _standX - 0.5, p.getZ() - _standZ - 0.5, p.getY() - _feet, v.x, v.z,
                 net.minecraft.util.Mth.wrapDegrees(p.getYRot()),
                 net.minecraft.util.Mth.wrapDegrees(((baritone.behavior.LookBehavior) mod.getClientBaritone().getLookBehavior()).lastMoveYaw()),
-                p.input.getMoveVector().x, p.input.getMoveVector().y, p.isSprinting() ? "s" : "",
+                p.input.getMoveVector().x, p.input.getMoveVector().y,
+                (p.isSprinting() ? "s" : "") + (p.isCrouching() ? "c" : "") + (p.isUsingItem() ? "u" : ""),
                 p.input instanceof baritone.utils.PlayerMovementInput ? "path" : "keys", keyName(_held));
+    }
+
+    private static String itemName(LocalPlayer p) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(p.getUseItem().getItem()).getPath();
     }
 
     static String keyName(int pick) {

@@ -191,4 +191,34 @@ public class KnockSteerTest {
         org.junit.Assert.assertArrayEquals(new int[]{0, 0}, KnockSteer.standColumn(0.5, 0.5, 70, PILLAR));
         org.junit.Assert.assertArrayEquals(new int[]{0, 0}, KnockSteer.standColumn(-0.2, 1.1, 70, PILLAR));
     }
+
+    // (knock_steer_free) the fall as it went, dag1223b-proef r6: a bite of beef under way, forward and forward-right by turns from
+    // 0.27 -0.61 off the stand's centre. with a fifth of the push the body comes down where the trace had it, 1.27 off; with the
+    // hands free forward alone has it over the stand
+    @Test
+    public void aBiteTakesTheSteersPush() {
+        assertEquals(1.0, adris.altoclef.util.helpers.Tuning.DEFAULTS.get("knock_steer_free"), 0);
+        double use = KnockSteer.INPUT_SCALE * KnockSteer.USE_SCALE;
+        double[] bite = KnockSteer.landing(0.77, 70, -0.11, 0.075, 0.275, -0.213, true, 0, 1, -2.5f, 70, use);
+        assertNotNull(bite);
+        assertEquals(-0.77, bite[1], 0.06);
+        assertFalse(KnockSteer.onIt(bite, 70, PILLAR, true));
+        double[] free = KnockSteer.landing(0.77, 70, -0.11, 0.075, 0.275, -0.213, true, 0, 1, -2.5f, 70, KnockSteer.scale(1, true));
+        assertNotNull(free);
+        assertTrue(KnockSteer.onIt(free, 70, PILLAR, true));
+    }
+
+    // the knock's own tick goes at the last tick's keys: crouched, 0.3 of the push and no sprint, a diagonal stretched
+    @Test
+    public void theFirstTickOfACrouchedBodyIsSlow() {
+        assertEquals(0.98 * 1.3, KnockSteer.firstScale(1, true, false), 1.0E-9);
+        assertEquals(0.98 * 0.3, KnockSteer.firstScale(1, true, true), 1.0E-9);
+        assertEquals(0.98 * 0.3 * Math.sqrt(2), KnockSteer.firstScale(5, true, true), 1.0E-9);
+        // dag1223b-proef r2 as measured: 0.126 0.373 at yaw -167, forward-left, crouched: 0.1044 0.337 after the tick's push
+        double[] one = KnockSteer.landing(0, 70, 0, 0.126, -0.5, 0.373, true, KnockSteer.INPUTS[5][0], KnockSteer.INPUTS[5][1], -167f, 70,
+                KnockSteer.scale(5, true), KnockSteer.firstScale(5, true, true));
+        assertNotNull(one);
+        assertEquals(0.1044, one[0], 0.002);
+        assertEquals(0.337, one[1], 0.002);
+    }
 }

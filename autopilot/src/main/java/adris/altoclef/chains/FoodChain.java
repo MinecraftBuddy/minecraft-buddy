@@ -470,6 +470,12 @@ public class FoodChain extends SingleTaskChain {
     // is the lead suspect). so after a while we let go of it for a tick and press it again
     private void watchUse(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
+        // (Tuning knock_steer_free, a fault fix of 19 Dec 2026, on) thrown off a stand, the steer back needs the whole input and a
+        // bite leaves a fifth of it: no press till the body is down again. it is half a second, and the meal goes on after it
+        if (adris.altoclef.control.KnockSteer.steering() && adris.altoclef.control.KnockSteer.freeOn()) {
+            mod.getInputControls().release(Input.CLICK_RIGHT);
+            return;
+        }
         // (anything eaten or drunk: a potion has no food component, only the consumable one)
         boolean using = player.isUsingItem() && player.getUseItem().has(DataComponents.CONSUMABLE);
         BiteRules.Press press = _useWatch.step(using, player.getUseItemRemainingTicks());
