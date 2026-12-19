@@ -56,6 +56,31 @@ public class TurnCapTest {
         assertEquals(0.0, TurnCap.wrap(720), 1e-9);
     }
 
+    // realfort-brug.A run 6: from 56 degrees east of south toward 112, the bridge's block behind the feet; two ticks of W went south
+    @Test
+    public void theWalkKeysWaitForACappedTurn() {
+        float to = 112.4f;
+        float[] now = {-56.4f, 30f};
+        int held = 0;
+        for (int tick = 0; tick < 5; tick++) {
+            now = TurnCap.step(now[0], now[1], to, 26f, 60);
+            if (TurnCap.holdsWalk(true, true, true, false, now[0], to)) held++;
+        }
+        assertEquals(2, held);
+        assertFalse("there", TurnCap.holdsWalk(true, true, true, false, now[0], to));
+    }
+
+    @Test
+    public void theWalkKeysStayForAWalksLookASneakAndInTheAir() {
+        assertTrue(TurnCap.holdsWalk(true, true, true, false, 0f, 120f));
+        assertFalse("a walk's look is not capped", TurnCap.holdsWalk(true, false, true, false, 0f, 120f));
+        assertFalse("sneaking", TurnCap.holdsWalk(true, true, true, true, 0f, 120f));
+        assertFalse("in the air", TurnCap.holdsWalk(true, true, false, false, 0f, 120f));
+        assertFalse("off", TurnCap.holdsWalk(false, true, true, false, 0f, 120f));
+        assertFalse("near enough", TurnCap.holdsWalk(true, true, true, false, 0f, 30f));
+        assertFalse("the short way round", TurnCap.holdsWalk(true, true, true, false, 170f, -170f));
+    }
+
     @Test
     public void onlyALookThatClicksIsCapped() {
         assertTrue(TurnCap.free(false));

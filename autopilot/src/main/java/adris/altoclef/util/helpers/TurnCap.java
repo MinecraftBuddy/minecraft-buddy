@@ -27,6 +27,17 @@ public final class TurnCap {
         return !blockInteract;
     }
 
+    // (Tuning turn_cap_walk_hold, a fix of 19 Dec 2026, on) a movement that walks while it digs sets a look that clicks, which is capped,
+    // and W with it: for the ticks of the turn W went along the old look. At a fortress on 19 Dec, the feet 0.08 past the edge of
+    // their own bridge, W pushed the body out for two ticks before the look was round, a fall of 37 blocks. So on the ground the walk keys wait while the look is more than WALK_OFF degrees from where it goes, two
+    // ticks at most for a turn right round. Not while sneaking (a sneak does not walk off) and not in the air
+    public static final String WALK_HOLD = "turn_cap_walk_hold";
+    public static final double WALK_OFF = 30;
+
+    public static boolean holdsWalk(boolean on, boolean blockInteract, boolean ground, boolean sneak, float yawNow, float yawTo) {
+        return on && !free(blockInteract) && ground && !sneak && Math.abs(wrap(yawTo - yawNow)) > WALK_OFF;
+    }
+
     // the step toward (toYaw, toPitch) from (fromYaw, fromPitch): the target itself when both parts are within max (or max is 0),
     // else along the straight line with the larger part at max. The yaw goes the short way round
     public static float[] step(float fromYaw, float fromPitch, float toYaw, float toPitch, double max) {

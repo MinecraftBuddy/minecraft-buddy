@@ -726,6 +726,9 @@ public final class Tuning {
             // bridge's place came the tick after a turn of 156-180 degrees, Vulcan's Scaffold I. Smoke realfort-hand2 16 of 16 home
             // (17 Dec 2026: a look that clicks only; a capped walk's look held W the wrong way, two falls off a bridge's end)
             java.util.Map.entry(TurnCap.SWITCH, 60.0),
+            // (19 Dec 2026, a fix) and on the ground the walk keys wait for such a look, two ticks at most (TurnCap.holdsWalk): a dig on the
+            // walk pushed the body off its own bridge while the head was still turning
+            java.util.Map.entry(TurnCap.WALK_HOLD, 1.0),
             // (16 Dec 2026, a fault fix) a lie-down that did not pass the night spends tonight's bed (NightSleepTask.fail,
             // NightSleep.Budget.napped): lying down already reset the phantom count, and on a server that keeps its night for one
             // sleeper (Tweakcraft, the rig's practice2) each next try ends the same: realfort-dutje3-proef r2 put the bed down,

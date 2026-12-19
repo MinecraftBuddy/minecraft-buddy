@@ -25,6 +25,7 @@ import baritone.api.pathing.path.IPathExecutor;
 import baritone.api.utils.*;
 import baritone.altoclef.AltoClefSettings;
 import baritone.api.utils.input.Input;
+import baritone.behavior.LookBehavior;
 import baritone.behavior.PathingBehavior;
 import baritone.utils.BlockStateInterface;
 import baritone.utils.FallingColumn;
@@ -222,8 +223,10 @@ public abstract class Movement implements IMovement, MovementHelper {
                         rotation,
                         currentState.getTarget().hasToForceRotations()));
         baritone.getInputOverrideHandler().clearAllKeys();
+        // (TurnCap.holdsWalk) no walk key while a capped look is still on its way round
+        boolean holdWalk = capHoldsWalk();
         currentState.getInputStates().forEach((input, forced) -> {
-            baritone.getInputOverrideHandler().setInputForceState(input, forced);
+            baritone.getInputOverrideHandler().setInputForceState(input, forced && !(holdWalk && walks(input)));
         });
         currentState.getInputStates().clear();
 
@@ -233,6 +236,23 @@ public abstract class Movement implements IMovement, MovementHelper {
         }
 
         return currentState.getStatus();
+    }
+
+    private boolean capHoldsWalk() {
+        Rotation to = currentState.getTarget().getRotation().orElse(null);
+        if (to == null || !(baritone.getLookBehavior() instanceof LookBehavior look)) {
+            return false;
+        }
+        boolean click = currentState.getTarget().hasToForceRotations();
+        return adris.altoclef.util.helpers.TurnCap.holdsWalk(
+                adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.TurnCap.WALK_HOLD, 0) > 0, click,
+                ctx.player().onGround(), currentState.getInputStates().getOrDefault(Input.SNEAK, false),
+                look.capped(to, click).getYaw(), to.getYaw());
+    }
+
+    private static boolean walks(Input input) {
+        return input == Input.MOVE_FORWARD || input == Input.MOVE_BACK || input == Input.MOVE_LEFT || input == Input.MOVE_RIGHT
+                || input == Input.SPRINT;
     }
 
     /**
