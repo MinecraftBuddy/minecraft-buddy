@@ -226,29 +226,49 @@ public final class BiomeWant {
     static final int STEP = 4;
 
     /**
+     * (tulip_line) The want is for flowers alone: their biome by itself is no place to land. A meadow grows one to three kinds of
+     * its flowers, by a noise, and many a meadow has no allium; a swamp has an orchid patch in one chunk of 32. A flight that came
+     * down on bare meadow counted as a find, so the order was not given up, and walked its last 22 minutes through taiga and
+     * groves (realfort-allium-proef r1, 19 Dec 2026). The flight looks at every column instead, as a player sees a flower from
+     * the air, and flies on over a biome that shows none.
+     */
+    static boolean forFlowers(Where w) {
+        if (w == null || w.signs().isEmpty()) return false;
+        for (String sign : w.signs()) if (!TULIPS.containsKey(sign)) return false;
+        return true;
+    }
+
+    /** The columns apart the look takes in a chunk: every one for a flower, every STEP-th for the rest. */
+    static int step(Where w) {
+        return forFlowers(w) ? 1 : STEP;
+    }
+
+    /**
      * The nearest column top showing one of w's signs, in a loaded chunk, where the biome at that top is one of w's, at
      * least minDist blocks across from (fromX, fromZ); with none, the top of the nearest chunk centre in one of w's biomes
      * (a cactus or a bamboo stalk is one column in sixteen at best and the look takes every fourth: in its biome the
-     * autopilot's own search finds it); null with neither. A chunk whose centre column is of none of w's biomes is passed
+     * autopilot's own search finds it), but never for flowers (forFlowers); null with neither. A chunk whose centre column is of none of w's biomes is passed
      * over (a patch's edge chunk may be missed; the next look takes it once nearer).
      */
     public static BlockPos signNear(Level level, Iterable<ChunkPos> loaded, Where w, double fromX, double fromZ, double minDist) {
         if (forHay(w)) return hayNear(level, loaded, fromX, fromZ, minDist);
+        boolean biomeWillDo = !forFlowers(w);
+        int step = step(w), first = step > 1 ? 1 : 0;
         BlockPos best = null, inBiome = null;
         double bestD = Double.POSITIVE_INFINITY, biomeD = Double.POSITIVE_INFINITY;
         for (ChunkPos c : loaded) {
             int cx = c.getMinBlockX() + 8, cz = c.getMinBlockZ() + 8;
             if (!biomeIs(level, cx, cz, w)) continue;
             double dc = Math.hypot(cx + 0.5 - fromX, cz + 0.5 - fromZ);
-            if (dc >= minDist && dc < biomeD) {
+            if (biomeWillDo && dc >= minDist && dc < biomeD) {
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, cx, cz) - 1;
                 if (top > level.getMinY()) {
                     inBiome = new BlockPos(cx, top, cz);
                     biomeD = dc;
                 }
             }
-            for (int dx = 1; dx < 16; dx += STEP) {
-                for (int dz = 1; dz < 16; dz += STEP) {
+            for (int dx = first; dx < 16; dx += step) {
+                for (int dz = first; dz < 16; dz += step) {
                     int x = c.getMinBlockX() + dx, z = c.getMinBlockZ() + dz;
                     double d = Math.hypot(x + 0.5 - fromX, z + 0.5 - fromZ);
                     if (d < minDist || d >= bestD) continue;

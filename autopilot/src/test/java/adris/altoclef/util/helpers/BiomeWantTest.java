@@ -90,6 +90,16 @@ public class BiomeWantTest {
             assertEquals(java.util.Set.of("swamp"), BiomeWant.of("blue_orchid").biomes());
             assertEquals(java.util.Set.of("blue_orchid"), BiomeWant.of("blue_orchid").signs());
             assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.of("allium").biomes()));
+            // a flower's biome by itself is no place to land: every column is looked at for the flower itself, and the rest as before
+            for (String flower : new String[]{"allium", "blue_orchid", "red_tulip"}) {
+                assertTrue(flower, BiomeWant.forFlowers(BiomeWant.of(flower)));
+                assertEquals(flower, 1, BiomeWant.step(BiomeWant.of(flower)));
+            }
+            for (String other : new String[]{"cactus", "jungle_log", "red_sandstone"}) {
+                assertFalse(other, BiomeWant.forFlowers(BiomeWant.of(other)));
+                assertEquals(other, BiomeWant.STEP, BiomeWant.step(BiomeWant.of(other)));
+            }
+            assertFalse("a want for both lands by either", BiomeWant.forFlowers(BiomeWant.of("allium", "cactus")));
             // a flower forest is no warm, mountain or sea biome: the line heads outward
             assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.of("orange_tulip").biomes()));
             // the rest as before
