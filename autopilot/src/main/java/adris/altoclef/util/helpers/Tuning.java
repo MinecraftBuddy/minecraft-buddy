@@ -1613,6 +1613,8 @@ public final class Tuning {
             java.util.Map.entry("cell_mob_swing", 1.0),
             // (19 Dec 2026) a new effect is a witch's throw with another effect on already (FoeRules.effectGained)
             java.util.Map.entry("witch_blame_each", 1.0),
+            // (19 Dec 2026) a drink under way is no bite under way for the meal's rules in a run or a fight (FoodChain.isBiting)
+            java.util.Map.entry("drink_no_bite", 1.0),
             // the gold step's "at the fortress" (within 32 of the spawner) once seen holds for the step: on a rim 31.4 and 32.3
             // off, the step flipped every second between its fold and handing the tick to the pillbox walk, 4.3 minutes, TradeGold
             // (look 211, 22 Nov 2026)

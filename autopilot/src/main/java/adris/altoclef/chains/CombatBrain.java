@@ -1674,7 +1674,7 @@ final class CombatBrain {
         net.minecraft.world.effect.MobEffectInstance poison = player.getEffect(MobEffects.POISON);
         boolean poisonRun = poison != null && CombatCommit.poisonRun(true, player.getFoodData().getFoodLevel(), player.getHealth(),
                 adris.altoclef.util.helpers.BurnClock.poisonHp(poison.getDuration(), poison.getAmplifier(), player.getHealth()));
-        CombatCommit.Bite bite = new CombatCommit.Bite(biteShot, nearestFast, mod.getFoodChain().isTryingToEat(),
+        CombatCommit.Bite bite = new CombatCommit.Bite(biteShot, nearestFast, mod.getFoodChain().isBiting(),
                 nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning,
                 mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), nearestWither(player), poisonRun, witchShut);
         _stance = stance(mod, nearest, creeperClose, bite);

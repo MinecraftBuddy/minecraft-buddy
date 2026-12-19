@@ -29,4 +29,13 @@ public class HealFoodTest {
         assertTrue(FoodChain.healFood(Items.BREAD));
         assertTrue(FoodChain.healFood(Items.BEEF));
     }
+
+    // (drink_no_bite) the press on a fire potion opened the gate of a bite begun: beef went to the mouth with a wither skeleton 11 off
+    @Test
+    public void aDrinkUnderWayIsNoBiteUnderWay() {
+        assertTrue(FoodChain.biting(true, false, true));
+        assertFalse(FoodChain.biting(true, true, true));
+        assertFalse(FoodChain.biting(false, false, true));
+        assertTrue("with the key off", FoodChain.biting(true, true, false));
+    }
 }

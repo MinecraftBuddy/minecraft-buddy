@@ -589,6 +589,19 @@ public class FoodChain extends SingleTaskChain {
         return _isTryingToEat;
     }
 
+    /**
+     * A meal under way, for the rules that let a bite begun go on (CombatCommit.Bite). (Tuning drink_no_bite, a fault fix of 19
+     * Dec 2026, on) not a drink: a fire potion's press counted as a bite begun, so the beef after it passed run_bite_wither with a
+     * wither skeleton 11 off and the run slowed to a walk before it (realfort-dag1222b-proef r6).
+     */
+    public boolean isBiting() {
+        return biting(_isTryingToEat, _bite == Items.POTION, adris.altoclef.util.helpers.Tuning.get("drink_no_bite", 0) > 0);
+    }
+
+    static boolean biting(boolean trying, boolean drink, boolean drinkNoBite) {
+        return trying && !(drink && drinkNoBite);
+    }
+
     private void snapshotBite(AltoClef mod, Item food) {
         LocalPlayer player = mod.getPlayer();
         _bite = food;
