@@ -59,6 +59,8 @@ final class Glide {
 	private static int shotAt = -1, shotMinLife, shotLate = -1, shotPull;
 	/** The shot came at cruise height (SHOT_HIGH), with room for the look aside (RocketAside). */
 	private static boolean shotHigh;
+	/** The tick the look went aside for a shot still to come (RocketAside.LEAD), -1 for none. */
+	private static int leadAt = -1;
 	/**
 	 * A glide into a wall (the server's fly-into-wall, armour no help): no rocket for WALL_HOLD ticks, and one within
 	 * WALL_TAKEOFF ticks of the take-off ends the flight (stop: down where it is). On 15 Dec 2026 a take-off from a snowy slope
@@ -195,7 +197,7 @@ final class Glide {
 		Exchange.emit("flight", "action", "done", "reason", why, "sec", ticks / 20, "hp", p == null ? 0 : Math.round(p.getHealth()),
 			"hp_lost", p == null ? 0 : Math.round(hpAtStart - p.getHealth()));
 		mode = Mode.OFF;
-		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0; rocketShotSeen = false; shotAt = -1; shotLate = -1; shotPull = 0;
+		point = null; landAt = null; plan = null; fireRocket = false; rocketLeft = 0; rocketShotSeen = false; shotAt = -1; leadAt = -1; shotLate = -1; shotPull = 0;
 		targetLast = null; targetVel = Vec3.ZERO; targetGroundTicks = 0; targetUnseen = 0; predictedX = Double.NaN; maxErr = 0;
 		cruiseFloor = Double.NaN; walked = false; retried = false; walkIn = false; quickLanding = false; repicked = false; guardAfter = false;
 		noRocketUntil = 0;
@@ -322,6 +324,7 @@ final class Glide {
 		if (restoreSlot >= 0) { p.getInventory().setSelectedSlot(restoreSlot); restoreSlot = -1; }
 		if (!fireRocket) return;
 		fireRocket = false;
+		leadAt = -1;
 		if (!p.isFallFlying()) return;
 		int slot = rocketSlot(p);
 		if (slot < 0) return;
@@ -536,15 +539,21 @@ final class Glide {
 			}
 			rocketHeld = hold;
 			if (plan.rocket && rocketLeft == 0 && rocketCooldown == 0 && ticks >= noRocketUntil) {
-				fireRocket = true;
-				shotHigh = mode == Mode.FLY && height >= SHOT_HIGH;
-			}
+				boolean high = mode == Mode.FLY && height >= SHOT_HIGH;
+				// (RocketAside) on a course where the rocket would burst on the buddy the look goes aside first, the shot after it
+				boolean aside = high && plan.safe() && rocketAsideOn() && RocketAside.shift(plan.yaw, rocketOnTheRight(p)) != 0;
+				if (aside && leadAt < 0) leadAt = ticks;
+				if (!aside || ticks - leadAt >= RocketAside.LEAD) {
+					fireRocket = true;
+					shotHigh = high;
+				}
+			} else leadAt = -1;
 			if (!plan.safe() && ticks % 10 == 0) Exchange.emit("flight", "action", "danger", "left_ticks", plan.result.tick, "what", plan.result.event.name().toLowerCase(java.util.Locale.ROOT),
 				"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
 		}
 		double yaw = plan.yaw;
-		if (shotHigh && shotAt >= 0 && mode == Mode.FLY && plan.safe() && rocketAsideOn())
-			yaw = RocketAside.look(p.getYRot(), plan.yaw, ticks - shotAt, rocketOnTheRight(p));
+		if ((leadAt >= 0 || shotHigh && shotAt >= 0) && mode == Mode.FLY && plan.safe() && rocketAsideOn())
+			yaw = RocketAside.look(p.getYRot(), plan.yaw, leadAt >= 0 ? ticks - leadAt - RocketAside.LEAD : ticks - shotAt, rocketOnTheRight(p));
 		turn(p, (float) yaw, (float) plan.pitch);
 		// where the plan expects the buddy after the next tick, with the look as the turn leaves it
 		Flight.State next = s.copy();

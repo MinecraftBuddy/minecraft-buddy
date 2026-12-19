@@ -13,6 +13,8 @@ package net.milenco.buddy.client;
  * home halfway.
  *
  * So for the ticks the margin needs, the look goes to the window's nearest safe side, as a player's mouse would, and back.
+ * It begins LEAD ticks before the shot: the server has a look three or four ticks after the rocket's matching tick at times,
+ * and with the look turned only at the shot one rocket in ten still burst on course 72 (19 Dec 2026).
  */
 final class RocketAside {
 	private RocketAside() {}
@@ -25,6 +27,8 @@ final class RocketAside {
 	 * only with the movement past it too, so that side is for the last few degrees.
 	 */
 	static final double NEAR_TO = 80, ABOVE = 89;
+	/** The look goes aside this many ticks before the shot, which waits for it (a plan's step, two ticks). */
+	static final int LEAD = 2;
 	/** The look stays aside this many ticks from the shot: by the rocket's sixth tick the margin holds it on every course. */
 	static final int HOLD = 9;
 	/** The look goes aside and back at most this many degrees a tick. */
@@ -32,9 +36,9 @@ final class RocketAside {
 	/** Ticks after HOLD in which the look comes back at RATE. */
 	static final int BACK = 3;
 
-	/** The yaw to look at this tick: from {@code now}, the plan wanting {@code want}, {@code sinceShot} ticks after a shot. */
+	/** The yaw to look at this tick: from {@code now}, the plan wanting {@code want}, {@code sinceShot} ticks after a shot (under 0: before it). */
 	static double look(double now, double want, int sinceShot, boolean right) {
-		if (sinceShot < 0 || sinceShot >= HOLD + BACK) return want;
+		if (sinceShot < -LEAD || sinceShot >= HOLD + BACK) return want;
 		double shift = shift(want, right);
 		if (shift == 0) return want;
 		double to = sinceShot < HOLD ? want + shift : want;
