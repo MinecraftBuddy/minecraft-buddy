@@ -289,6 +289,15 @@ public class BiomeTemperateDryCheck {
             double even = 0;
             for (int e = 0; e < EVEN; e++)
                 if (reach(Math.cos(2 * Math.PI * e / EVEN), Math.sin(2 * Math.PI * e / EVEN), at, VILLAGE_NEAR[1])) even += 1.0 / EVEN;
+            // the WARM aim's line of a named base: what a flight from there should meet, and how far along
+            if (nearest.size() <= 16) {
+                if (h[1] == null) areas.append(" (no side)");
+                else {
+                    double met = Double.MAX_VALUE, c = h[1][0], sn = h[1][1];
+                    for (double[] t : at) met = Math.min(met, firstSeen(SHAPES.get(0).points(), new double[]{t[0] * c + t[1] * sn, -t[0] * sn + t[1] * c}, VILLAGE_NEAR[1]));
+                    areas.append(String.format(Locale.ROOT, " (yaw %d: %s)", Math.round(Math.toDegrees(Math.atan2(-c, sn))), met == Double.MAX_VALUE ? "none" : "after " + Math.round(met)));
+                }
+            }
             for (int k = 0; k < h.length; k++) {
                 double g = (h[k] == null ? even : reach(h[k][0], h[k][1], at, VILLAGE_NEAR[1]) ? 1 : 0) - even;
                 if (h[k] != null) turns[k]++;
@@ -338,7 +347,7 @@ public class BiomeTemperateDryCheck {
             double m = gain[k] / need;
             out.append(String.format(Locale.ROOT, "| %s | %d | %+.1f (%.1f) |\n", HAY_HEADINGS[k], turns[k], 100 * m, 100 * Math.sqrt(Math.max(0, gainSq[k] / need - m * m) / need)));
         }
-        out.append("\nThe nearest village with hay, the first bases of the input by number: ").append(areas).append('\n');
+        out.append("\nThe nearest village with hay, the first bases of the input by number (in brackets the WARM aim's line from it): ").append(areas).append('\n');
         System.out.println(out);
         Files.writeString(input.resolveSibling("hay.md"), out.toString());
     }
