@@ -765,6 +765,9 @@ public final class Tuning {
             // (17 Dec 2026, a fix) and one dropped with under 48 blocks in the bag once it holds 96 (CampStallRules.takeBackBag): the
             // bridge ate the bag just short of the fortress, and the sweep walked away from it with 150 to 336 new blocks
             java.util.Map.entry("camp_takeback_bag", 1.0),
+            // (19 Dec 2026, a fix) and one dropped with a full bag once the buddy is near it from a side the dropped walk never stood
+            // on (CampSide): the refill kept the bag full, so the line above never took one back
+            java.util.Map.entry("camp_takeback_side", 1.0),
             // (17 Dec 2026, off, under test) the walk to a blaze camp goes back over its own bridge and digs blocks before the bag
             // is empty over the lava sea (CampRefill, CampRefillStep)
             java.util.Map.entry("camp_refill", 0.0),

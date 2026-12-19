@@ -111,4 +111,12 @@ public class CampRefillTest {
         assertEquals(43, CampRefill.crossing(cells, 0, 64, 0, 45, 67, 0));
         assertEquals(0, CampRefill.crossing(cells, 0, 64, 0, -10, 64, 5));
     }
+
+    // a walk that begins high over the spawner waits for its path before the check before the sea
+    @Test
+    public void theGateWaitsForAPathFromHighUp() {
+        assertTrue(CampRefill.gateWaits(CampRefill.TOO_HIGH + 1));
+        assertFalse(CampRefill.gateWaits(CampRefill.TOO_HIGH));
+        assertFalse(CampRefill.gateWaits(-20));
+    }
 }

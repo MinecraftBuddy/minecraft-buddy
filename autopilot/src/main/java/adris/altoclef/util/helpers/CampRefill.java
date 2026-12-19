@@ -117,6 +117,11 @@ public final class CampRefill {
         return on() && Tuning.get(GATE_SWITCH, 0) > 0;
     }
 
+    // (no path under way) the check waits for one when the walk stands this high over the spawner
+    public static boolean gateWaits(int over) {
+        return over > TOO_HIGH;
+    }
+
     // places: the path's placements ahead; tipOver: the last of them over the spawner's level, as for due (a bridge high over the
     // spawner is too high, not too short: site b4)
     public static boolean gate(boolean firm, int spare, int places, int tipOver, int refills, boolean gated, boolean reached) {

@@ -184,6 +184,13 @@ final class CampRefillStep {
         }
         String[] why = new String[1];
         int[] ahead = ahead(mod, camp, why);
+        // (a walk that begins high over the spawner with no path yet: whether its bridge ends too high is not known, and the camp's
+        // own height stood for it, so 49 s went into blocks for a bridge that ended 19 over the spawner, realfort-brug.B run 2)
+        if (ahead == null && mod.getClientBaritone().getPathingBehavior().getCurrent() == null
+                && CampRefill.gateWaits(feet.getY() - spawner.getY())) {
+            return gateWhy(now, "path", "no path yet at " + feet.toShortString() + ", " + (feet.getY() - spawner.getY())
+                    + " over the spawner at " + spawner.toShortString() + ": the check waits for one");
+        }
         // the crossing read off the ground, as the path's segments see only a few blocks of it
         int ground = CampRefill.crossing(CliffAvoidance.of(new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true)),
                 feet.getX(), feet.getY(), feet.getZ(), camp.getX(), camp.getY(), camp.getZ());
@@ -288,6 +295,11 @@ final class CampRefillStep {
         if (adris.altoclef.util.helpers.GhastCover.safeGround(adris.altoclef.util.helpers.GhastCover.walkCells(mod),
                 adris.altoclef.util.helpers.SafeStand.cells(mod.getWorld()), feet.getX(), feet.getY(), feet.getZ())) _room.add(feet.immutable());
         if (_firm.size() > FIRM_KEPT) _room.remove(_firm.remove(0));
+    }
+
+    // (CampSide) on the ground, and no bridge or tip over the sea
+    static boolean firm(AltoClef mod, BlockPos feet) {
+        return mod.getPlayer().onGround() && !mod.getPlayer().isInLava() && !overSea(mod, feet);
     }
 
     private static boolean overSea(AltoClef mod, BlockPos feet) {
