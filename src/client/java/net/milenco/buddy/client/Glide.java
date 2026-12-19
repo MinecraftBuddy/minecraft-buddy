@@ -57,6 +57,8 @@ final class Glide {
 	 * duration plus 10, and up to 11 more), the ticks the rocket took to show at the buddy (-1: not yet) and the ticks it was
 	 * seen pulling; the next shot's event carries the last two. */
 	private static int shotAt = -1, shotMinLife, shotLate = -1, shotPull;
+	/** The shot came at cruise height (SHOT_HIGH), with room for the look aside (RocketAside). */
+	private static boolean shotHigh;
 	/**
 	 * A glide into a wall (the server's fly-into-wall, armour no help): no rocket for WALL_HOLD ticks, and one within
 	 * WALL_TAKEOFF ticks of the take-off ends the flight (stop: down where it is). On 15 Dec 2026 a take-off from a snowy slope
@@ -446,6 +448,24 @@ final class Glide {
 		return true;
 	}
 
+	/** (glide_rocket_aside, on; a fault fix of 19 Dec 2026) the look a little aside just after a shot where the rocket would burst
+	 * on the buddy (RocketAside). On without the autopilot too. */
+	private static boolean rocketAsideOn() {
+		if (!Alto.present()) return true;
+		try {
+			return adris.altoclef.util.helpers.Tuning.get("glide_rocket_aside", 1) > 0;
+		} catch (LinkageError e) {
+			return true;
+		}
+	}
+
+	/** The side the game hangs the buddy's rocket on (Entity.getHandHoldingItemAngle): the main arm's, the other with rockets in
+	 * the off hand alone. */
+	private static boolean rocketOnTheRight(LocalPlayer p) {
+		boolean off = p.getOffhandItem().is(Items.FIREWORK_ROCKET) && !p.getMainHandItem().is(Items.FIREWORK_ROCKET);
+		return (p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT) != off;
+	}
+
 	static boolean jumpPaceOn() {
 		if (!Alto.present()) return true;
 		try {
@@ -515,14 +535,20 @@ final class Glide {
 				hold = false;
 			}
 			rocketHeld = hold;
-			if (plan.rocket && rocketLeft == 0 && rocketCooldown == 0 && ticks >= noRocketUntil) fireRocket = true;
+			if (plan.rocket && rocketLeft == 0 && rocketCooldown == 0 && ticks >= noRocketUntil) {
+				fireRocket = true;
+				shotHigh = mode == Mode.FLY && height >= SHOT_HIGH;
+			}
 			if (!plan.safe() && ticks % 10 == 0) Exchange.emit("flight", "action", "danger", "left_ticks", plan.result.tick, "what", plan.result.event.name().toLowerCase(java.util.Locale.ROOT),
 				"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
 		}
-		turn(p, (float) plan.yaw, (float) plan.pitch);
+		double yaw = plan.yaw;
+		if (shotHigh && shotAt >= 0 && mode == Mode.FLY && plan.safe() && rocketAsideOn())
+			yaw = RocketAside.look(p.getYRot(), plan.yaw, ticks - shotAt, rocketOnTheRight(p));
+		turn(p, (float) yaw, (float) plan.pitch);
 		// where the plan expects the buddy after the next tick, with the look as the turn leaves it
 		Flight.State next = s.copy();
-		Flight.step(world(level), next, plan.yaw, plan.pitch);
+		Flight.step(world(level), next, yaw, plan.pitch);
 		predictedX = next.x; predictedY = next.y; predictedZ = next.z;
 		if (ticks % 20 == 0) {
 			Vec3 v = p.getDeltaMovement();
