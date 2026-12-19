@@ -27,6 +27,17 @@ import net.minecraft.world.phys.Vec3;
 //   (LocalPlayer.modifyInput, UseEffects.DEFAULT 0.2), and a fight raises the shield on the knock's own tick. a cube's blow
 //   threw the buddy 0.59 past a one-wide ledge's edge with the shield up (realfort-duw.A r2, 14 Dec 2026); the steer from
 //   the first air tick lands 0.04 inside it with the shield down, off it with the shield up
+// - (Tuning knock_steer_exact, a fault fix of 19 Dec 2026, on) the steer reckons as the game moves the body. of 334 steers on the
+//   rig 147 landed on the stand, and 68 of the 207 told "on it" came down beside it. three causes, read from the frames:
+//   1. the game moves the body down first and sideways after (Entity.collideWithShapes, Direction.axisStepOrder): on the tick
+//      the feet reach the top the body must be over the stand already, before that tick's step. a step that would bring it
+//      over the stand only then runs into the stand's side
+//   2. forward with the sprint key held gives 0.026 a tick in the air and 0.13 on the ground (Player.getFlyingSpeed; a sprint
+//      starts in the air too, LocalPlayer.canStartSprinting asks for no ground). that is 0.2 to 0.35 block more over a
+//      knock's 8 to 12 ticks, and a knock mostly comes from where the buddy looks, so forward is the way back
+//   3. the stand is the block that carries the body. standing out over an edge the body's middle is over air: the steer aimed
+//      at that air (realfort-dag1222c r3). and the stand's top is where the feet stood: on soul sand the block under it was
+//      taken for the stand, and a hop on it for a fall
 public final class KnockSteer {
     public static final Object OWNER = new Object();
 
@@ -37,6 +48,8 @@ public final class KnockSteer {
     static final double EDGE_EPS = 1.0E-7;
     static final double AIR = 0.02;
     static final double GROUND = 0.1;
+    static final double SPRINT = 1.3;
+    static final int TRACE_CAP = 1500;
     static final double AIR_DRAG = 0.91;
     static final double GROUND_DRAG = 0.546;
     static final double GRAVITY = 0.08;
@@ -69,7 +82,12 @@ public final class KnockSteer {
         boolean lava(int x, int y, int z);
     }
 
+    // the stand's column, the cell over its floor (the floor is _top - 1), and the height the feet stood at
     private int _standX, _standZ, _top = Integer.MIN_VALUE;
+    private double _feet;
+    // the steer as it went, tick by tick, said when it was told "on it" and came down beside it
+    private final StringBuilder _trace = new StringBuilder();
+    private boolean _toldOnIt;
     private int _lastHurt;
     // explosion pushes counted by the packet handler (blastPush), and the count the last tick saw
     private static volatile int _blasts;
@@ -88,6 +106,10 @@ public final class KnockSteer {
 
     public static boolean on() {
         return adris.altoclef.util.helpers.Tuning.get("knock_air_steer", 0) > 0;
+    }
+
+    static boolean exact() {
+        return adris.altoclef.util.helpers.Tuning.get("knock_steer_exact", 0) > 0;
     }
 
     // the smallest explosion push (blocks a tick) that arms the steer; whether it throws the body off is offTheStand's call
@@ -112,7 +134,8 @@ public final class KnockSteer {
         return landing(x, y, z, vx, vy, vz, onGround, strafe, forward, yawDeg, top, INPUT_SCALE);
     }
 
-    // the same with the input scaled by `scale` (INPUT_SCALE, times USE_SCALE with an item in use)
+    // the same with the input scaled by `scale` (INPUT_SCALE, times USE_SCALE with an item in use, times SPRINT in a sprint).
+    // {x, z} after the landing's tick and {x, z} as that tick began, where the body must be over the stand already
     static double[] landing(double x, double y, double z, double vx, double vy, double vz, boolean onGround,
                             double strafe, double forward, float yawDeg, double top, double scale) {
         double rad = yawDeg * Math.PI / 180;
@@ -124,10 +147,11 @@ public final class KnockSteer {
             double a = ground ? GROUND : AIR;
             vx += wx * a;
             vz += wz * a;
+            double x0 = x, z0 = z;
             x += vx;
             z += vz;
             double ny = y + vy;
-            if (vy < 0 && ny <= top) return new double[]{x, z};
+            if (vy < 0 && ny <= top) return new double[]{x, z, x0, z0};
             y = ny;
             vy = (vy - GRAVITY) * VDRAG;
             double drag = ground ? GROUND_DRAG : AIR_DRAG;
@@ -150,6 +174,40 @@ public final class KnockSteer {
         return false;
     }
 
+    // the landing stays on the stand: over it as its tick began (else the body goes down past the edge) and after it
+    static boolean onIt(double[] land, int top, Cells cells, boolean exact) {
+        return supported(land[0], land[1], top, cells) && (!exact || supported(land[2], land[3], top, cells));
+    }
+
+    // how far off the stand's centre, for the choice between keys: as the landing's tick began or after it, the farther one
+    static double offCentre(double[] land, double cx, double cz, boolean exact) {
+        double after = Math.hypot(land[0] - cx, land[1] - cz);
+        return exact ? Math.max(after, Math.hypot(land[2] - cx, land[3] - cz)) : after;
+    }
+
+    // the block that carries the body: the one under its middle, else the nearest solid one its box is over
+    static int[] standColumn(double x, double z, int top, Cells cells) {
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        if (cells.solid(bx, top - 1, bz)) return new int[]{bx, bz};
+        int[] best = {bx, bz};
+        double bestD = Double.MAX_VALUE;
+        for (int cx = (int) Math.floor(x - HALF); cx <= (int) Math.floor(x + HALF - EDGE_EPS); cx++) {
+            for (int cz = (int) Math.floor(z - HALF); cz <= (int) Math.floor(z + HALF - EDGE_EPS); cz++) {
+                double d = Math.hypot(cx + 0.5 - x, cz + 0.5 - z);
+                if (d < bestD && cells.solid(cx, top - 1, cz)) {
+                    bestD = d;
+                    best = new int[]{cx, cz};
+                }
+            }
+        }
+        return best;
+    }
+
+    // the input's scale: forward goes with the sprint key
+    static double scale(int pick, boolean sprint) {
+        return sprint && INPUTS[pick][1] > 0 ? INPUT_SCALE * SPRINT : INPUT_SCALE;
+    }
+
     // under x z: lava, or nothing to land on for DROP blocks below the top
     static boolean deepUnder(double x, double z, int top, Cells cells) {
         int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
@@ -163,14 +221,20 @@ public final class KnockSteer {
     // the input to hold: a supported landing nearest the stand's centre, else the landing nearest it; -1 when none comes down
     static int best(double x, double y, double z, double vx, double vy, double vz, boolean onGround, float yaw, int top,
                     double cx, double cz, Cells cells) {
+        return best(x, y, z, vx, vy, vz, onGround, yaw, top, top, cx, cz, cells, false, false);
+    }
+
+    // feet: the height the stand's top carries the feet at (top, less on soul sand and the like)
+    static int best(double x, double y, double z, double vx, double vy, double vz, boolean onGround, float yaw, double feet, int top,
+                    double cx, double cz, Cells cells, boolean sprint, boolean exact) {
         int bestI = -1;
         boolean bestSup = false;
         double bestD = Double.MAX_VALUE;
         for (int i = 0; i < INPUTS.length; i++) {
-            double[] land = landing(x, y, z, vx, vy, vz, onGround, INPUTS[i][0], INPUTS[i][1], yaw, top);
+            double[] land = landing(x, y, z, vx, vy, vz, onGround, INPUTS[i][0], INPUTS[i][1], yaw, feet, scale(i, sprint));
             if (land == null) continue;
-            boolean sup = supported(land[0], land[1], top, cells);
-            double d = Math.hypot(land[0] - cx, land[1] - cz);
+            boolean sup = onIt(land, top, cells, exact);
+            double d = offCentre(land, cx, cz, exact);
             if (bestI < 0 || (sup && !bestSup) || (sup == bestSup && d < bestD)) {
                 bestI = i;
                 bestSup = sup;
@@ -202,7 +266,12 @@ public final class KnockSteer {
 
     static boolean offTheStand(double x, double y, double z, double vx, double vy, double vz, boolean onGround, float yaw, int top,
                                Cells cells) {
-        double[] land = landing(x, y, z, vx, vy, vz, onGround, 0, 0, yaw, top);
+        return offTheStand(x, y, z, vx, vy, vz, onGround, yaw, top, top, cells);
+    }
+
+    static boolean offTheStand(double x, double y, double z, double vx, double vy, double vz, boolean onGround, float yaw, double feet,
+                               int top, Cells cells) {
+        double[] land = landing(x, y, z, vx, vy, vz, onGround, 0, 0, yaw, feet);
         if (land == null) return true;
         return !supported(land[0], land[1], top, cells) && deepUnder(land[0], land[1], top, cells);
     }
@@ -220,11 +289,7 @@ public final class KnockSteer {
         int blasts = _blasts;
         boolean blast = blasts != _lastBlasts && blastArms();
         _lastBlasts = blasts;
-        if (p.onGround() && _ticks < 0) {
-            _standX = p.getBlockX();
-            _standZ = p.getBlockZ();
-            _top = (int) Math.floor(p.getY() + 1.0E-3);
-        }
+        boolean exact = exact();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         Cells cells = new Cells() {
             public boolean solid(int x, int y, int z) {
@@ -237,7 +302,16 @@ public final class KnockSteer {
                 return level.getFluidState(at).is(FluidTags.LAVA);
             }
         };
+        if (p.onGround() && _ticks < 0) {
+            _top = exact ? (int) Math.floor(p.getY() - 1.0E-3) + 1 : (int) Math.floor(p.getY() + 1.0E-3);
+            _feet = exact ? p.getY() : _top;
+            int[] stand = exact ? standColumn(p.getX(), p.getZ(), _top, cells) : new int[]{p.getBlockX(), p.getBlockZ()};
+            _standX = stand[0];
+            _standZ = stand[1];
+        }
         Vec3 v = p.getDeltaMovement();
+        // LocalPlayer.hasEnoughFoodToSprint: more than 6
+        boolean sprint = exact && p.getFoodData().getFoodLevel() > 6;
         if (_ticks < 0) {
             // the knock's tick and the next: the motion packet can land a tick after the hurt. an explosion's push comes with its
             // own packet and is in the velocity already; with no hurt beside it (a blocked ball) it is said once, for the records
@@ -257,37 +331,47 @@ public final class KnockSteer {
                 return;
             }
             // a hurt in a fall from the stand is no knock off it (a hit 2 s into a fall set it off again with the feet far below)
-            if (p.getY() < _top - STAND_SLACK) return;
+            if (p.getY() < _feet - STAND_SLACK) return;
             // (Tuning knock_steer_lifted, a fault fix of 16 Dec 2026, on) crouched on the ground and not lifted, the sneak holds
             // the body on the edge (Player.maybeBackOffFromEdge, for a move that does not go up) and the steer would let go of
             // it: a fire tick armed the steer with the body crouched 0.01 onto its 1x1 top after a blocked ball's push, the steer
             // let go of the sneak for one tick and the body slid off into the lava (realfort-wrat2 r18). a knock lifts the body
             // (LivingEntity.knockback), and the sneak no longer holds then: that is steered. the window goes on
             if (liftedOn() && sneakHolds(p.onGround(), v.y, p.isShiftKeyDown())) return;
-            if (!offTheStand(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, cells)) return;
+            if (!offTheStand(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _feet, _top, cells)) return;
             _ticks = 0;
             _steering = true;
             _lowered = 0;
             mod.getClientBaritone().getPathingBehavior().forceCancel();
             mod.getClientBaritone().getInputOverrideHandler().clearAllKeys();
-            int first = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, _standX + 0.5, _standZ + 0.5, cells);
-            double[] none = landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), 0, 0, p.getYRot(), _top);
-            double[] aim = first < 0 ? null : landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), INPUTS[first][0], INPUTS[first][1], p.getYRot(), _top);
+            int first = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _feet, _top, _standX + 0.5, _standZ + 0.5, cells, sprint, exact);
+            double[] none = landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), 0, 0, p.getYRot(), _feet);
+            double[] aim = first < 0 ? null : landing(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), INPUTS[first][0], INPUTS[first][1],
+                    p.getYRot(), _feet, scale(first, sprint));
             Debug.logInternal(String.format(java.util.Locale.ROOT,
                     "knock steer: thrown off the stand at %d %d %d (velocity %.2f %.2f %.2f, hp %.1f, %s%s), steering back: %s, %s (knock_air_steer)",
                     _standX, _top - 1, _standZ, v.x, v.y, v.z, p.getHealth(), p.onGround() ? "on the ground" : "in the air",
                     p.isUsingItem() && p.getUseItem().is(Items.SHIELD) ? ", the shield up: lowered" : "",
                     none == null ? "none never comes down" : String.format(java.util.Locale.ROOT, "none lands %.2f off the centre", Math.hypot(none[0] - _standX - 0.5, none[1] - _standZ - 0.5)),
                     aim == null ? "no key lands" : String.format(java.util.Locale.ROOT, "%s lands %.2f off the centre%s", keyName(first),
-                            Math.hypot(aim[0] - _standX - 0.5, aim[1] - _standZ - 0.5), supported(aim[0], aim[1], _top, cells) ? ", on it" : ", still off")));
+                            offCentre(aim, _standX + 0.5, _standZ + 0.5, exact), onIt(aim, _top, cells, exact) ? ", on it" : ", still off")
+                            + (sprint && INPUTS[first][1] > 0 ? ", sprinting" : "")));
+            _trace.setLength(0);
+            _toldOnIt = aim != null && onIt(aim, _top, cells, exact);
         }
+        if (_trace.length() < TRACE_CAP) _trace.append(traced(mod, p, v));
         String over = null;
-        if (_ticks > 0 && p.onGround()) over = "landed " + (supported(p.getX(), p.getZ(), _top, cells) && p.getY() >= _top - 0.01 ? "on the stand" : "off the stand");
+        if (_ticks > 0 && p.onGround()) over = "landed " + (supported(p.getX(), p.getZ(), _top, cells) && p.getY() >= _feet - 0.01 ? "on the stand" : "off the stand");
         else if (p.isInWater() || p.isInLava()) over = p.isInLava() ? "in lava" : "in water";
-        else if (p.getY() < _top - 0.01 && v.y < 0) over = "below the stand's top";
+        else if (p.getY() < _feet - 0.01 && v.y < 0) over = "below the stand's top";
         else if (_ticks >= CAP) over = "the cap";
         if (over != null) {
-            Debug.logInternal("knock steer: over after " + _ticks + " ticks, " + over + (_lowered > 0 ? ", the shield lowered " + _lowered + "x" : "") + " (knock_air_steer)");
+            Debug.logInternal("knock steer: over after " + _ticks + " ticks, " + over + (_lowered > 0 ? ", the shield lowered " + _lowered + "x" : "")
+                    + (p.onGround() ? "" : String.format(java.util.Locale.ROOT, ", %.2f past its edge",
+                            Math.max(Math.abs(p.getX() - _standX - 0.5), Math.abs(p.getZ() - _standZ - 0.5)) - 0.5 - HALF)) + " (knock_air_steer)");
+            if (_toldOnIt && !over.equals("landed on the stand")) {
+                Debug.logInternal("knock steer trace (off the centre x z, height, speed x z, yaw now/moved with, keys walked with, whose input, key held):" + _trace);
+            }
             letGo(mod.getInputControls());
             return;
         }
@@ -298,15 +382,26 @@ public final class KnockSteer {
             mod.getController().releaseUsingItem(p);
             _lowered++;
         }
-        int pick = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _top, _standX + 0.5, _standZ + 0.5, cells);
+        int pick = best(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _feet, _top, _standX + 0.5, _standZ + 0.5, cells, sprint, exact);
         hold(mod.getInputControls(), pick < 0 ? 0 : pick);
-        // sneak cuts air input to 0.3, jump would throw the body up again on landing, sprint is no help sideways
+        // sneak cuts air input to 0.3, jump would throw the body up again on landing, sprint helps with forward alone
         InputControls keys = mod.getInputControls();
         keys.release(Input.JUMP);
-        keys.release(Input.SPRINT);
+        if (sprint && pick >= 0 && INPUTS[pick][1] > 0) keys.hold(Input.SPRINT, OWNER);
+        else keys.release(Input.SPRINT);
         if (!keys.isPinnedBy(Input.SNEAK, EdgeBrake.OWNER)) keys.release(Input.SNEAK);
         mod.getClientBaritone().getInputOverrideHandler().clearAllKeys();
         _ticks++;
+    }
+
+    // one tick of the trace: what the last tick's move really used beside what the steer held for it
+    private String traced(AltoClef mod, LocalPlayer p, Vec3 v) {
+        return String.format(java.util.Locale.ROOT, " | %.2f %.2f %.2f %.2f %.2f %.0f/%.0f %.1f,%.1f%s %s %s",
+                p.getX() - _standX - 0.5, p.getZ() - _standZ - 0.5, p.getY() - _feet, v.x, v.z,
+                net.minecraft.util.Mth.wrapDegrees(p.getYRot()),
+                net.minecraft.util.Mth.wrapDegrees(((baritone.behavior.LookBehavior) mod.getClientBaritone().getLookBehavior()).lastMoveYaw()),
+                p.input.getMoveVector().x, p.input.getMoveVector().y, p.isSprinting() ? "s" : "",
+                p.input instanceof baritone.utils.PlayerMovementInput ? "path" : "keys", keyName(_held));
     }
 
     static String keyName(int pick) {

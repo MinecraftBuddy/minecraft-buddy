@@ -1383,6 +1383,9 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) no knock steer while the body is crouched on the ground and not lifted: the sneak
             // holds it on the edge, and the steer's release of the sneak slid it off a 1x1 top into the lava (KnockSteer)
             java.util.Map.entry("knock_steer_lifted", 1.0),
+            // (19 Dec 2026, a fault fix, on) the steer's forecast as the game moves the body (down first, sideways after), the
+            // sprint with a forward key, and the stand as the block that carries the body (KnockSteer)
+            java.util.Map.entry("knock_steer_exact", 1.0),
             // (16 Dec 2026, a fault fix, on) a bed the night could not get to is banned for 5 minutes, so the next try takes
             // another: the same out-of-reach bed in a large base took two tries of 45 s (NightSleepTask.walk)
             java.util.Map.entry("night_bed_unreachable", 1.0),

@@ -155,4 +155,40 @@ public class KnockSteerTest {
         assertFalse(KnockSteer.sneakHolds(true, -0.08, false));
         assertFalse(KnockSteer.sneakHolds(false, -0.2, true));
     }
+
+    // (knock_steer_exact) the body goes down before it goes sideways: a landing that is over the stand only after its last step
+    // runs into the stand's side
+    @Test
+    public void theLastStepOntoTheStandComesTooLate() {
+        assertEquals(1.0, adris.altoclef.util.helpers.Tuning.DEFAULTS.get("knock_steer_exact"), 0);
+        double[] late = {1.25, 0.5, 1.35, 0.5};
+        assertTrue(KnockSteer.onIt(late, 70, PILLAR, false));
+        assertFalse(KnockSteer.onIt(late, 70, PILLAR, true));
+        assertEquals(0.85, KnockSteer.offCentre(late, 0.5, 0.5, true), 1.0E-9);
+        // the position the landing's tick began at is the one before its step
+        double[] land = KnockSteer.landing(0.5, 70, 0.5, 0, 0.4, 0.4, true, 0, 0, 0f, 70);
+        assertNotNull(land);
+        assertTrue(land[3] < land[1]);
+    }
+
+    // a knock from the front: forward is the way back, and the sprint key brings it further
+    @Test
+    public void forwardGoesWithTheSprint() {
+        double[] walk = KnockSteer.landing(0.5, 70, 0.5, 0, 0.4, -0.4, true, 0, 1, 0f, 70, KnockSteer.scale(1, false));
+        double[] sprint = KnockSteer.landing(0.5, 70, 0.5, 0, 0.4, -0.4, true, 0, 1, 0f, 70, KnockSteer.scale(1, true));
+        assertNotNull(walk);
+        assertNotNull(sprint);
+        assertTrue(sprint[1] - walk[1] > 0.15);
+        // back and sideways get nothing from it
+        assertEquals(KnockSteer.INPUT_SCALE, KnockSteer.scale(2, true), 0);
+        assertEquals(KnockSteer.INPUT_SCALE, KnockSteer.scale(3, true), 0);
+    }
+
+    // the body out over the edge, its middle over air: the stand is the block that still carries it
+    @Test
+    public void theStandIsTheBlockThatCarriesTheBody() {
+        org.junit.Assert.assertArrayEquals(new int[]{0, 0}, KnockSteer.standColumn(1.2, 0.5, 70, PILLAR));
+        org.junit.Assert.assertArrayEquals(new int[]{0, 0}, KnockSteer.standColumn(0.5, 0.5, 70, PILLAR));
+        org.junit.Assert.assertArrayEquals(new int[]{0, 0}, KnockSteer.standColumn(-0.2, 1.1, 70, PILLAR));
+    }
 }
