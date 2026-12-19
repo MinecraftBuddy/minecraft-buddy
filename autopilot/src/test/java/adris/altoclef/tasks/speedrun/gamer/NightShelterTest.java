@@ -414,10 +414,11 @@ public class NightShelterTest {
         // past the window it stands down again, we climbed out of reach or it gave up
         NightSleepHook.set(NightSleep.Stage.LIFT, 201);
         assertTrue(NightSleepHook.standsDown(20, 201));
-        // up on top a hit does not end the stand down (an arrow, or the build reach), only low health does
+        // up on top a melee hit ends it too (Tuning sleep_melee_any): what hits in melee can reach us
         NightSleepHook.set(NightSleep.Stage.BUILD, 210);
-        NightSleepHook.noteMeleeHit(210);
         assertTrue(NightSleepHook.standsDown(20, 210));
+        NightSleepHook.noteMeleeHit(210);
+        assertFalse(NightSleepHook.standsDown(20, 210));
         NightSleepHook.clear();
     }
 

@@ -85,6 +85,11 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     // would start its stuck clock afresh and never be given up (SurfaceWant.resumes)
     private static SurfaceClimbTask _climb;
 
+    /** The climb out of a cave an order stopped half-way left behind (RunMemory.orderStart). */
+    public static void forgetClimb() {
+        _climb = null;
+    }
+
     public TimeoutWanderTask(float distanceToWander, boolean increaseRange) {
         _distanceToWander = distanceToWander;
         _increaseRange = increaseRange;

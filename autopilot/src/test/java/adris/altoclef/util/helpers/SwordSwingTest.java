@@ -105,7 +105,7 @@ public class SwordSwingTest {
     }
 
     @Test
-    public void aCalmNeutralIsNearInsideTheBoxGrownOneAndAHalfAndThreeBlocksOut() {
+    public void aCalmNeutralIsNearInsideTheBoxGrownOneAndAHalfAndWithinItsReach() {
         AABB target = new AABB(0, 0, 0, 0.6, 1.95, 0.6);
         // 1.4 off the edge: past the vanilla sweep box (1.0), inside ours
         AABB far = new AABB(2.0, 0, 0, 2.6, 1.95, 0.6);
@@ -116,9 +116,11 @@ public class SwordSwingTest {
         // grown 0.75 up and down: a mob a block over its head is not near, half a block is
         assertFalse(SwordSwing.calmNear(target, new AABB(0, 3.0, 0, 0.6, 4.9, 0.6), 4));
         assertTrue(SwordSwing.calmNear(target, new AABB(0, 2.4, 0, 0.6, 4.3, 0.6), 4));
-        // more than 3 blocks from us: not near
-        assertTrue(SwordSwing.calmNear(target, far, 8.9));
-        assertFalse(SwordSwing.calmNear(target, far, 9));
+        // further from us than a calm one counts (Tuning calm_reach): not near
+        double reach = SwordSwing.calmReach();
+        assertTrue(reach >= 3);
+        assertTrue(SwordSwing.calmNear(target, far, reach * reach - 0.1));
+        assertFalse(SwordSwing.calmNear(target, far, reach * reach));
     }
 
     @Test
@@ -170,6 +172,8 @@ public class SwordSwingTest {
     public void aCalmNeutralRightBesideUsCountsWhateverTheTargetsBoxSays() {
         assertTrue(SwordSwing.calmByUs(1.2 * 1.2));
         assertTrue(SwordSwing.calmByUs(2.9 * 2.9));
-        assertFalse(SwordSwing.calmByUs(3.1 * 3.1));
+        double reach = SwordSwing.calmReach();
+        assertTrue(SwordSwing.calmByUs((reach - 0.1) * (reach - 0.1)));
+        assertFalse(SwordSwing.calmByUs((reach + 0.1) * (reach + 0.1)));
     }
 }

@@ -871,7 +871,8 @@ final class BrewBoxTask extends Task {
 
     @Override
     protected boolean isEqual(Task other) {
-        return other instanceof BrewBoxTask;
+        // a heal's box and a brew's are two tasks: the one under way never runs on for the other
+        return other instanceof BrewBoxTask box && box.heal == heal;
     }
 
     @Override

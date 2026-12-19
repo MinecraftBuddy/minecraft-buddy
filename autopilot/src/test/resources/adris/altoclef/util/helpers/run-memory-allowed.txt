@@ -190,3 +190,12 @@ adris.altoclef.util.helpers.ToolPick#kitOffUntil,rockFree,rockUntil,stonePick tw
 adris.altoclef.util.helpers.TradeBlazeZones#INSTANCE walk-off zones that live 3 game minutes after their last renewal and are compared with the game tick
 adris.altoclef.util.helpers.WheatField#ORDER,ROWS,WAYS a constant table, and the order's field, begun anew by RunMemory.orderStart
 adris.altoclef.util.helpers.WoodFuel#nearAnswer,nearTick,shieldKeep an answer cached for one game tick, and a value Alto writes every tick
+adris.altoclef.chains.TakeAlongChain#_logItems the woods the order under way names, worked out again with its wishes whenever the order's id changes
+adris.altoclef.control.EdgeBrake#braking written on every tick of the brake and cleared when it lets go
+adris.altoclef.control.TotemHand#_holdsThrough cleared and written again on every tick
+adris.altoclef.tasks.movement.HomeWalkTask#walkedAt the game tick a walk home last ran in; read only as the last hundred ticks
+adris.altoclef.tasks.movement.TimeoutWanderTask#_climb the climb out of a cave under way, forgotten by RunMemory.orderStart
+adris.altoclef.tasks.resources.CollectStrippedBambooTask#STRIPPED a constant table
+adris.altoclef.tasks.resources.CollectStrippedLogTask#_axes a constant table
+adris.altoclef.util.helpers.BiomeWant#HAY a constant table
+adris.altoclef.util.helpers.SurfaceWant#endedAt,givenUpAt,hold the wander's surface want and the waits after a climb, cleared by RunMemory.orderStart
