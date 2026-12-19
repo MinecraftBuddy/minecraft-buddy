@@ -269,4 +269,10 @@ public class CombatCommitWitchStrikeTest {
         assertFalse(strikes(c, now + WitchRules.STRIKE_SHOT_REST - 1, 20, witch(9)));
         assertTrue(strikes(c, now + WitchRules.STRIKE_SHOT_REST + 2, 20, witch(9)));
     }
+
+    @Test
+    public void aWitchCarriesItsHeightForTheStrike() {
+        assertTrue(CombatCommit.carriesHeight(witch(8)));
+        assertFalse(CombatCommit.carriesHeight(new Foe(1, 3, false, false, NEVER, Kind.NORMAL)));
+    }
 }

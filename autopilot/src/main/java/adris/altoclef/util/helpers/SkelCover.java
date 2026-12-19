@@ -112,6 +112,12 @@ public final class SkelCover {
         return Tuning.get("pillbox_hold_melee", 0) > 0;
     }
 
+    // (Tuning shut_in_meal, a fix of 19 Dec 2026, on: CombatBrain) shut in, a melee mob outside with no line to the buddy (asked by
+    // the caller) is no reason to put off a meal. a creeper is one: its blast opens the walls
+    public static boolean mealWalled(boolean shutIn, boolean melee, boolean creeper) {
+        return shutIn && melee && !creeper && Tuning.get("shut_in_meal", 0) > 0;
+    }
+
     // (pillbox_top_support) the body this far off the cell's middle at most on each axis before a side goes in: half the body
     // (0.3) and this stay inside the cell, so no side cell has the body in it
     public static final double CENTRE_SLACK = 0.15;

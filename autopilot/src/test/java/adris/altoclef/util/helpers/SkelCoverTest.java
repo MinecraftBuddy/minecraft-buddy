@@ -320,4 +320,13 @@ public class SkelCoverTest {
         assertFalse(SkelCover.standsInOpenBox(false, false, true, true));
         assertTrue(SkelCover.standsInOpenBox(false, false, false, true));
     }
+
+    @Test
+    public void aMeleeMobOutsideShutWallsKeepsNoMealShut() {
+        assertTrue(SkelCover.mealWalled(true, true, false));
+        // an open side, a creeper (its blast opens the walls) and a shooter keep their rules
+        assertFalse(SkelCover.mealWalled(false, true, false));
+        assertFalse(SkelCover.mealWalled(true, true, true));
+        assertFalse(SkelCover.mealWalled(true, false, false));
+    }
 }

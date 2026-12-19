@@ -433,6 +433,13 @@ public final class Tuning {
             // hits in reach with a line, under the flee line too; a shut pillbox was left at once for a fight with a spider and
             // skeletons and a zombie killed the buddy outside it (SkelCover, CombatCommit, CombatBrain, MobDefenseChain)
             java.util.Map.entry("pillbox_hold_melee", 1.0),
+            // (19 Dec 2026, a fault fix) shut in the cover a melee mob outside with no line keeps no meal shut: an enderman by the
+            // walls stopped 24 of 25 bites in five minutes at 0.9 hp, and the witch found the buddy at 5 (realfort-mobs16 r22),
+            // SkelCover.mealWalled
+            java.util.Map.entry("shut_in_meal", 1.0),
+            // (19 Dec 2026, a fault fix) boxed in by a creeper a raised shield is never let go for a block over the head or beside the
+            // buddy, CreeperCap.mayCap
+            java.util.Map.entry("cap_keeps_shield", 1.0),
             // (fixes of 14 Nov 2026, a look at the test heel's table and fuel loop: the furnace for the chestplate's 8 ingots put the
             // crafting table down, the table out of the bag held one more log back from the fuel, 9.0 smelts became 7.5, the smelt
             // left the furnace craft for a fuel trip, the cut table went back in the bag before the trip reached its log 9 blocks

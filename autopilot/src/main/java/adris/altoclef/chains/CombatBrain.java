@@ -1530,12 +1530,14 @@ final class CombatBrain {
             // (witch_cover: nor a witch with none)
             boolean lineless = covered && ((_seen.kinds().contains(foe.id()) && !_seen.lineIds().contains(foe.id()))
                     || (_seen.witchIds().contains(foe.id()) && !_seen.witchLineIds().contains(foe.id())));
+            // (shut_in_meal: nor a melee mob outside the shut walls; the ray is cast only there)
+            if (SkelCover.mealWalled(_shutIn, foe.melee(), foe.creeper()) && !mobs.get(i).hasLineOfSight(player)) lineless = true;
             if (!lineless && !witchFree) nearest = Math.min(nearest, foe.distance());
             // (poison_run_bite: a witch that keeps the meal shut keeps the poison's bite shut too)
             if (witch && !lineless && !witchFree) witchShut = true;
             // (the nearest fast one gets to say when a bite may start, see CombatRules.RUN_BITE_START_FAST. shooters keep
             // their distance, so they are not chasers)
-            if (foe.melee() && foe.distance() < nearestFast && foe.fast()) {
+            if (foe.melee() && foe.distance() < nearestFast && foe.fast() && !lineless) {
                 nearestFast = foe.distance();
             }
             // a shooter close enough to hit us with a line to us. the los ray is only cast for the ones that are in range
@@ -2410,13 +2412,14 @@ final class CombatBrain {
 
     // the slimes and magma cubes carry where they stand, CombatCommit wants it to find the splits of one that died
     // (a wither skeleton carries its height over us in y instead, the pack rule only wants to know about the ones on our floor.
-    // a blaze too, CombatCommit.blazeToSwap only walks to one that is not hovering)
+    // a blaze too, CombatCommit.blazeToSwap only walks to one that is not hovering, and a witch, WitchRules.strike leaves one on a
+    // ledge)
     private static Foe withSplit(Foe foe, Mob mob, LocalPlayer player) {
         String type = typeOf(mob);
         boolean cube = type.equals("slime") || type.equals("magma_cube");
         // a size 1 cube has 1 max health (size squared) and leaves nothing behind
         Foe out = cube ? foe.withSplit(type, mob.getMaxHealth() > 1, mob.getX(), mob.getY(), mob.getZ()) : foe;
-        if (foe.wither() || foe.kind() == Kind.FLYER) out = out.withSplit(null, false, 0, mob.getY() - player.getY(), 0);
+        if (CombatCommit.carriesHeight(foe)) out = out.withSplit(null, false, 0, mob.getY() - player.getY(), 0);
         // the ones whose hit shoves us, the rim rules ask for them (an angry piglin is only ever a foe once it is angry)
         return cube || type.equals("zombified_piglin") ? out.withKnocker(true) : out;
     }

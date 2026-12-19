@@ -1782,6 +1782,13 @@ public final class CombatCommit {
         return t.now() - strikeShotAt >= WitchRules.STRIKE_SHOT_TICKS;
     }
 
+    // the foes that carry their height over the buddy in y (CombatBrain fills it in; x and z stay 0): the pack rules, the blaze swap
+    // and the strike at a witch ask for it. a witch's was never filled in until 19 Dec 2026, so one on a ledge 6 up was struck at,
+    // missed, and left alone for a minute when it stood level (realfort-basis.B r49)
+    public static boolean carriesHeight(Foe foe) {
+        return foe.wither() || foe.kind() == Kind.FLYER || foe.kind() == Kind.LOBBER;
+    }
+
     // (witch_strike) the nearest witch to strike at, for a run reason of the witch's own (its line, its throw) or none
     private Foe strikeFoe(Tick t, Why run) {
         if (!strikeKey || run != Why.NONE && run != Why.SHOT && run != Why.LOBBER) return null;

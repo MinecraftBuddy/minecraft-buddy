@@ -88,4 +88,12 @@ public class CreeperCapTest {
         assertNull(CreeperCap.besideCell(true, 0.7, 64, 64+(3.5), 0));
         assertTrue(CreeperCap.creeperAbove(true, 3.5, 0.7));
     }
+
+    @Test
+    public void aRaisedShieldIsNotLetGoForABlock() {
+        assertFalse(CreeperCap.mayCap(true, true));
+        // no shield up yet, or a way out: the block may go up
+        assertTrue(CreeperCap.mayCap(true, false));
+        assertTrue(CreeperCap.mayCap(false, true));
+    }
 }

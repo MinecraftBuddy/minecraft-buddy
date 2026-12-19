@@ -420,8 +420,12 @@ public class MobDefenseChain extends SingleTaskChain {
             // a block over our head first, when the creeper is up the shaft with us. it takes the wheel (nothing else may swap
             // the pickaxe back in under the click), and gives up to the shield once its share of the fuse is gone or a click
             // is refused
-            if ((_capAbove || _capBeside != null) && !_capDone
+            boolean capBegins = !_capSneak;
+            if ((_capAbove || _capBeside != null) && !_capDone && CreeperCap.mayCap(_creeperStep.cornered(), _shielding)
                     && CreeperCap.inWindow(GameClock.since(_capSince, mod.getWorld().getGameTime())) && placeCap(mod)) {
+                if (capBegins) {
+                    Debug.logInternal("creeper step: a block " + (_capAbove ? "over the head" : "beside us") + " first, the shield after it");
+                }
                 setTask(new IdleTask());
                 _killAura.stopShielding(mod);
                 stopShielding(mod);

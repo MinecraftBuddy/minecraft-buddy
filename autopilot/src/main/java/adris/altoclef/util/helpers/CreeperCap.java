@@ -24,6 +24,13 @@ public final class CreeperCap {
         return noHeading && dy > MIN_ABOVE && horizontal < MAX_OFF;
     }
 
+    // (Tuning cap_keeps_shield, a fix of 19 Dec 2026, on) a block goes up only with no shield up: boxed in with the shield raised it
+    // stays raised. the cap lowered it a quarter of a second before the blast when the creeper came above, and the shield raised
+    // anew did not block yet: full diamond, 20 hp to 0 (realfort-mobs16 r94). of 3909 blasts on a blocking shield 3855 did nothing
+    public static boolean mayCap(boolean cornered, boolean shieldUp) {
+        return !(cornered && shieldUp) || Tuning.get("cap_keeps_shield", 0) <= 0;
+    }
+
     // still inside the cap's share of the fuse. since = ticks since the step started (negative = the clock went backwards)
     public static boolean inWindow(long since) {
         return since >= 0 && since < CAP_TICKS;
