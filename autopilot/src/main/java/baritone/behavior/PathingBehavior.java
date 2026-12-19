@@ -1127,6 +1127,13 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             StringBuilder line = new StringBuilder(" places");
             count.forEach((word, n) -> line.append(' ').append(word).append(' ').append(n));
             line.append(" penalty ").append(Math.round(penalty)).append(RiskCost.describe(risk));
+            // (trample_cost) the crops the path means to land on, so one trampled can be told from one it fell on by mistake
+            for (int i = 1; i < at.size(); i++) {
+                BetterBlockPos p = at.get(i);
+                if (p.y < at.get(i - 1).y && context.trample(context.get(p.x, p.y - 1, p.z)) > 0) {
+                    line.append(" tramples ").append(p.x).append(',').append(p.y - 1).append(',').append(p.z);
+                }
+            }
             if (risk.mobs != null) {
                 // mobs: the field's mobs this search saw, the path's expected hp from them, and under risk_mobs the
                 // lambda and the sight lines the search cast
