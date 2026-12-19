@@ -1598,6 +1598,10 @@ public final class Tuning {
             // with no floor there it drops through. two falls from a nether rim to the lava, mining gold (22 Nov 2026, the
             // evaluation of 03:05: heel-178-mc1 r2, heel-173-mc3 r3), MovementDiagonal
             java.util.Map.entry("diag_edge_floor", 1.0),
+            // (19 Dec 2026) a path's step or drop down onto farmland costs this many ticks more, about a dozen blocks of walking: it
+            // tramples the crop half of the times or more. two of eight orders from the copy of a real base trampled the same wheat
+            // on the way out (realfort-eigen-proef r1, r8), CalculationContext.trample
+            java.util.Map.entry("trample_cost", 60.0),
             // the gold step's "at the fortress" (within 32 of the spawner) once seen holds for the step: on a rim 31.4 and 32.3
             // off, the step flipped every second between its fold and handing the tick to the pillbox walk, 4.3 minutes, TradeGold
             // (look 211, 22 Nov 2026)

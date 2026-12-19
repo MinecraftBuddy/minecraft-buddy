@@ -132,7 +132,7 @@ public class MovementDescend extends Movement {
             // use this ratio to apply the soul sand speed penalty to our 0.8 block distance
             walk *= WALK_ONE_OVER_SOUL_SAND_COST / WALK_ONE_BLOCK_COST;
         }
-        totalCost += walk + Math.max(FALL_N_BLOCKS_COST[1], CENTER_AFTER_FALL_COST);
+        totalCost += walk + Math.max(FALL_N_BLOCKS_COST[1], CENTER_AFTER_FALL_COST) + context.trample(below);
         res.x = destX;
         res.y = y - 1;
         res.z = destZ;
@@ -227,6 +227,8 @@ public class MovementDescend extends Movement {
             if (MovementHelper.isBottomSlab(ontoBlock)) {
                 return false; // falling onto a half slab is really glitchy, and can cause more fall damage than we'd expect
             }
+            tentativeCost += context.trample(ontoBlock);
+            costSoFar += context.trample(ontoBlock);
             // same split as the bucket's gate: asked mid air (fallMode, snapshotDamage) a no here throws away the save we're
             // committed to, and it doesn't get us back up to the ledge anyway. ElytraProcess wants to end up in lava, let it
             if (bucketHealthGate && !context.allowFallIntoLava && LavaWake.besideLanding(context.lavaCells, destX, newY + 1, destZ)) {

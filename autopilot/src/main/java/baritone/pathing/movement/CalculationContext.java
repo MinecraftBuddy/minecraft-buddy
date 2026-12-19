@@ -148,6 +148,8 @@ public class CalculationContext {
     public boolean lavaEdges;
     // a diagonal edging round a blocked corner needs a floor under the open corner (MovementDiagonal.cost)
     public boolean diagEdgeFloor;
+    // (the buddy's fork, Tuning trample_cost) what a step or a drop down onto farmland costs extra, 0 for none (trample)
+    public double trampleCost;
     // (Tuning camp_route_level, off) sea nodes with the feet above this y cost CliffAvoidance.HIGH_SEA_NODE_COST: a blaze camp
     // walk far above its camp asks for it (CampRouteLevel). Integer.MAX_VALUE when none does. read once here, on the tick
     // thread; A* only, as cliffEdges; not final so a test can set it
@@ -318,6 +320,7 @@ public class CalculationContext {
         this.lavaEdges = !nether || adris.altoclef.util.helpers.Tuning.get("nether_lava_edges", 0) > 0;
         // (Tuning diag_edge_floor, a fix of 22 Nov 2026, on) see MovementDiagonal.cost
         this.diagEdgeFloor = adris.altoclef.util.helpers.Tuning.get("diag_edge_floor", 0) > 0;
+        this.trampleCost = Math.max(0, adris.altoclef.util.helpers.Tuning.get("trample_cost", 0));
         // (Tuning partial_path_firm, a switched rule of 29 Nov 2026, off) see AbstractNodeCostSearch.bestSoFar
         this.partialPathFirm = nether && adris.altoclef.util.helpers.Tuning.get("partial_path_firm", 0) > 0;
         this.fastModeMinHealth = Baritone.settings().fastModeMinHealth.value;
@@ -454,6 +457,12 @@ public class CalculationContext {
             boatAnswers[slot] = MovementHelper.canFloatBoat(bsi, x, y, z) && boatRowLongEnough(x, y, z);
         }
         return boatAnswers[slot];
+    }
+
+    // (trample_cost) farmland landed on from a block or more up turns to dirt half of the times or more, and the crop on it is
+    // gone (FarmBlock.fallOn: the chance is the fall less a half); a hop up onto it or a walk over it does nothing
+    public double trample(BlockState landing) {
+        return landing.getBlock() == net.minecraft.world.level.block.Blocks.FARMLAND ? trampleCost : 0;
     }
 
     // what a move pays for stepping onto or off of a row. the rate per block says nothing about the place and mount at one end
