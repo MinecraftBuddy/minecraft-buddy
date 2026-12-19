@@ -740,7 +740,7 @@ final class Alto {
 	}
 
 	/**
-	 * The autopilot's land_open_sky switch (off): a spot to land on from the air needs the sky open over the five by five
+	 * The autopilot's land_open_sky switch: a spot to land on from the air needs the sky open over the five by five
 	 * round it (Glide.openOverhead), not only its own column: no landing into a gap between tree crowns.
 	 */
 	static boolean landOpenSkyOn() {

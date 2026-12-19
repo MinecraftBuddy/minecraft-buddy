@@ -772,7 +772,7 @@ final class Glide {
 	}
 
 	/**
-	 * (land_open_sky, off) How far round a spot to land on from the air the sky must be open (a five by five), and how high
+	 * (land_open_sky) How far round a spot to land on from the air the sky must be open (a five by five), and how high
 	 * the ground in that square may stand above the spot. The slow last metres of a landing circle about a block and a half
 	 * wide (0.38 a tick, a whole turn a second); the spot's own three by three is free only two blocks up (open), so a gap
 	 * in a jungle's crowns read as open ground, and the circle sank through the leaves at 0.1 to 0.26 a tick with the elytra

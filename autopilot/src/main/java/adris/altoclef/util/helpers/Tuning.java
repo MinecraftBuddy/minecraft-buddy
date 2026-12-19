@@ -895,10 +895,14 @@ public final class Tuning {
             // ghast ball blocked by the shield hurts nothing but its blast still pushes, and threw the buddy off a rim at a2 twice in
             // one day (realfort-t2f r48 and r63, look 271) and off one at b4 (t2e r156); KnockSteer.blastPush
             java.util.Map.entry("knock_blast_arm", 1.0),
-            // (15 Dec 2026, off: the critic's change of 15 Dec) the cornered picks count a foe in reach only with a line to us, and a
+            // (15 Dec 2026, the critic's change of 15 Dec; on since 19 Dec, after the day of Friday's version with it: 325 runs) the
+            // cornered picks count a foe in reach only with a line to us, and a
             // bow mob in reach with a line that hit us may be the pick; contact behind a wall is no progress (CombatCommit.lineFacts):
             // a silverfish behind a copper block was fought through the block while a skeleton at 1.1 shot for 55 s (mobs12 r45)
-            java.util.Map.entry("cornered_line", 0.0),
+            java.util.Map.entry("cornered_line", 1.0),
+            // (15 Dec 2026; on since 19 Dec, after the same day) a spot to land on from the air has the sky open over the five by
+            // five round it, not over its own column alone (the buddy's Glide.openOverhead): no landing into a gap between crowns
+            java.util.Map.entry("land_open_sky", 1.0),
             // (13 Dec 2026, the critic's (a) of 11 Dec in full) a poisoned run under 15 hp with the bar short of full may bite in a
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag

@@ -1235,7 +1235,7 @@ public final class CombatCommit {
         return best != null ? best : pick;
     }
 
-    // (Tuning cornered_line, off: the critic's change of 15 Dec 2026) a foe in reach counts as one only with a line to us
+    // (Tuning cornered_line: the critic's change of 15 Dec 2026) a foe in reach counts as one only with a line to us
     // (Mob.hasLineOfSight, the ray the mob's own swing asks in MeleeAttackGoal.canPerformAttack), and a bow mob in reach with a
     // line that hit us may be the cornered fight's or the takeover's pick. a no-room run fought a silverfish behind a waxed
     // copper block, mining the block with the sword, while a skeleton 1.1 blocks off shot every 3 s for 55 s: reach was eye to

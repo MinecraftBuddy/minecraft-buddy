@@ -1326,7 +1326,7 @@ final class CombatBrain {
             _commit.witherBeforeCube(adris.altoclef.util.helpers.CubeReach.witherFirstOn());
             // (Tuning hit_pick_cube_hitter, a fault fix of 16 Dec 2026, on) a cube in contact turns a run only when it hit the run
             _commit.hitPickCubeHitter(adris.altoclef.util.helpers.Tuning.get("hit_pick_cube_hitter", 0) > 0);
-            // (Tuning cornered_line, off) the foes in reach with no line to us, the ray only for those in reach
+            // (Tuning cornered_line) the foes in reach with no line to us, the ray only for those in reach
             boolean cornerLine = adris.altoclef.util.helpers.Tuning.get("cornered_line", 0) > 0;
             _commit.lineFacts(cornerLine, cornerLine ? noLineInReach(player, mobs, foes) : Set.of());
             CombatCommit.Tick tick = new CombatCommit.Tick(now, player.getHealth(), player.getX(), player.getZ(), foes, target,
