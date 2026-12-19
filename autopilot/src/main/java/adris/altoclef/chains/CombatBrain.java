@@ -121,6 +121,8 @@ final class CombatBrain {
     private List<Mob> _crowdBlazes = List.of();
     // who the aura may swing at: the fight target and anything in contact that has hit us
     private final Set<Integer> _swingAt = new HashSet<>();
+    // (cell_mob_swing) the foes in the buddy's own cell with walls on all four sides: shut in with it, not kept out
+    private final Set<Integer> _cellMobs = new HashSet<>();
     private CombatRules.Stance _stance = CombatRules.Stance.CALM;
     private int _meleeNear;
     private int _meleeAround;
@@ -672,6 +674,31 @@ final class CombatBrain {
         };
     }
 
+    // (Tuning cell_mob_swing, a fault fix of 19 Dec 2026, on) the foes standing in the buddy's own cell, walls at the eye's height on
+    // all four sides: the pillbox went up with a witch, a zombie and a skeleton in the hole, the witch counted as outside its walls,
+    // and the buddy stood 14 s beside it without a swing (realfort-mobs17 r20). not a creeper: its own step answers it
+    private void noteCellMobs(AltoClef mod, LocalPlayer player, List<Mob> mobs, List<Foe> foes) {
+        Set<Integer> before = Set.copyOf(_cellMobs);
+        _cellMobs.clear();
+        if (adris.altoclef.util.helpers.Tuning.get("cell_mob_swing", 0) <= 0) return;
+        BlockPos feet = null;
+        for (int i = 0; i < foes.size(); i++) {
+            Foe foe = foes.get(i);
+            if (foe.creeper() || foe.kind() == Kind.UNTOUCHABLE || foe.distance() > CombatCommit.CONTACT) continue;
+            if (feet == null) {
+                feet = SkelCoverTask.wallFeet(mod.getWorld(), player);
+                if (SkelCoverTask.wallsUp(mod.getWorld(), feet) != 4) return;
+            }
+            var box = mobs.get(i).getBoundingBox();
+            if (!FoeRules.inCell(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, feet.getX(), feet.getY(), feet.getZ())) continue;
+            _cellMobs.add(foe.id());
+            if (!before.contains(foe.id())) {
+                Debug.logInternal("combat: " + mobs.get(i).getType().toShortString() + " #" + foe.id() + " in the hole with the buddy at "
+                        + feet.toShortString() + ": hit (cell_mob_swing)");
+            }
+        }
+    }
+
     // (skel_cover) in cover from skeletons, with nothing committed: the wheel is the cover's, at the heal hold's priority
     boolean covering() {
         return _commit.mode() == Mode.NONE && _cover.on() && _coverTask != null;
@@ -680,6 +707,8 @@ final class CombatBrain {
     // (pillbox_hold_melee) shut in the cover: the aura keeps its hands under the flee line too, on what hits in reach with a line
     // (the swing list's own rule: a foe that hit us within contact, seen by the aura's line check)
     boolean coverHands() {
+        // (cell_mob_swing) whatever the cover says: a foe in the buddy's own hole is one to hit, under the flee line too
+        if (!_cellMobs.isEmpty() && !coverPlacing()) return true;
         if (!covering()) return false;
         if (_shutIn) return true;
         // (Tuning cover_contact_hands, a fix of 20 Nov 2026, on) not shut in, a melee mob in contact that hit us is answered too (the
@@ -724,6 +753,7 @@ final class CombatBrain {
         _chase = null;
         _crowdBlazes = List.of();
         _swingAt.clear();
+        _cellMobs.clear();
         _stance = CombatRules.Stance.CALM;
         _meleeNear = 0;
         _meleeAround = 0;
@@ -1101,6 +1131,7 @@ final class CombatBrain {
             if (packNote != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + packNote);
             _nearestMelee = null;
             _swingAt.clear();
+            _cellMobs.clear();
             _run = null;
             _flee = null;
             _fight = null;
@@ -1122,6 +1153,7 @@ final class CombatBrain {
         List<Foe> foes = new ArrayList<>();
         boolean inFight = _commit.mode() == Mode.FIGHT && !_commit.perching() && !_commit.gapping();
         boolean shotByExcluded = gatherFoes(mod, dimension, book, now, player, mobs, foes, inFight);
+        noteCellMobs(mod, player, mobs, foes);
         if (inFight) addBlazesThatHitUs(mod, dimension, book, now, player, mobs, foes);
         // a swelling creeper stops being angry at us (the fuse goal pushes the chase aside), so the hostile list drops it right when
         // the run away from it needs to see it
@@ -1297,9 +1329,11 @@ final class CombatBrain {
             // and no other shooter's line; the bag is asked only with a witch in reach)
             boolean witchReach = WitchRules.meleeReachOn();
             // (witch_reach_shut, on) and whether the buddy stands shut in: the reach rule's fight never starts out of a shut cover
+            // (cell_mob_swing) a witch in the hole with the buddy is not outside its walls
             _commit.witchMeleeFacts(witchReach, witchReach && witchInReach(foes) && hasBlade(mod),
                     witchReach && WitchRules.reachWaits(WitchRules.reachShutOn(), player.onGround()
-                            && SkelCoverTask.shutIn(mod.getWorld(), player.blockPosition())));
+                            && SkelCoverTask.shutIn(mod.getWorld(), player.blockPosition())
+                            && foes.stream().noneMatch(f -> f.kind() == Kind.LOBBER && _cellMobs.contains(f.id()))));
             // (Tuning witch_close_fight, off: a witch within 4 with a line is fought before any cover or run) the bag and the
             // weakness are asked only with a witch within the fight's keep range
             boolean witchClose = WitchRules.closeFightOn();
@@ -1551,6 +1585,8 @@ final class CombatBrain {
             // (witch_melee_reach: but one within reach that the rule makes a melee foe: a blade and no other shooter's line, or stuck)
             if (foe.hitUs() && foe.distance() <= CombatCommit.CONTACT
                     && !(witch && witchNoMelee && !_commit.witchMelee(foe, foes, witchStuck))) _swingAt.add(foe.id());
+            // (cell_mob_swing) in the buddy's own hole: hit, whether it has hit us or not, a witch too
+            if (_cellMobs.contains(foe.id())) _swingAt.add(foe.id());
             // (a creeper is not a melee foe to the rules but it is one to a bite, it walks up and goes off)
             // (the fight target counts whatever it is: a skeleton at point blank is no time to chew, and a melee target knocked back to
             // five blocks is not a walk-up, the swap to food would eat its swing cooldown. only a shooter we are closing on is)

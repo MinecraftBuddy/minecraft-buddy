@@ -63,6 +63,18 @@ public final class FoeRules {
         return Tuning.get("poison_tick_no_hit", 0) > 0;
     }
 
+    // (witch_blame_each, a fault fix of 19 Dec 2026, on) an effect gained is any of the three now on that was not, not the first of
+    // them alone: weakened by the first throw, the buddy blamed nobody for the poison of the second (realfort-mobs17 r20)
+    public static boolean effectGained(int before, int now, boolean each) {
+        return each ? (now & ~before) != 0 : now != 0 && before == 0;
+    }
+
+    // (cell_mob_swing) whether this box stands in the cell at these feet (two high), more than a touch at its side
+    public static boolean inCell(double minX, double minY, double minZ, double maxX, double maxY, double maxZ, int x, int y, int z) {
+        double in = 0.05;
+        return maxX > x + in && minX < x + 1 - in && maxZ > z + in && minZ < z + 1 - in && maxY > y && minY < y + 2;
+    }
+
     public static boolean witchBlame(boolean gained, boolean lengthened, boolean magicTick, boolean tickNoHit) {
         return gained || lengthened || (magicTick && !tickNoHit);
     }

@@ -1608,6 +1608,11 @@ public final class Tuning {
             // (19 Dec 2026) the ghast shelter's rest of 10 s after ground it gave up holds for the ground within 3 blocks too, not for
             // that one cell alone: the two were taken in turn every tick (realfort-dag1222-proef r3), GhastShelterChain.restRefuses
             java.util.Map.entry("ghast_rest_near", 1.0),
+            // (19 Dec 2026) a foe in the buddy's own hole, walls on all four sides, is hit whether it has hit the buddy or not, and a
+            // witch in there is not outside the walls (CombatBrain.noteCellMobs)
+            java.util.Map.entry("cell_mob_swing", 1.0),
+            // (19 Dec 2026) a new effect is a witch's throw with another effect on already (FoeRules.effectGained)
+            java.util.Map.entry("witch_blame_each", 1.0),
             // the gold step's "at the fortress" (within 32 of the spawner) once seen holds for the step: on a rim 31.4 and 32.3
             // off, the step flipped every second between its fold and handing the tick to the pillbox walk, 4.3 minutes, TradeGold
             // (look 211, 22 Nov 2026)

@@ -385,16 +385,16 @@ public class EntityTracker extends Tracker {
 
     // the damage source and the harmful effects we had last tick, for blaming a witch (see noteWitch)
     private DamageSource _lastMagicSource;
-    private boolean _hadHarmfulEffect;
+    private int _hadHarmfulEffects;
     private int _lastPoisonLeft;
 
     // a witch's poison arrives as magic damage with nobody attached, and gaining poison, weakness or slowness has no sender at
     // all. without a name the "it hit us" memory never hears about the witch, and a fight that stalled on it stays given up on
     // for as long as the poison runs. the nearest witch with a line to us inside FoeRules.WITCH_HIT_RANGE gets the blame
     private void noteWitch(LocalPlayer player, DamageSource source) {
-        boolean harmfulNow = player.hasEffect(MobEffects.POISON) || player.hasEffect(MobEffects.WEAKNESS) || player.hasEffect(MobEffects.SLOWNESS);
-        boolean gained = harmfulNow && !_hadHarmfulEffect;
-        _hadHarmfulEffect = harmfulNow;
+        int harmful = (player.hasEffect(MobEffects.POISON) ? 1 : 0) | (player.hasEffect(MobEffects.WEAKNESS) ? 2 : 0) | (player.hasEffect(MobEffects.SLOWNESS) ? 4 : 0);
+        boolean gained = FoeRules.effectGained(_hadHarmfulEffects, harmful, adris.altoclef.util.helpers.Tuning.get("witch_blame_each", 0) > 0);
+        _hadHarmfulEffects = harmful;
         // (poison_tick_no_hit) a new throw while poisoned shows as the poison's time left going up
         net.minecraft.world.effect.MobEffectInstance poison = player.getEffect(MobEffects.POISON);
         int poisonLeft = poison == null ? 0 : poison.getDuration();

@@ -244,4 +244,26 @@ public class WitchHitTest {
         assertTrue(FoeRules.witchBlame(false, false, true, false));
         assertFalse(FoeRules.witchBlame(false, false, false, false));
     }
+
+    // (realfort-mobs17 r20, 19 Dec 2026) weakness on from the first throw: the second throw's poison is gained all the same
+    @Test
+    public void aNewEffectIsAThrowWithAnotherEffectOnAlready() {
+        int poison = 1, weakness = 2;
+        assertTrue(FoeRules.effectGained(0, poison, true));
+        assertTrue(FoeRules.effectGained(weakness, weakness | poison, true));
+        assertFalse("before the fix", FoeRules.effectGained(weakness, weakness | poison, false));
+        assertFalse("the same effects still on", FoeRules.effectGained(weakness | poison, weakness | poison, true));
+        assertFalse("one of them over", FoeRules.effectGained(weakness | poison, weakness, true));
+    }
+
+    // a witch in the buddy's own hole at 41247 63 2309 counted as outside its walls
+    @Test
+    public void aMobInTheHoleIsInTheCellAndOneAtTheWallIsNot() {
+        assertTrue("in the middle", FoeRules.inCell(41247.2, 63, 2309.2, 41247.8, 64.95, 2309.8, 41247, 63, 2309));
+        assertTrue("in from the side", FoeRules.inCell(41246.6, 63, 2309.2, 41247.2, 64.95, 2309.8, 41247, 63, 2309));
+        assertTrue("fallen in, a block up", FoeRules.inCell(41247.2, 64.4, 2309.2, 41247.8, 66.35, 2309.8, 41247, 63, 2309));
+        assertFalse("against the wall's outside", FoeRules.inCell(41245.4, 63, 2309.2, 41246.0, 64.95, 2309.8, 41247, 63, 2309));
+        assertFalse("touching the cell's edge", FoeRules.inCell(41246.4, 63, 2309.2, 41247.0, 64.95, 2309.8, 41247, 63, 2309));
+        assertFalse("on the lid", FoeRules.inCell(41247.2, 66, 2309.2, 41247.8, 67.95, 2309.8, 41247, 63, 2309));
+    }
 }
