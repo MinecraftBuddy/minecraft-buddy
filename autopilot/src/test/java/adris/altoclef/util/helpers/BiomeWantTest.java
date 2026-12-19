@@ -87,6 +87,8 @@ public class BiomeWantTest {
             assertNull(BiomeWant.of("azure_bluet", "oxeye_daisy"));
             assertEquals(java.util.Set.of("flower_forest", "meadow"), BiomeWant.of("allium").biomes());
             assertEquals(java.util.Set.of("allium"), BiomeWant.of("allium").signs());
+            assertEquals(java.util.Set.of("swamp"), BiomeWant.of("blue_orchid").biomes());
+            assertEquals(java.util.Set.of("blue_orchid"), BiomeWant.of("blue_orchid").signs());
             assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.of("allium").biomes()));
             // a flower forest is no warm, mountain or sea biome: the line heads outward
             assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.of("orange_tulip").biomes()));
