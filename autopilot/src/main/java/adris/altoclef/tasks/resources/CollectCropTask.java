@@ -152,8 +152,11 @@ public class CollectCropTask extends ResourceTask {
             @Override
             protected Task getWanderTask(AltoClef mod) {
                 // (Tuning village_line, off) a wander for wheat is said to the buddy, whose flight may take it to a village (BiomeWant)
-                if (mod.getWorld() != null && WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.OVERWORLD)
+                // and (surface_wander, off) it stays out of the caves, where no field is (SurfaceWant)
+                if (mod.getWorld() != null && WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.OVERWORLD) {
                     adris.altoclef.util.helpers.BiomeWant.wander(_cropBlock, mod.getWorld().getGameTime());
+                    adris.altoclef.util.helpers.SurfaceWant.wander(_cropBlock, mod.getWorld().getGameTime());
+                }
                 return super.getWanderTask(mod);
             }
         }.expectDrops();

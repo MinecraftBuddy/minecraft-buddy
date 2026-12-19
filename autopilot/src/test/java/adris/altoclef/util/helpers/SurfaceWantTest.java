@@ -34,7 +34,8 @@ public class SurfaceWantTest {
                 "dandelion", "poppy", "sunflower", "rose_bush", "sugar_cane", "cactus", "pumpkin", "melon", "melon_slice", "bamboo",
                 "sweet_berry_bush", "sweet_berries", "cocoa", "cocoa_beans", "acacia_log", "acacia_leaves", "acacia_sapling", "acacia_wood",
                 "stripped_acacia_log", "cherry_log", "cherry_sapling", "jungle_log", "jungle_sapling", "mangrove_log", "mangrove_roots",
-                "mangrove_propagule", "dark_oak_log", "dark_oak_sapling", "pale_oak_log", "pale_oak_sapling"}) {
+                "mangrove_propagule", "dark_oak_log", "dark_oak_sapling", "pale_oak_log", "pale_oak_sapling", "wheat", "hay_block",
+                "carrots", "potatoes", "beetroots"}) {
             assertTrue(id, SurfaceWant.surfaceOnly(id));
         }
     }
@@ -47,7 +48,7 @@ public class SurfaceWantTest {
                 "oak_log", "oak_leaves", "oak_sapling", "birch_log", "birch_sapling", "spruce_log", "spruce_sapling", "minecraft:oak_log",
                 "glow_berries", "cave_vines", "moss_block", "moss_carpet", "pointed_dripstone", "dripstone_block", "red_mushroom",
                 "brown_mushroom", "spore_blossom", "big_dripleaf", "small_dripleaf", "iron_ore", "stone", "rotten_flesh", "crimson_stem",
-                "warped_stem", "red_sand"}) {
+                "warped_stem", "red_sand", "wheat_seeds", "nether_wart"}) {
             assertFalse(id, SurfaceWant.surfaceOnly(id));
         }
     }
@@ -57,6 +58,7 @@ public class SurfaceWantTest {
     public void everyListedIdIsABlockOrAnItem() {
         java.util.Set<String> all = new java.util.HashSet<>(SurfaceWant.FLOWERS);
         all.addAll(SurfaceWant.PLANTS);
+        all.addAll(SurfaceWant.FIELDS);
         all.add("mangrove_roots");
         all.add("mangrove_propagule");
         for (String tree : SurfaceWant.BIOME_TREES) {

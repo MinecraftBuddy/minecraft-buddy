@@ -17,10 +17,12 @@ import java.util.Set;
  * wander begun or ticking DEEP or more under the surface with no sky in view climbs out first (TimeoutWanderTask,
  * SurfaceClimbTask), with a hold of GIVEN_UP_HOLD after a climb given up.
  * <p>
- * The holder is set every tick the mine task wanders (MineAndCollectTask's wander, CollectStrippedLogTask's search), with the
+ * The holder is set every tick the mine task wanders (MineAndCollectTask's wander, CollectStrippedLogTask's search,
+ * CollectCropTask's for a crop), with the
  * switch off too: the wander's depth line says what it wanders for either way. It lapses HOLD_TICKS after the last tick.
  * <p>
- * Surface only: the small and tall flowers, sugar cane, cactus, pumpkin, melon, bamboo, sweet berries, cocoa, and the logs,
+ * Surface only: the small and tall flowers, sugar cane, cactus, pumpkin, melon, bamboo, sweet berries, cocoa, the fields' crops
+ * and hay, and the logs,
  * wood, leaves and saplings of the trees that grow in some biomes only (BiomeWant: acacia, cherry, jungle, mangrove, dark oak,
  * pale oak). Not grass, ferns or azalea (lush caves have them), not oak, birch or spruce (every run's first wood: LogReach,
  * log_far_surface and next_pick_more already climb for logs, and two climbs would fight), not what also generates under the
@@ -49,12 +51,15 @@ public final class SurfaceWant {
     static final Set<String> PLANTS = Set.of(
             "sugar_cane", "cactus", "pumpkin", "melon", "melon_slice", "bamboo", "bamboo_sapling", "sweet_berry_bush", "sweet_berries", "cocoa",
             "cocoa_beans");
+    // (19 Dec 2026) the fields' crops and hay: villages and outposts, never under the ground. a search for wheat spent at least
+    // 9 of its 40 minutes in caves (realfort-dorp2-proef r4)
+    static final Set<String> FIELDS = Set.of("wheat", "hay_block", "carrots", "potatoes", "beetroots");
     static final Set<String> BIOME_TREES = Set.of("acacia", "cherry", "jungle", "mangrove", "dark_oak", "pale_oak");
 
     /** A block or item id (with or without the namespace) that only grows on the surface. Pure. */
     public static boolean surfaceOnly(String id) {
         String s = id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
-        if (FLOWERS.contains(s) || PLANTS.contains(s) || s.equals("mangrove_roots") || s.equals("mangrove_propagule")) return true;
+        if (FLOWERS.contains(s) || PLANTS.contains(s) || FIELDS.contains(s) || s.equals("mangrove_roots") || s.equals("mangrove_propagule")) return true;
         for (String part : new String[]{"_log", "_wood", "_leaves", "_sapling"}) {
             if (s.endsWith(part)) {
                 String tree = s.substring(0, s.length() - part.length());
