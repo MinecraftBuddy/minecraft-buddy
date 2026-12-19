@@ -85,6 +85,17 @@ public class MovementTraverse extends Movement {
     private int stallTicks;
     private Vec3 stallAt;
     private boolean bailedOverDrop;
+    // (Tuning bridge_swap_first, a fault fix of 19 Dec 2026, on) the block for this cell lies in the bag and not on the hotbar: the
+    // swap goes out standing on src, before the step over the drop. a swap waits for a pause, a pause for a movement that may be
+    // left, and a bridge with its block still to come may not: the buddy crept out with an empty hand, aimed and clicked nothing
+    // for a second, and the stall bail threw the whole path away (932 of 941 bails in four days had such a swap waiting)
+    static final String SWAP_FIRST = "bridge_swap_first";
+    // the ticks it waits at the most, over the pauser's free run (PauseCap) and under the movement's own timeout
+    static final int SWAP_TICKS = 80;
+    // slower than this the body is as good as still: letting go of sneak for the pause slides it nowhere
+    static final double SWAP_STILL = 0.01;
+    private boolean waitsForSwap;
+    private int swapTicks;
 
     public MovementTraverse(IBaritone baritone, BetterBlockPos from, BetterBlockPos to) {
         super(baritone, from, to, new BetterBlockPos[]{to.above(), to}, to.below());
@@ -101,6 +112,8 @@ public class MovementTraverse extends Movement {
         stallTicks = 0;
         stallAt = null;
         bailedOverDrop = false;
+        waitsForSwap = false;
+        swapTicks = 0;
     }
 
     public PlaceResult lastPlace() {
@@ -401,6 +414,10 @@ public class MovementTraverse extends Movement {
     // the block under dest isn't there: place it, sneaking out over the gap if we have to
     private MovementState bridge(MovementState state, BlockPos feet) {
         wasTheBridgeBlockAlwaysThere = false;
+        if (waitForSwap(feet)) {
+            // sneak holds the body on src while what is left of its speed runs out
+            return state.setInput(Input.SNEAK, true);
+        }
         if (godBridge(state)) {
             return state;
         }
@@ -490,6 +507,33 @@ public class MovementTraverse extends Movement {
         }
         MovementHelper.moveTowardsWithSlightRotation(ctx, state, dest);
         return state;
+    }
+
+    // (bridge_swap_first) whether this tick stays on src for the swap. asking picks the block the placer would pick, and that
+    // asks for the swap
+    private boolean waitForSwap(BlockPos feet) {
+        boolean waited = waitsForSwap;
+        waitsForSwap = false;
+        if (adris.altoclef.util.helpers.Tuning.get(SWAP_FIRST, 0) <= 0 || !feet.equals(src) || !ctx.player().onGround()
+                || swapTicks >= SWAP_TICKS || !MovementHelper.canWalkOn(ctx, src.below())) {
+            return false;
+        }
+        BlockPos placeAt = dest.below();
+        var inventory = ((Baritone) baritone).getInventoryBehavior();
+        waitsForSwap = inventory.selectThrowawayForLocation(true, placeAt.getX(), placeAt.getY(), placeAt.getZ(), true)
+                && inventory.handWaitingOnSwap();
+        if (waitsForSwap && swapTicks++ == 0) {
+            logDebug("bridge: the next block is in the bag, the swap first at " + src + " (bridge_swap_first)");
+        }
+        if (waited && !waitsForSwap) {
+            logDebug("bridge: the block is in hand after " + swapTicks + " ticks of waiting, on over the drop (bridge_swap_first)");
+        }
+        return waitsForSwap;
+    }
+
+    // (bridge_swap_first) a wait on src may be left, and so paused for its swap, once the body is still
+    static boolean swapMayPause(boolean waitsForSwap, double vx, double vz) {
+        return waitsForSwap && vx * vx + vz * vz < SWAP_STILL * SWAP_STILL;
     }
 
     // a sneak bridge out over a real drop that sits still while no block shows up isn't going to place. waiting out the
@@ -651,7 +695,10 @@ public class MovementTraverse extends Movement {
         // if we're in the process of breaking blocks before walking forwards
         // or if this isn't a sneak place (the block is already there)
         // then it's safe to cancel this
-        return state.getStatus() != MovementStatus.RUNNING || MovementHelper.canWalkOn(ctx, dest.below());
+        // (bridge_swap_first) and so it is while it stands on src for a swap
+        Vec3 v = ctx.player().getDeltaMovement();
+        return state.getStatus() != MovementStatus.RUNNING || MovementHelper.canWalkOn(ctx, dest.below())
+                || swapMayPause(waitsForSwap && ctx.playerFeet().equals(src), v.x, v.z);
     }
 
     @Override

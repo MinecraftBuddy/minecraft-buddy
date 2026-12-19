@@ -729,6 +729,12 @@ public final class Tuning {
             // (19 Dec 2026, a fix) and on the ground the walk keys wait for such a look, two ticks at most (TurnCap.holdsWalk): a dig on the
             // walk pushed the body off its own bridge while the head was still turning
             java.util.Map.entry(TurnCap.WALK_HOLD, 1.0),
+            // (19 Dec 2026, a fix) a bridge whose next block lies in the bag swaps it into the hand standing on its last block, not
+            // hanging over the drop, where no swap goes out (MovementTraverse.waitForSwap)
+            java.util.Map.entry("bridge_swap_first", 1.0),
+            // (19 Dec 2026, a fix) sandstone and terracotta that lie buried are ground in the base's grounds (BaseGuard.layer): a way
+            // up out of a mine by a desert or river base ended under them
+            java.util.Map.entry("grounds_buried_layers", 1.0),
             // (16 Dec 2026, a fault fix) a lie-down that did not pass the night spends tonight's bed (NightSleepTask.fail,
             // NightSleep.Budget.napped): lying down already reset the phantom count, and on a server that keeps its night for one
             // sleeper (Tweakcraft, the rig's practice2) each next try ends the same: realfort-dutje3-proef r2 put the bed down,

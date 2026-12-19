@@ -40,4 +40,25 @@ public class TraverseBridgeStallTest {
         assertEquals(0, MovementTraverse.stallTicks(19, false, false));
         assertEquals(0, run(100, false, false, 0));
     }
+
+    @Test
+    public void aWaitForTheSwapMayBePausedOnceTheBodyIsStill() {
+        assertTrue(MovementTraverse.swapMayPause(true, 0, 0));
+        assertTrue(MovementTraverse.swapMayPause(true, 0.005, -0.005));
+        // still sliding on from the last block: not yet, the pause lets go of sneak
+        assertFalse(MovementTraverse.swapMayPause(true, 0.06, 0));
+        assertFalse(MovementTraverse.swapMayPause(true, 0, -0.011));
+    }
+
+    @Test
+    public void withoutAWaitTheBridgeKeepsItsOwnAnswer() {
+        assertFalse(MovementTraverse.swapMayPause(false, 0, 0));
+    }
+
+    @Test
+    public void theWaitEndsBeforeTheMovementsTimeout() {
+        // and outlasts one run of pauses with the free run after it
+        assertTrue(MovementTraverse.SWAP_TICKS < 100);
+        assertTrue(MovementTraverse.SWAP_TICKS > baritone.process.PauseCap.FREE_TICKS);
+    }
 }

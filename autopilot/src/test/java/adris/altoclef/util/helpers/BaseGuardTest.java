@@ -349,4 +349,33 @@ public class BaseGuardTest {
         assertFalse(BaseGuard.stillPlaced("cobblestone", "oak_planks"));
         assertFalse(BaseGuard.stillPlaced(null, "cobblestone"));
     }
+
+    @Test
+    public void sandstoneIsALayerAndNotPlainGround() {
+        for (String b : new String[]{"sandstone", "minecraft:sandstone", "red_sandstone", "terracotta", "orange_terracotta"}) {
+            assertTrue(b, BaseGuard.layer(b));
+            // in the base's box and wherever it shows a side it stays the base's
+            assertFalse(b, BaseGuard.natural(b));
+            assertFalse(b, BaseGuard.groundsBreak(null, b, false));
+        }
+        // what only a player makes
+        for (String b : new String[]{"cut_sandstone", "smooth_sandstone", "chiseled_sandstone", "blue_terracotta",
+                "white_glazed_terracotta", "stone_bricks", "cobblestone", null}) {
+            assertFalse(String.valueOf(b), BaseGuard.layer(b));
+        }
+    }
+
+    @Test
+    public void aLayerIsBuriedBetweenGroundAndTheBuddysOwnDig() {
+        assertTrue(BaseGuard.buriedSide("stone", false));
+        assertTrue(BaseGuard.buriedSide("sandstone", false));
+        assertTrue(BaseGuard.buriedSide("sand", false));
+        assertTrue(BaseGuard.buriedSide("air", true));
+        // a wall shows a side to the room, the garden or the window
+        assertFalse(BaseGuard.buriedSide("air", false));
+        assertFalse(BaseGuard.buriedSide("cave_air", false));
+        assertFalse(BaseGuard.buriedSide("glass", false));
+        assertFalse(BaseGuard.buriedSide("oak_planks", false));
+        assertFalse(BaseGuard.buriedSide("water", false));
+    }
 }

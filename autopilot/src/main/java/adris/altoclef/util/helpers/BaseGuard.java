@@ -534,7 +534,7 @@ public final class BaseGuard {
             BlockState state = level.getBlockState(pos);
             if (state.isAir()) return false;
             String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-            return !groundsBreak(ore, id, wildLeaves(state));
+            return !groundsBreak(ore, id, wildLeaves(state)) && !(layer(id) && layersOn() && buried(level, pos));
         }
         if (WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return false;
         // (base_own_cells) a cell the buddy dug out or built in during this order is no part of the base
@@ -551,6 +551,39 @@ public final class BaseGuard {
     static boolean groundsBreak(String ore, String block, boolean wildLeaves) {
         if (block == null) return false;
         return mineable(ore, block) || natural(block) || smallPlant(block) || wildLeaves;
+    }
+
+    // (Tuning grounds_buried_layers, a fault fix of 19 Dec 2026, on) the ground of a desert, a beach or a river's bank and of the
+    // badlands, which a player builds with as well: free to break in the grounds only where it lies buried (buried). in a base
+    // on sand every way up from a mine ended under a sandstone ceiling the guard kept whole, and the walk home went round under
+    // it for 5 to 20 minutes (E1219-2310.2: five of six such places)
+    static boolean layer(String block) {
+        if (block == null) return false;
+        String b = BasePack.plain(block);
+        return switch (b) {
+            case "sandstone", "red_sandstone", "terracotta", "white_terracotta", "light_gray_terracotta", "brown_terracotta",
+                 "red_terracotta", "orange_terracotta", "yellow_terracotta" -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean layersOn() {
+        return Tuning.get("grounds_buried_layers", 0) > 0;
+    }
+
+    // the cell lies in the ground: on all six sides more ground, or a cell the buddy dug itself during this order. a wall, a
+    // floor or a roof shows a side to the air, to glass or to planks, and is kept; a natural cave's wall is kept with it
+    private static boolean buried(Level level, BlockPos pos) {
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+            BlockPos next = pos.relative(side);
+            if (!buriedSide(BuiltInRegistries.BLOCK.getKey(level.getBlockState(next).getBlock()).getPath(),
+                    ownCell(next.getX(), next.getY(), next.getZ()))) return false;
+        }
+        return true;
+    }
+
+    static boolean buriedSide(String block, boolean own) {
+        return own || natural(block) || layer(block);
     }
 
     // (base_grounds) a plant a player walks through or tramples: grass, ferns, flowers, snow, vines; not crops or saplings
