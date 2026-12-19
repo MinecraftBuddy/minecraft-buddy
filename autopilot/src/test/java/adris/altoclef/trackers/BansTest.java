@@ -85,6 +85,20 @@ public class BansTest {
         assertEquals(1, lines.size());
     }
 
+    // a ban out on strikes has its count behind the reason ("couldn't reach it (2 tries)"): the reason alone lifts it
+    @Test
+    public void liftTakesABanOutOnStrikesByItsReason() {
+        Key key = Key.block(Dimension.NETHER, 12702, 62, -1095);
+        bans.ban(key, "no way to its blaze camp", Bans.RUN);
+        assertTrue(bans.strike(key, "no way to the blaze spawner", 0, 100, 1200));
+        assertEquals("another strike reason stays", 0, bans.lift("no way to the blaze", key::equals));
+        assertEquals(1, bans.lift("no way to its blaze camp", key::equals));
+        assertTrue(bans.banned(key));
+        assertEquals(1, bans.lift("no way to the blaze spawner", key::equals));
+        assertFalse(bans.banned(key));
+        assertTrue("and the next strike counts anew", bans.strike(key, "no way to the blaze spawner", 0, 100, 1200));
+    }
+
     @Test
     public void liftTakesOnlyItsOwnReason() {
         bans.ban(block(0, 0, 0), "outpost", Bans.RUN);

@@ -61,6 +61,12 @@ public final class Bans {
         boolean holds(long now, String asking) {
             return until > now && (scope == null || scope.equals(asking));
         }
+
+        // a ban out on strikes carries its count behind the reason it was struck for ("... (1 try)"), and is lifted by that
+        // reason all the same. it never was: a spawner taken back kept its strike ban, and the walk went on past it
+        boolean isFor(String asked) {
+            return reason.equals(asked) || strike && reason.startsWith(asked + " (");
+        }
     }
 
     // the "n failures then out" bookkeeping, see strike
@@ -324,12 +330,12 @@ public final class Bans {
     // lifts the bans with this reason that match, and only those. a block banned for something else stays banned.
     // the "until-event" for bans whose end only the caller can see (an outpost going quiet)
     public synchronized int lift(String reason, Predicate<Key> which) {
-        return expireIf(b -> b.reason.equals(reason) && which.test(b.key), "lifted", false);
+        return expireIf(b -> b.isFor(reason) && which.test(b.key), "lifted", false);
     }
 
     // the banAll of lifting, one line for the lot
     public synchronized int liftAll(String reason, Predicate<Key> which, String summary) {
-        int n = expireIf(b -> b.reason.equals(reason) && which.test(b.key), "lifted", true);
+        int n = expireIf(b -> b.isFor(reason) && which.test(b.key), "lifted", true);
         if (n > 0) {
             log.accept("ban: - " + n + " " + summary + " (lifted)");
         }
