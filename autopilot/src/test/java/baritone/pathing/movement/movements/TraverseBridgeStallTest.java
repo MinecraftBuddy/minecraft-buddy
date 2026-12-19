@@ -61,4 +61,24 @@ public class TraverseBridgeStallTest {
         assertTrue(MovementTraverse.SWAP_TICKS < 100);
         assertTrue(MovementTraverse.SWAP_TICKS > baritone.process.PauseCap.FREE_TICKS);
     }
+
+    @Test
+    public void theBridgeWaitsForADrinkAndNoLonger() {
+        assertTrue(MovementTraverse.waitsForHands(true, true, true, 0));
+        // a drink or a bite takes 32 ticks, and one may follow another
+        assertTrue(MovementTraverse.waitsForHands(true, true, true, 64));
+        assertFalse(MovementTraverse.waitsForHands(true, true, true, MovementTraverse.HANDS_TICKS));
+        assertFalse(MovementTraverse.waitsForHands(true, false, true, 3));
+    }
+
+    @Test
+    public void inTheAirOrSwitchedOffItDoesNotWait() {
+        assertFalse(MovementTraverse.waitsForHands(true, true, false, 0));
+        assertFalse(MovementTraverse.waitsForHands(false, true, true, 0));
+    }
+
+    @Test
+    public void theWaitForTheHandsEndsBeforeTheTimeoutToo() {
+        assertTrue(MovementTraverse.HANDS_TICKS < 100);
+    }
 }

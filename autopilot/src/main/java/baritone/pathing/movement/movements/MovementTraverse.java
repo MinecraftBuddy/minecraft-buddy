@@ -96,6 +96,14 @@ public class MovementTraverse extends Movement {
     static final double SWAP_STILL = 0.01;
     private boolean waitsForSwap;
     private int swapTicks;
+    // (Tuning bridge_hands_wait, a fault fix of 20 Dec 2026, on) the hands are busy with a bite or a drink: nothing can be placed for
+    // a second and a half, and that counted as nothing to place. the fire resistance drunk at an edge, with the bridge the next
+    // step, threw the path away 210 times in four days, and 180 times a search failed right after. the bridge stands still on
+    // sneak instead, wherever it is, and it is no stall
+    static final String HANDS_WAIT = "bridge_hands_wait";
+    static final int HANDS_TICKS = 80;
+    private boolean waitsForHands;
+    private int handsTicks;
 
     public MovementTraverse(IBaritone baritone, BetterBlockPos from, BetterBlockPos to) {
         super(baritone, from, to, new BetterBlockPos[]{to.above(), to}, to.below());
@@ -114,6 +122,8 @@ public class MovementTraverse extends Movement {
         bailedOverDrop = false;
         waitsForSwap = false;
         swapTicks = 0;
+        waitsForHands = false;
+        handsTicks = 0;
     }
 
     public PlaceResult lastPlace() {
@@ -414,6 +424,14 @@ public class MovementTraverse extends Movement {
     // the block under dest isn't there: place it, sneaking out over the gap if we have to
     private MovementState bridge(MovementState state, BlockPos feet) {
         wasTheBridgeBlockAlwaysThere = false;
+        waitsForHands = waitsForHands(adris.altoclef.util.helpers.Tuning.get(HANDS_WAIT, 0) > 0,
+                AltoClefSettings.getInstance().isInteractionPaused(), ctx.player().onGround(), handsTicks);
+        if (waitsForHands) {
+            if (handsTicks++ == 0) {
+                logDebug("bridge: the hands are busy, standing still at " + feet.toShortString() + " until they are free (bridge_hands_wait)");
+            }
+            return state.setInput(Input.SNEAK, true);
+        }
         if (waitForSwap(feet)) {
             // sneak holds the body on src while what is left of its speed runs out
             return state.setInput(Input.SNEAK, true);
@@ -531,6 +549,11 @@ public class MovementTraverse extends Movement {
         return waitsForSwap;
     }
 
+    // (bridge_hands_wait) whether the bridge stands still this tick for hands that bite or drink
+    static boolean waitsForHands(boolean on, boolean handsPaused, boolean onGround, int waited) {
+        return on && handsPaused && onGround && waited < HANDS_TICKS;
+    }
+
     // (bridge_swap_first) a wait on src may be left, and so paused for its swap, once the body is still
     static boolean swapMayPause(boolean waitsForSwap, double vx, double vz) {
         return waitsForSwap && vx * vx + vz * vz < SWAP_STILL * SWAP_STILL;
@@ -542,7 +565,7 @@ public class MovementTraverse extends Movement {
     // (ready, attempting and no option take turns while the aim wobbles), only standing still and nothing placed count
     private MovementState bridgeStall(MovementState state, BlockPos feet) {
         Vec3 at = ctx.player().position();
-        boolean overDrop = state.getStatus() == MovementStatus.RUNNING && feet.equals(dest)
+        boolean overDrop = !waitsForHands && state.getStatus() == MovementStatus.RUNNING && feet.equals(dest)
                 && EdgeSettle.hangingOver(ctx.world(), dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5);
         boolean moved = stallAt == null || at.distanceToSqr(stallAt) > STALL_MOVE * STALL_MOVE;
         stallTicks = stallTicks(stallTicks, overDrop, moved);

@@ -732,6 +732,8 @@ public final class Tuning {
             // (19 Dec 2026, a fix) a bridge whose next block lies in the bag swaps it into the hand standing on its last block, not
             // hanging over the drop, where no swap goes out (MovementTraverse.waitForSwap)
             java.util.Map.entry("bridge_swap_first", 1.0),
+            // (20 Dec 2026, a fix) and a bridge whose hands bite or drink stands still until they are free, its path kept
+            java.util.Map.entry("bridge_hands_wait", 1.0),
             // (19 Dec 2026, a fix) sandstone and terracotta that lie buried are ground in the base's grounds (BaseGuard.layer): a way
             // up out of a mine by a desert or river base ended under them
             java.util.Map.entry("grounds_buried_layers", 1.0),
