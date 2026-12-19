@@ -99,10 +99,35 @@ public final class BiomeWant {
         return Tuning.get(TULIP_SWITCH, 0) > 0;
     }
 
+    /**
+     * (Tuning village_line, off: 19 Dec 2026, as minecraft-critic changed it) Wheat and hay, by block id: a village's hay bales.
+     * A bale is nine wheat and a village's fields stand mostly unripe (laid out from 26.3's own pieces: a median of 0 to 9 ripe
+     * wheat a village, against 44 to 67 bales in the plains', the desert's and the savanna's kinds, a bale in the taiga's, none in
+     * the snowy), so the flight looks for hay, in those kinds' biomes. 91 of 470 orders of 16 wheat walked their half hour with no
+     * village in reach. The biome alone says nothing (most plains hold no village): hay itself is the sign (hayNear), and the
+     * want stays out of biomesByBlock, or the buddy's Places would send the order to any plains it knows.
+     */
+    public static final String VILLAGE_SWITCH = "village_line";
+    static final Where HAY = where(List.of("plains", "meadow", "desert", "savanna"), "hay_block");
+    static final Map<String, Where> VILLAGE = Map.of("wheat", HAY, "hay_block", HAY);
+
+    public static boolean villageLine() {
+        return Tuning.get(VILLAGE_SWITCH, 0) > 0;
+    }
+
+    /**
+     * (village_line) The want is for a village's hay: no landing on its biome alone, and a line that saw none does not give the
+     * order up (the walk goes on: from its twelfth minute it still brought home half of the wheat orders).
+     */
+    public static boolean forHay(Where w) {
+        return HAY.equals(w);
+    }
+
     private static Where entry(String id) {
         Where w = MAP.get(id);
         if (w == null && FishSwim.on()) w = FISH.get(id);
         if (w == null && tulipLine()) w = TULIPS.get(id);
+        if (w == null && villageLine()) w = VILLAGE.get(id);
         return w;
     }
 
@@ -201,6 +226,7 @@ public final class BiomeWant {
      * over (a patch's edge chunk may be missed; the next look takes it once nearer).
      */
     public static BlockPos signNear(Level level, Iterable<ChunkPos> loaded, Where w, double fromX, double fromZ, double minDist) {
+        if (forHay(w)) return hayNear(level, loaded, fromX, fromZ, minDist);
         BlockPos best = null, inBiome = null;
         double bestD = Double.POSITIVE_INFINITY, biomeD = Double.POSITIVE_INFINITY;
         for (ChunkPos c : loaded) {
@@ -230,6 +256,62 @@ public final class BiomeWant {
             }
         }
         return best != null ? best : inBiome;
+    }
+
+    /** (village_line) Hay within this many chunks of a pillager outpost's wood is the outpost's (its targets are of hay). */
+    static final int OUTPOST_CHUNKS = 4;
+
+    /**
+     * (village_line) The nearest hay bale with nothing over it, minDist or more across from (fromX, fromZ), in
+     * any loaded chunk: the sections that can hold hay are read whole (a look at every fourth column misses half the piles).
+     * Not the base's own (BaseGuard's box and grounds), and not a pillager outpost's: no village has the dark oak of its tower
+     * beside birch planks. Null with none.
+     */
+    static BlockPos hayNear(Level level, Iterable<ChunkPos> loaded, double fromX, double fromZ, double minDist) {
+        List<ChunkPos> outposts = new ArrayList<>();
+        List<BlockPos> hay = new ArrayList<>();
+        BaseGuard.Box base = BaseGuard.box();
+        for (ChunkPos c : loaded) {
+            if (!level.getChunkSource().hasChunk(c.x(), c.z())) continue;
+            net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunk(c.x(), c.z());
+            net.minecraft.world.level.chunk.LevelChunkSection[] sections = chunk.getSections();
+            boolean darkOak = false, birch = false;
+            for (int i = 0; i < sections.length; i++) {
+                net.minecraft.world.level.chunk.LevelChunkSection s = sections[i];
+                if (s == null || s.hasOnlyAir()) continue;
+                darkOak |= s.maybeHas(b -> b.is(net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS));
+                birch |= s.maybeHas(b -> b.is(net.minecraft.world.level.block.Blocks.BIRCH_PLANKS));
+                if (!s.maybeHas(b -> b.is(net.minecraft.world.level.block.Blocks.HAY_BLOCK))) continue;
+                int y0 = chunk.getSectionYFromSectionIndex(i) * 16;
+                for (int x = 0; x < 16; x++)
+                    for (int z = 0; z < 16; z++)
+                        for (int y = 15; y >= 0; y--) {
+                            if (!s.getBlockState(x, y, z).is(net.minecraft.world.level.block.Blocks.HAY_BLOCK)) continue;
+                            hay.add(new BlockPos(c.getMinBlockX() + x, y0 + y, c.getMinBlockZ() + z));
+                            break;
+                        }
+            }
+            if (darkOak && birch) outposts.add(c);
+        }
+        BlockPos best = null;
+        double bestD = Double.POSITIVE_INFINITY;
+        for (BlockPos at : hay) {
+            double d = Math.hypot(at.getX() + 0.5 - fromX, at.getZ() + 0.5 - fromZ);
+            if (d < minDist || d >= bestD || ofOutpost(at.getX() >> 4, at.getZ() >> 4, outposts)) continue;
+            if (base != null && (base.contains(at.getX(), at.getY(), at.getZ()) || base.inGrounds(at.getX(), at.getY(), at.getZ()))) continue;
+            // under a roof the flight cannot land by it: the walk finds that one
+            if (level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ()) - 1 > at.getY()) continue;
+            best = at;
+            bestD = d;
+        }
+        return best;
+    }
+
+    /** A chunk this near one of the outposts' (pure, BiomeWantTest). */
+    static boolean ofOutpost(int chunkX, int chunkZ, List<ChunkPos> outposts) {
+        for (ChunkPos o : outposts)
+            if (Math.abs(o.x() - chunkX) <= OUTPOST_CHUNKS && Math.abs(o.z() - chunkZ) <= OUTPOST_CHUNKS) return true;
+        return false;
     }
 
     /** The biome at the top of the column (x, z) is one of w's. */

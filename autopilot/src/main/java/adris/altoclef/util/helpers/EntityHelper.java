@@ -105,6 +105,11 @@ public class EntityHelper {
                 && Tuning.get("piglin_grudge", 0) > 0 && !piglinPackProvoked(mod, book, now)) {
             aggressive = false;
         }
+        // (Tuning golem_grudge, a fault fix of 19 Dec 2026, on) the same for an iron golem: its flag is up for any monster near a village
+        if (aggressive && !provoked && mob.getTarget() != player && mob instanceof net.minecraft.world.entity.animal.golem.IronGolem
+                && Tuning.get("golem_grudge", 0) > 0) {
+            aggressive = false;
+        }
         return NeutralMobs.hostile(neutral, aggressive, provoked, mob.getTarget() == player, mob.distanceTo(player),
                 hitRecently);
     }

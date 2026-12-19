@@ -96,4 +96,48 @@ public class BiomeWantTest {
             else System.setProperty("buddy.tuning", was);
         }
     }
+
+    // (village_line, off) wheat and hay are looked for where a village holds hay, by the hay itself, and no place is known by it
+    @Test
+    public void wheatIsLookedForByAVillagesHayWithTheSwitchOn() throws Exception {
+        assertNull("off by default", BiomeWant.of("wheat"));
+        assertNull(BiomeWant.of("hay_block"));
+        String was = System.getProperty("buddy.tuning");
+        java.nio.file.Path tuning = java.nio.file.Files.createTempFile("tuning", ".properties");
+        java.nio.file.Files.writeString(tuning, BiomeWant.VILLAGE_SWITCH + "=1");
+        System.setProperty("buddy.tuning", tuning.toString());
+        assertEquals(1, Tuning.now(BiomeWant.VILLAGE_SWITCH, 0), 0);
+        try {
+            for (String id : new String[]{"minecraft:wheat", "hay_block"}) {
+                BiomeWant.Where w = BiomeWant.of(id);
+                assertEquals(id, java.util.Set.of("plains", "meadow", "desert", "savanna"), w.biomes());
+                assertEquals(id, java.util.Set.of("hay_block"), w.signs());
+                assertTrue(id, BiomeWant.forHay(w));
+                // the desert's and the savanna's side is the warm one: the line heads there (the dry check: 11 points better)
+                assertEquals(id, BiomeLine.Aim.WARM, BiomeLine.aim(w.biomes()));
+            }
+            // a plains the buddy knows is no village: the Places' table stays without them
+            assertFalse(BiomeWant.biomesByBlock().containsKey("wheat"));
+            assertFalse(BiomeWant.biomesByBlock().containsKey("hay_block"));
+            assertNull(BiomeWant.of("carrots"));
+            assertFalse(BiomeWant.forHay(BiomeWant.of("cactus")));
+            assertFalse(BiomeWant.forHay(null));
+        } finally {
+            java.nio.file.Files.writeString(tuning, "");
+            Tuning.now(BiomeWant.VILLAGE_SWITCH, 0);
+            java.nio.file.Files.deleteIfExists(tuning);
+            if (was == null) System.clearProperty("buddy.tuning");
+            else System.setProperty("buddy.tuning", was);
+        }
+    }
+
+    // the hay of a pillager outpost's targets is no village's: none within OUTPOST_CHUNKS of its tower
+    @Test
+    public void hayByAnOutpostIsPassedOver() {
+        java.util.List<net.minecraft.world.level.ChunkPos> tower = java.util.List.of(new net.minecraft.world.level.ChunkPos(10, -20));
+        assertTrue(BiomeWant.ofOutpost(10, -20, tower));
+        assertTrue(BiomeWant.ofOutpost(14, -24, tower));
+        assertFalse(BiomeWant.ofOutpost(15, -20, tower));
+        assertFalse(BiomeWant.ofOutpost(10, -20, java.util.List.of()));
+    }
 }

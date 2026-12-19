@@ -231,6 +231,166 @@ public class BiomeTemperateDryCheck {
         Files.writeString(input.resolveSibling("villages.md"), out.toString());
     }
 
+    /** The village kinds with hay enough for an order (plains and meadow, desert, savanna; none in the snowy, a bale in the taiga). */
+    static final java.util.Set<String> HAY = java.util.Set.of("plains", "meadow", "desert", "savanna");
+
+    /** A flight's shape from the base at (0, 0), heading east, as the points flown to in turn. */
+    record Shape(String name, double[][] points) {}
+
+    private static Shape line(double out) {
+        return new Shape(String.format(Locale.ROOT, "line %.0f out", out), new double[][]{{0, 0}, {out, 0}, {out, SIDE}, {0, SIDE}, {0, 0}});
+    }
+
+    private static Shape loop(double h) {
+        return new Shape(String.format(Locale.ROOT, "square loop, half-side %.0f", h),
+                new double[][]{{0, 0}, {h, 0}, {h, h}, {-h, h}, {-h, -h}, {h, -h}, {h, 0}, {0, 0}});
+    }
+
+    static final List<Shape> SHAPES = List.of(line(3600), line(2400), line(1600), loop(600), loop(800), loop(1000));
+
+    /**
+     * The shape of a flight for hay: each shape turned to EVEN headings, over the bases with no village that holds hay within
+     * RING_OUT: how often it passes one within 128, and how far it has flown by then. A miss has flown the whole shape; a hit goes
+     * straight home from the village.
+     */
+    @Test
+    public void hay() throws Exception {
+        String named = System.getenv("TEMPERATE_DRYCHECK");
+        Path input = Path.of(named != null ? named : "build/temperate-drycheck/input.txt");
+        Assume.assumeTrue("no input for the hay dry check", Files.isRegularFile(input));
+        List<int[]> bases = open(input);
+        int n = SHAPES.size(), need = 0;
+        double[] hits = new double[n], sq = new double[n], flown = new double[n], first = new double[n];
+        double[] vsLine = new double[n], vsSq = new double[n], gain = new double[HAY_HEADINGS.length], gainSq = new double[HAY_HEADINGS.length];
+        int[] turns = new int[HAY_HEADINGS.length];
+        StringBuilder areas = new StringBuilder();
+        List<Double> nearest = new ArrayList<>();
+        for (int[] b : bases) {
+            List<double[]> at = new ArrayList<>();
+            double best = Double.MAX_VALUE;
+            int r = 1 + (int) (2 * LINE / (SPACING * 16));
+            for (int i = -r; i <= r; i++) {
+                for (int j = -r; j <= r; j++) {
+                    int gx = Math.floorDiv(Math.floorDiv(b[0], 16), SPACING) + i, gz = Math.floorDiv(Math.floorDiv(b[1], 16), SPACING) + j;
+                    net.minecraft.world.level.levelgen.WorldgenRandom rnd = new net.minecraft.world.level.levelgen.WorldgenRandom(
+                            new net.minecraft.world.level.levelgen.LegacyRandomSource(0L));
+                    rnd.setLargeFeatureWithSalt(seed, gx, gz, SALT);
+                    int x = (gx * SPACING + rnd.nextInt(SPACING - SEPARATION)) * 16, z = (gz * SPACING + rnd.nextInt(SPACING - SEPARATION)) * 16;
+                    if (!HAY.contains(biomeAt(x, z))) continue;
+                    at.add(new double[]{x - b[0], z - b[1]});
+                    best = Math.min(best, Math.hypot(x - b[0], z - b[1]));
+                }
+            }
+            nearest.add(best);
+            if (nearest.size() <= 16) areas.append(String.format(Locale.ROOT, "%s%d %.0f", nearest.size() == 1 ? "" : ", ", nearest.size(), best));
+            if (best <= RING_OUT) continue;
+            need++;
+            double[][] h = hayHeadings(b);
+            double even = 0;
+            for (int e = 0; e < EVEN; e++)
+                if (reach(Math.cos(2 * Math.PI * e / EVEN), Math.sin(2 * Math.PI * e / EVEN), at, VILLAGE_NEAR[1])) even += 1.0 / EVEN;
+            for (int k = 0; k < h.length; k++) {
+                double g = (h[k] == null ? even : reach(h[k][0], h[k][1], at, VILLAGE_NEAR[1]) ? 1 : 0) - even;
+                if (h[k] != null) turns[k]++;
+                gain[k] += g;
+                gainSq[k] += g * g;
+            }
+            double base = 0;
+            for (int k = 0; k < n; k++) {
+                double got = 0;
+                for (int e = 0; e < EVEN; e++) {
+                    double ang = 2 * Math.PI * e / EVEN, c = Math.cos(ang), s = Math.sin(ang), whole = length(SHAPES.get(k).points()), seen = Double.MAX_VALUE;
+                    double[] home = null;
+                    for (double[] t : at) {
+                        // (the village turned back into the shape's own frame)
+                        double[] q = {t[0] * c + t[1] * s, -t[0] * s + t[1] * c};
+                        double d = firstSeen(SHAPES.get(k).points(), q, VILLAGE_NEAR[1]);
+                        if (d < seen) {
+                            seen = d;
+                            home = q;
+                        }
+                    }
+                    if (home != null) {
+                        got += 1.0 / EVEN;
+                        first[k] += seen;
+                        flown[k] += (seen + 128 + Math.hypot(home[0], home[1])) / EVEN;
+                    } else flown[k] += whole / EVEN;
+                }
+                if (k == 0) base = got;
+                hits[k] += got;
+                sq[k] += got * got;
+                vsLine[k] += got - base;
+                vsSq[k] += (got - base) * (got - base);
+            }
+        }
+        java.util.Collections.sort(nearest);
+        StringBuilder out = new StringBuilder(String.format(Locale.ROOT, "%d bases, %d with no village that holds hay within %d. The nearest one: quartiles %.0f, %.0f, %.0f, 90%% %.0f, "
+                        + "the farthest %.0f.\n\n| shape | blocks flown on a miss (rockets) | passes one within 128 | against the 3600 line (se) | seen after, mean | flown with the way home, mean |\n|---|---|---|---|---|---|\n",
+                bases.size(), need, RING_OUT, nearest.get(nearest.size() / 4), nearest.get(nearest.size() / 2), nearest.get(nearest.size() * 3 / 4),
+                nearest.get(nearest.size() * 9 / 10), nearest.get(nearest.size() - 1)));
+        for (int k = 0; k < n; k++) {
+            double whole = length(SHAPES.get(k).points()), m = vsLine[k] / need, se = Math.sqrt(Math.max(0, vsSq[k] / need - m * m) / need);
+            out.append(String.format(Locale.ROOT, "| %s | %.0f (%.0f) | %.0f%% | %+.1f (%.1f) | %.0f | %.0f |\n", SHAPES.get(k).name(), whole, whole * 19 / 1000,
+                    100 * hits[k] / need, 100 * m, 100 * se, first[k] / Math.max(1e-9, hits[k] * EVEN), flown[k] / need));
+        }
+        out.append("\n| the 3600 line's heading | bases it turns | against an even heading (se) |\n|---|---|---|\n");
+        for (int k = 0; k < gain.length; k++) {
+            double m = gain[k] / need;
+            out.append(String.format(Locale.ROOT, "| %s | %d | %+.1f (%.1f) |\n", HAY_HEADINGS[k], turns[k], 100 * m, 100 * Math.sqrt(Math.max(0, gainSq[k] / need - m * m) / need)));
+        }
+        out.append("\nThe nearest village with hay, the first bases of the input by number: ").append(areas).append('\n');
+        System.out.println(out);
+        Files.writeString(input.resolveSibling("hay.md"), out.toString());
+    }
+
+    static final String[] HAY_HEADINGS = {"away from the sea seen", "toward the warm land seen, else away from the cold (the WARM aim)", "toward the hay villages' biomes seen"};
+
+    /** The line's headings for hay from what the rings round b see, null where a rule has no side. */
+    private double[][] hayHeadings(int[] b) {
+        BiomeLine.Sums seen = new BiomeLine.Sums();
+        double lx = 0, lz = 0;
+        int land = 0;
+        for (int x = Math.floorDiv(b[0] - RING_OUT, 16) * 16 + 8; x <= b[0] + RING_OUT; x += RING_STEP) {
+            for (int z = Math.floorDiv(b[1] - RING_OUT, 16) * 16 + 8; z <= b[1] + RING_OUT; z += RING_STEP) {
+                double d = Math.hypot(x - b[0], z - b[1]);
+                if (d < RING_IN || d > RING_OUT) continue;
+                String id = biomeAt(x, z);
+                for (int k = 0; k < 16; k++) seen.add(id, x + 0.5, z + 0.5);
+                if (!HAY.contains(id)) continue;
+                lx += x - b[0];
+                lz += z - b[1];
+                land++;
+            }
+        }
+        double[] sea = seen.toward(BiomeLine.Band.OCEAN, b[0], b[1]), warm = seen.toward(BiomeLine.Band.WARM_LAND, b[0], b[1]);
+        double[] cold = seen.toward(BiomeLine.Band.COLD, b[0], b[1]);
+        double ll = land == 0 ? 0 : Math.hypot(lx / land, lz / land);
+        return new double[][]{sea == null ? null : new double[]{-sea[0], -sea[1]}, warm != null ? warm : cold == null ? null : new double[]{-cold[0], -cold[1]},
+                ll < BiomeLine.MIN_PULL ? null : new double[]{lx / land / ll, lz / land / ll}};
+    }
+
+    static double length(double[][] p) {
+        double sum = 0;
+        for (int i = 1; i < p.length; i++) sum += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
+        return sum;
+    }
+
+    /** The blocks flown along the points until t lies within near, Double.MAX_VALUE when it never does. */
+    static double firstSeen(double[][] p, double[] t, double near) {
+        double before = 0;
+        for (int i = 1; i < p.length; i++) {
+            double dx = p[i][0] - p[i - 1][0], dz = p[i][1] - p[i - 1][1], len = Math.hypot(dx, dz);
+            double ux = dx / len, uz = dz / len, rx = t[0] - p[i - 1][0], rz = t[1] - p[i - 1][1];
+            double along = rx * ux + rz * uz, off = Math.abs(-rx * uz + rz * ux);
+            if (off <= near) {
+                double half = Math.sqrt(near * near - off * off), in = Math.max(0, along - half);
+                if (in <= Math.min(len, along + half)) return before + in;
+            }
+            before += len;
+        }
+        return Double.MAX_VALUE;
+    }
+
     private String gain(int g, int r, int d) {
         int n = need[g];
         double m = diff[g][r][d] / n, se = Math.sqrt(Math.max(0, sq[g][r][d] / n - m * m) / n);

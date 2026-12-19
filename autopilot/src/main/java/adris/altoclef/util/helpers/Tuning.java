@@ -777,6 +777,13 @@ public final class Tuning {
             // (18 Dec 2026, off, under test) the four tulips are wanted in the flower forest, the tulip itself the flight's sign
             // (BiomeWant.TULIPS): the order gets the line and the flight there instead of walking the plains' noise patches
             java.util.Map.entry(BiomeWant.TULIP_SWITCH, 0.0),
+            // (19 Dec 2026, off, under test) an order for wheat or hay, or what is made of wheat, that wandered the rings' time with
+            // neither in view flies the order's line for a village's hay (BiomeWant.VILLAGE), and walks on after a line that saw none
+            java.util.Map.entry(BiomeWant.VILLAGE_SWITCH, 0.0),
+            // (19 Dec 2026, a fault fix) an iron golem that swings at something else beside the buddy is no foe: the flag of a
+            // neutral mob within 3.5 counted as "after us", and a blow at a golem that fights a zombie turns it on the buddy
+            // (7.5 to 21.5 a hit). it counts once it hit the buddy or was hit (NeutralMobs, EntityHelper.isAfterUs)
+            java.util.Map.entry("golem_grudge", 1.0),
             // (17 Dec 2026, a fix) in the nether the logs in the bag are placed once no other block is left to place
             // (InventoryBehavior.movementThrowaways, ThrowawayPicks.logsLast): a bridge over the lava sea ended two cells short
             // of the fortress with 16 logs in the bag, and a buddy with no block left could not get up the two it had dropped

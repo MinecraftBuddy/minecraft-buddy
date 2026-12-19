@@ -910,6 +910,12 @@ final class FlyHome {
 				// a line that got going and saw nothing gives the order up: home to the bed (Obtain takes the reason)
 				String bands = Alto.lineBands();
 				String gaveUp = FlyLine.giveUp(lineStop, going || FlyLine.spent(again, lineTries), found != null, scoutFor, lineHx, lineHz, far, bands, leg >= legs.size() - 1);
+				// (village_line) a line for a village's hay gives nothing up: the walk goes on from here
+				if (gaveUp != null && Alto.walksOn(scoutWhere)) {
+					Exchange.emit("flight", "action", "line walks on", "why", gaveUp, "for", scoutFor, "far", Math.round(far),
+						"heading", FlyLine.compass(lineHx, lineHz), "bands", bands, "bed", Math.round(across(p)), "rockets", Glide.rockets(p));
+					gaveUp = null;
+				}
 				// (fly_second_line) the first such line turns the order home for its second line instead
 				boolean second = gaveUp != null && firstLine.isEmpty() && Alto.flySecondLineOn();
 				if (second) {
