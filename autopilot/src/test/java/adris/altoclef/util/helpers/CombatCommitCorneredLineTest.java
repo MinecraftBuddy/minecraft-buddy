@@ -89,4 +89,29 @@ public class CombatCommitCorneredLineTest {
         for (long now = NOW + 1; now < NOW + 60; now++) c.step(fightTick(now, SILVERFISH, SILVERFISH, skeleton(5)));
         assertEquals(7, c.targetId());
     }
+
+    @Test
+    public void aTargetThatCalmedDownBehindTheBlockHandsOverToo() {
+        // the target is no foe any more: only the biter is on the list
+        Set<Integer> noLine = CombatCommit.noLineInReach(List.of(skeleton(5)), SILVERFISH, id -> id != 7);
+        assertEquals(Set.of(7), noLine);
+        CombatCommit c = new CombatCommit();
+        c.lineFacts(true, Set.of());
+        assertEquals(Event.FIGHT_START, c.step(fightTick(NOW, null, new Foe(7, 1.5, false, false, 1, Kind.NORMAL, 0.6))));
+        c.lineFacts(true, noLine);
+        for (long now = NOW + 1; now < NOW + 1 + CombatCommit.TAKEOVER_TICKS; now++) {
+            assertEquals("tick " + now, Event.NONE, c.step(fightTick(now, SILVERFISH, skeleton(5))));
+        }
+        assertEquals(Event.FIGHT_NEXT, c.step(fightTick(NOW + 1 + CombatCommit.TAKEOVER_TICKS, SILVERFISH, skeleton(5))));
+        assertEquals(8, c.targetId());
+    }
+
+    @Test
+    public void onlyWhatIsInReachWithNoLineIsOnTheList() {
+        Foe far = new Foe(9, 8, false, false, CombatCommit.NEVER, Kind.NORMAL, 7);
+        Foe creeper = new Foe(10, 1.5, false, true, CombatCommit.NEVER, Kind.NORMAL, 0.6);
+        assertEquals(Set.of(7), CombatCommit.noLineInReach(List.of(SILVERFISH, far, creeper), null, id -> false));
+        assertEquals(Set.of(), CombatCommit.noLineInReach(List.of(SILVERFISH), SILVERFISH, id -> true));
+        assertEquals(Set.of(), CombatCommit.noLineInReach(List.of(), far, id -> false));
+    }
 }

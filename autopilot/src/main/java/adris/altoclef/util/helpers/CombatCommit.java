@@ -1245,6 +1245,20 @@ public final class CombatCommit {
     private boolean corneredLine;
     private Set<Integer> noLine = Set.of();
 
+    // (cornered_line) the foes in reach (eye to box, the three block number) that have no line to us: behind a block a mob's own
+    // swing cannot land either (MeleeAttackGoal.canPerformAttack asks the same ray), so it is no foe in reach for the cornered picks.
+    // the fight's target too when it is no foe any more: a spider that calmed down behind a stone left the foes, counted as in
+    // reach with a line, and held the fight for 29 s while the zombie beside the buddy bit 29 times, in full diamond
+    // (realfort-mobs17 r6, 19 Dec 2026). line = whether the mob with this id has a line to us
+    public static Set<Integer> noLineInReach(List<Foe> foes, Foe target, java.util.function.IntPredicate line) {
+        Set<Integer> out = new java.util.HashSet<>();
+        for (Foe foe : foes) {
+            if (!foe.creeper() && foe.inReach() && !line.test(foe.id())) out.add(foe.id());
+        }
+        if (target != null && !out.contains(target.id()) && !target.creeper() && target.inReach() && !line.test(target.id())) out.add(target.id());
+        return out;
+    }
+
     public void lineFacts(boolean on, Set<Integer> noLine) {
         corneredLine = on;
         this.noLine = on && noLine != null ? noLine : Set.of();
