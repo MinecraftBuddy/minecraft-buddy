@@ -10,24 +10,29 @@ public class CollectFlintTaskTest {
 
     @Test
     public void theGravelJustPutDownIsMinedAtOnce() {
-        assertTrue(CollectFlintTask.change(true, false, 4, true));
+        assertTrue(CollectFlintTask.change(true, false, 4, true, false));
     }
 
     @Test
     public void aFlickerOfTheCheckWaitsOutTheHold() {
-        assertFalse(CollectFlintTask.change(true, false, 4, false));
-        assertFalse(CollectFlintTask.change(false, true, 99, false));
-        assertTrue(CollectFlintTask.change(false, true, 100, false));
+        assertFalse(CollectFlintTask.change(true, false, 4, false, true));
+        assertFalse(CollectFlintTask.change(false, true, 99, false, false));
+        assertTrue(CollectFlintTask.change(false, true, 100, false, false));
     }
 
     @Test
     public void aPlacedBlockNeverEndsTheMiningEarly() {
-        assertFalse(CollectFlintTask.change(false, true, 4, true));
+        assertFalse(CollectFlintTask.change(false, true, 4, true, false));
+    }
+
+    @Test
+    public void theNextGravelGoesDownOnceItsOwnIsDug() {
+        assertTrue(CollectFlintTask.change(false, true, 4, false, true));
     }
 
     @Test
     public void nothingChangesWhileTheChoiceStands() {
-        assertFalse(CollectFlintTask.change(true, true, 500, true));
-        assertFalse(CollectFlintTask.change(false, false, 500, false));
+        assertFalse(CollectFlintTask.change(true, true, 500, true, true));
+        assertFalse(CollectFlintTask.change(false, false, 500, false, true));
     }
 }

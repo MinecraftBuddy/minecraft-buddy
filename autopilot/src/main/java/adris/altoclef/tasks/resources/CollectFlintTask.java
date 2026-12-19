@@ -24,6 +24,8 @@ public class CollectFlintTask extends ResourceTask {
     private long _pickedAt = Long.MIN_VALUE / 2;
     // the gravel being put down, kept to ask whether it stands
     private PlaceBlockNearbyTask _placer;
+    // where the gravel being mined was put down, null when the mining is of gravel found
+    private BlockPos _own;
 
     public CollectFlintTask(int targetCount) {
         super(Items.FLINT, targetCount);
@@ -41,12 +43,14 @@ public class CollectFlintTask extends ResourceTask {
         _mineClose = false;
         _pickedAt = Long.MIN_VALUE / 2;
         _placer = null;
+        _own = null;
     }
 
     // whether to change between mining the gravel near and putting one down: after the hold, or at once when the gravel just put
-    // down is the one near (19 Dec 2026: the hold kept the buddy beside its own gravel for five seconds every time)
-    static boolean change(boolean close, boolean mining, long held, boolean placed) {
-        return close != mining && (held >= HOLD_TICKS || close && placed);
+    // down is the one near, and when that gravel is dug with no other near (19 Dec 2026: the hold kept the buddy beside its own
+    // gravel for five seconds every time, and after it walked five seconds toward gravel far off with more in the bag)
+    static boolean change(boolean close, boolean mining, long held, boolean placed, boolean ownDug) {
+        return close != mining && (held >= HOLD_TICKS || (close ? placed : ownDug));
     }
 
     @Override
@@ -61,7 +65,14 @@ public class CollectFlintTask extends ResourceTask {
         long now = mod.getWorld().getGameTime();
         double reach = _mineClose ? CLOSE_ENOUGH_FLINT + STAY_SLACK : CLOSE_ENOUGH_FLINT;
         boolean close = closest.isPresent() && closest.get().closerToCenterThan(mod.getPlayer().position(), reach);
-        if (change(close, _mineClose, now - _pickedAt, _placer != null && _placer.isFinished(mod))) {
+        boolean ownDug = _own != null && !mod.getWorld().getBlockState(_own).is(Blocks.GRAVEL);
+        // the tracker may name the gravel just dug for a moment longer
+        if (ownDug && close && closest.get().equals(_own)) close = false;
+        // other gravel near: mined as gravel found
+        if (ownDug && close) _own = null;
+        boolean placed = _placer != null && _placer.isFinished(mod);
+        if (change(close, _mineClose, now - _pickedAt, placed, ownDug)) {
+            _own = close && placed ? _placer.getPlaced() : null;
             _mineClose = close;
             _placer = null;
             _pickedAt = now;
