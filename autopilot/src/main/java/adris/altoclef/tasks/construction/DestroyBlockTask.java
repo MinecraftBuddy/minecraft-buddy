@@ -193,6 +193,14 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
 
     // the plain "not backing up this tick" case. only lets go of what we pressed: SNEAK down because baritone is
     // edge-sneaking is none of our business
+    /**
+     * Sneak stays down while we swing: we hang on something climbable, with no floor under the feet and no water round them,
+     * and what we swing at is not the vine we hang on. Pure.
+     */
+    static boolean clings(boolean onClimbable, boolean onGround, boolean inWater, boolean atOwnCell) {
+        return onClimbable && !onGround && !inWater && !atOwnCell;
+    }
+
     private void letGoOfOurKeys(AltoClef mod) {
         if (_keysDown) {
             stopBackingUp(mod);
@@ -976,10 +984,19 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
             }
             isMining = true;
             _wetReach.reset();
-            mod.getInputControls().release(Input.SNEAK);
+            // (Tuning vine_cling, a fix of 19 Dec 2026, on) hanging on a vine or a ladder sneak stays down while we swing: let go,
+            // we slide out of reach long before a log breaks (off the ground it takes five times as long), climb back and
+            // begin again, 258 times in four minutes (realfort-basis r85.A, a jungle log six blocks over the feet)
+            boolean clings = adris.altoclef.util.helpers.Tuning.get("vine_cling", 0) > 0 && clings(mod.getPlayer().onClimbable(), mod.getPlayer().onGround(),
+                    mod.getPlayer().isInWater(), swingAt.equals(mod.getPlayer().blockPosition()));
+            if (clings) {
+                mod.getInputControls().hold(Input.SNEAK);
+            } else {
+                mod.getInputControls().release(Input.SNEAK);
+            }
             mod.getInputControls().release(Input.MOVE_BACK);
             mod.getInputControls().release(Input.MOVE_FORWARD);
-            _keysDown = false;
+            _keysDown = clings;
             mod.getClientBaritone().getCustomGoalProcess().onLostControl();
             mod.getClientBaritone().getBuilderProcess().onLostControl();
             Rotation look = reach.orElse(_lastReach);

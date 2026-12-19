@@ -306,4 +306,15 @@ public class DestroyBlockVinesTest {
         assertEquals(LOG.east(), firstHit(w, eye, Vec3.atCenterOf(LOG)));
         assertEquals(LOG.above(), DestroyBlockTask.clearableInTheWay(w, eye, LOG, 4.5));
     }
+
+    // a jungle log dug from the vines on its trunk: without sneak the buddy slid out of reach 258 times in four minutes
+    @Test
+    public void sneakIsHeldOnlyWhileHangingAndNotAtTheVineItself() {
+        assertTrue(DestroyBlockTask.clings(true, false, false, false));
+        assertFalse("not on anything climbable", DestroyBlockTask.clings(false, false, false, false));
+        assertFalse("feet on a floor", DestroyBlockTask.clings(true, true, false, false));
+        assertFalse("in the water sneak sinks", DestroyBlockTask.clings(true, false, true, false));
+        assertFalse("the vine we hang on", DestroyBlockTask.clings(true, false, false, true));
+        assertTrue(adris.altoclef.util.helpers.Tuning.get("vine_cling", 0) > 0);
+    }
 }
