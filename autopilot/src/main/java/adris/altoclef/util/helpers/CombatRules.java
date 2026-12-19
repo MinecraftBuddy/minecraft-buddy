@@ -72,6 +72,16 @@ public final class CombatRules {
     // RIM_RELEASE, one block past it
     public static final double RIM_ENGAGE_RANGE = 5;
     public static final double RIM_RELEASE = RIM_ENGAGE_RANGE + 1;
+
+    // (Tuning cube_rim_flat, a fault fix of 19 Dec 2026, on) how far off the rim fight's foe is for its release: a magma cube over
+    // the flat, for a big one goes up past 4 blocks in a hop and comes down within one hop and its reach, 5.8 (size 4). 4.7 off and
+    // 4.5 up it read 6.5 and was let go, the route walked on under it and it knocked the buddy off a one-wide bridge
+    // (realfort-t2j r21). everything else as it was: no place of theirs is kept (Foe.x), and a slime hops 1.25 high
+    public static double rimDistance(CombatCommit.Foe foe, double x, double z) {
+        if (!"magma_cube".equals(foe.splitType()) || Tuning.get("cube_rim_flat", 0) <= 0) return foe.distance();
+        return Math.min(foe.distance(), Math.hypot(foe.x() - x, foe.z() - z));
+    }
+
     // the run's rim shield (rimRunFoe) looks this far: it stops the run, so only for what is about to land
     public static final double RIM_RUN_RANGE = 3;
     // the run's rim shield is up this many ticks in a row on one foe and then the run moves on, so it can never pin us there

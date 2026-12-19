@@ -96,6 +96,33 @@ public class CombatCommitRimTest {
         assertEquals(Mode.NONE, c.mode());
     }
 
+    private static Foe cubeAt(double flat, double up) {
+        return new Foe(1, Math.hypot(flat, up), false, false, NEVER).withSplit("magma_cube", true, flat, 64 + up, 0).withKnocker(true);
+    }
+
+    // (cube_rim_flat) realfort-t2j r21: a size 4 cube 4.7 off over the flat and 4.5 up in its hop, 6.5 in a straight line
+    @Test
+    public void aCubeHighInItsHopIsNotPast() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("cube_rim_flat"), 0);
+        CombatCommit c = new CombatCommit();
+        c.step(tick(0, 20, List.of(cubeAt(4, 0)), null, RIM));
+        assertEquals(Why.RIM, c.why());
+        Foe high = cubeAt(4.7, 4.5);
+        assertTrue(high.distance() > CombatRules.RIM_RELEASE);
+        c.step(tick(1, 20, List.of(high), high, RIM));
+        assertEquals(Mode.FIGHT, c.mode());
+        // as far off over the flat, it is let go
+        Foe far = cubeAt(6.2, 0);
+        assertEquals(Event.FIGHT_CLEARED, c.step(tick(2, 20, List.of(far), far, RIM)));
+    }
+
+    // a foe that is no magma cube keeps its straight distance
+    @Test
+    public void onlyAMagmaCubeIsMeasuredOverTheFlat() {
+        assertEquals(6.5, CombatRules.rimDistance(cube(1, 6.5), 0, 0), 0);
+        assertEquals(4.7, CombatRules.rimDistance(cubeAt(4.7, 4.5), 0, 0), 1.0E-9);
+    }
+
     // ---- a cube with lava within GROUND_CLEAR: no fight picked, none kept out of reach
 
     private static final Way LAVA = new Way(Set.of(), true, 64).withLavaClose(true);
@@ -323,7 +350,8 @@ public class CombatCommitRimTest {
     public void aPlainRimReleaseStillHolds() {
         CombatCommit c = new CombatCommit();
         c.step(lingeringTick(0, realCube(1, 4, 3.5, NEVER), null, RIM));
-        Foe far = realCube(1, 6.5, 6, NEVER);
+        // 6.5 off over the flat: a magma cube is let go by that (cube_rim_flat)
+        Foe far = realCube(1, 6.5, 6, NEVER).withSplit("magma_cube", true, 6.5, 64, 0);
         // (the hold's own rerun rule hears about the cube on the same step, that is what a hold is for)
         assertEquals(Event.RUN_START, c.step(lingeringTick(1, far, far, RIM)));
         assertEquals(Event.FIGHT_CLEARED, c.endedFirst());

@@ -2055,6 +2055,9 @@ public final class Tuning {
             // task's shore walk takes the buddy off the rim; let go again and again, the route walked on beside it while it hit on,
             // 3 of 15 nether deaths, CombatCommit (20 Nov 2026)
             java.util.Map.entry("cube_let_go_once", 1.0),
+            // (19 Dec 2026, a fault fix, on) the rim fight with a magma cube is over by its distance over the flat, not by its height
+            // in a hop (CombatRules.rimDistance)
+            java.util.Map.entry("cube_rim_flat", 1.0),
             // a magma cube counts as able to reach us from 4.5 above or below (it jumps about 4.1), not 3 like a walker, MobReachRules
             // (20 Nov 2026)
             java.util.Map.entry("cube_vertical_reach", 1.0),
