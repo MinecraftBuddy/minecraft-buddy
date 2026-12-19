@@ -1,0 +1,336 @@
+package adris.altoclef.util.helpers;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterList;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import org.junit.Assume;
+import org.junit.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.function.Predicate;
+
+/**
+ * A dry check, offline, of the heading of a flight to a biome of the temperate band: the flower forest (tulips, lilies of the
+ * valley; temperature level 2 of OverworldBiomeBuilder's 0 to 4, its lowest humidity) and the meadow (allium grows in both).
+ * BiomeLine.aim gives them OUTWARD, so the line goes wherever the buddy happens to stand; a smoke flew one 3500 blocks into
+ * the snow. Compared on the same bases, over the cases whose rings (RING_IN to RING_OUT round the base) hold none:
+ * <ul>
+ * <li>out: straight outward, the mean of EVEN even headings (the side depends on where the buddy stands);</li>
+ * <li>leave: away from the middle of the cold or of the warm land seen, whichever has more columns; outward with neither;</li>
+ * <li>level: up the fitted temperature slope when the fixed-level columns' mean lies under 1.5, down it over 2.5; else leave;</li>
+ * <li>seen: toward the middle of the level 2 columns seen; else leave;</li>
+ * <li>mountain: BiomeLine's heading for cherry (toward the mountains, away from the sea), for the meadow.</li>
+ * </ul>
+ * A case is reached when the line (LINE out, SIDE to the right, back) passes within NEAR of a target column on a GRID grid.
+ * <p>
+ * Run only when asked, as BiomeHeadingDryCheck: input in build/temperate-drycheck/input.txt (or the environment variable
+ * TEMPERATE_DRYCHECK), lines {@code seed <long>}, {@code base <name> <x> <z>} and {@code random <n> <x0> <x1> <z0> <z1> <seed>};
+ * the table goes to stdout and to table.md beside it.
+ */
+public class BiomeTemperateDryCheck {
+    static final int RING_IN = 100, RING_OUT = 600, RING_STEP = 16, GRID = 32, EVEN = 8;
+    static final double LINE = 3600, SIDE = 200;
+    static final double[] NEAR = {128, 200, 300};
+    static final String[] RULES = {"out (now)", "leave", "level", "seen", "mountain"};
+
+    static final Map<String, Predicate<String>> GROUPS = new LinkedHashMap<>();
+
+    static {
+        GROUPS.put("flower forest", id -> id.equals("flower_forest"));
+        GROUPS.put("meadow", id -> id.equals("meadow"));
+        GROUPS.put("either", id -> id.equals("flower_forest") || id.equals("meadow"));
+    }
+
+    private Climate.Sampler sampler;
+    private Climate.ParameterList<ResourceKey<Biome>> biomes;
+    private RandomState random;
+    private DensityFunction surface;
+    private long seed;
+
+    /** Per group, rule and distance: the sum and the sum of squares of (rule's hit minus outward's mean), and the hits. */
+    private final double[][][] hit = new double[3][RULES.length][NEAR.length], diff = new double[3][RULES.length][NEAR.length],
+            sq = new double[3][RULES.length][NEAR.length];
+    private final int[] need = new int[3], ring = new int[3];
+    private final int[][] bent = new int[3][RULES.length];
+
+    @Test
+    public void temperate() throws Exception {
+        String named = System.getenv("TEMPERATE_DRYCHECK");
+        Path input = Path.of(named != null ? named : "build/temperate-drycheck/input.txt");
+        Assume.assumeTrue("no input for the temperate dry check", Files.isRegularFile(input));
+        List<int[]> bases = open(input);
+        long t0 = System.currentTimeMillis();
+        for (int[] b : bases) base(b[0], b[1]);
+
+        StringBuilder out = new StringBuilder();
+        out.append(String.format(Locale.ROOT, "%d bases, %d s. Reached by the line (%.0f out, %.0f right, back) at %s blocks; the gain is against outward's mean of %d "
+                + "headings, per case, with its standard error.\n\n| biome | cases (rings hold one) | rule | cases it bends | @128 | @200 | @300 | gain @128 | gain @300 |\n"
+                + "|---|---|---|---|---|---|---|---|---|\n", bases.size(), (System.currentTimeMillis() - t0) / 1000, LINE, SIDE, "128, 200, 300", EVEN));
+        int g = 0;
+        for (String name : GROUPS.keySet()) {
+            int n = need[g];
+            for (int r = 0; r < RULES.length && n > 0; r++)
+                out.append(String.format(Locale.ROOT, "| %s | %d (%d) | %s | %d | %.0f%% | %.0f%% | %.0f%% | %s | %s |\n", name, n, ring[g], RULES[r], bent[g][r],
+                        100 * hit[g][r][0] / n, 100 * hit[g][r][1] / n, 100 * hit[g][r][2] / n, gain(g, r, 0), gain(g, r, 2)));
+            g++;
+        }
+        System.out.println(out);
+        Files.writeString(input.resolveSibling("table.md"), out.toString());
+    }
+
+    /** The seed's biome source, and the bases of the input: given, and drawn on land. */
+    private List<int[]> open(Path input) throws Exception {
+        Long read = null;
+        String[] draw = null;
+        List<int[]> bases = new ArrayList<>();
+        for (String line : Files.readAllLines(input)) {
+            String[] w = line.trim().split("\\s+");
+            if (w[0].equals("seed")) read = Long.parseLong(w[1]);
+            else if (w[0].equals("base")) bases.add(new int[]{Integer.parseInt(w[2]), Integer.parseInt(w[3])});
+            else if (w[0].equals("random")) draw = w;
+        }
+        if (read == null) throw new IllegalStateException("no seed in " + input);
+
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        HolderLookup.Provider lookup = VanillaRegistries.createWorldLookup();
+        NoiseGeneratorSettings settings = lookup.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
+        random = RandomState.create(lookup.lookupOrThrow(Registries.NOISE), seed = read, settings);
+        sampler = random.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
+        surface = settings.aquifers().orElseThrow().surfaceLevel();
+        biomes = MultiNoiseBiomeSourceParameterList.knownPresets().get(MultiNoiseBiomeSourceParameterList.Preset.OVERWORLD);
+
+        if (draw != null) {
+            int count = Integer.parseInt(draw[1]), x0 = Integer.parseInt(draw[2]), x1 = Integer.parseInt(draw[3]);
+            int z0 = Integer.parseInt(draw[4]), z1 = Integer.parseInt(draw[5]);
+            Random r = new Random(Long.parseLong(draw[6]));
+            for (int k = 0; k < count; ) {
+                int x = x0 + r.nextInt(x1 - x0 + 1), z = z0 + r.nextInt(z1 - z0 + 1);
+                String id = biomeAt(x, z);
+                if (BiomeLine.in(BiomeLine.Band.OCEAN, id) || id.endsWith("river")) continue;
+                bases.add(new int[]{x, z});
+                k++;
+            }
+        }
+        return bases;
+    }
+
+    // ---------- villages: a flight for wheat and hay ----------
+
+    /** Where a village may start (BiomeTagsProvider's HAS_VILLAGE_*, 26.3). */
+    static final java.util.Set<String> VILLAGE = java.util.Set.of("plains", "meadow", "desert", "savanna", "snowy_plains", "taiga");
+    /** StructureSets.VILLAGES: one try a SPACING by SPACING chunks, in its first SPACING - SEPARATION of each side. */
+    static final int SPACING = 34, SEPARATION = 8, SALT = 10387312;
+    /** A village's middle this near the line: the view to either side (128), and its fields some way out of the middle. */
+    static final double[] VILLAGE_NEAR = {96, 128, 160};
+    static final String[] VILLAGE_RULES = {"a heading at random (mean of 8)", "away from the sea seen", "toward the village land seen", "the best of 8"};
+
+    /**
+     * Ripe wheat and hay stand in villages alone; the wander that looks for them goes round the base on foot. How often one
+     * line of the biome flight passes a village, over the bases with none within RING_OUT, and how far the nearest one is.
+     * Whether a village there has a wheat field is not read (its pieces are not laid out here).
+     */
+    @Test
+    public void villages() throws Exception {
+        String named = System.getenv("TEMPERATE_DRYCHECK");
+        Path input = Path.of(named != null ? named : "build/temperate-drycheck/input.txt");
+        Assume.assumeTrue("no input for the village dry check", Files.isRegularFile(input));
+        List<int[]> bases = open(input);
+        double[][] got = new double[VILLAGE_RULES.length][VILLAGE_NEAR.length];
+        int[] bends = new int[VILLAGE_RULES.length];
+        List<Double> nearest = new ArrayList<>(), along = new ArrayList<>();
+        int need = 0, ring = 0;
+        for (int[] b : bases) {
+            List<double[]> at = new ArrayList<>();
+            double best = Double.MAX_VALUE;
+            int r = 1 + (int) (2 * LINE / (SPACING * 16));
+            for (int i = -r; i <= r; i++) {
+                for (int j = -r; j <= r; j++) {
+                    int gx = Math.floorDiv(Math.floorDiv(b[0], 16), SPACING) + i, gz = Math.floorDiv(Math.floorDiv(b[1], 16), SPACING) + j;
+                    net.minecraft.world.level.levelgen.WorldgenRandom rnd = new net.minecraft.world.level.levelgen.WorldgenRandom(
+                            new net.minecraft.world.level.levelgen.LegacyRandomSource(0L));
+                    rnd.setLargeFeatureWithSalt(seed, gx, gz, SALT);
+                    int x = (gx * SPACING + rnd.nextInt(SPACING - SEPARATION)) * 16, z = (gz * SPACING + rnd.nextInt(SPACING - SEPARATION)) * 16;
+                    if (!VILLAGE.contains(biomeAt(x, z))) continue;
+                    double[] t = {x - b[0], z - b[1]};
+                    at.add(t);
+                    best = Math.min(best, Math.hypot(t[0], t[1]));
+                }
+            }
+            nearest.add(best);
+            if (best <= RING_OUT) {
+                ring++;
+                continue;
+            }
+            need++;
+            BiomeLine.Sums seen = new BiomeLine.Sums();
+            double lx = 0, lz = 0;
+            int land = 0;
+            for (int x = Math.floorDiv(b[0] - RING_OUT, 16) * 16 + 8; x <= b[0] + RING_OUT; x += RING_STEP) {
+                for (int z = Math.floorDiv(b[1] - RING_OUT, 16) * 16 + 8; z <= b[1] + RING_OUT; z += RING_STEP) {
+                    double d = Math.hypot(x - b[0], z - b[1]);
+                    if (d < RING_IN || d > RING_OUT) continue;
+                    String id = biomeAt(x, z);
+                    for (int k = 0; k < 16; k++) seen.add(id, x + 0.5, z + 0.5);
+                    if (!VILLAGE.contains(id)) continue;
+                    lx += x - b[0];
+                    lz += z - b[1];
+                    land++;
+                }
+            }
+            double[] sea = seen.toward(BiomeLine.Band.OCEAN, b[0], b[1]);
+            double ll = land == 0 ? 0 : Math.hypot(lx / land, lz / land);
+            double[][] h = {null, sea == null ? null : new double[]{-sea[0], -sea[1]},
+                    ll < BiomeLine.MIN_PULL ? null : new double[]{lx / land / ll, lz / land / ll}, null};
+            for (int d = 0; d < VILLAGE_NEAR.length; d++) {
+                double even = 0;
+                for (int k = 0; k < EVEN; k++) {
+                    double hx = Math.cos(2 * Math.PI * k / EVEN), hz = Math.sin(2 * Math.PI * k / EVEN);
+                    if (!reach(hx, hz, at, VILLAGE_NEAR[d])) continue;
+                    even += 1.0 / EVEN;
+                    if (d != 1) continue;
+                    double first = Double.MAX_VALUE;
+                    for (double[] t : at) if (reach(hx, hz, List.of(t), VILLAGE_NEAR[d])) first = Math.min(first, Math.max(0, t[0] * hx + t[1] * hz));
+                    along.add(first);
+                }
+                for (int k = 0; k < h.length; k++) {
+                    if (d == 0 && h[k] != null) bends[k]++;
+                    got[k][d] += k == 3 ? (even > 0 ? 1 : 0) : h[k] == null ? even : reach(h[k][0], h[k][1], at, VILLAGE_NEAR[d]) ? 1 : 0;
+                }
+            }
+        }
+        java.util.Collections.sort(nearest);
+        java.util.Collections.sort(along);
+        StringBuilder out = new StringBuilder(String.format(Locale.ROOT, "%d bases, %d with a village within %d (found on foot). Nearest village: quartiles %.0f, %.0f, "
+                        + "%.0f, the farthest %.0f.\n\n| heading (line %.0f out, %.0f right, back) | bases it bends of %d | village within %.0f | %.0f | %.0f |\n|---|---|---|---|---|\n",
+                bases.size(), ring, RING_OUT, nearest.get(nearest.size() / 4), nearest.get(nearest.size() / 2), nearest.get(nearest.size() * 3 / 4),
+                nearest.get(nearest.size() - 1), LINE, SIDE, need, VILLAGE_NEAR[0], VILLAGE_NEAR[1], VILLAGE_NEAR[2]));
+        for (int k = 0; k < VILLAGE_RULES.length; k++)
+            out.append(String.format(Locale.ROOT, "| %s | %d | %.0f%% | %.0f%% | %.0f%% |\n", VILLAGE_RULES[k], bends[k], 100 * got[k][0] / need, 100 * got[k][1] / need, 100 * got[k][2] / need));
+        if (!along.isEmpty()) out.append(String.format(Locale.ROOT, "\nThe first village lies at %.0f, %.0f, %.0f along the line (quartiles of the lines that pass one within %.0f).\n",
+                along.get(along.size() / 4), along.get(along.size() / 2), along.get(along.size() * 3 / 4), VILLAGE_NEAR[1]));
+        System.out.println(out);
+        Files.writeString(input.resolveSibling("villages.md"), out.toString());
+    }
+
+    private String gain(int g, int r, int d) {
+        int n = need[g];
+        double m = diff[g][r][d] / n, se = Math.sqrt(Math.max(0, sq[g][r][d] / n - m * m) / n);
+        return r == 0 ? "-" : String.format(Locale.ROOT, "%+.1f (%.1f)", 100 * m, 100 * se);
+    }
+
+    /** The biome a player sees at the top of column (x, z), as BiomeHeadingDryCheck reads it. */
+    String biomeAt(int x, int z) {
+        int y = Math.max((int) Math.floor(random.sampleBlockValueUncached(surface, x, 0, z)), 63);
+        return biomes.findValue(sampler.sample(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z))).identifier().getPath();
+    }
+
+    void base(int bx, int bz) {
+        double cx = bx + 0.5, cz = bz + 0.5;
+        BiomeLine.Sums seen = new BiomeLine.Sums();
+        List<double[]> fixed = new ArrayList<>();
+        double lx = 0, lz = 0, level = 0;
+        int two = 0;
+        for (int x = Math.floorDiv(bx - RING_OUT, 16) * 16 + 8; x <= bx + RING_OUT; x += RING_STEP) {
+            for (int z = Math.floorDiv(bz - RING_OUT, 16) * 16 + 8; z <= bz + RING_OUT; z += RING_STEP) {
+                double r = Math.hypot(x - bx, z - bz);
+                if (r < RING_IN || r > RING_OUT) continue;
+                String id = biomeAt(x, z);
+                for (int k = 0; k < 16; k++) seen.add(id, x + 0.5, z + 0.5);
+                Integer lv = BiomeHeadingDryCheck.LEVEL.get(id);
+                if (lv == null) continue;
+                fixed.add(new double[]{x + 0.5, z + 0.5, lv});
+                level += lv;
+                if (lv == 2) {
+                    lx += x + 0.5 - cx;
+                    lz += z + 0.5 - cz;
+                    two++;
+                }
+            }
+        }
+        level = fixed.isEmpty() ? 2 : level / fixed.size();
+
+        double[] leave = null;
+        long c = seen.count(BiomeLine.Band.COLD), w = seen.count(BiomeLine.Band.WARM_LAND);
+        double[] from = c > w ? seen.toward(BiomeLine.Band.COLD, cx, cz) : w > c ? seen.toward(BiomeLine.Band.WARM_LAND, cx, cz) : null;
+        if (from != null) leave = new double[]{-from[0], -from[1]};
+        double[] slope = leave;
+        BiomeHeadingDryCheck.Gradient grad = BiomeHeadingDryCheck.gradient(fixed);
+        if (grad.fallback(150) == null && (level < 1.5 || level > 2.5))
+            slope = level < 1.5 ? new double[]{grad.hx, grad.hz} : new double[]{-grad.hx, -grad.hz};
+        double ll = two == 0 ? 0 : Math.hypot(lx / two, lz / two);
+        double[] toTwo = two > 0 && ll >= BiomeLine.MIN_PULL ? new double[]{lx / two / ll, lz / two / ll} : leave;
+        BiomeLine.Heading m = BiomeLine.heading(BiomeLine.Aim.MOUNTAIN, cx, cz, cx + 300, cz, seen, true);
+        double[] mountain = m.bent().equals("none") ? null : new double[]{m.dx(), m.dz()};
+        double[][] heading = {null, leave, slope, toTwo, mountain};
+
+        List<List<double[]>> targets = new ArrayList<>();
+        boolean[] near = new boolean[3];
+        for (int g = 0; g < 3; g++) targets.add(new ArrayList<>());
+        int n = (int) ((LINE + SIDE + NEAR[NEAR.length - 1]) / GRID) + 1;
+        for (int i = -n; i <= n; i++) {
+            for (int j = -n; j <= n; j++) {
+                if (i * i + j * j > n * n) continue;
+                String id = biomeAt(bx + i * GRID, bz + j * GRID);
+                int g = 0;
+                for (Predicate<String> in : GROUPS.values()) {
+                    if (in.test(id)) {
+                        targets.get(g).add(new double[]{i * GRID, j * GRID});
+                        if (Math.hypot(i, j) * GRID <= RING_OUT) near[g] = true;
+                    }
+                    g++;
+                }
+            }
+        }
+        for (int g = 0; g < 3; g++) {
+            if (near[g]) {
+                ring[g]++;
+                continue;
+            }
+            need[g]++;
+            for (int d = 0; d < NEAR.length; d++) {
+                double even = 0;
+                for (int k = 0; k < EVEN; k++)
+                    even += reach(Math.cos(2 * Math.PI * k / EVEN), Math.sin(2 * Math.PI * k / EVEN), targets.get(g), NEAR[d]) ? 1.0 / EVEN : 0;
+                for (int r = 0; r < RULES.length; r++) {
+                    double[] h = heading[r];
+                    if (d == 0 && h != null) bent[g][r]++;
+                    double got = h == null ? even : reach(h[0], h[1], targets.get(g), NEAR[d]) ? 1 : 0;
+                    hit[g][r][d] += got;
+                    diff[g][r][d] += got - even;
+                    sq[g][r][d] += (got - even) * (got - even);
+                }
+            }
+        }
+    }
+
+    /** Whether the line along (hx, hz) from the base, or its way back SIDE to the right, passes within near of a target. */
+    static boolean reach(double hx, double hz, List<double[]> targets, double near) {
+        for (double[] t : targets) {
+            double s = t[0] * hx + t[1] * hz, off = -t[0] * hz + t[1] * hx;
+            double past = s < 0 ? -s : s > LINE ? s - LINE : 0;
+            double side = off < 0 ? -off : off > SIDE ? off - SIDE : 0;
+            // (the strip between the two legs is SIDE wide, less than the view to either side: all of it is seen)
+            if (Math.hypot(past, side) <= near) return true;
+        }
+        return false;
+    }
+}
