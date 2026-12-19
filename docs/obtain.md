@@ -547,7 +547,7 @@ hunted; their meat is picked up.
   up round the head, on the spot, and stays there until no rider has been within 16 blocks for 5 seconds.
 - **Wither skeletons**: one is fought, two or more are run from. Cornered by a pack, the buddy fights on with the shield
   until none is in reach, and does not run off through the rest after the first kill. After a run the one that comes on
-  alone is fought.
+  alone is fought, and a pack that closes in again is run from again, at most twice in three minutes.
 - **Places to avoid**: where a patrol of pillagers was seen (twenty minutes) or the buddy was shot (ten), no search
   leg, no ore and no animal within 48 blocks.
 - **No meal with a monster in pursuit** within ten blocks (a wither skeleton: fourteen) or a shooter in sight, unless

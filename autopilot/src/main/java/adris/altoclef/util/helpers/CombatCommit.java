@@ -55,6 +55,10 @@ public final class CombatCommit {
     public static final double RUN_CLEAR = 12;
     public static final long RUN_CLEAR_TICKS = 40;
     public static final long RUN_CAP = 500;
+    // (pack_run_again) the second runs from one wither skeleton's pack inside the zone expiry (three minutes)
+    public static final int PACK_RUNS_AGAIN = 2;
+    // (wither_run_shake) the leg a clear run goes on while a wither skeleton is still after the buddy: at most this long
+    public static final long SHAKE_CAP = 120;
     // a run that starts within this long of the end of one that was over as clear goes on from it: its origin, and RUN_DISTANCE
     // further than we stand. a run that was over at 24 blocks with nothing within 12 while three skeletons shot from 13 came
     // straight back as a new run, whose goal was any cell 24 from where it stood: the cheapest of those was back along the cave,
@@ -1001,6 +1005,9 @@ public final class CombatCommit {
 
     // run bookkeeping
     private long clearSince = -1;
+    // (wither_run_shake) when the run's extra leg began, -1 for none, and when a wither skeleton was last in the foe list
+    private long shakeSince = -1;
+    private long witherListed = -1;
     // (risk_flee) a run for the meter's flee is over once the meter has been under cover this long: the clock on it
     private long calmSince = -1;
     // this run is from shooters: it is over when none has a line to us (LOS_CLEAR_TICKS), not when we are 12 blocks off, and
@@ -1121,6 +1128,8 @@ public final class CombatCommit {
     // heavy hitters we already ran from for standing in the path, and when. the second time one of them is in the way we walk on
     // (it hits us and that is the HIT fight, or the path goes round) instead of running the same 24 blocks over and over
     private final Map<Integer, Long> ranFrom = new HashMap<>();
+    // (pack_run_again) how many of those runs were second ones, inside the zone expiry of the one before
+    private final Map<Integer, Integer> ranAgain = new HashMap<>();
 
     // heal up before going back in: on after a commitment that ended hurt. not a mode, nothing is committed while it holds
     private final RecoverHold recover = new RecoverHold();
@@ -2107,6 +2116,8 @@ public final class CombatCommit {
         losRun = false;
         noSightSince = -1;
         clearSince = -1;
+        shakeSince = -1;
+        witherListed = -1;
         calmSince = -1;
         clearRunHits();
         cornerSince = -1;
@@ -2124,6 +2135,7 @@ public final class CombatCommit {
         ignored.clear();
         lavaLetGo.clear();
         ranFrom.clear();
+        ranAgain.clear();
         runMaxHit = 0;
         chaseIds.clear();
         joiners = Set.of();
@@ -3335,14 +3347,23 @@ public final class CombatCommit {
             if (foe.id() == pack.nearestId() && foe.wither()) nearest = foe;
         }
         if (nearest == null || gaveUpOn(nearest, t.now())) return null;
-        Long ran = ranFrom.get(nearest.id());
-        if (ran != null && t.now() >= ran && t.now() - ran < RunZones.EXPIRY_TICKS) return null;
+        // (Tuning pack_run_again, a fault fix of 19 Dec 2026, on) a pack that comes on again is run from again, PACK_RUNS_AGAIN times
+        // in the expiry: left out, the buddy walked back into the leader it had shaken and waited for its blow (28 packs hit the
+        // buddy within a minute of a run that ended clear in 96 hours, 10 of them seen within 8 and closing with no second run)
+        if (ranLately(nearest.id(), t.now())
+                && (Tuning.get("pack_run_again", 0) <= 0 || ranAgain.getOrDefault(nearest.id(), 0) >= PACK_RUNS_AGAIN)) return null;
         if (witherPairFight() && t.health() > witherPairStart() && witherPair(t.foes(), false, t.guardHealth())) return null;
         return nearest;
     }
 
+    private boolean ranLately(int id, long now) {
+        Long ran = ranFrom.get(id);
+        return ran != null && now >= ran && now - ran < RunZones.EXPIRY_TICKS;
+    }
+
     // (pack_run_early) the run from the pack, its line, and its gap measured
     private Event startPackRun(Tick t, Foe nearest, Event event) {
+        ranAgain.put(nearest.id(), ranLately(nearest.id(), t.now()) ? ranAgain.getOrDefault(nearest.id(), 0) + 1 : 0);
         ranFrom.put(nearest.id(), t.now());
         Event out = startRun(t, Why.HEAVY, event);
         if (mode != Mode.RUN) return out;
@@ -4142,6 +4163,8 @@ public final class CombatCommit {
         }
         startTick = t.now();
         clearSince = -1;
+        shakeSince = -1;
+        witherListed = -1;
         calmSince = -1;
         noSightSince = -1;
         losRun = (reason == Why.SHOT || reason == Why.LOW_HP) && t.foes().stream().anyMatch(foe -> foe.sniper() && foe.shooting())
@@ -4273,6 +4296,32 @@ public final class CombatCommit {
         return event;
     }
 
+    // (Tuning wither_run_shake, off: 19 Dec 2026, as minecraft-critic changed it) a run that is clear goes on while a wither
+    // skeleton is still after the buddy: in the foe list, which holds only what is angry and within FOE_RANGE (16), about the
+    // range one follows to (26.3's Mob.FOLLOW_RANGE, 16 give or take a tenth). over once none was listed for RUN_CLEAR_TICKS, or
+    // after SHAKE_CAP. the run ended with the pack 12 to 13 off and still coming, the task turned straight back into it, and a
+    // second later the gap was 4 (the median of 50 such ends; 85 of 140 clear runs were hit again within the minute)
+    private boolean shakes(Tick t) {
+        if (Tuning.get("wither_run_shake", 0) <= 0) return false;
+        if (witherListed < 0 || t.now() - witherListed >= RUN_CLEAR_TICKS) return shakeEnd(t, "none after the buddy");
+        if (shakeSince < 0) {
+            shakeSince = t.now();
+            addPackNote(String.format(java.util.Locale.ROOT, "run shake: clear, a wither skeleton still after the buddy, running on (at most %d s)",
+                    SHAKE_CAP / 20));
+        }
+        return t.now() - shakeSince < SHAKE_CAP || shakeEnd(t, "still followed at the cap");
+    }
+
+    private boolean shakeEnd(Tick t, String how) {
+        if (shakeSince >= 0) addPackNote(String.format(java.util.Locale.ROOT, "run shake over, %s, after %.1f s", how, (t.now() - shakeSince) / 20.0));
+        return false;
+    }
+
+    // the run is on its extra leg: the chasers are kept ahead of as far as they follow, and no bite is begun
+    public boolean shaking() {
+        return mode == Mode.RUN && shakeSince >= 0;
+    }
+
     private Event run(Tick t) {
         // an angry enderman about turns any run into the fight: it teleports onto us, nothing outruns it. the warden still wins
         Foe ender = endermanToFight(t);
@@ -4302,6 +4351,7 @@ public final class CombatCommit {
         double nearest = Double.POSITIVE_INFINITY;
         for (Foe foe : t.foes()) {
             nearest = Math.min(nearest, foe.distance());
+            if (foe.wither()) witherListed = t.now();
         }
         // RUN_CLEAR and the sight count both stop short of a bow: 12 blocks is well inside SHOOTER_RANGE, and a skeleton round a
         // corner is one step from its line again. neither ending counts until it is out of range. the cap still ends the run
@@ -4313,7 +4363,8 @@ public final class CombatCommit {
         } else if (clearSince < 0) {
             clearSince = t.now();
         }
-        if (t.now() - startTick >= RUN_CAP) return capped(t);
+        // (wither_run_shake) the extra leg into the run's cap ends as the clear it was
+        if (t.now() - startTick >= RUN_CAP) return shaking() && clearSince >= 0 ? end(t, Event.RUN_CLEAR) : capped(t);
         // (risk_flee) the meter's run is over once the meter has been under cover (calm or fight) for RUN_CLEAR_TICKS: the flee
         // search took us where the field is calm, however far that was. on ground the field prices calm it is over after
         // as long whatever the meter says: there is nowhere calmer to go, and standing there as a "run" helps nothing
@@ -4343,7 +4394,9 @@ public final class CombatCommit {
             } else if (t.now() - noSightSince >= LOS_CLEAR_TICKS) {
                 return end(t, Event.RUN_CLEAR);
             }
-        } else if (fromOrigin >= runDistance && clearSince >= 0 && t.now() - clearSince >= RUN_CLEAR_TICKS) return end(t, Event.RUN_CLEAR);
+        } else if (fromOrigin >= runDistance && clearSince >= 0 && t.now() - clearSince >= RUN_CLEAR_TICKS && !shakes(t)) {
+            return end(t, Event.RUN_CLEAR);
+        }
 
         // running is not shaking it: it keeps landing hits, in contact or not. armed, that is a fight (the same boxed in fight
         // as the cap's, so it finishes this target and cannot flip back to a run on the next tick). unarmed, a punch is still
@@ -4697,7 +4750,8 @@ public final class CombatCommit {
             stuckZ = t.z();
             return Event.NONE;
         }
-        return t.now() - stuckSince >= RUN_STUCK_TICKS ? end(t, Event.RUN_STUCK) : Event.NONE;
+        // (wither_run_shake: on the extra leg the run was clear already, and it is over as that)
+        return t.now() - stuckSince >= RUN_STUCK_TICKS ? end(t, shaking() ? Event.RUN_CLEAR : Event.RUN_STUCK) : Event.NONE;
     }
 
     // ---- the end of anything

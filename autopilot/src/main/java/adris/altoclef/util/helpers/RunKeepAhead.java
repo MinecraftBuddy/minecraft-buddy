@@ -46,7 +46,16 @@ public final class RunKeepAhead {
 
     // a melee foe at this distance, with or without a line to the buddy, holds the rule
     public static boolean chaser(boolean melee, double distance, boolean sight) {
-        return melee && distance <= CHASE_RANGE && (distance < SIGHT_GAP || sight);
+        return chaser(melee, distance, sight, false);
+    }
+
+    // shaking: the run's extra leg (wither_run_shake), where the chasers count as far as the foe list goes
+    public static boolean chaser(boolean melee, double distance, boolean sight, boolean shaking) {
+        return melee && distance <= range(shaking) && (distance < SIGHT_GAP || sight);
+    }
+
+    public static double range(boolean shaking) {
+        return shaking ? CombatCommit.FOE_RANGE : CHASE_RANGE;
     }
 
     // the chasers' feet as one snapshot, null for none

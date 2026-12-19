@@ -1180,6 +1180,12 @@ public final class Tuning {
             // (19 Dec 2026, a fault fix, on) a wither skeleton the buddy ran from that comes after it alone is fought from 4 blocks like
             // any lone one, not from its first blow (CombatCommit.witherComing)
             java.util.Map.entry("wither_ran_lone", 1.0),
+            // (19 Dec 2026, a fault fix, on) a pack of wither skeletons the buddy ran from that closes in again is run from again, twice
+            // in three minutes at most (CombatCommit.packEarly); off: not for three minutes, the buddy waits for its blow
+            java.util.Map.entry("pack_run_again", 1.0),
+            // (19 Dec 2026, off) a run from wither skeletons that is clear at 12 blocks goes on while one is still after the buddy (listed
+            // within 16 in the last 2 s), 6 s at most (CombatCommit.shakes)
+            java.util.Map.entry("wither_run_shake", 0.0),
             // (3 Dec 2026, a fix) a blow the shield took is put on the nearest melee foe in reach, and counts as a hit of that
             // foe for the fight's takeover (CombatCommit.takeover): a wither skeleton stood at 0.6-1.0 for 7 s, its blows on the
             // shield, while the fight kept a magma cube it could not reach as its target. Off: only a blow that hurt counts

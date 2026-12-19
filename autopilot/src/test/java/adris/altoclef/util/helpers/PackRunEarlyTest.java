@@ -155,6 +155,29 @@ public class PackRunEarlyTest {
         assertEquals(Mode.FIGHT, c.mode());
     }
 
+    // (pack_run_again) the same pack coming on after the run is run from again, twice in the zone's three minutes, then left to the
+    // fight rules; after the three minutes it counts from the start
+    @Test
+    public void aPackThatComesOnAgainIsRunFromAgain() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("pack_run_again"), 0);
+        CombatCommit c = machine(null);
+        long now = 0;
+        for (int run = 0; run < 3; run++) {
+            c.packFacts(new Pack(2, 1, 7.5, 2.0));
+            assertEquals("run " + run, Event.RUN_START, c.step(tick(now++, null, wither(1, 7.5), wither(2, 7.9))));
+            c.packFacts(null);
+            long from = now;
+            while (c.mode() != Mode.NONE && now < from + CombatCommit.RUN_CAP + 5) c.step(tick(now++, null));
+            assertEquals(Mode.NONE, c.mode());
+            now += CombatCommit.RERUN_TICKS;
+        }
+        assertTrue("inside the expiry", now < RunZones.EXPIRY_TICKS);
+        c.packFacts(new Pack(2, 1, 7.5, 2.0));
+        assertEquals(Event.NONE, c.step(tick(now, null, wither(1, 7.5), wither(2, 7.9))));
+        now += RunZones.EXPIRY_TICKS + 1;
+        assertEquals(Event.RUN_START, c.step(tick(now, null, wither(1, 7.5), wither(2, 7.9))));
+    }
+
     // ---- the gap line
 
     @Test

@@ -47,6 +47,10 @@ public class RunKeepAheadTest {
         assertTrue(RunKeepAhead.chaser(true, 9.9, true));
         assertTrue(RunKeepAhead.chaser(true, 12, true));
         assertFalse(RunKeepAhead.chaser(true, 12.1, true));
+        // (wither_run_shake) on the run's extra leg as far as the foe list goes
+        assertTrue(RunKeepAhead.chaser(true, 15.9, true, true));
+        assertFalse(RunKeepAhead.chaser(true, 16.1, true, true));
+        assertFalse(RunKeepAhead.chaser(true, 15.9, false, true));
     }
 
     // a gap of 8 or more with the chasers out of sight is left as it was; closer, sight or not

@@ -1061,7 +1061,7 @@ final class CombatBrain {
 
     // (run_keep_ahead) the melee foes that hold the rule (RunKeepAhead.chaser), their feet as one snapshot; null for none. the
     // line to the buddy is cast only for one between SIGHT_GAP and CHASE_RANGE, where it decides
-    private static adris.altoclef.util.helpers.RunKeepAhead.Chase chase(LocalPlayer player, List<Mob> mobs, List<Foe> foes) {
+    private static adris.altoclef.util.helpers.RunKeepAhead.Chase chase(LocalPlayer player, List<Mob> mobs, List<Foe> foes, boolean shaking) {
         int n = Math.min(mobs.size(), foes.size());
         double[] x = new double[n], y = new double[n], z = new double[n];
         int k = 0;
@@ -1069,9 +1069,9 @@ final class CombatBrain {
         for (int i = 0; i < n; i++) {
             Mob mob = mobs.get(i);
             Foe foe = foes.get(i);
-            if (!mob.isAlive() || !foe.melee() || foe.distance() > adris.altoclef.util.helpers.RunKeepAhead.CHASE_RANGE) continue;
+            if (!mob.isAlive() || !foe.melee() || foe.distance() > adris.altoclef.util.helpers.RunKeepAhead.range(shaking)) continue;
             boolean sight = foe.distance() < adris.altoclef.util.helpers.RunKeepAhead.SIGHT_GAP || player.hasLineOfSight(mob);
-            if (!adris.altoclef.util.helpers.RunKeepAhead.chaser(true, foe.distance(), sight)) continue;
+            if (!adris.altoclef.util.helpers.RunKeepAhead.chaser(true, foe.distance(), sight, shaking)) continue;
             x[k] = mob.getX();
             y[k] = mob.getY();
             z[k] = mob.getZ();
@@ -1101,6 +1101,12 @@ final class CombatBrain {
             // one tick of stale blazes is fine
         }
         return out;
+    }
+
+    // (wither_run_shake) on the run's extra leg one still after the buddy counts as at the clear line: no bite begins there
+    private double biteWither(LocalPlayer player) {
+        double nearest = nearestWither(player);
+        return _commit.shaking() && nearest <= CombatCommit.FOE_RANGE ? Math.min(nearest, CombatCommit.RUN_CLEAR) : nearest;
     }
 
     // the closest tracked wither skeleton, out of sight or not (trackedBlazes already has every one of them, fresh this tick)
@@ -1182,7 +1188,7 @@ final class CombatBrain {
             }
         }
         _underFire = adris.altoclef.util.baritone.GoalCommittedRun.lineOn() ? underFire(mobs, foes) : List.of();
-        _chase = dimension == Dimension.NETHER && adris.altoclef.util.helpers.RunKeepAhead.on() ? chase(player, mobs, foes) : null;
+        _chase = dimension == Dimension.NETHER && adris.altoclef.util.helpers.RunKeepAhead.on() ? chase(player, mobs, foes, _commit.shaking()) : null;
         // the hold's re-run source: who threw the last projectile at us, when it is a blaze or a skeleton. the run steers around it
         // like around any foe, the hostile list alone would leave it blind to a thrower it never carried
         Mob shooter = rangedSource(player, now);
@@ -1679,7 +1685,7 @@ final class CombatBrain {
                 adris.altoclef.util.helpers.BurnClock.poisonHp(poison.getDuration(), poison.getAmplifier(), player.getHealth()));
         CombatCommit.Bite bite = new CombatCommit.Bite(biteShot, nearestFast, mod.getFoodChain().isBiting(),
                 nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning,
-                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), nearestWither(player), poisonRun, witchShut);
+                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), biteWither(player), poisonRun, witchShut);
         _stance = stance(mod, nearest, creeperClose, bite);
         logStance(mod, dimension, now, nearest, creeperClose, bite);
         logHurt(mod, dimension, foes);
