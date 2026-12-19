@@ -288,14 +288,21 @@ public class PlaceBlockNearbyTask extends Task {
             assert Minecraft.getInstance().gameMode != null;
             // a place that went in is a fresh Success with the shrunk stack attached, never == SUCCESS. same check as
             // BlockPlaceHelper
-            if (Minecraft.getInstance().gameMode.useItemOn(mod.getPlayer(), hand, (BlockHitResult) mouseOver) instanceof InteractionResult.Success success &&
-                    mod.getPlayer().isShiftKeyDown()) {
-                if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
-                    mod.getPlayer().swing(hand, SwingAnimation.DEFAULT, false);
+            // (a fix of 19 Dec 2026) the place is read from the world, not from the sneak: the key pressed above counts for the
+            // player from the next tick, so the first click put its block down unseen and a second one followed
+            Predicate<BlockPos> ours = pos -> ArrayUtils.contains(_toPlace, mod.getWorld().getBlockState(pos).getBlock());
+            BlockPos clicked = ((BlockHitResult) mouseOver).getBlockPos();
+            boolean stoodBefore = ours.test(clicked);
+            if (Minecraft.getInstance().gameMode.useItemOn(mod.getPlayer(), hand, (BlockHitResult) mouseOver) instanceof InteractionResult.Success success) {
+                BlockPos placed = placedAt(ours, targetPlace, clicked, stoodBefore, mod.getPlayer().isShiftKeyDown());
+                if (placed != null) {
+                    if (success.swingSource() == InteractionResult.SwingSource.PREDICTED) {
+                        mod.getPlayer().swing(hand, SwingAnimation.DEFAULT, false);
+                    }
+                    _justPlaced = placed;
+                    _failedClicks = 0;
+                    return true;
                 }
-                _justPlaced = targetPlace;
-                _failedClicks = 0;
-                return true;
             }
 
             //mod.getControllerExtras().mouseClickOverride(1, true);
@@ -310,6 +317,15 @@ public class PlaceBlockNearbyTask extends Task {
             return true;
         }
         return false;
+    }
+
+    // where a click that went in left its block: the cell in front of the face, or the cell clicked when the block took the
+    // place of grass or snow there (not a table that stood there before and only opened). with neither showing it yet a
+    // sneaking click still counts for the cell in front. null: nothing placed
+    static BlockPos placedAt(Predicate<BlockPos> ours, BlockPos target, BlockPos clicked, boolean stoodBefore, boolean sneaking) {
+        if (ours.test(target)) return target;
+        if (!stoodBefore && ours.test(clicked)) return clicked;
+        return sneaking ? target : null;
     }
 
     // (place_click_limit) clicks in a row that placed nothing, and how many count as placing
