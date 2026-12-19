@@ -118,4 +118,14 @@ class RocketAsideTest {
 		assertEquals(89, RocketAside.look(95, 60, 3, true), 1e-9, "nor back across it");
 		assertEquals(-60, RocketAside.look(-50, -100, 3, false), 1e-9, "the left arm mirrored");
 	}
+
+	@Test
+	void theCourseTriedBeforeALowShotIsOutsideTheWindow() {
+		for (boolean right : new boolean[] { true, false })
+			for (double now = -180; now < 180; now += 1)
+				for (double off : new double[] { 0, -15, 15, -60, 60 })
+					assertEquals(0, RocketAside.shift(RocketAside.settled(now, now + off, right), right), 1e-9, now + " and " + off + " off it");
+		assertEquals(60, RocketAside.settled(74, 74, true), 1e-9);
+		assertEquals(30, RocketAside.settled(10, 30, true), 1e-9, "outside it the plan's own");
+	}
 }

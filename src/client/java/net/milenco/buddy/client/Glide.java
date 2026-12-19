@@ -57,8 +57,10 @@ final class Glide {
 	 * duration plus 10, and up to 11 more), the ticks the rocket took to show at the buddy (-1: not yet) and the ticks it was
 	 * seen pulling; the next shot's event carries the last two. */
 	private static int shotAt = -1, shotMinLife, shotLate = -1, shotPull;
-	/** The shot came at cruise height (SHOT_HIGH), with room for the look aside (RocketAside). */
-	private static boolean shotHigh;
+	/** The shot came with room for the look aside (RocketAside): at cruise height (SHOT_HIGH), or lower with a clear way there. */
+	private static boolean shotAside;
+	/** The height above the ground at the last shot; with shotAside in the shot's own event. */
+	private static int shotAbove = -1;
 	/** The tick the look went aside for a shot still to come (RocketAside.LEAD), -1 for none. */
 	private static int leadAt = -1;
 	/** Ticks of the last shot's hold with the look where a rocket bursts (RocketAside); with the next shot's event. */
@@ -341,7 +343,7 @@ final class Glide {
 			rocketShotSeen = false;
 			rocketCooldown = 10;
 			Exchange.emit("flight", "action", "rocket", "left", rockets(p) - 1, "late", shotAt < 0 ? -1 : shotLate, "pull", shotAt < 0 ? -1 : shotPull,
-				"inside", shotInside, "yaw", Math.round(Mth.wrapDegrees(p.getYRot())), "plan", plan == null ? -999 : Math.round(plan.yaw),
+				"inside", shotInside, "above", shotAbove, "aside", shotAside, "yaw", Math.round(Mth.wrapDegrees(p.getYRot())), "plan", plan == null ? -999 : Math.round(plan.yaw),
 				"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
 			shotAt = ticks;
 			shotMinLife = 10 * (1 + duration);
@@ -546,18 +548,22 @@ final class Glide {
 				boolean high = mode == Mode.FLY && height >= SHOT_HIGH;
 				// (RocketAside) looking where the rocket would burst on the buddy, the look goes aside first and the shot comes
 				// after it; looking elsewhere it is shot at once, the look kept out of there
-				boolean aside = high && plan.safe() && rocketAsideOn();
+				boolean room = mode == Mode.FLY && plan.safe() && rocketAsideOn(), aside = high && room;
 				if (aside && leadAt < 0) leadAt = RocketAside.shift(p.getYRot(), rocketOnTheRight(p)) != 0 ? ticks : ticks - RocketAside.LEAD;
 				if (!aside || ticks - leadAt >= RocketAside.LEAD) {
 					fireRocket = true;
-					shotHigh = high;
+					// low over the ground the push is wanted now, so no look ahead of the shot; after it the look goes aside too
+					// where the way with it is as clear. it did not, and 40 of the 54 low shots on those courses burst (19 Dec 2026)
+					shotAside = aside || room && new Flight.Plan(0, plan.pitch, true, 0, Flight.fly(world(level), s,
+						RocketAside.settled(p.getYRot(), plan.yaw, rocketOnTheRight(p)), plan.pitch, true, rocketTicks(p), goal)).safe();
+					shotAbove = Double.isNaN(height) ? -1 : (int) height;
 				}
 			} else leadAt = -1;
 			if (!plan.safe() && ticks % 10 == 0) Exchange.emit("flight", "action", "danger", "left_ticks", plan.result.tick, "what", plan.result.event.name().toLowerCase(java.util.Locale.ROOT),
 				"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
 		}
 		double yaw = plan.yaw;
-		if ((leadAt >= 0 || shotHigh && shotAt >= 0) && mode == Mode.FLY && plan.safe() && rocketAsideOn())
+		if ((leadAt >= 0 || shotAside && shotAt >= 0) && mode == Mode.FLY && plan.safe() && rocketAsideOn())
 			yaw = RocketAside.look(p.getYRot(), plan.yaw, leadAt >= 0 ? ticks - leadAt - RocketAside.LEAD : ticks - shotAt, rocketOnTheRight(p));
 		if (shotAt >= 0 && ticks - shotAt < RocketAside.HOLD && RocketAside.shift(yaw, rocketOnTheRight(p)) != 0) shotInside++;
 		turn(p, (float) yaw, (float) plan.pitch);

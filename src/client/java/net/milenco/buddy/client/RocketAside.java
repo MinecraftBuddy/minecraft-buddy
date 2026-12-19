@@ -55,6 +55,13 @@ final class RocketAside {
 		return kept == turn ? want : now + kept;
 	}
 
+	/** Where the look ends up by the end of HOLD for a plan that keeps wanting {@code want}: the course to try before a low shot. */
+	static double settled(double now, double want, boolean right) {
+		double yaw = now;
+		for (int t = 0; t < HOLD; t++) yaw = look(yaw, want, t, right);
+		return yaw;
+	}
+
 	private static double clamp(double v, double least, double most) {
 		return Math.max(least, Math.min(most, v));
 	}
