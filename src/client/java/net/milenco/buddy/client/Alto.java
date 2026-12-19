@@ -729,9 +729,9 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.BiomeLine.on();
 	}
 
-	/** A tulip with the autopilot's tulip_line on (off): bound to the flower forest, as FlyHome's scout items are by name. */
+	/** A tulip or allium with the autopilot's tulip_line on (off): bound to the flower forest (allium to the meadow too), as FlyHome's scout items are by name. */
 	static boolean tulipBound(String item) {
-		return item != null && item.endsWith("_tulip") && present() && adris.altoclef.util.helpers.BiomeWant.of(item) != null;
+		return item != null && (item.endsWith("_tulip") || item.endsWith("allium")) && present() && adris.altoclef.util.helpers.BiomeWant.of(item) != null;
 	}
 
 	/** The autopilot's fly_line switch (off): after the rings, the order's line is flown instead of walked (FlyHome's line, FlyLine). */

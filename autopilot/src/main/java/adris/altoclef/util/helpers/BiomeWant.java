@@ -81,7 +81,7 @@ public final class BiomeWant {
     static final Map<String, Where> FISH = Map.of("cod", where(List.of("beach"), "sand"));
 
     /**
-     * (Tuning tulip_line, off: 18 Dec 2026) The four tulips, by block id: the flower forest grows all four, and a column there
+     * (Tuning tulip_line, off: 18 Dec 2026) The four tulips and allium, by block id: the flower forest grows all four, and a column there
      * shows the wanted tulip itself on top (the sign a flight lands by). In the plains they grow only where a noise allows, so
      * without the switch they walk; with it the order gets the line and the flight to a flower forest. An order of 16 orange
      * tulips walked its 30 minutes, the last 13 in dripstone caves (realfort-nooit r14); red tulips the same (wide2/wide3 r25).
@@ -93,7 +93,11 @@ public final class BiomeWant {
             "red_tulip", where(FLOWER_FOREST, "red_tulip"),
             "orange_tulip", where(FLOWER_FOREST, "orange_tulip"),
             "white_tulip", where(FLOWER_FOREST, "white_tulip"),
-            "pink_tulip", where(FLOWER_FOREST, "pink_tulip"));
+            "pink_tulip", where(FLOWER_FOREST, "pink_tulip"),
+            // (19 Dec 2026) allium grows in the flower forest and the meadow alone; azure bluets and oxeye daisies stand in the
+            // plains as well and walk, as the cornflower. An order of 16 allium walked its half hour round a base in frozen land
+            // (realfort-nooit r47); a line passes one of the two biomes from about half of the bases with none near
+            "allium", where(List.of("flower_forest", "meadow"), "allium"));
 
     static boolean tulipLine() {
         return Tuning.get(TULIP_SWITCH, 0) > 0;

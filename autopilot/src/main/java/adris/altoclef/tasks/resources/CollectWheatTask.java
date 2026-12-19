@@ -58,7 +58,9 @@ public class CollectWheatTask extends ResourceTask {
             setDebugState("Crafting wheat");
             return new CraftInInventoryTask(new RecipeTarget(Items.WHEAT, _count, CraftingRecipe.newShapedRecipe("wheat", new ItemTarget[]{new ItemTarget(Items.HAY_BLOCK, 1), null, null, null}, 9)));
         }
-        if (mod.getBlockTracker().anyFound(Blocks.HAY_BLOCK) || mod.getEntityTracker().itemDropped(Items.HAY_BLOCK)) {
+        // (Tuning base_grounds) a bale the base's guard keeps is no source, as in CollectHayBlockTask: the mine task would find
+        // nothing it may take, and the order neither looked for wheat nor for another village (19 Dec 2026)
+        if (mod.getBlockTracker().anyFound(p -> !mod.getExtraBaritoneSettings().shouldAvoidBreaking(p), Blocks.HAY_BLOCK) || mod.getEntityTracker().itemDropped(Items.HAY_BLOCK)) {
             return new MineAndCollectTask(Items.HAY_BLOCK, 99999999, new Block[]{Blocks.HAY_BLOCK}, MiningRequirement.HAND);
         }
         // (wheat_field) no ripe wheat and no hay for long enough: a field of the buddy's own
