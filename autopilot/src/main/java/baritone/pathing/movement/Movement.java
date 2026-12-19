@@ -202,7 +202,7 @@ public abstract class Movement implements IMovement, MovementHelper {
                 // us or below and that never lets go of the bottom, so running low on air goes up no matter where dest is
                 if (lowRoof()) {
                     obeyLowRoof();
-                } else if (ctx.player().position().y < dest.y + BOB_CLEARANCE || Surfacing.wantsAir(ctx.player())) {
+                } else if ((ctx.player().position().y < dest.y + BOB_CLEARANCE || Surfacing.wantsAir(ctx.player())) && !underHangingWater()) {
                     currentState.setInput(Input.JUMP, true);
                 }
             }
@@ -415,6 +415,12 @@ public abstract class Movement implements IMovement, MovementHelper {
                     currentState.setTarget(new MovementState.MovementTarget(new Rotation(yaw, rotation.getPitch()), false))
             );
         }
+    }
+
+    // (the buddy's fork) the water over the head hangs over dry room and the way on is no higher: the bob would hold the head in it
+    private boolean underHangingWater() {
+        net.minecraft.core.BlockPos stand = adris.altoclef.util.helpers.HangingWater.stand(ctx.player());
+        return stand != null && dest.y <= stand.getY();
     }
 
     private boolean lowRoof() {

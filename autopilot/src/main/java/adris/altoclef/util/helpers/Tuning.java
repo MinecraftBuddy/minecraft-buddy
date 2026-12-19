@@ -854,6 +854,10 @@ public final class Tuning {
             // got no closer in half a second: no Baritone path starts from a submerged cell, every search ended with no step and
             // the buddy drowned two blocks from air (realfort-mobs11 r120), WorldSurvivalChain, SwimToAirTask
             java.util.Map.entry("drown_swim_straight", 1.0),
+            // (19 Dec 2026, a fault fix) the head in water that hangs in a cave's ceiling over dry room: the jump is let go and the
+            // buddy sinks to the air under it. the held jump drowned it there, dry air under its chin (realfort-mobs16 r33),
+            // HangingWater
+            java.util.Map.entry("drown_hanging_water", 1.0),
             // (14 Dec 2026, a fault fix) a block's cell is also tested against where the server last put a mob, a slime or cube
             // off the ground 0.6 higher: a cube hopping into the next bridge cell was drawn 0.7 lower, the click went out, the
             // server refused the block and the buddy slid off the bridge's end (realfort-t2d r93), MovementHelper.obstruction

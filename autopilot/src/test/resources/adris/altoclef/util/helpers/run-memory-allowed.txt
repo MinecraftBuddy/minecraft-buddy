@@ -199,3 +199,4 @@ adris.altoclef.tasks.resources.CollectStrippedBambooTask#STRIPPED a constant tab
 adris.altoclef.tasks.resources.CollectStrippedLogTask#_axes a constant table
 adris.altoclef.util.helpers.BiomeWant#HAY a constant table
 adris.altoclef.util.helpers.SurfaceWant#endedAt,givenUpAt,hold the wander's surface want and the waits after a climb, cleared by RunMemory.orderStart
+adris.altoclef.util.helpers.HangingWater#_last,_since game ticks of the spell under a ceiling's water; a gap of a second begins them anew

@@ -926,6 +926,16 @@ public class WorldSurvivalChain extends SingleTaskChain {
         var level = mod.getWorld();
         BlockPos feet = player.blockPosition();
         long now = level.getGameTime();
+        // (drown_hanging_water) dry room right under the water the head is in: down into it, no walk and no dig
+        BlockPos under = adris.altoclef.util.helpers.HangingWater.stand(player);
+        if (under != null) {
+            if (!(_toAir instanceof adris.altoclef.tasks.movement.SwimToAirTask s && s.cell().equals(under))) {
+                Debug.logInternal("to air: the water overhead hangs over air, sinks to " + under.toShortString());
+                _toAir = new adris.altoclef.tasks.movement.SwimToAirTask(under);
+            }
+            _toAirCell = null;
+            return _toAir;
+        }
         Task lidBoat = lidBoatBreak(mod, now);
         if (lidBoat != null) {
             return lidBoat;
@@ -1191,6 +1201,10 @@ public class WorldSurvivalChain extends SingleTaskChain {
             _upThrough = null;
             return null;
         }
+        if (adris.altoclef.util.helpers.HangingWater.stand(player) != null) {
+            _upThrough = null;
+            return null;
+        }
         BlockPos feet = player.blockPosition();
         for (int dy = 1; dy <= 2; dy++) {
             BlockPos c = feet.above(dy);
@@ -1221,7 +1235,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
             BlockPos under = mod.getPlayer().blockPosition().below();
             boolean floor = !mod.getWorld().getBlockState(under).getCollisionShape(mod.getWorld(), under).isEmpty();
             boolean lidStand = lidStands(drownLidOn(), lidWas, floor);
-            if ((!mod.getClientBaritone().getPathingBehavior().isPathing() || lowAir) && !lidStand) {
+            if ((!mod.getClientBaritone().getPathingBehavior().isPathing() || lowAir) && !lidStand
+                    && adris.altoclef.util.helpers.HangingWater.stand(mod.getPlayer()) == null) {
                 if (mod.getPlayer().isInWater() && mod.getPlayer().getAirSupply() < mod.getPlayer().getMaxAirSupply()) {
                     // Swim up!
                     mod.getInputControls().hold(Input.JUMP);
