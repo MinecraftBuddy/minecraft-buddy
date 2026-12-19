@@ -139,6 +139,11 @@ final class CombatBrain {
     // a run on a rim with a knocker on us: the shield goes up and nothing swings (KillAura.rimGuard), capped by _rimHold
     private int _rimGuardId = -1;
     private final RimHold _rimHold = new RimHold();
+    // (rim_wither_run) the stand for one blow of a wither skeleton on a rim, when the last one ended, and the lines' clocks
+    private final adris.altoclef.util.helpers.WitherTurnHold _rimTurn = new adris.altoclef.util.helpers.WitherTurnHold();
+    private long _rimStoodAt = -1000;
+    private long _rimGoesSaidAt = -1000;
+    private long _rimStandSince = -1;
     // (Tuning wither_turn_swing, off) a run that begins with a wither skeleton in reach: the rim's shield guard on it until its
     // swing lands on the shield or the cap, then the run (WitherTurnHold)
     private final adris.altoclef.util.helpers.WitherTurnHold _turnHold = new adris.altoclef.util.helpers.WitherTurnHold();
@@ -767,6 +772,8 @@ final class CombatBrain {
         _cubeHazard = false;
         _rimGuardId = -1;
         _rimHold.reset();
+        _rimTurn.reset();
+        _rimStandSince = -1;
         _turnHold.reset();
         _turnPrevMode = Mode.NONE;
         _loggedStance = CombatRules.Stance.CALM;
@@ -1628,13 +1635,15 @@ final class CombatBrain {
         _rim = rim && !lavaIn && !_commit.perching() && CombatRules.rimShield(true, blazeContact, foes, lavaClose) && mod.getClientBaritone().getPathingBehavior().getInProgress().isEmpty();
         // a run on a rim with a cube on us has no walk to wait for: the next hit is the knock into the lava, so the shield is up
         // for it, for a leash's worth of ticks (RimHold)
-        Foe rimRun = _commit.mode() == Mode.RUN && !lavaIn ? CombatRules.rimRunFoe(rim, foes) : null;
+        boolean witherGoes = adris.altoclef.util.helpers.RimWither.on();
+        Foe rimRun = _commit.mode() == Mode.RUN && !lavaIn ? CombatRules.rimRunFoe(rim, foes, witherGoes) : null;
         _rimGuardId = _rimHold.step(rimRun == null ? -1 : rimRun.id()) ? rimRun.id() : -1;
         if (_rimGuardId >= 0) {
             _commit.pauseCorner();
             _rim = true;
             _swingAt.add(rimRun.id());
         }
+        rimWither(mod, player, mobs, foes, rim, lavaIn, witherGoes);
         // the perch task swings for itself, the aura would be a second hand on the same sword (and the gap's task too: in the
         // tunnel its pickaxe and its sword are its own)
         if (_commit.perching() || _commit.gapping()) {
@@ -1964,6 +1973,73 @@ final class CombatBrain {
         Debug.logInternal(String.format(java.util.Locale.ROOT, "wither turn: the run goes after %d ticks: %s (hp %.1f, at %.1f)",
                 _turnHold.held(), end.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '), hp, distance));
         _turnHold.reset();
+    }
+
+    // (Tuning rim_wither_run, off: a test of 19 Dec 2026, RimWither) a run on a rim and a wither skeleton that has hit us. with the
+    // key on the run goes on, but for one blow whose knock would leave the rim: the shield up till its swing (WitherTurnHold),
+    // then on. with the key off the rim's guard has it as before and this only says so, for the count in A
+    private void rimWither(AltoClef mod, LocalPlayer player, List<Mob> mobs, List<Foe> foes, boolean rim, boolean lavaIn, boolean witherGoes) {
+        long now = mod.getWorld().getGameTime();
+        boolean run = _commit.mode() == Mode.RUN && !_commit.perching() && !_commit.gapping();
+        Foe near = run && !lavaIn && rim ? CombatRules.rimRunFoe(true, foes.stream().filter(Foe::wither).toList()) : null;
+        Entity entity = mod.getWorld().getEntity(_rimTurn.holding() >= 0 ? _rimTurn.holding() : near != null ? near.id() : -1);
+        Mob skel = entity instanceof Mob mob && mob.isAlive() ? mob : null;
+        boolean behind = skel != null && meleeBehind(player, mobs, skel);
+        float hp = player.getHealth();
+        if (!witherGoes) {
+            boolean stands = near != null && _rimGuardId == near.id();
+            if (stands && _rimStandSince < 0) {
+                _rimStandSince = now;
+                Debug.logInternal(rimLine("the run stands for", player, near, skel, hp, behind, mod));
+            } else if (!stands && _rimStandSince >= 0) {
+                Debug.logInternal("rim guard: the run goes after " + (now - _rimStandSince) + " ticks");
+                _rimStandSince = -1;
+            }
+            return;
+        }
+        // (a cube's or a piglin's guard comes first, as it was)
+        if (_rimGuardId >= 0) {
+            _rimTurn.reset();
+            return;
+        }
+        if (_rimTurn.holding() < 0) {
+            if (near == null || skel == null) return;
+            boolean shield = player.getOffhandItem().is(Items.SHIELD) || mod.getItemStorage().hasItem(Items.SHIELD);
+            String whyNot = adris.altoclef.util.helpers.RimWither.whyNot(flat(player, skel), skel.getY() - player.getY(), hp, shield,
+                    knockOver(mod, player, skel), behind, now - _rimStoodAt);
+            if (whyNot != null) {
+                if (now - _rimGoesSaidAt >= 60 || now < _rimGoesSaidAt) {
+                    _rimGoesSaidAt = now;
+                    Debug.logInternal(rimLine("the run goes on past", player, near, skel, hp, behind, mod) + ": " + whyNot);
+                }
+                return;
+            }
+            _rimTurn.begin(skel.getId(), skel.isSwinging());
+            Debug.logInternal(rimLine("the shield for one blow of", player, near, skel, hp, behind, mod));
+        }
+        int id = _rimTurn.holding();
+        adris.altoclef.util.helpers.WitherTurnHold.End end = _rimTurn.step(run, skel != null, skel != null ? flat(player, skel) : Double.POSITIVE_INFINITY,
+                hp, lavaIn, behind, player.isBlocking(), skel != null && skel.isSwinging());
+        if (end == adris.altoclef.util.helpers.WitherTurnHold.End.NONE) {
+            _commit.pauseCorner();
+            _rim = true;
+            _rimGuardId = id;
+            _swingAt.add(id);
+            return;
+        }
+        Debug.logInternal("rim guard: the run goes after " + _rimTurn.held() + " ticks: " + end.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '));
+        _rimTurn.reset();
+        _rimStoodAt = now;
+    }
+
+    private static boolean knockOver(AltoClef mod, LocalPlayer player, Mob skel) {
+        return LavaShore.backUnsafe(CliffAvoidance.of(mod.getClientBaritone().bsi), player.getX(), player.getY(), player.getZ(), skel.getX(), skel.getZ());
+    }
+
+    private static String rimLine(String what, LocalPlayer player, Foe foe, Mob skel, float hp, boolean behind, AltoClef mod) {
+        return String.format(java.util.Locale.ROOT, "rim guard: %s wither skeleton #%d at %.1f (hp %.1f, its knock %s, %s behind)",
+                what, foe.id(), foe.distance(), hp,
+                skel != null && knockOver(mod, player, skel) ? "over the edge" : "on the floor", behind ? "another" : "nobody");
     }
 
     // a run start with a wither skeleton this close (flat) and no hold says why

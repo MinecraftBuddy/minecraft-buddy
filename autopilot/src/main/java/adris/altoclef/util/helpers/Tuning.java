@@ -1183,6 +1183,9 @@ public final class Tuning {
             // (19 Dec 2026, a fault fix, on) a pack of wither skeletons the buddy ran from that closes in again is run from again, twice
             // in three minutes at most (CombatCommit.packEarly); off: not for three minutes, the buddy waits for its blow
             java.util.Map.entry("pack_run_again", 1.0),
+            // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that
+            // hit it, but for one blow whose knock would leave the rim
+            java.util.Map.entry("rim_wither_run", 0.0),
             // (19 Dec 2026, off) a run from wither skeletons that is clear at 12 blocks goes on while one is still after the buddy (listed
             // within 16 in the last 2 s), 6 s at most (CombatCommit.shakes)
             java.util.Map.entry("wither_run_shake", 0.0),

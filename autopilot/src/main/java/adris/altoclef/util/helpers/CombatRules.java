@@ -325,9 +325,15 @@ public final class CombatRules {
     // on a rim in a run: the closest foe within RIM_RUN_RANGE that is a knocker or has hit us (plain melee only), or null.
     // the run walks on with it biting and the next hit is the knock into the lava, so the shield goes up for it
     public static CombatCommit.Foe rimRunFoe(boolean edgeNear, List<CombatCommit.Foe> foes) {
+        return rimRunFoe(edgeNear, foes, false);
+    }
+
+    // witherGoes (rim_wither_run): a wither skeleton is not one of them, the run outruns it (RimWither)
+    public static CombatCommit.Foe rimRunFoe(boolean edgeNear, List<CombatCommit.Foe> foes, boolean witherGoes) {
         if (!edgeNear) return null;
         CombatCommit.Foe best = null;
         for (CombatCommit.Foe foe : foes) {
+            if (witherGoes && foe.wither()) continue;
             if (!foe.melee() || foe.kind() != CombatCommit.Kind.NORMAL || foe.distance() > RIM_RUN_RANGE) continue;
             if (!foe.knocker() && !foe.hitUs()) continue;
             if (best == null || foe.distance() < best.distance()) best = foe;
