@@ -1177,6 +1177,9 @@ public final class Tuning {
             // effect landed in the 0.6 s between the run's start at 4 and the sprint. A lone wither skeleton keeps its fight
             // at 4, a pack that is not closing (across a fence, on a parallel bridge) starts nothing. Off: the run at 4
             java.util.Map.entry("pack_run_early", 1.0),
+            // (19 Dec 2026, a fault fix, on) a wither skeleton the buddy ran from that comes after it alone is fought from 4 blocks like
+            // any lone one, not from its first blow (CombatCommit.witherComing)
+            java.util.Map.entry("wither_ran_lone", 1.0),
             // (3 Dec 2026, a fix) a blow the shield took is put on the nearest melee foe in reach, and counts as a hit of that
             // foe for the fight's takeover (CombatCommit.takeover): a wither skeleton stood at 0.6-1.0 for 7 s, its blows on the
             // shield, while the fight kept a magma cube it could not reach as its target. Off: only a blow that hurt counts

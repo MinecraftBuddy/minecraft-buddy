@@ -214,4 +214,21 @@ public class CombatCommitWitherTest {
         assertEquals(Event.FIGHT_START, c.step(tick(now, 20, List.of(hit), null, true)));
         assertEquals(Why.HIT, c.why());
     }
+
+    // (wither_ran_lone) run from a pack, the run over: the one that comes after us alone is fought before its first blow, and with
+    // another on our floor it is still neither run from again nor picked
+    @Test
+    public void oneWeRanFromThatComesAloneIsTheFight() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("wither_ran_lone"), 0);
+        CombatCommit c = new CombatCommit();
+        assertEquals(Event.RUN_START, c.step(tick(0, 20, List.of(witherAt(1, 3, 0), witherAt(2, 7, 0)), null, true)));
+        long now = 1;
+        for (; now < 400 && c.mode() != Mode.NONE; now++) c.step(tick(now, 20, List.of(), null, true));
+        assertEquals(Mode.NONE, c.mode());
+        assertEquals(Event.NONE, c.step(tick(now++, 20, List.of(witherAt(1, 6, 0)), null, true)));
+        assertEquals(Event.NONE, c.step(tick(now++, 20, List.of(witherAt(1, 3.8, 0), witherAt(2, 7, 0)), null, true)));
+        assertEquals(Event.FIGHT_START, c.step(tick(now, 20, List.of(witherAt(1, 3.8, 0)), null, true)));
+        assertEquals(Why.IN_WAY, c.why());
+        assertEquals(1, c.targetId());
+    }
 }

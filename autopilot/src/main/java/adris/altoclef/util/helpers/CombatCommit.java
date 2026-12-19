@@ -3313,8 +3313,13 @@ public final class CombatCommit {
         for (Foe foe : candidates(t)) {
             if (!foe.wither() || !foe.sight() || foe.distance() > WITHER_START_RANGE || gaveUpOn(foe, t.now())) continue;
             // (one we already ran from is not run from twice inside the zone expiry, same as bruteRun)
+            // (Tuning wither_ran_lone, a fault fix of 19 Dec 2026, on) that is about the run: one that comes after us alone is the
+            // fight it always is. left out of both, the buddy walked on with the shield down till its first blow. a run from a pack
+            // ends with the nearest 12 to 14 off and that one is there in about two seconds: 41 of the 56 fights a wither
+            // skeleton's blow began in 96 hours came within 30 s of such a run, 38 of them won
             Long ran = ranFrom.get(foe.id());
-            if (ran != null && t.now() >= ran && t.now() - ran < RunZones.EXPIRY_TICKS) continue;
+            if (ran != null && t.now() >= ran && t.now() - ran < RunZones.EXPIRY_TICKS
+                    && (Tuning.get("wither_ran_lone", 0) <= 0 || otherWither(t, foe))) continue;
             if (best == null || foe.distance() < best.distance()) best = foe;
         }
         return best;
