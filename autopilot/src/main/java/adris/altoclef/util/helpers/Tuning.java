@@ -1605,6 +1605,9 @@ public final class Tuning {
             // (19 Dec 2026) digging while it hangs on a vine or a ladder the buddy keeps sneak down, or it slides out of reach before
             // the block breaks and climbs back for ever (realfort-basis r85.A: four minutes, 258 times), DestroyBlockTask.clings
             java.util.Map.entry("vine_cling", 1.0),
+            // (19 Dec 2026) the ghast shelter's rest of 10 s after ground it gave up holds for the ground within 3 blocks too, not for
+            // that one cell alone: the two were taken in turn every tick (realfort-dag1222-proef r3), GhastShelterChain.restRefuses
+            java.util.Map.entry("ghast_rest_near", 1.0),
             // the gold step's "at the fortress" (within 32 of the spawner) once seen holds for the step: on a rim 31.4 and 32.3
             // off, the step flipped every second between its fold and handing the tick to the pillbox walk, 4.3 minutes, TradeGold
             // (look 211, 22 Nov 2026)

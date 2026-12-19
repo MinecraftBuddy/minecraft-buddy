@@ -403,7 +403,8 @@ public class GhastShelterChain extends SingleTaskChain {
             cover = _releasedCover;
             back = false;
         }
-        if (cover == null || resting && cover.equals(_restedFrom)) return Float.NEGATIVE_INFINITY;
+        if (cover == null || resting && restRefuses(cover, _restedFrom, back && adris.altoclef.util.helpers.Tuning.get("ghast_rest_near", 0) > 0))
+            return Float.NEGATIVE_INFINITY;
         _before = before;
         _since = now;
         walkTo(cover, fightCorner, now);
@@ -417,6 +418,16 @@ public class GhastShelterChain extends SingleTaskChain {
                 + (back ? ", no cover from it within " + GhastCover.RADIUS + ", back to solid ground at " : ", into cover at ") + cover.toShortString());
         setTask(_go);
         return PRIORITY;
+    }
+
+    /**
+     * Whether a rest just begun refuses this cell: the cell it was given up from, and (Tuning ghast_rest_near, a fix of 19 Dec
+     * 2026, on) ground to go back to within 3 blocks of it. Refused was the one cell alone: on a netherrack rim the ground one
+     * block on was taken and given up again, the shelter and the order in turn every tick for five seconds in the ghast's sight
+     * (realfort-dag1222-proef r3). A cover out of its sight that near still counts. Pure.
+     */
+    static boolean restRefuses(BlockPos cell, BlockPos restedFrom, boolean ground) {
+        return restedFrom != null && (cell.equals(restedFrom) || ground && cell.distSqr(restedFrom) <= 9);
     }
 
     // (perch_climb_on) the feet on a narrow stand over the sea, the path's goal within PerchBall.CLIMB_SIDE sideways and
