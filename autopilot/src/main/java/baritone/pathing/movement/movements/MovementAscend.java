@@ -51,6 +51,8 @@ public class MovementAscend extends Movement {
 
     private int ticksWithoutPlacement = 0;
     private int simWaits = 0;
+    // (ascend_beside) the line is said once a movement
+    private boolean saidBeside;
     // set by the executor before every update: does the sprint carry on through this hop. a brake is only worth it if it does
     private boolean keepsSprint;
     // this tick's keys are a brake, so nothing downstream gets to "fix" W (the ascend guard would see a run at the face)
@@ -65,6 +67,7 @@ public class MovementAscend extends Movement {
         super.reset();
         ticksWithoutPlacement = 0;
         simWaits = 0;
+        saidBeside = false;
         keepsSprint = false;
         braked = false;
     }
@@ -242,10 +245,22 @@ public class MovementAscend extends Movement {
             Vec3 at = ctx.player().position();
             double toEdge = AscendBackUp.centreToBackEdge(at.x, at.z, src.getX(), src.getZ(), dest.getX() - src.getX(), dest.getZ() - src.getZ());
             if (AscendBackUp.mayBack(ticksWithoutPlacement, AscendBackUp.boxInCell(ctx.player().getBoundingBox(), positionToPlace), toEdge)) {
-                state.setInput(Input.MOVE_BACK, true);
+                if (besideOn()) {
+                    AscendBackUp.Keys keys = AscendBackUp.back(ctx.playerRotations().getYaw(), at.x, at.z, src.getX(), src.getZ(),
+                            dest.getX() - src.getX(), dest.getZ() - src.getZ());
+                    if (keys.forward() != 0) state.setInput(keys.forward() > 0 ? Input.MOVE_FORWARD : Input.MOVE_BACK, true);
+                    if (keys.left() != 0) state.setInput(keys.left() > 0 ? Input.MOVE_LEFT : Input.MOVE_RIGHT, true);
+                } else {
+                    state.setInput(Input.MOVE_BACK, true);
+                }
             }
 
             return state;
+        }
+        if (!lowInWater && ctx.player().onGround() && ctx.playerFeet().y == src.y && besideOn() && besideStep()) {
+            // beside the step: to the middle of the source block first, sneaking, and from there up
+            MovementHelper.moveTowards(ctx, state, src);
+            return state.setInput(Input.SNEAK, true);
         }
         MovementHelper.moveTowards(ctx, state, dest);
         if (lowInWater) {
@@ -326,6 +341,28 @@ public class MovementAscend extends Movement {
         // This is slightly more efficient because otherwise we might start jumping before moving, and fall down without moving onto the block we want to jump onto
         // Also wait until we are close enough, because we might jump and hit our head on an adjacent block
         return jump(state, "distance rule", hop);
+    }
+
+    // (Tuning ascend_beside, a fault fix of 19 Dec 2026, on) the back up before the block is placed goes along the step's line, and
+    // a body beside the step goes back to the source block's middle first. realfort-dag1223b-proef r2: the back up carried the
+    // body off the line, the block stood, and the walk for the step's middle went along its side and off the edge, nine rods
+    private static boolean besideOn() {
+        return adris.altoclef.util.helpers.Tuning.get("ascend_beside", 0) > 0;
+    }
+
+    private boolean besideStep() {
+        Vec3 at = ctx.player().position();
+        double alongX = Math.abs(dest.getX() + 0.5 - at.x), alongZ = Math.abs(dest.getZ() + 0.5 - at.z);
+        boolean x = src.getX() != dest.getX();
+        double flat = x ? alongX : alongZ, side = x ? alongZ : alongX;
+        if (!AscendBackUp.passesBeside(flat, side)) return false;
+        if (!saidBeside) {
+            saidBeside = true;
+            adris.altoclef.Debug.logInternal(String.format(java.util.Locale.ROOT,
+                    "ascend: beside the step %d,%d,%d (%.2f off its line, %.2f to its middle), back to the middle of the block first (ascend_beside)",
+                    dest.getX(), dest.getY(), dest.getZ(), side, flat));
+        }
+        return true;
     }
 
     // nothing solid in the columns beside the hop on the side we are leaning to, see SprintPolicy.centered
