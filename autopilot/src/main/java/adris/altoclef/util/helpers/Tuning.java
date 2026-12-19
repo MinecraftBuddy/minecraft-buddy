@@ -2074,6 +2074,7 @@ public final class Tuning {
             java.util.Map.entry("pillbox_no_block_give_up", 1.0),
             // with its rounds spent, a skeleton's line into the pillbox's open side digs in or gives up, as a witch's does: the
             // buddy stood 26 s at 1.5 hp in that line, SkelCoverTask (20 Nov 2026)
+            // the witch's own line too where the ground does not dig (19 Dec 2026): it stood on there, SkelCover.standsInOpenBox
             java.util.Map.entry("pillbox_line_give_up", 1.0),
             // a dig straight down breaks the block under the feet only with the feet on its cell: a descend that landed 0.68 past
             // its cell left the buddy over a shaft, and the break dropped it 28 blocks, MovementDownward (20 Nov 2026)

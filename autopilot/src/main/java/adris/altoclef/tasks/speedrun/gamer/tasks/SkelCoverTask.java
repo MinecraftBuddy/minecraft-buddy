@@ -620,7 +620,9 @@ public final class SkelCoverTask extends Task {
                     mod.getClientBaritone().getPathingBehavior().cancelEverything();
                     return dig;
                 }
-                if (!arrow && !skelIn) {
+                // (19 Dec 2026) the witch's line too: the give-up, not a stand in the open side. the ground at 101254 25 -9784 did
+                // not dig, the box stood '4 of 5 cells shut' with the witch 7 off, and the buddy stood 4 s in it from 13 hp to 5
+                if (SkelCover.standsInOpenBox(arrow, witchIn, skelIn, lineGiveUpOn())) {
                     boxDoneAt = now;
                     return stand(mod);
                 }

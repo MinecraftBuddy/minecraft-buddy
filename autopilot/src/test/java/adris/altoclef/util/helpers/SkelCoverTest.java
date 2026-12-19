@@ -308,4 +308,16 @@ public class SkelCoverTest {
         h.step(from + SkelCover.LEAVE_TICKS, false, true, 11, LINE, 0, Double.POSITIVE_INFINITY, 30, false, null, true, false);
         assertFalse(h.on());
     }
+
+    @Test
+    public void aWitchsLineIntoTheOpenPillboxGivesItUp() {
+        // the witch of 19 Dec 2026: the rounds spent, no arrow, no skeleton, a side open with the witch's line in
+        assertFalse(SkelCover.standsInOpenBox(false, true, false, true));
+        // as before the rule without pillbox_line_give_up
+        assertTrue(SkelCover.standsInOpenBox(false, true, false, false));
+        // a shot or a skeleton's line gives it up either way; nobody's line in, the box stands
+        assertFalse(SkelCover.standsInOpenBox(true, false, false, true));
+        assertFalse(SkelCover.standsInOpenBox(false, false, true, true));
+        assertTrue(SkelCover.standsInOpenBox(false, false, false, true));
+    }
 }

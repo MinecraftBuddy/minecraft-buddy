@@ -131,6 +131,15 @@ public final class SkelCover {
         return -1;
     }
 
+    /**
+     * The pillbox with its rounds spent, a side open and no ground to dig: stand on in it (true), or give it up (false; pure).
+     * No cover where a shot came in, where a skeleton has a line into the open side or (pillbox_line_give_up, with the skeleton's)
+     * a witch has.
+     */
+    public static boolean standsInOpenBox(boolean arrow, boolean witchLine, boolean skeletonLine, boolean lineGiveUp) {
+        return !arrow && !skeletonLine && !(witchLine && lineGiveUp);
+    }
+
     // (pillbox_top_support) the body off the cell's middle more than the slack on an axis: x and z the feet, cellX and cellZ the
     // cell's corner
     public static boolean offCentre(double x, double z, int cellX, int cellZ, double slack) {
