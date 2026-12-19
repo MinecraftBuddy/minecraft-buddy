@@ -22,6 +22,8 @@ public class CollectFlintTask extends ResourceTask {
     private final int _count;
     private boolean _mineClose;
     private long _pickedAt = Long.MIN_VALUE / 2;
+    // the gravel being put down, kept to ask whether it stands
+    private PlaceBlockNearbyTask _placer;
 
     public CollectFlintTask(int targetCount) {
         super(Items.FLINT, targetCount);
@@ -38,6 +40,13 @@ public class CollectFlintTask extends ResourceTask {
         mod.getBlockTracker().trackBlock(Blocks.GRAVEL);
         _mineClose = false;
         _pickedAt = Long.MIN_VALUE / 2;
+        _placer = null;
+    }
+
+    // whether to change between mining the gravel near and putting one down: after the hold, or at once when the gravel just put
+    // down is the one near (19 Dec 2026: the hold kept the buddy beside its own gravel for five seconds every time)
+    static boolean change(boolean close, boolean mining, long held, boolean placed) {
+        return close != mining && (held >= HOLD_TICKS || close && placed);
     }
 
     @Override
@@ -52,8 +61,9 @@ public class CollectFlintTask extends ResourceTask {
         long now = mod.getWorld().getGameTime();
         double reach = _mineClose ? CLOSE_ENOUGH_FLINT + STAY_SLACK : CLOSE_ENOUGH_FLINT;
         boolean close = closest.isPresent() && closest.get().closerToCenterThan(mod.getPlayer().position(), reach);
-        if (close != _mineClose && now - _pickedAt >= HOLD_TICKS) {
+        if (change(close, _mineClose, now - _pickedAt, _placer != null && _placer.isFinished(mod))) {
             _mineClose = close;
+            _placer = null;
             _pickedAt = now;
         }
         // held even through a tick where the check blinks out, that blink is exactly the flicker
@@ -64,7 +74,8 @@ public class CollectFlintTask extends ResourceTask {
         // If we have gravel, place it.
         if (mod.getItemStorage().hasItem(Items.GRAVEL)) {
             // Place it
-            return new PlaceBlockNearbyTask(Blocks.GRAVEL);
+            if (_placer == null) _placer = new PlaceBlockNearbyTask(Blocks.GRAVEL);
+            return _placer;
         }
 
         // We don't have gravel and we need to search for flint. Grab some!
