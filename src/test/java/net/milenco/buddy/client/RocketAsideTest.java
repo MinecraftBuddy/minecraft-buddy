@@ -73,17 +73,21 @@ class RocketAsideTest {
 	}
 
 	/**
-	 * As burst with the look aside, the server having each look {@code lag} ticks late, and the look begun {@code lead} ticks
-	 * before the shot.
+	 * As burst with the look aside, the plan's course {@code first} till {@code flip} ticks after the shot and {@code then} from
+	 * there on, the buddy moving on {@code course}, the server having each look {@code lag} ticks late.
 	 */
-	private static int lateBurst(double course, double speed, int lag, int lead) {
-		double[] looks = new double[lead + 40];
-		double look = course;
-		for (int i = 0; i < looks.length; i++) looks[i] = look = RocketAside.look(look, course, i - lead, true);
+	private static int planBurst(double course, double first, double then, int flip, double speed, int lag) {
+		double[] looks = new double[RocketAside.LEAD + 40];
+		double look = first;
+		for (int i = 0; i < looks.length; i++) {
+			int since = i - RocketAside.LEAD;
+			double to = RocketAside.look(look, since < flip ? first : then, since, true);
+			looks[i] = look += Math.max(-Flight.YAW_RATE, Math.min(Flight.YAW_RATE, ((to - look) % 360 + 540) % 360 - 180));
+		}
 		double mx = -Math.sin(Math.toRadians(course)) * speed, mz = Math.cos(Math.toRadians(course)) * speed;
 		for (int tick = 1; tick <= 30; tick++) {
-			int at = tick - lag + lead;   // the look of the tick the shot was made in counts (Glide: fly after startTick)
-			double l = at < 0 ? course : looks[at];
+			int at = tick - lag + RocketAside.LEAD;
+			double l = at < 0 ? first : looks[at];
 			double lx = -Math.sin(Math.toRadians(l)), lz = Math.cos(Math.toRadians(l));
 			mx += lx * 0.1 + (lx * 1.5 - mx) * 0.5;
 			mz += lz * 0.1 + (lz * 1.5 - mz) * 0.5;
@@ -95,11 +99,23 @@ class RocketAsideTest {
 	}
 
 	@Test
-	void theLookBegunBeforeTheShotHoldsWithAServerFourTicksBehind() {
+	void itHoldsWithAServerFourTicksBehindAndAPlanThatChangesItsCourse() {
 		for (int lag = 1; lag <= 4; lag++)
-			for (double speed : new double[] { 0.9, 1.3, 1.65, 1.9 })
-				for (double course = -179.75; course < 180; course += 0.5)
-					assertEquals(-1, lateBurst(course, speed, lag, RocketAside.LEAD), "course " + course + ", lag " + lag + ", speed " + speed);
-		assertTrue(lateBurst(72, 1.65, 4, -1) > 0, "with the look turned only after the shot it burst");
+			for (double speed : new double[] { 0.5, 1.3, 1.7 })
+				for (double course = -180; course < 180; course += 2)
+					for (double off : new double[] { 0, -15, 15, -35, 35, -60, 60 })
+						for (int flip = -1; flip <= 7; flip++) {
+							String at = "course " + course + " and " + off + " off it, changed at " + flip + ", lag " + lag + ", speed " + speed;
+							assertEquals(-1, planBurst(course, course + off, course, flip, speed, lag), "back to " + at);
+							assertEquals(-1, planBurst(course, course, course + off, flip, speed, lag), "from " + at);
+						}
+	}
+
+	@Test
+	void outsideTheWindowThePlanIsFollowed() {
+		assertEquals(30, RocketAside.look(10, 30, 3, true), 1e-9);
+		assertEquals(60, RocketAside.look(50, 100, 3, true), 1e-9, "up to the window's edge, not across");
+		assertEquals(89, RocketAside.look(95, 60, 3, true), 1e-9, "nor back across it");
+		assertEquals(-60, RocketAside.look(-50, -100, 3, false), 1e-9, "the left arm mirrored");
 	}
 }

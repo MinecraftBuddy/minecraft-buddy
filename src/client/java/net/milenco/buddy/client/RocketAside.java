@@ -13,8 +13,7 @@ package net.milenco.buddy.client;
  * home halfway.
  *
  * So for the ticks the margin needs, the look goes to the window's nearest safe side, as a player's mouse would, and back.
- * It begins LEAD ticks before the shot: the server has a look three or four ticks after the rocket's matching tick at times,
- * and with the look turned only at the shot one rocket in ten still burst on course 72 (19 Dec 2026).
+ * From inside the window it begins LEAD ticks before the shot, as the server has a look some ticks late.
  */
 final class RocketAside {
 	private RocketAside() {}
@@ -36,20 +35,39 @@ final class RocketAside {
 	/** Ticks after HOLD in which the look comes back at RATE. */
 	static final int BACK = 3;
 
-	/** The yaw to look at this tick: from {@code now}, the plan wanting {@code want}, {@code sinceShot} ticks after a shot (under 0: before it). */
+	/**
+	 * The yaw to look at this tick: from {@code now}, the plan wanting {@code want}, {@code sinceShot} ticks after a shot (under
+	 * 0: before it). Till HOLD the look keeps out of the window: from inside it goes out by the nearest side, from outside it
+	 * stays on the side it is on, whatever the plan wants. A plan is made again every two ticks and its course jumps by 15
+	 * degrees or more; a look that followed it across the window in the rocket's first ticks burst one in seven (19 Dec 2026).
+	 */
 	static double look(double now, double want, int sinceShot, boolean right) {
 		if (sinceShot < -LEAD || sinceShot >= HOLD + BACK) return want;
-		double shift = shift(want, right);
-		if (shift == 0) return want;
-		double to = sinceShot < HOLD ? want + shift : want;
-		double turn = wrap(to - now);
-		return now + Math.max(-RATE, Math.min(RATE, turn));
+		if (!right) return -look(-now, -want, sinceShot, true);
+		double turn = wrap(want - now);
+		if (sinceShot >= HOLD) return shift(want, true) == 0 ? want : now + clamp(turn, -RATE, RATE);
+		double out = shift(now, true);
+		if (out != 0) return now + clamp(out, -RATE, RATE);
+		double past = past(now);
+		// the way round to the window above (its edge FROM), and back to the one below (ABOVE, over its upper edge)
+		double up = past >= TO ? FROM + 90 - past : FROM - past, down = past >= TO ? ABOVE - past : ABOVE - 90 - past;
+		double kept = clamp(turn, down, up);
+		return kept == turn ? want : now + kept;
+	}
+
+	private static double clamp(double v, double least, double most) {
+		return Math.max(least, Math.min(most, v));
+	}
+
+	/** Degrees past a compass direction, 0 to 90. */
+	private static double past(double yaw) {
+		return ((yaw % 90) + 90) % 90;
 	}
 
 	/** The degrees to add to a course for a look outside the window, 0 for a course outside it. */
 	static double shift(double yaw, boolean right) {
 		// on the left arm the same, mirrored
-		double past = (((right ? yaw : -yaw) % 90) + 90) % 90;
+		double past = past(right ? yaw : -yaw);
 		if (past <= FROM || past >= TO) return 0;
 		double shift = past >= NEAR_TO ? ABOVE - past : FROM - past;
 		return right ? shift : -shift;

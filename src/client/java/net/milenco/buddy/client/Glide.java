@@ -61,6 +61,8 @@ final class Glide {
 	private static boolean shotHigh;
 	/** The tick the look went aside for a shot still to come (RocketAside.LEAD), -1 for none. */
 	private static int leadAt = -1;
+	/** Ticks of the last shot's hold with the look where a rocket bursts (RocketAside); with the next shot's event. */
+	private static int shotInside;
 	/**
 	 * A glide into a wall (the server's fly-into-wall, armour no help): no rocket for WALL_HOLD ticks, and one within
 	 * WALL_TAKEOFF ticks of the take-off ends the flight (stop: down where it is). On 15 Dec 2026 a take-off from a snowy slope
@@ -339,11 +341,13 @@ final class Glide {
 			rocketShotSeen = false;
 			rocketCooldown = 10;
 			Exchange.emit("flight", "action", "rocket", "left", rockets(p) - 1, "late", shotAt < 0 ? -1 : shotLate, "pull", shotAt < 0 ? -1 : shotPull,
+				"inside", shotInside, "yaw", Math.round(Mth.wrapDegrees(p.getYRot())), "plan", plan == null ? -999 : Math.round(plan.yaw),
 				"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
 			shotAt = ticks;
 			shotMinLife = 10 * (1 + duration);
 			shotLate = -1;
 			shotPull = 0;
+			shotInside = 0;
 		}
 		if (slot != was) restoreSlot = was;
 	}
@@ -540,9 +544,10 @@ final class Glide {
 			rocketHeld = hold;
 			if (plan.rocket && rocketLeft == 0 && rocketCooldown == 0 && ticks >= noRocketUntil) {
 				boolean high = mode == Mode.FLY && height >= SHOT_HIGH;
-				// (RocketAside) on a course where the rocket would burst on the buddy the look goes aside first, the shot after it
-				boolean aside = high && plan.safe() && rocketAsideOn() && RocketAside.shift(plan.yaw, rocketOnTheRight(p)) != 0;
-				if (aside && leadAt < 0) leadAt = ticks;
+				// (RocketAside) looking where the rocket would burst on the buddy, the look goes aside first and the shot comes
+				// after it; looking elsewhere it is shot at once, the look kept out of there
+				boolean aside = high && plan.safe() && rocketAsideOn();
+				if (aside && leadAt < 0) leadAt = RocketAside.shift(p.getYRot(), rocketOnTheRight(p)) != 0 ? ticks : ticks - RocketAside.LEAD;
 				if (!aside || ticks - leadAt >= RocketAside.LEAD) {
 					fireRocket = true;
 					shotHigh = high;
@@ -554,6 +559,7 @@ final class Glide {
 		double yaw = plan.yaw;
 		if ((leadAt >= 0 || shotHigh && shotAt >= 0) && mode == Mode.FLY && plan.safe() && rocketAsideOn())
 			yaw = RocketAside.look(p.getYRot(), plan.yaw, leadAt >= 0 ? ticks - leadAt - RocketAside.LEAD : ticks - shotAt, rocketOnTheRight(p));
+		if (shotAt >= 0 && ticks - shotAt < RocketAside.HOLD && RocketAside.shift(yaw, rocketOnTheRight(p)) != 0) shotInside++;
 		turn(p, (float) yaw, (float) plan.pitch);
 		// where the plan expects the buddy after the next tick, with the look as the turn leaves it
 		Flight.State next = s.copy();
