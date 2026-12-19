@@ -676,8 +676,10 @@ final class CombatBrain {
 
     // (Tuning cell_mob_swing, a fault fix of 19 Dec 2026, on) the foes standing in the buddy's own cell, walls at the eye's height on
     // all four sides: the pillbox went up with a witch, a zombie and a skeleton in the hole, the witch counted as outside its walls,
-    // and the buddy stood 14 s beside it without a swing (realfort-mobs17 r20). not a creeper: its own step answers it
-    private void noteCellMobs(AltoClef mod, LocalPlayer player, List<Mob> mobs, List<Foe> foes) {
+    // and the buddy stood 14 s beside it without a swing (realfort-mobs17 r20). not a creeper: its own step answers it.
+    // it goes into the book as one that has hit us, or no fight begins before it does: the hands may swing at it, but the order
+    // kept the wheel and dug on for 12 s with a witch in the hole (realfort-heksgat3-proef r2)
+    private void noteCellMobs(AltoClef mod, LocalPlayer player, List<Mob> mobs, List<Foe> foes, Provocations book, long now) {
         Set<Integer> before = Set.copyOf(_cellMobs);
         _cellMobs.clear();
         if (adris.altoclef.util.helpers.Tuning.get("cell_mob_swing", 0) <= 0) return;
@@ -692,6 +694,7 @@ final class CombatBrain {
             var box = mobs.get(i).getBoundingBox();
             if (!FoeRules.inCell(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, feet.getX(), feet.getY(), feet.getZ())) continue;
             _cellMobs.add(foe.id());
+            if (!foe.hitUs()) book.markHit(foe.id(), now);
             if (!before.contains(foe.id())) {
                 Debug.logInternal("combat: " + mobs.get(i).getType().toShortString() + " #" + foe.id() + " in the hole with the buddy at "
                         + feet.toShortString() + ": hit (cell_mob_swing)");
@@ -1153,7 +1156,7 @@ final class CombatBrain {
         List<Foe> foes = new ArrayList<>();
         boolean inFight = _commit.mode() == Mode.FIGHT && !_commit.perching() && !_commit.gapping();
         boolean shotByExcluded = gatherFoes(mod, dimension, book, now, player, mobs, foes, inFight);
-        noteCellMobs(mod, player, mobs, foes);
+        noteCellMobs(mod, player, mobs, foes, book, now);
         if (inFight) addBlazesThatHitUs(mod, dimension, book, now, player, mobs, foes);
         // a swelling creeper stops being angry at us (the fuse goal pushes the chase aside), so the hostile list drops it right when
         // the run away from it needs to see it

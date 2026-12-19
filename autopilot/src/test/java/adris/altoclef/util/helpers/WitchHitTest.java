@@ -266,4 +266,14 @@ public class WitchHitTest {
         assertFalse("touching the cell's edge", FoeRules.inCell(41246.4, 63, 2309.2, 41247.0, 64.95, 2309.8, 41247, 63, 2309));
         assertFalse("on the lid", FoeRules.inCell(41247.2, 66, 2309.2, 41247.8, 67.95, 2309.8, 41247, 63, 2309));
     }
+
+    // (cell_mob_swing) what noteCellMobs does with a mob in the hole: in the book it is one that has hit us, from that tick on
+    @Test
+    public void aMobPutInTheBookIsOneThatHasHitUs() {
+        Provocations book = new Provocations();
+        assertTrue(book.sinceHit(7, 1000) > CombatCommit.HIT_MEMORY);
+        book.markHit(7, 1000);
+        assertTrue(book.sinceHit(7, 1001) <= CombatCommit.HIT_MEMORY);
+        assertTrue("and no second hit for it", book.sinceHitBefore(7, 1001) > CombatCommit.HIT_MEMORY);
+    }
 }
