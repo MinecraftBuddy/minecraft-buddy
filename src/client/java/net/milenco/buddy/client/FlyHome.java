@@ -109,9 +109,13 @@ final class FlyHome {
 	static final double SCOUT_TURN = 120, SCOUT_Y = 110;
 	/** The day's time (ticks, 0 the morning) up to which a scout takes off (16:00), and from which a scout in the air lands (17:30). */
 	static final long DAY_LAST = 10_000, DAY_LAND = 11_500;
-	/** The items whose order may scout, by name (the rockets the pass takes): the biome-bound blocks and the dyes from cactus. */
-	private static final String[] SCOUT_ITEMS = { "red_sand", "cactus", "acacia", "cherry", "jungle", "cocoa", "bamboo", "melon",
-		"mangrove", "dark_oak", "pale_oak", "green_", "lime_", "cyan_", "cod" };
+	/**
+	 * The items whose order may scout, by name (the rockets the pass takes): the biome-bound blocks, the dyes from cactus and
+	 * the cookie, whose cocoa grows in the jungle alone (an order of 4 cookies walked its half hour with 64 rockets, one short
+	 * of the line for the cocoa, 19 Dec 2026).
+	 */
+	private static final String[] SCOUT_ITEMS = { "red_sand", "cactus", "acacia", "cherry", "jungle", "cocoa", "cookie", "bamboo",
+		"melon", "mangrove", "dark_oak", "pale_oak", "green_", "lime_", "cyan_", "cod" };
 
 	private static Mission mission = Mission.HOME;
 	private static adris.altoclef.util.helpers.BiomeWant.Where scoutWhere;
@@ -552,7 +556,15 @@ final class FlyHome {
 		long dayTime = level.getOverworldClockTime();
 		boolean day = dayToFly(dayTime), thunder = level.isThundering(), wet = p.isInLiquid();
 		double inf = Double.POSITIVE_INFINITY;
-		if (scoutNo(true, overworld, true, false, day, thunder, true, wet, inf, inf, elytra, rockets, res) != null) return false;
+		String no = scoutNo(true, overworld, true, false, day, thunder, true, wet, inf, inf, elytra, rockets, res);
+		if (no != null) {
+			// said once each time it changes; water comes and goes with every crossing and says nothing
+			if (!wet && !no.equals(lineSaid)) {
+				lineSaid = no;
+				Exchange.emit("flight", "action", "line waits", "why", no, "rockets", rockets, "reserve", res, "clock", FlyLine.clock(dayTime));
+			}
+			return false;
+		}
 		// no take-off where the autopilot is stuck (a wall, a cave mouth) or by a take-off that came down at once; a boat that
 		// lies still is no walk stuck (the boat is the reason below)
 		double fromFailed = Double.isNaN(lineFailX) ? inf : Math.hypot(p.getX() - lineFailX, p.getZ() - lineFailZ);
