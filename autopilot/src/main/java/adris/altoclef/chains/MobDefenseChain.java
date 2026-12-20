@@ -790,6 +790,9 @@ public class MobDefenseChain extends SingleTaskChain {
     static final int PUNCH_AGAIN_TICKS = 3;
     private final java.util.Map<Integer, Long> _punched = new java.util.HashMap<>();
     private int _punchLoggedId = -1;
+    // the ghast a ball was last sent back to, and when, for the line that it died of it
+    private Entity _sentBackTo;
+    private long _sentBackAt;
     private int _punchSkipLoggedId = -1;
     private long _ballInsideAt = Long.MIN_VALUE / 2;
     // (Tuning ghast_ball_plan) the balls the shield takes instead of the punch, by id, with the tick each was chosen; and
@@ -873,6 +876,11 @@ public class MobDefenseChain extends SingleTaskChain {
         long now = mod.getWorld().getGameTime();
         _punched.values().removeIf(t -> now - t > 40);
         _ballShield.values().removeIf(t -> now - t > 40);
+        if (_sentBackTo != null) {
+            boolean dead = _sentBackTo instanceof net.minecraft.world.entity.LivingEntity ghast && ghast.isDeadOrDying();
+            if (dead) Debug.logInternal("combat: the ghast died " + (now - _sentBackAt) + " ticks after its ball was punched back");
+            if (dead || _sentBackTo.isRemoved() || now - _sentBackAt > 80) _sentBackTo = null;
+        }
         Vec3 eye = player.getEyePosition();
         double rate = Math.max(1, mod.getWorld().tickRateManager().tickrate());
         double lead = PUNCH_LEAD_TICKS * Math.max(1, rate / 20) + pingMs(mod) / 2.0 * rate / 1000;
@@ -1033,14 +1041,54 @@ public class MobDefenseChain extends SingleTaskChain {
         // length went true at a ball we see at 3.4 and the server has at 1.7, which left one tick for the punch, and a tick
         // the hand was busy with something else let the ball through (3 Nov 2026)
         if (serverGap > PUNCH_REACH || !mod.getControllerExtras().onTarget(best, bestGap + 1)) return;
+        Vec3 ballNow = best.getBoundingBox().getCenter();
+        Vec3 look = player.getLookAngle();
+        // (Tuning ghast_punch_aim) the ball flies along the look, so the guard above asks again for the look as it is now: a look that
+        // is not on the ghast sends the ball where the line to the ghast said nothing about (PunchAim)
+        if (adris.altoclef.util.helpers.PunchAim.on() && adris.altoclef.util.helpers.Tuning.get("ghast_punch_zp_guard", 0) > 0
+                && !_punched.containsKey(best.getId())) {
+            for (ZombifiedPiglin zp : mod.getEntityTracker().getTrackedEntities(ZombifiedPiglin.class)) {
+                if (!zp.isAlive()) continue;
+                Vec3 c = zp.getBoundingBox().getCenter();
+                if (!adris.altoclef.util.helpers.PunchLine.near(ballNow.x, ballNow.y, ballNow.z, look.x, look.y, look.z,
+                        lineLength, lineRadius, c.x, c.y, c.z)) continue;
+                _ballInsideAt = now;
+                if (best.getId() != _punchSkipLoggedId) {
+                    _punchSkipLoggedId = best.getId();
+                    Debug.logInternal("combat: a ghast's ball at " + String.format("%.1f", bestGap) + ", a zombified piglin "
+                            + String.format("%.0f", c.distanceTo(eye)) + " blocks off along the look: not punched, the shield (ghast_punch_aim)");
+                }
+                return;
+            }
+        }
         if (mod.getControllerExtras().attack(best)) {
             _punched.put(best.getId(), now);
             if (best.getId() != _punchLoggedId) {
                 _punchLoggedId = best.getId();
+                Vec3 way = atShooter ? shooter.getBoundingBox().getCenter().subtract(ballNow) : null;
                 Debug.logInternal("combat: punched a ghast's ball back at " + String.format("%.1f", bestGap) + (atShooter ? ", at its ghast" : "")
-                        + ", lead " + String.format("%.1f", lead) + " ticks");
+                        + ", lead " + String.format("%.1f", lead) + " ticks" + (way == null ? "" : ", the look " + String.format("%.1f",
+                        adris.altoclef.util.helpers.PunchAim.degrees(look.x, look.y, look.z, way.x, way.y, way.z)) + " degrees off it, "
+                        + String.format("%.0f", way.length()) + " away"));
+                _sentBackTo = atShooter ? shooter : null;
+                _sentBackAt = now;
             }
         }
+    }
+
+    // (Tuning ghast_punch_aim) where to look for the ghast's ball at this place, to send it back into its ghast (PunchAim.point); null with
+    // the switch off, no such ball, or its ghast dead or too far to aim at
+    private static Vec3 ballLook(AltoClef mod, Vec3 at) {
+        if (!adris.altoclef.util.helpers.PunchAim.on()) return null;
+        for (LargeFireball ball : mod.getEntityTracker().getTrackedEntities(LargeFireball.class)) {
+            if (!ball.isAlive() || ball.position().distanceToSqr(at) > 1) continue;
+            Entity shooter = ball.getOwner();
+            if (shooter == null || !shooter.isAlive() || shooter.distanceTo(mod.getPlayer()) >= 64) return null;
+            Vec3 eye = mod.getPlayer().getEyePosition(), b = ball.getBoundingBox().getCenter(), g = shooter.getBoundingBox().getCenter();
+            double[] p = adris.altoclef.util.helpers.PunchAim.point(eye.x, eye.y, eye.z, b.x, b.y, b.z, g.x, g.y, g.z);
+            return new Vec3(p[0], p[1], p[2]);
+        }
+        return null;
     }
 
     private Creeper getClosestFusingCreeper(AltoClef mod) {
@@ -1232,7 +1280,10 @@ public class MobDefenseChain extends SingleTaskChain {
                                     && mod.getClientBaritone().getPathingBehavior().isSafeToCancel()
                                     && !(projectile.projectileType == LargeFireball.class && onPerch(mod))) {
                                 mod.getClientBaritone().getPathingBehavior().requestPause();
-                                LookHelper.lookAt(mod, projectile.position);
+                                // (ghast_punch_aim: on the point of a ghast's ball that sends it back into the ghast, not on its feet. this
+                                // look wins over punchGhastBall's ask for the ghast, LookBehavior.resolveCombat)
+                                Vec3 sendBack = projectile.projectileType == LargeFireball.class ? ballLook(mod, projectile.position) : null;
+                                LookHelper.lookAt(mod, sendBack != null ? sendBack : projectile.position);
                             }
                         }
                     }
