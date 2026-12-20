@@ -817,6 +817,10 @@ public final class Tuning {
             // blaze in a bite for 60 s, those above and past a bite are let go for up to 5 minutes and the sweep goes on
             // (BlazeAboveHold): the potions went on blazes above with no path at a3 and a5, nothing handed the wheel back
             java.util.Map.entry("blaze_above_hold", 1.0),
+            // (off: a test of 20 Dec 2026, CampWalkHold) on the way to a spawner's camp, under fire resistance, after 4 no-path bans on
+            // blazes and 60 s with no rod and none in a bite, every blaze past a bite is let go till the camp is reached; with no step
+            // closer in 90 s the spawner is dropped
+            java.util.Map.entry("camp_walk_hold", 0.0),
             // (13 Dec 2026, a fix) with no fire resistance, a corner a blaze past a bite sees now is no heal wait: cover out of
             // sight or the plain run instead (BlazeFight.cornerSeen); two anchor deaths burned in one such corner at a5
             java.util.Map.entry("corner_seen_skip", 1.0),

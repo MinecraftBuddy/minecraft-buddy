@@ -103,6 +103,7 @@ public final class RunMemory {
         BiomeLine.orderStart();
         adris.altoclef.tasks.resources.FireResTrade.forgetGoldGuard();
         BlazeAboveHold.clear();
+        CampWalkHold.clear();
         adris.altoclef.tasks.resources.MineAndCollectTask.forgetLogClimb();
         adris.altoclef.tasks.movement.TimeoutWanderTask.forgetClimb();
         SurfaceWant.clear();

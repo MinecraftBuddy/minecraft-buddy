@@ -143,6 +143,8 @@ public final class BanPolicy {
                 adris.altoclef.util.helpers.StandBan.noted(mc.level.getGameTime(), mc.player.getX(), mc.player.getY(), mc.player.getZ());
             }
         }
+        // (Tuning camp_walk_hold: and every such ban on the way to a spawner's camp, CampWalkHold)
+        if ("blaze".equals(what) && adris.altoclef.util.helpers.CampWalkHold.on()) adris.altoclef.util.helpers.CampWalkHold.banned();
         // (Tuning blaze_above_hold: the bans on blazes above the buddy are counted for the hand-back to the sweep, BlazeAboveHold)
         if ("blaze".equals(what) && adris.altoclef.util.helpers.BlazeAboveHold.on()) {
             var mc = net.minecraft.client.Minecraft.getInstance();

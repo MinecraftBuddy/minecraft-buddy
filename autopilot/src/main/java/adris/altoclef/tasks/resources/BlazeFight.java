@@ -1622,6 +1622,8 @@ final class BlazeFight {
                         // (Tuning blaze_above_hold: after the bans on blazes above with no rod and no spawner held, those above and
                         // past a bite are let go, so the sweep takes over when they are all there is, BlazeAboveHold)
                         && !adris.altoclef.util.helpers.BlazeAboveHold.skips(now, blaze.getY() - player.getY(), distance, BITE_RANGE)
+                        // (Tuning camp_walk_hold: on the way to the camp, after the bans with no rod, all past a bite, CampWalkHold)
+                        && !adris.altoclef.util.helpers.CampWalkHold.skips(distance, BITE_RANGE)
                         // (Tuning blaze_stand_ban: at a stand two no-path bans held, only a blaze within a bite, StandBan)
                         && (distance <= BITE_RANGE || !adris.altoclef.util.helpers.StandBan.on()
                             || !adris.altoclef.util.helpers.StandBan.holds(now, player.getX(), player.getY(), player.getZ()))

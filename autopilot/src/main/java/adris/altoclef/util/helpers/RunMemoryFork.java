@@ -78,6 +78,11 @@ final class RunMemoryFork {
         RunMemory.register("blaze_above_hold", () -> BlazeAboveHold.kept(), () -> BlazeAboveHold.clear(),
                 P + "util.helpers.BlazeAboveHold#bans", P + "util.helpers.BlazeAboveHold#quietSince", P + "util.helpers.BlazeAboveHold#until",
                 P + "util.helpers.BlazeAboveHold#noSpawner", P + "util.helpers.BlazeAboveHold#rods");
+        // (camp_walk_hold) the no-path bans on the way to a camp, the quiet clock, the hold with its best and stall, the rods last counted
+        RunMemory.register("camp_walk_hold", () -> CampWalkHold.kept(), () -> CampWalkHold.clear(),
+                P + "util.helpers.CampWalkHold#bans", P + "util.helpers.CampWalkHold#quietSince", P + "util.helpers.CampWalkHold#lastWalk",
+                P + "util.helpers.CampWalkHold#holding", P + "util.helpers.CampWalkHold#best", P + "util.helpers.CampWalkHold#stall",
+                P + "util.helpers.CampWalkHold#rods");
         // (slime_post) where slimes were seen below y 40
         RunMemory.register("slime_posts", () -> SlimePost.size(), () -> SlimePost.forget(), P + "util.helpers.SlimePost#SEEN");
         // (nap_once) the night lain down in, no bed again that night
