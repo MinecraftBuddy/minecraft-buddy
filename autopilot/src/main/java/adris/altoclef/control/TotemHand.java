@@ -81,7 +81,7 @@ public final class TotemHand {
         double blow = 0;
         if (melee != null && meleeAt <= (_meleeHeld ? TotemRules.MELEE_OUT : TotemRules.MELEE_IN)) {
             String kind = BuiltInRegistries.ENTITY_TYPE.getKey(melee.getType()).getPath();
-            int size = melee instanceof net.minecraft.world.entity.monster.cubemob.Slime slime ? slime.getSize() : 1;
+            int size = adris.altoclef.util.helpers.CubeReach.sizeOf(melee);
             blow = TotemRules.blow(TotemRules.hitOf(kind, size), mod.getWorld().getDifficulty().getId(), player.getArmorValue(),
                     player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
         }

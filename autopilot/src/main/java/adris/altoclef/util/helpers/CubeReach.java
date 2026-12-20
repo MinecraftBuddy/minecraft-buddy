@@ -31,6 +31,19 @@ public final class CubeReach {
     private CubeReach() {
     }
 
+    // (Tuning cube_size_right, a fault fix of 20 Dec 2026, on) in 26.3 a magma cube is no Slime any more, both are an
+    // AbstractCubeMob: a test for a Slime passed every magma cube by. the room for its hop on a bridge's next cell
+    // (place_late_box) was never added for it, and the totem's and the stand's sums took a big one's blow for a small one's
+    public static boolean isCube(net.minecraft.world.entity.Entity e) {
+        return Tuning.get("cube_size_right", 1) > 0 ? e instanceof net.minecraft.world.entity.monster.cubemob.AbstractCubeMob
+                : e instanceof net.minecraft.world.entity.monster.cubemob.Slime;
+    }
+
+    // its size, 1 for any other mob
+    public static int sizeOf(net.minecraft.world.entity.Entity e) {
+        return isCube(e) ? ((net.minecraft.world.entity.monster.cubemob.AbstractCubeMob) e).getSize() : 1;
+    }
+
     // (Tuning small_cube_blow) the blow at a small cube about to hit, in every combat mode
     public static boolean blowOn() {
         return Tuning.get("small_cube_blow", 0) > 0;

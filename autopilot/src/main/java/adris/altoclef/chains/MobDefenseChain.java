@@ -590,7 +590,7 @@ public class MobDefenseChain extends SingleTaskChain {
         } else {
             _killAura.setPolicy((_brain.auraKiting() && !standHit) || coverDig, _brain.auraShield(),
                     !coverDig && (_brain.auraFighting() || standHit || coverHands), standHit ? -1 : _brain.fightTarget());
-            _killAura.setRimGuard(lavaDig ? -1 : _brain.auraRimGuard());
+            _killAura.setRimGuard(lavaDig ? -1 : _brain.auraRimGuard(), _brain.auraRimGuard() >= 0 && _brain.auraRimGuard() == _brain.landGuard());
         }
 
         // hit what is on us.
@@ -643,6 +643,11 @@ public class MobDefenseChain extends SingleTaskChain {
             }
             // (small_cube_blow) the cube is the aura's while the blow holds, whatever the swing list says
             if (cubeBlow != null && !cubeApplied) applyForceField(cubeBlow);
+            // (cube_land_guard) the cube the shield waits for is still over the close list's four blocks
+            if (cubeBlow == null && _brain.landGuard() >= 0 && _brain.landGuard() == _brain.auraRimGuard()
+                    && mod.getWorld().getEntity(_brain.landGuard()) instanceof Mob falling && falling.isAlive()) {
+                applyForceField(falling);
+            }
         } catch (Exception e) {
             e.printStackTrace();
         }

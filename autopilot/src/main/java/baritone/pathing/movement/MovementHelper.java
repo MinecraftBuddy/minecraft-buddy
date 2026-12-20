@@ -1240,7 +1240,7 @@ public interface MovementHelper extends ActionCosts, Helper {
             if (!in && late && e instanceof LivingEntity living && living.getInterpolation() != null) {
                 var to = living.getInterpolation().target();
                 Vec3 sent = to == null ? e.position() : to.position();
-                boolean hopping = e instanceof net.minecraft.world.entity.monster.cubemob.Slime && !e.onGround();
+                boolean hopping = adris.altoclef.util.helpers.CubeReach.isCube(e) && !e.onGround();
                 in = Shapes.joinIsNotEmpty(cell, Shapes.create(lateBox(e.getBoundingBox(), e.position(), sent, hopping)), BooleanOp.AND);
             }
             if (!in) {

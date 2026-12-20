@@ -2116,6 +2116,11 @@ public final class Tuning {
             // (19 Dec 2026, a fault fix, on) the rim fight with a magma cube is over by its distance over the flat, not by its height
             // in a hop (CombatRules.rimDistance)
             java.util.Map.entry("cube_rim_flat", 1.0),
+            // (20 Dec 2026, off, built) the shield for a magma cube that comes down on the buddy at an edge, up before it lands, with
+            // nothing committed (CubeLanding). off it only notes the ones it would raise for
+            java.util.Map.entry("cube_land_guard", 0.0),
+            // (20 Dec 2026, a fault fix, on) a magma cube counts as a cube where a Slime was asked for (CubeReach.sizeOf)
+            java.util.Map.entry("cube_size_right", 1.0),
             // a magma cube counts as able to reach us from 4.5 above or below (it jumps about 4.1), not 3 like a walker, MobReachRules
             // (20 Nov 2026)
             java.util.Map.entry("cube_vertical_reach", 1.0),

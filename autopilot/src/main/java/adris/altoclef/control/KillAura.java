@@ -59,6 +59,7 @@ public class KillAura {
     private int _committedId = -1;
     // a run on a lava rim with a knocker on us: shield only, no swings, see tickEnd
     private int _rimGuardId = -1;
+    private boolean _rimStanding;
     // whose name the shield keys go under. a task that brings its own aura passes itself, so the task's own key cleanup (a
     // finished root task is let go of without onStop) still lifts them
     private final Object _owner;
@@ -122,7 +123,14 @@ public class KillAura {
     // the id the brain's rim shield for a run is up for (CombatBrain.auraRimGuard), -1 for none. only read while kiting, set
     // every tick. the aim is that foe and nobody else: a creeper closer to us would not get the shield from tickEnd either
     public void setRimGuard(int foeId) {
+        setRimGuard(foeId, false);
+    }
+
+    // standing: the guard holds with nothing committed too, for a cube coming down on us (cube_land_guard). not with a ghast's ball
+    // to hit back, that one goes first
+    public void setRimGuard(int foeId, boolean standing) {
         _rimGuardId = foeId;
+        _rimStanding = standing;
     }
 
     // a blocked hit skips the knockback, and on a rim the knock is the lava. shield only: the swing stays off (a run is all feet and
@@ -146,7 +154,7 @@ public class KillAura {
     }
 
     public void tickEnd(AltoClef mod) {
-        if (_kiting && _rimGuardId >= 0) {
+        if ((_kiting || _rimStanding && !_fighting && !(_forceHit instanceof LargeFireball)) && _rimGuardId >= 0) {
             rimGuard(mod);
             return;
         }

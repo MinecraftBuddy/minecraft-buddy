@@ -142,6 +142,8 @@ final class CombatBrain {
     // (rim_wither_run) the stand for one blow of a wither skeleton on a rim, when the last one ended, and the lines' clocks
     private final adris.altoclef.util.helpers.WitherTurnHold _rimTurn = new adris.altoclef.util.helpers.WitherTurnHold();
     private long _rimStoodAt = -1000;
+    // (cube_land_guard) the shield for a magma cube coming down on us at an edge, with nothing committed
+    private final adris.altoclef.util.helpers.CubeLanding _cubeLanding = new adris.altoclef.util.helpers.CubeLanding();
     private long _rimGoesSaidAt = -1000;
     private long _rimStandSince = -1;
     // (Tuning wither_turn_swing, off) a run that begins with a wither skeleton in reach: the rim's shield guard on it until its
@@ -666,6 +668,11 @@ final class CombatBrain {
         return _rimGuardId;
     }
 
+    // the rim guard is up for a cube still in the air and nothing is committed (cube_land_guard), -1 for none
+    int landGuard() {
+        return _cubeLanding.holding();
+    }
+
     // (cube_blow_run_hazard) a rim or deep lava near, as this tick's scan saw it
     boolean cubeHazard() {
         return _cubeHazard;
@@ -772,6 +779,7 @@ final class CombatBrain {
         _cubeHazard = false;
         _rimGuardId = -1;
         _rimHold.reset();
+        _cubeLanding.reset();
         _rimTurn.reset();
         _rimStandSince = -1;
         _turnHold.reset();
@@ -1651,6 +1659,7 @@ final class CombatBrain {
             _rimGuardId = -1;
         }
         witherTurn(mod, player, mobs, lavaIn);
+        cubeLanding(mod, player, book, now);
         _meleeNear = meleeNear;
         _meleeAround = meleeAround;
         // a shooter that was on us a moment ago still is: the ray flickers behind a tree and the skeleton steps in and out of the
@@ -2030,6 +2039,50 @@ final class CombatBrain {
         Debug.logInternal("rim guard: the run goes after " + _rimTurn.held() + " ticks: " + end.name().toLowerCase(java.util.Locale.ROOT).replace('_', ' '));
         _rimTurn.reset();
         _rimStoodAt = now;
+    }
+
+    // (Tuning cube_land_guard, off: CubeLanding) nothing committed and a magma cube coming down on us at an edge: the rim's guard
+    // (KillAura.rimGuard: faced, sneaking, the shield up, the path paused, no swing) until it lands. the cubes come from the
+    // tracker, not from the foes: one 8 up is in no list of theirs. over lava too, there the knock kills. with the key off only a
+    // note, for the count
+    private void cubeLanding(AltoClef mod, LocalPlayer player, Provocations book, long now) {
+        List<adris.altoclef.util.helpers.CubeLanding.Cube> cubes = new ArrayList<>();
+        boolean near = false;
+        for (net.minecraft.world.entity.monster.cubemob.MagmaCube cube : mod.getEntityTracker().getTrackedEntities(net.minecraft.world.entity.monster.cubemob.MagmaCube.class)) {
+            if (!cube.isAlive()) continue;
+            var to = cube.getInterpolation() == null ? null : cube.getInterpolation().target();
+            net.minecraft.world.phys.Vec3 sent = to == null ? cube.position() : to.position();
+            double flat = Math.hypot(sent.x - player.getX(), sent.z - player.getZ());
+            if (flat > 16) continue;
+            cubes.add(new adris.altoclef.util.helpers.CubeLanding.Cube(cube.getId(), cube.getSize(), sent.y - player.getY(), flat, sent.y,
+                    cube.onGround(), book.sinceHit(cube.getId(), now)));
+            near |= flat <= adris.altoclef.util.helpers.CubeLanding.reach(cube.getSize()) && !cube.onGround();
+        }
+        // (the edge is only looked at with one in the air over us, and not again once the shield is up)
+        boolean open = _commit.mode() == Mode.NONE && _rimGuardId < 0 && !player.isInLava() && !player.isInWater()
+                && (_cubeLanding.holding() >= 0 || near && mod.getClientBaritone().bsi != null
+                && (player.getOffhandItem().is(Items.SHIELD) || mod.getItemStorage().hasItem(Items.SHIELD))
+                && LavaShore.edgeNear(CliffAvoidance.of(mod.getClientBaritone().bsi), player.getX(), player.getY(), player.getZ()));
+        int was = _cubeLanding.holding();
+        int id = _cubeLanding.step(now, cubes, open);
+        boolean on = adris.altoclef.util.helpers.CubeLanding.on();
+        if (id >= 0 && was < 0) {
+            for (var cube : cubes) {
+                if (cube.id() == id) Debug.logInternal(String.format(java.util.Locale.ROOT, "cube landing: %s magma cube #%d of size %d coming down, %.1f up and %.1f off (hp %.1f)",
+                        on ? "the shield for" : "would raise the shield for", id, cube.size(), cube.up(), cube.flat(), player.getHealth()));
+            }
+        } else if (id < 0 && was >= 0) {
+            long held = _cubeLanding.held(now);
+            String at = "gone";
+            for (var cube : cubes) if (cube.id() == was) at = String.format(java.util.Locale.ROOT, "%.1f up and %.1f off, %s", cube.up(), cube.flat(),
+                    cube.sinceHit() <= held ? "its blow came" : "no blow");
+            Debug.logInternal("cube landing: over after " + held + " ticks, " + _cubeLanding.ended().name().toLowerCase(java.util.Locale.ROOT) + ": " + at
+                    + (player.isBlocking() ? ", blocking" : ", not blocking"));
+        }
+        if (id < 0 || !on) return;
+        _rim = true;
+        _rimGuardId = id;
+        _swingAt.add(id);
     }
 
     private static boolean knockOver(AltoClef mod, LocalPlayer player, Mob skel) {
