@@ -1051,6 +1051,9 @@ public final class Tuning {
             // (20 Dec 2026, a fault fix) such a drink, once at the mouth, goes on when a step takes the edge or the sight away
             // (FireDrink.edgeHolds)
             java.util.Map.entry("fire_drink_edge", 1.0),
+            // a fault fix of 20 Dec 2026: the tracker knows a bee nest though it may not be broken, so an order of honeycomb
+            // goes to one (BeeNest)
+            java.util.Map.entry("nest_known", 1.0),
             // (1 Dec 2026, a fix) a climb that times out is let off as sway on the rungs twice per cell within 30 s; the next
             // counts as a third failed move and the path goes round it (FailedMoves.forgiveClimb). Standing in a vine
             // on a ledge 7 blocks from the arrival portal, an ascend that had to place its block pressed nothing, and its 78

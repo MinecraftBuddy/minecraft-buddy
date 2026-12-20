@@ -516,7 +516,9 @@ public final class MineProcess extends BaritoneProcessHelper implements IMinePro
                 .filter(pos -> !ctx.bsi.worldContainsLoadedChunk(pos.getX(), pos.getZ()) || filter.has(ctx.get(pos.getX(), pos.getY(), pos.getZ())) || dropped.contains(pos))
 
                 // remove any that are implausible to mine (encased in bedrock, or touching lava)
-                .filter(pos -> MineProcess.plausibleToBreak(ctx, pos))
+                // (Tuning nest_known, on) a bee nest stays in: it is sheared, not broken (BeeNest)
+                .filter(pos -> MineProcess.plausibleToBreak(ctx, pos)
+                        || adris.altoclef.util.helpers.BeeNest.kept(ctx.bsi.get0(pos), ctx.altoActive))
 
                 .filter(pos -> {
                     if (Baritone.settings().allowOnlyExposedOres.value) {
