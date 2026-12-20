@@ -145,7 +145,13 @@ public class KillAura {
             stopShielding(mod);
             return;
         }
-        mod.getControllerExtras().aimAt(nearest.get(), CombatAim.Priority.AURA);
+        if (_rimStanding) {
+            // (cube_land_guard) over the path: on a bridge its step holds the head, see CubeLanding.braced
+            adris.altoclef.util.helpers.CubeLanding.brace(mod.getPlayer().tickCount);
+            mod.getControllerExtras().aimAtOverPath(nearest.get());
+        } else {
+            mod.getControllerExtras().aimAt(nearest.get(), CombatAim.Priority.AURA);
+        }
         if (StorageHelper.getItemStackInSlot(PlayerSlot.OFFHAND_SLOT).getItem() != Items.SHIELD) {
             mod.getSlotHandler().forceEquipItemToOffhand(Items.SHIELD);
         } else {

@@ -103,6 +103,7 @@ public class MovementTraverse extends Movement {
     static final String HANDS_WAIT = "bridge_hands_wait";
     static final int HANDS_TICKS = 80;
     private boolean waitsForHands;
+    private boolean braced;
     private int handsTicks;
 
     public MovementTraverse(IBaritone baritone, BetterBlockPos from, BetterBlockPos to) {
@@ -123,6 +124,7 @@ public class MovementTraverse extends Movement {
         waitsForSwap = false;
         swapTicks = 0;
         waitsForHands = false;
+        braced = false;
         handsTicks = 0;
     }
 
@@ -424,6 +426,11 @@ public class MovementTraverse extends Movement {
     // the block under dest isn't there: place it, sneaking out over the gap if we have to
     private MovementState bridge(MovementState state, BlockPos feet) {
         wasTheBridgeBlockAlwaysThere = false;
+        // (cube_land_guard) a cube comes down on us: still, sneaking, and no look of ours, the shield has to face it (CubeLanding.braced)
+        braced = adris.altoclef.util.helpers.CubeLanding.braced(ctx.player().tickCount, ctx.player().onGround());
+        if (braced) {
+            return state.setTarget(new MovementState.MovementTarget()).setInput(Input.SNEAK, true);
+        }
         waitsForHands = waitsForHands(adris.altoclef.util.helpers.Tuning.get(HANDS_WAIT, 0) > 0,
                 AltoClefSettings.getInstance().isInteractionPaused(), ctx.player().onGround(), handsTicks);
         if (waitsForHands) {
@@ -565,7 +572,7 @@ public class MovementTraverse extends Movement {
     // (ready, attempting and no option take turns while the aim wobbles), only standing still and nothing placed count
     private MovementState bridgeStall(MovementState state, BlockPos feet) {
         Vec3 at = ctx.player().position();
-        boolean overDrop = !waitsForHands && state.getStatus() == MovementStatus.RUNNING && feet.equals(dest)
+        boolean overDrop = !waitsForHands && !braced && state.getStatus() == MovementStatus.RUNNING && feet.equals(dest)
                 && EdgeSettle.hangingOver(ctx.world(), dest.getX() + 0.5, dest.getY(), dest.getZ() + 0.5);
         boolean moved = stallAt == null || at.distanceToSqr(stallAt) > STALL_MOVE * STALL_MOVE;
         stallTicks = stallTicks(stallTicks, overDrop, moved);

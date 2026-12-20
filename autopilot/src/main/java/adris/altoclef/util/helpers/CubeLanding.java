@@ -45,6 +45,21 @@ public final class CubeLanding {
     private int tries;
     private long restUntil = Long.MIN_VALUE;
 
+    // the tick the shield last held for one (the player's tickCount). a bridge mid step is never safe to cancel, so the path's pause
+    // does not land there and the step kept the head on the block it was placing: the shield stood up 11 ticks, the blow came from 87
+    // and 89 degrees off the look, past what a shield covers, and both went off the bridge (cubedrop, 2 of 10 drops). so the step
+    // asks here and stands still with the head let go. a stamp and not a flag: nobody has to clear it
+    private static int bracedAt = Integer.MIN_VALUE / 2;
+
+    public static void brace(int tick) {
+        bracedAt = tick;
+    }
+
+    // whether the bridge stands still this tick for the shield
+    public static boolean braced(int tick, boolean onGround) {
+        return onGround && tick >= bracedAt && tick - bracedAt <= 1;
+    }
+
     public static boolean on() {
         return Tuning.get("cube_land_guard", 0) > 0;
     }

@@ -115,4 +115,18 @@ public class CubeLandingTest {
         assertEquals(CubeLanding.End.CLOSED, guard.ended());
         assertEquals(-1, guard.step(6, List.of(), true));
     }
+
+    // the bridge's step asks in the same tick or the one after: no longer, or a guard that stopped would hold the bridge
+    @Test
+    public void theBridgeStandsStillOnlyWhileTheShieldHolds() {
+        assertFalse(CubeLanding.braced(0, true));
+        CubeLanding.brace(100);
+        assertTrue(CubeLanding.braced(100, true));
+        assertTrue(CubeLanding.braced(101, true));
+        assertFalse(CubeLanding.braced(102, true));
+        // in the air there is nothing to stand still on
+        assertFalse(CubeLanding.braced(100, false));
+        // a new life counts its ticks from nothing again
+        assertFalse(CubeLanding.braced(5, true));
+    }
 }
