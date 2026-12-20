@@ -80,6 +80,20 @@ public class PerchBallTest {
         assertFalse(PunchLine.near(0, 75, 0, 1, 0, 0, PerchBall.ZP_LENGTH, PerchBall.ZP_RADIUS, 3, 74.5, 4));
     }
 
+    // brugbal r5: a drink on the buddy's own bridge as the ball came
+    @Test
+    public void aBallComingAtTheStandKeepsTheHandsFree() {
+        assertTrue(PerchBall.keepsHandFree(true, true, 23.9, 24));
+        assertTrue(PerchBall.keepsHandFree(true, true, 2, 24));
+        // far off still, on broad ground (the shield's call ends the bite there), or switched off
+        assertFalse(PerchBall.keepsHandFree(true, true, 24.1, 24));
+        assertFalse(PerchBall.keepsHandFree(true, false, 5, 24));
+        assertFalse(PerchBall.keepsHandFree(false, true, 5, 24));
+        // the call holds the food chain off this tick and the next, and then no more
+        assertTrue(BiteRules.dodgeHolds(101, 100));
+        assertFalse(BiteRules.dodgeHolds(102, 100));
+    }
+
     @Test
     public void noFloorWithinTwoIsNoStand() {
         Cells cells = sea(pillar(0, 0, 60));

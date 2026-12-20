@@ -930,6 +930,16 @@ public class MobDefenseChain extends SingleTaskChain {
             mod.getControllerExtras().aimAtOverPath(owner != null && owner.isAlive() && owner.distanceTo(player) < 64 ? owner : shieldBall);
             return;
         }
+        // (perch_ball_no_bite) on a narrow stand over the sea no shield goes up for the ball and ends a bite, so the hands are called
+        // for here: the food chain lets go of a meal or a drink and begins none (PerchBall)
+        if (best != null && adris.altoclef.util.helpers.PerchBall.keepsHandFree(adris.altoclef.util.helpers.PerchBall.noBiteOn(),
+                bestGap <= PLAN_WATCH && onPerch(mod), bestGap, PLAN_WATCH)) {
+            if (mod.getFoodChain().biting() && best.getId() != _perchBiteLoggedId) {
+                _perchBiteLoggedId = best.getId();
+                Debug.logInternal("perch: the bite lets go for a ghast's ball at " + String.format("%.1f", bestGap) + " (perch_ball_no_bite)");
+            }
+            _dodgeTick = now;
+        }
         if (best == null || bestGap > PUNCH_WATCH) return;
         // (Tuning ghast_punch_min, 3.3 by default, route jar 2: a ball closer than that is not punched, the shield is raised for
         // it instead. punched at 2.6 to 3.2, as our copy is late, the ball burst on the buddy four times in ten, the server's
@@ -1046,6 +1056,7 @@ public class MobDefenseChain extends SingleTaskChain {
     // standing still (a raised shield walks at a fifth of the speed), a perch shields for nothing
     // (perch_ball_no_stand) the feet on a narrow stand over the sea in the nether, read at most once a tick
     private long _perchAt = Long.MIN_VALUE;
+    private int _perchBiteLoggedId = -1;
     private boolean _perch;
 
     private boolean onPerch(AltoClef mod) {

@@ -23,6 +23,10 @@ import baritone.pathing.movement.CliffAvoidance.Cells;
 //   met the ball: 10 of the 16 left so on such a stand hit, against 9 of the 40 punched, and one let a ball take the bridge's
 //   block and the buddy with it for a piglin 48 blocks off (realfort-doorren.A r3, a2). what angers a pack is the ball's blast,
 //   2 blocks wide (ServerExplosion), not the piglin's distance from the buddy
+// - perch_ball_no_bite (a fault fix of 20 Dec 2026, on): a meal or a drink lets go for a ball that comes at such a stand, and none
+//   begins. elsewhere the shield's call ends the bite (BiteRules.shieldMayStart), here no shield goes up, so the bite kept the
+//   hands and the ball met nothing: a drink begun on the buddy's own bridge with a ghast 44 off, thrown off it, 14 hp of fall
+//   (realfort-brugbal-proef r5, a2). a drink for a burn or in lava goes on, the mob defense stands down for it (FireDrink)
 // - perch_climb_on (on): on such a stand with the path's goal close above (within CLIMB_SIDE sideways, CLIMB_CAP up) and the
 //   climb left shorter than the way down to the shelter's ground, the ghast shelter lets the climb go on: r44 dug its own
 //   pillar down 21 blocks in the ghast's sight, 16 under the portal, to go back to ground 55 below
@@ -52,6 +56,15 @@ public final class PerchBall {
 
     public static boolean zpLineOn() {
         return punchOn() && Tuning.get("perch_zp_line", 0) > 0;
+    }
+
+    public static boolean noBiteOn() {
+        return punchOn() && Tuning.get("perch_ball_no_bite", 0) > 0;
+    }
+
+    // whether the hands are kept free for the nearest ball coming at us, gap blocks off: from watch on, about 16 ticks out
+    public static boolean keepsHandFree(boolean on, boolean perch, double gap, double watch) {
+        return on && perch && gap <= watch;
     }
 
     // the way back looked along for a piglin on such a stand: this far, and this wide to each side

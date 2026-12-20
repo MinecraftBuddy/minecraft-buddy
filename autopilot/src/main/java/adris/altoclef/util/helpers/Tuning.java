@@ -860,6 +860,9 @@ public final class Tuning {
             // shield goes up for it (PerchBall, MobDefenseChain.onPerch)
             java.util.Map.entry("perch_carry", 1.0),
             java.util.Map.entry("perch_zp_line", 1.0),
+            // (20 Dec 2026, a fault fix) on such a stand a meal or a drink lets go for a ball that comes, and none begins: no shield
+            // goes up there, whose call ends the bite elsewhere (PerchBall.keepsHandFree, MobDefenseChain.punchGhastBall)
+            java.util.Map.entry("perch_ball_no_bite", 1.0),
             // (13 Dec 2026, same) on such a stand with the path's goal within 3 sideways and 24 up, and that climb shorter than the
             // way down, the ghast shelter lets the climb go on: r44's shelter dug its own pillar down 16 under the portal
             // (PerchBall.climbShorter, GhastShelterChain.perchClimb)
