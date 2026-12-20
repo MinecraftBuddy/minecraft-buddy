@@ -4353,6 +4353,17 @@ public final class CombatCommit {
             nearest = Math.min(nearest, foe.distance());
             if (foe.wither()) witherListed = t.now();
         }
+        // (creeper_gone_run_end) the run for a creeper that keeps coming back is over once no creeper is listed (it blew, died or
+        // went) while a witch is: running on in the witch's line, slower than the witch with a bite on the move, gave it harming
+        // on the back until dead (mobs18 r44, 20 Dec 2026). idle then hands the witch's next hit to the cover again
+        if (why == Why.REPEAT_CREEPER && Tuning.get("creeper_gone_run_end", 0) > 0 && creeperGoneWitchStays(t.foes())) {
+            long nowhere = creeperRunNowhereAt;
+            idleNote = "creeper_gone_run_end: the creeper is gone and a witch is not: the run for it ends";
+            Event over = end(t, Event.RUN_CLEAR);
+            // the creeper is gone, so this run's distance says nothing about the next one that comes back
+            creeperRunNowhereAt = nowhere;
+            return over;
+        }
         // RUN_CLEAR and the sight count both stop short of a bow: 12 blocks is well inside SHOOTER_RANGE, and a skeleton round a
         // corner is one step from its line again. neither ending counts until it is out of range. the cap still ends the run
         boolean bowRange = inBowRange(t);
@@ -4514,6 +4525,16 @@ public final class CombatCommit {
         // (unarmed_no_chase_fight) unarmed: a wall instead, the fight only with nothing to wall with
         if (wallInstead(t, chaser, true)) return Event.NONE;
         return startFight(t, chaser, Why.CHASED, Event.RUN_CHASED_FIGHT, true);
+    }
+
+    // (creeper_gone_run_end) no creeper in the foe list (angry and within 16) and a witch in it
+    static boolean creeperGoneWitchStays(List<Foe> foes) {
+        boolean witch = false;
+        for (Foe foe : foes) {
+            if (foe.creeper()) return false;
+            witch |= foe.kind() == Kind.LOBBER;
+        }
+        return witch;
     }
 
     // a run that exists because the creeper step kept going round stays a run while that creeper is still within 8: turning on
