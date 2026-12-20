@@ -258,6 +258,15 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private BlockPos _exitOwnSaid;
     private final java.util.Set<BlockPos> _exitRefusedSaid = new java.util.HashSet<>();
     private boolean _exitStoneFreed;
+    // (Tuning exit_bank) the digs of this way out, and the one under way
+    private final adris.altoclef.util.helpers.ExitBank _bank = new adris.altoclef.util.helpers.ExitBank();
+    private adris.altoclef.tasks.speedrun.gamer.tasks.NetherBlockRestock _bankDig;
+    private int _bankStop;
+    private int _bankFrom;
+    private long _bankTicks;
+    private BlockPos _bankAt;
+    private boolean _bankSaid;
+    private boolean _bankDue;
 
     private BlockPos _foundBlazeSpawner = null;
     // where we camp: a cell out past the spawn area (LavaShore.campSpot), picked once per spawner. null = the room had none, so
@@ -2660,6 +2669,12 @@ public class CollectBlazeRodsTask extends ResourceTask {
         // first. the dig is not the exit's time, its ticks go back off the cap and the walk's stall clock never sees them
         BlockPos target = tracked.orElse(kept);
         if (first && target != null && me.position().distanceTo(Vec3.atBottomCenterOf(target)) > EXIT_RESTOCK_FAR) {
+            Task bank = exitBank(mod, target, step);
+            if (bank != null) {
+                _exitTicks -= step;
+                setDebugState("Out of the nether: blocks first, for the sea on the way");
+                return bank;
+            }
             Task dig = exitRestock(mod);
             if (dig != null) {
                 _exitTicks -= step;
@@ -2792,6 +2807,64 @@ public class CollectBlazeRodsTask extends ResourceTask {
         if (!_restock.isActive() && _restock.exhaustedEnds() >= EXIT_RESTOCK_DRY) return null;
         return _restock.tick(mod, adris.altoclef.util.helpers.RouteRules.EXIT_RESTOCK_LOW,
                 adris.altoclef.util.helpers.RouteRules.EXIT_RESTOCK_TO, WorldHelper.getTicks() / 20.0);
+    }
+
+    // (Tuning exit_bank, off; ExitBank has the numbers and why) the bag filled on firm ground before the way out crosses a lava sea.
+    // step: the exit's own ticks since the last one, so a fight in between is not the dig's time. with the switch off the looks go on
+    // to the first one that would have dug, so both arms of a block say which ways out it is about
+    private Task exitBank(AltoClef mod, BlockPos portal, long step) {
+        boolean on = adris.altoclef.util.helpers.ExitBank.on();
+        BlockPos feet = mod.getPlayer().blockPosition();
+        int bag = mod.getClientBaritone().getInventoryBehavior().spareThrowawayCount();
+        if (_bankDig == null) {
+            if (_bankDue && !on) return null;
+            if (_restock.isActive() || mod.getWorld().getGameTime() % 10 != 0 || !_bank.open(feet.getX(), feet.getY(), feet.getZ())
+                    || !CampRefillStep.firm(mod, feet)) return null;
+            double spawner = _foundBlazeSpawner == null ? Double.MAX_VALUE : Math.sqrt(_foundBlazeSpawner.distSqr(feet));
+            if (!adris.altoclef.util.helpers.ExitBank.quiet(spawner, nearestWither(mod))) return null;
+            int sea = adris.altoclef.util.helpers.ExitBank.sea(baritone.pathing.movement.CliffAvoidance.of(
+                    new baritone.utils.BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true)),
+                    feet.getX(), feet.getY(), feet.getZ(), portal.getX(), portal.getY(), portal.getZ());
+            boolean due = adris.altoclef.util.helpers.ExitBank.due(true, bag, sea);
+            if (!_bankSaid || due) {
+                Debug.logInternal("exit: " + bag + " blocks in the bag at " + feet.toShortString() + ", " + sea
+                        + " columns over the sea seen on the way to the portal" + (due ? ": dig to " + adris.altoclef.util.helpers.ExitBank.TO
+                        + (on ? " first" : " wanted, not done") : "") + " (exit_bank)");
+                _bankSaid = true;
+            }
+            if (!due) return null;
+            _bankDue = true;
+            if (!on) return null;
+            _bankDig = new adris.altoclef.tasks.speedrun.gamer.tasks.NetherBlockRestock(adris.altoclef.util.helpers.ExitBank.BAND, true, true);
+            // (the dig counts every placeable block in the bag, the walk only those no recipe keeps)
+            _bankStop = adris.altoclef.util.helpers.ExitBank.TO + Math.max(0,
+                    adris.altoclef.tasks.speedrun.gamer.tasks.NetherBlockRestock.heldThrowaways(mod) - bag);
+            _bankFrom = bag;
+            _bankAt = feet.immutable();
+            _bankTicks = 0;
+        } else {
+            _bankTicks += step;
+        }
+        boolean there = adris.altoclef.util.helpers.ExitBank.at(Math.sqrt(_bankAt.distSqr(feet)));
+        if (there) {
+            Task dig = _bankDig.tick(mod, _bankStop, _bankStop, _bankTicks / 20.0);
+            if (dig != null) return dig;
+            // (nothing to dig in view for a moment: the wait for more, not a step onto the bridge)
+            if (_bankDig.isActive()) return new adris.altoclef.tasks.movement.IdleTask();
+        }
+        _bankDig = null;
+        _bank.ended(bag, feet.getX(), feet.getY(), feet.getZ());
+        Debug.logInternal("exit: " + _bankFrom + " to " + bag + " blocks in " + _bankTicks / 20 + " s at " + feet.toShortString() + ", dig "
+                + _bank.tries() + " of " + adris.altoclef.util.helpers.ExitBank.TRIES + (there ? "" : ", left behind by a run") + " (exit_bank)");
+        return null;
+    }
+
+    private static double nearestWither(AltoClef mod) {
+        double near = Double.MAX_VALUE;
+        for (var s : mod.getEntityTracker().getTrackedEntities(net.minecraft.world.entity.monster.skeleton.WitherSkeleton.class)) {
+            if (s.isAlive()) near = Math.min(near, s.distanceTo(mod.getPlayer()));
+        }
+        return near;
     }
 
     private void exitRestockFresh() {

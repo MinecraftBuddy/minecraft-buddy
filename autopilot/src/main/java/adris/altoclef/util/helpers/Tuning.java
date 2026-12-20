@@ -1775,6 +1775,9 @@ public final class Tuning {
             // and 1 cobblestone three portals were passed over in 20 minutes, every search "no further than 0 blocks" (look 238,
             // heel-232-mc3 r3), RouteRules.EXIT_RESTOCK_LOW
             java.util.Map.entry("exit_restock", 1.0),
+            // (20 Dec 2026, off, under test) the same walk fills the bag to 144 on firm ground before a lava sea on its way, when it holds
+            // fewer than 128, the fortress's walls included: exit_restock's moment came on the bridge, where nothing can be dug (ExitBank)
+            java.util.Map.entry("exit_bank", 0.0),
             // the netherrack dig never takes a block of the column the feet stand on: on a pillar of the buddy's own every block
             // under the feet has the pillar under it and the break walks to its side, into the air (fortress a2's exit, a2-proef
             // r5: the pillar dug away for 2 minutes over the lava sea till a ghast's push threw the buddy off),

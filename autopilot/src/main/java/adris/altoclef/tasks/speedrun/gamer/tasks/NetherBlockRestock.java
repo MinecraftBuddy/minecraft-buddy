@@ -27,14 +27,21 @@ public class NetherBlockRestock {
     // how far round the start the first dig goes, and whether it takes basalt and blackstone as well as netherrack
     private final int band;
     private final boolean stone;
+    // (exit_bank) a fortress's bricks too, its walls and parapets: never from the feet's floor down
+    private final boolean bricks;
 
     public NetherBlockRestock() {
         this(NetherRestock.BAND_RADIUS, false);
     }
 
     public NetherBlockRestock(int band, boolean stone) {
+        this(band, stone, false);
+    }
+
+    public NetherBlockRestock(int band, boolean stone, boolean bricks) {
         this.band = band;
         this.stone = stone;
+        this.bricks = bricks;
     }
 
     public boolean isActive() {
@@ -94,7 +101,8 @@ public class NetherBlockRestock {
             // the same array counts and digs, two lists would disagree on done and hand a finished task back every tick
             task = new MineAndCollectTask(new ItemTarget[]{new ItemTarget(placeable, stopAt)},
                     MiningRequirement.WOOD).noReserve().onlyWhere(p -> (strict ? NetherRestock.inRestockBand(origin, p, band)
-                            && digs(mod.getWorld().getBlockState(p))
+                            && (digs(mod.getWorld().getBlockState(p))
+                            || bricks && p.getY() >= feetY(mod) && mod.getWorld().getBlockState(p).is(Blocks.NETHER_BRICKS))
                             : NetherRestock.inReach(mod.getPlayer().getEyePosition(), p))
                             && NetherRestock.keepsFooting(feetY(mod), p, solidBelow(mod, p))
                             && !(keepColumn && NetherRestock.underFeet(mod.getPlayer().getBlockX(), feetY(mod), mod.getPlayer().getBlockZ(), p))

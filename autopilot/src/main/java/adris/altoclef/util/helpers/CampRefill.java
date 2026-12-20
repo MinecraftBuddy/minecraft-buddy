@@ -55,6 +55,16 @@ public final class CampRefill {
     // stands over the sea or a deep drop (SeaStuck.overSea), and the climb up. the path's own count saw only its current and next
     // segment, 2-9 blocks of a crossing (realfort-bijvul8-proef). pure
     public static int crossing(CliffAvoidance.Cells cells, int x0, int y0, int z0, int x1, int y1, int z1) {
+        return columns((x, y, z) -> SeaStuck.overSea(cells, false, x, y, z, true), x0, y0, z0, x1, y1, z1) + Math.max(0, y1 - y0);
+    }
+
+    // a column of that way, the feet at y
+    interface Column {
+        boolean counts(int x, int y, int z);
+    }
+
+    // how many of the columns on the stepwise line count. pure
+    static int columns(Column column, int x0, int y0, int z0, int x1, int y1, int z1) {
         int ax = Math.abs(x1 - x0), az = Math.abs(z1 - z0);
         int sx = Integer.signum(x1 - x0), sz = Integer.signum(z1 - z0);
         int n = ax + az;
@@ -69,9 +79,9 @@ public final class CampRefill {
                 doneZ++;
             }
             int y = y0 + (int) Math.round((double) (y1 - y0) * i / n);
-            if (SeaStuck.overSea(cells, false, x, y, z, true)) count++;
+            if (column.counts(x, y, z)) count++;
         }
-        return count + Math.max(0, y1 - y0);
+        return count;
     }
 
     public static int want(int left) {
