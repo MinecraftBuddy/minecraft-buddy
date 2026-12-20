@@ -200,5 +200,6 @@ adris.altoclef.tasks.movement.TimeoutWanderTask#_climb the climb out of a cave u
 adris.altoclef.tasks.resources.CollectStrippedBambooTask#STRIPPED a constant table
 adris.altoclef.tasks.resources.CollectStrippedLogTask#_axes a constant table
 adris.altoclef.util.helpers.BiomeWant#HAY a constant table
+adris.altoclef.util.helpers.CubeLanding#bracedAt the tick the shield last held for a falling cube, good for that tick and the next; an old one holds a bridge step two ticks at most
 adris.altoclef.util.helpers.SurfaceWant#endedAt,givenUpAt,hold the wander's surface want and the waits after a climb, cleared by RunMemory.orderStart
 adris.altoclef.util.helpers.HangingWater#_last,_since game ticks of the spell under a ceiling's water; a gap of a second begins them anew
