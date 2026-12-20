@@ -335,6 +335,12 @@ public final class EdgeSettle {
         if (under == null || !mayEngage(true, false, false, resting, false, false, false, hanging(p.getX(), p.getY(), p.getZ(), probe(world)))) {
             return;
         }
+        // a centre already inside its support would end SETTLED on the next tick (inland() has nothing for it either). hanging()
+        // says yes there when the support itself burns (a magma block in the deltas), and the knock window after its hotFloor
+        // hurt started the settle again every other tick: 25 starts in 2.75 s with the path held (brug2.A r35, 20 Dec 2026)
+        if (inside(p.getX(), p.getZ(), under)) {
+            return;
+        }
         active = true;
         ticks = 0;
         support = under;
