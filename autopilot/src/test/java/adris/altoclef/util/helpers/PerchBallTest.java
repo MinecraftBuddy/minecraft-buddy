@@ -126,4 +126,23 @@ public class PerchBallTest {
         assertTrue(GhastBallPlan.shield(9.6, 1.3, 1.3, PerchBall.punchMin(false, min), reach, lead));
         assertEquals(min, PerchBall.punchMin(false, min), 0);
     }
+
+    @Test
+    public void theHeadStartsAsEarlyAsTheTurnNeeds() {
+        // realfort-brugbal2-proef r3: 105 degrees, begun at 12, the punch went out at 3.0
+        assertTrue(PerchBall.aimFrom(true, true, false, 105, 12, 24) > 20);
+        // a ball at its fastest leaves the turn's ticks before it is at 4
+        for (int deg = 0; deg <= 180; deg += 5) {
+            double from = PerchBall.aimFrom(true, true, false, deg, 12, 24);
+            assertTrue(from >= 12 && from <= 24);
+            if (from < 24) assertTrue((from - 4) / 1.9 >= PerchBall.turnTicks(deg) + 1 - 1e-9);
+        }
+        // the look on the ghast already: no earlier than elsewhere
+        assertEquals(12, PerchBall.aimFrom(true, true, false, 5, 12, 24), 0);
+        // a turn begun is not given back to the path on the way
+        assertEquals(24, PerchBall.aimFrom(true, true, true, 2, 12, 24), 0);
+        // elsewhere, and with the switch off, as it was
+        assertEquals(12, PerchBall.aimFrom(true, false, false, 170, 12, 24), 0);
+        assertEquals(12, PerchBall.aimFrom(false, true, false, 170, 12, 24), 0);
+    }
 }

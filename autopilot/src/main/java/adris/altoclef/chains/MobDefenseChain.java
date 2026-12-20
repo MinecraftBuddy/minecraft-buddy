@@ -940,7 +940,21 @@ public class MobDefenseChain extends SingleTaskChain {
             }
             _dodgeTick = now;
         }
-        if (best == null || bestGap > PUNCH_WATCH) return;
+        if (best == null || bestGap > PLAN_WATCH) return;
+        // (perch_ball_turn) on a narrow stand over the sea the head starts as early as the turn needs, PUNCH_WATCH elsewhere
+        if (bestGap > PUNCH_WATCH) {
+            if (!adris.altoclef.util.helpers.PerchBall.turnOn() || !onPerch(mod)) return;
+            Entity from = best.getOwner();
+            Vec3 at = (from != null && from.isAlive() && from.distanceTo(player) < 64 ? from : best).getBoundingBox().getCenter();
+            double off = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, player.getLookAngle().normalize().dot(at.subtract(eye).normalize())))));
+            boolean begun = best.getId() == _perchTurnId;
+            if (bestGap > adris.altoclef.util.helpers.PerchBall.aimFrom(true, true, begun, off, PUNCH_WATCH, PLAN_WATCH)) return;
+            if (!begun) {
+                _perchTurnId = best.getId();
+                Debug.logInternal("perch: the head goes to a ghast's ball at " + String.format("%.1f", bestGap) + ", "
+                        + String.format("%.0f", off) + " degrees off (perch_ball_turn)");
+            }
+        }
         // (Tuning ghast_punch_min, 3.3 by default, route jar 2: a ball closer than that is not punched, the shield is raised for
         // it instead. punched at 2.6 to 3.2, as our copy is late, the ball burst on the buddy four times in ten, the server's
         // ball already at it: twice the knock into the lava, once its death; none of twelve punched from 3.5 to 4.0 did. the
@@ -1057,6 +1071,8 @@ public class MobDefenseChain extends SingleTaskChain {
     // (perch_ball_no_stand) the feet on a narrow stand over the sea in the nether, read at most once a tick
     private long _perchAt = Long.MIN_VALUE;
     private int _perchBiteLoggedId = -1;
+    // the ball the head went to early on a narrow stand (perch_ball_turn)
+    private int _perchTurnId = -1;
     private boolean _perch;
 
     private boolean onPerch(AltoClef mod) {

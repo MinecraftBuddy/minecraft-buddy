@@ -27,6 +27,11 @@ import baritone.pathing.movement.CliffAvoidance.Cells;
 //   begins. elsewhere the shield's call ends the bite (BiteRules.shieldMayStart), here no shield goes up, so the bite kept the
 //   hands and the ball met nothing: a drink begun on the buddy's own bridge with a ghast 44 off, thrown off it, 14 hp of fall
 //   (realfort-brugbal-proef r5, a2). a drink for a burn or in lava goes on, the mob defense stands down for it (FireDrink)
+// - perch_ball_turn (a fault fix of 20 Dec 2026, on): on such a stand the head starts for the ball as early as its turn needs. it
+//   began at 12 blocks, about 6 ticks before the punch is due, and a turn of 100 degrees takes 8: the punch went out at 2.5 and
+//   3.0, the server's ball already there, and the blast took the netherrack from under the feet (realfort-brugbal2-proef r3,
+//   13 hp of fall; three more falls in five days began a turn of 100 degrees or more 6 to 10 ticks before the hit). of the
+//   balls punched from 3.5 blocks on 3% still hurt, of those at 2.5 to 3.5 29%
 // - perch_climb_on (on): on such a stand with the path's goal close above (within CLIMB_SIDE sideways, CLIMB_CAP up) and the
 //   climb left shorter than the way down to the shelter's ground, the ghast shelter lets the climb go on: r44 dug its own
 //   pillar down 21 blocks in the ghast's sight, 16 under the portal, to go back to ground 55 below
@@ -65,6 +70,28 @@ public final class PerchBall {
     // whether the hands are kept free for the nearest ball coming at us, gap blocks off: from watch on, about 16 ticks out
     public static boolean keepsHandFree(boolean on, boolean perch, double gap, double watch) {
         return on && perch && gap <= watch;
+    }
+
+    public static boolean turnOn() {
+        return punchOn() && Tuning.get("perch_ball_turn", 0) > 0;
+    }
+
+    // a ball's highest speed, blocks a tick: 0.1 added and 0.95 kept each tick (AbstractHurtingProjectile)
+    static final double BALL_SPEED = 1.9;
+    // where the head has to be on the ghast: the punch's first tick, a ball seen at about 4
+    static final double TURNED_BY = 4;
+
+    // the ticks a turn of so many degrees takes the combat aim, read from the falls' frames: 105 in 8, 171 in 8, 49 in 6
+    static double turnTicks(double degrees) {
+        return degrees <= 10 ? 1 : 4.5 + degrees / 30;
+    }
+
+    // how far out the head goes to the ball, or its ghast, `degrees` away from the look: base, on such a stand farther out when the
+    // turn needs it, max at most. a ball the head went to already (begun) keeps it, or the path would take it back on the way
+    public static double aimFrom(boolean on, boolean perch, boolean begun, double degrees, double base, double max) {
+        if (!on || !perch) return base;
+        if (begun) return max;
+        return Math.max(base, Math.min(max, TURNED_BY + BALL_SPEED * (turnTicks(degrees) + 1)));
     }
 
     // the way back looked along for a piglin on such a stand: this far, and this wide to each side
