@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import adris.altoclef.util.helpers.BeeNest.Step;
+import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.Before;
 import org.junit.Test;
@@ -53,5 +55,44 @@ public class BeeNestTest {
     @Test
     public void withoutACampfireWanted() {
         assertEquals(Step.SHEAR, BeeNest.step(true, true, false, false, false, true, 5, true));
+    }
+
+    private static BeeNest.Nest nest(int x, double distance, int honey, long since) {
+        return new BeeNest.Nest(new BlockPos(x, 70, 0), distance, BeeNest.rank(honey, since));
+    }
+
+    // cascade, realfort-honing-proef run 1: the near nest stood at no honey for 23 minutes, the one sheared before filled again
+    @Test
+    public void aNestThatFilledBeforeGoesBeforeANearerUnknownOne() {
+        assertEquals(1, BeeNest.best(List.of(nest(2, 10, 0, -1), nest(1, 137, -1, 5700))).pos().getX());
+        // a full one in view goes before both
+        assertEquals(3, BeeNest.best(List.of(nest(2, 10, 0, -1), nest(1, 137, -1, 9000), nest(3, 60, 5, -1))).pos().getX());
+        // nothing known of any: the nearest
+        assertEquals(2, BeeNest.best(List.of(nest(1, 137, -1, -1), nest(2, 10, 0, -1))).pos().getX());
+    }
+
+    @Test
+    public void theWaitIsLeftOnlyForANestThatIsOrMayBeFull() {
+        int here = BeeNest.rank(0, 2000);
+        assertTrue(BeeNest.rather(nest(1, 50, 5, -1), here));
+        assertTrue(BeeNest.rather(nest(1, 137, -1, BeeNest.REFILL), here));
+        assertFalse(BeeNest.rather(nest(1, 137, -1, BeeNest.REFILL - 1), here));
+        assertFalse(BeeNest.rather(nest(1, 20, 3, -1), BeeNest.rank(0, -1)));
+        assertFalse(BeeNest.rather(null, here));
+    }
+
+    @Test
+    public void shearedNestsAreRememberedUntilTheClockGoesBack() {
+        BlockPos a = new BlockPos(1000, 70, 1000);
+        BlockPos b = new BlockPos(1100, 70, 1000);
+        BeeNest.sheared(a, 50_000);
+        assertEquals(4000, BeeNest.since(a, 54_000));
+        assertEquals(-1, BeeNest.since(b, 54_000));
+        // another world, an earlier clock
+        BeeNest.sheared(b, 100);
+        assertEquals(-1, BeeNest.since(a, 200));
+        assertFalse(BeeNest.shearedNests().contains(a));
+        BeeNest.forget(b);
+        assertFalse(BeeNest.shearedNests().contains(b));
     }
 }

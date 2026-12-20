@@ -1,5 +1,9 @@
 package adris.altoclef.util.helpers;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -13,7 +17,63 @@ public final class BeeNest {
     // honey at which shears give honeycomb
     public static final int RIPE = 5;
 
+    // a nest takes five trips to fill, each with 2400 ticks of a bee inside (BeehiveBlockEntity), by day and out of the rain:
+    // two or three bees need some minutes. one sheared this long ago may well be full again
+    public static final long REFILL = 6000;
+    // a nest sheared is gone back to from this far
+    public static final double BACK_RANGE = 300;
+
+    // the nests sheared, with the game time: their bees know flowers. static: the order is begun anew after a break (a boat, a
+    // night) and went to the nearest nest then, whose bees had never found a flower, while the first one filled up 137 blocks
+    // off (cascade, realfort-honing-proef run 1)
+    private static final Map<BlockPos, Long> SHEARED = new HashMap<>();
+
     private BeeNest() {
+    }
+
+    public static void sheared(BlockPos nest, long time) {
+        // the clock went back: another world
+        SHEARED.values().removeIf(t -> t > time);
+        SHEARED.put(nest.immutable(), time);
+    }
+
+    public static void forget(BlockPos nest) {
+        SHEARED.remove(nest);
+    }
+
+    public static List<BlockPos> shearedNests() {
+        return List.copyOf(SHEARED.keySet());
+    }
+
+    // ticks since it was sheared, -1 for never
+    public static long since(BlockPos nest, long time) {
+        Long t = SHEARED.get(nest);
+        return t == null || t > time ? -1 : time - t;
+    }
+
+    // how soon a nest gives honeycomb, less is sooner. honey: -1 out of view. 0 full in view, 1 sheared long enough ago to be
+    // full again, 2 known to fill (some honey, or sheared before), 3 nothing known: its bees may have no flower at all
+    public static int rank(int honey, long since) {
+        if (honey >= RIPE) return 0;
+        if (honey < 0 && since >= REFILL) return 1;
+        if (honey > 0 || since >= 0) return 2;
+        return 3;
+    }
+
+    public record Nest(BlockPos pos, double distance, int rank) {
+    }
+
+    // the nest to go to: the soonest, of those the nearest. null without any
+    public static Nest best(List<Nest> nests) {
+        Nest best = null;
+        for (Nest n : nests)
+            if (best == null || n.rank() < best.rank() || n.rank() == best.rank() && n.distance() < best.distance()) best = n;
+        return best;
+    }
+
+    // leave the nest waited at for this one: only for one that is full, or may well be
+    public static boolean rather(Nest other, int rankHere) {
+        return other != null && other.rank() <= 1 && other.rank() < rankHere;
     }
 
     public static boolean on() {

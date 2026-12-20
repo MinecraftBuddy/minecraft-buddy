@@ -12,7 +12,10 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.BeeNest;
 import adris.altoclef.util.helpers.WorldHelper;
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -25,6 +28,8 @@ public class CollectHoneycombTask extends ResourceTask {
     private BlockPos _nest;
     // a campfire stood under the nest when its chunk was last in view
     private boolean _fire;
+    // the nest was full at the last look
+    private boolean _full;
 
     public CollectHoneycombTask(int targetCount) {
         super(Items.HONEYCOMB, targetCount);
@@ -47,12 +52,8 @@ public class CollectHoneycombTask extends ResourceTask {
     @Override
     protected Task onResourceTick(AltoClef mod) {
         if (_nest == null) {
-            Optional<BlockPos> getNearestNest = mod.getBlockTracker().getNearestTracking(Blocks.BEE_NEST);
-            if (getNearestNest.isPresent()) {
-                _nest = getNearestNest.get();
-                _fire = false;
-                Debug.logInternal("honeycomb: a nest at " + _nest.toShortString() + " (" + BeeNest.SWITCH + ")");
-            }
+            BeeNest.Nest best = BeeNest.best(nests(mod));
+            if (best != null) take(best);
         }
         // If we are STILL null
         if (_nest == null) {
@@ -75,6 +76,7 @@ public class CollectHoneycombTask extends ResourceTask {
                 _nest.closerToCenterThan(mod.getPlayer().position(), 20))) {
             case FORGET -> {
                 setDebugState("The nest is gone, looking for another");
+                BeeNest.forget(_nest);
                 _nest = null;
                 return null;
             }
@@ -95,14 +97,51 @@ public class CollectHoneycombTask extends ResourceTask {
                 return new GetCloseToBlockTask(_nest);
             }
             case WAIT -> {
+                // shorn: the honey went from full to none under the shears
+                if (_full) BeeNest.sheared(_nest, mod.getWorld().getGameTime());
+                _full = false;
+                int here = BeeNest.rank(state.getValue(BlockStateProperties.LEVEL_HONEY), BeeNest.since(_nest, mod.getWorld().getGameTime()));
+                BeeNest.Nest other = BeeNest.best(nests(mod));
+                if (BeeNest.rather(other, here) && !other.pos().equals(_nest)) {
+                    take(other);
+                    return null;
+                }
                 setDebugState("Waiting for nest to get honey...");
                 return null;
             }
             default -> {
+                _full = true;
                 setDebugState("Shearing the nest");
                 return new InteractWithBlockTask(Items.SHEARS, _nest);
             }
         }
+    }
+
+    // every nest to choose from: those the tracker knows, and those sheared before, near enough to go back to
+    private static List<BeeNest.Nest> nests(AltoClef mod) {
+        Set<BlockPos> at = new LinkedHashSet<>();
+        for (BlockPos p : mod.getBlockTracker().getKnownLocations(Blocks.BEE_NEST))
+            if (mod.getBlockTracker().blockIsValid(p, Blocks.BEE_NEST)) at.add(p.immutable());
+        for (BlockPos p : BeeNest.shearedNests())
+            if (p.closerToCenterThan(mod.getPlayer().position(), BeeNest.BACK_RANGE)) at.add(p);
+        long now = mod.getWorld().getGameTime();
+        List<BeeNest.Nest> out = new ArrayList<>();
+        for (BlockPos p : at) {
+            boolean seen = mod.getChunkTracker().isChunkLoaded(p);
+            BlockState s = mod.getWorld().getBlockState(p);
+            if (seen && !s.is(Blocks.BEE_NEST)) continue;
+            out.add(new BeeNest.Nest(p, Math.sqrt(p.distToCenterSqr(mod.getPlayer().position())),
+                    BeeNest.rank(seen ? s.getValue(BlockStateProperties.LEVEL_HONEY) : -1, BeeNest.since(p, now))));
+        }
+        return out;
+    }
+
+    private void take(BeeNest.Nest nest) {
+        _nest = nest.pos();
+        _fire = false;
+        _full = false;
+        Debug.logInternal("honeycomb: a nest at " + _nest.toShortString() + ", " + Math.round(nest.distance()) + " off, rank "
+                + nest.rank() + " (" + BeeNest.SWITCH + ")");
     }
 
     @Override
