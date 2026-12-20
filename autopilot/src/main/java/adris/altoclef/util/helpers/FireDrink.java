@@ -58,6 +58,23 @@ public final class FireDrink {
         return on && burnAt != Long.MIN_VALUE && now >= burnAt && now - burnAt <= BURN_GAP;
     }
 
+    // (Tuning fire_drink_edge, a fault fix of 20 Dec 2026, on) a drink begun at an edge in a blaze's sight (fire_drink_exposed) and
+    // at the mouth goes on though the blaze is out of sight or the edge behind the buddy: the sight was asked again every tick, a
+    // step down ended it, and with the potion in the hand the climb back up placed no block: 18 drinks begun in 134 s, none
+    // drunk (realfort-bos r43.B). of 39 such stretches in five days 8 never got the potion down. a drink lasts 32 ticks
+    public static final String EDGE_SWITCH = "fire_drink_edge";
+    public static final long EDGE_GAP = 40;
+
+    public static boolean edgeOn() {
+        return Tuning.get(EDGE_SWITCH, 0) > 0;
+    }
+
+    // the edge and the sight at exposedAt (game tick) still count at now for a drink whose potion is in use. a stamp from the
+    // future is a new world's clock
+    public static boolean edgeHolds(boolean on, boolean usingPotion, long now, long exposedAt) {
+        return on && usingPotion && exposedAt != Long.MIN_VALUE && now >= exposedAt && now - exposedAt <= EDGE_GAP;
+    }
+
     // a press of the drink at pressedAt (game tick) still counts at now. a stamp from the future is a new world's clock
     public static boolean pressedLately(boolean on, long now, long pressedAt) {
         return on && pressedAt != Long.MIN_VALUE && now >= pressedAt && now - pressedAt <= PRESS_FRESH;

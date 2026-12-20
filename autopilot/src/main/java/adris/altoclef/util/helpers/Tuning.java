@@ -1045,6 +1045,9 @@ public final class Tuning {
             // 30 Nov to 1 Dec were falls into the lava sea off a bridge or a rim, none with the effect on. Off: a blaze within 16
             // or a burn, as before
             java.util.Map.entry("fire_drink_exposed", 1.0),
+            // (20 Dec 2026, a fault fix) such a drink, once at the mouth, goes on when a step takes the edge or the sight away
+            // (FireDrink.edgeHolds)
+            java.util.Map.entry("fire_drink_edge", 1.0),
             // (1 Dec 2026, a fix) a climb that times out is let off as sway on the rungs twice per cell within 30 s; the next
             // counts as a third failed move and the path goes round it (FailedMoves.forgiveClimb). Standing in a vine
             // on a ledge 7 blocks from the arrival portal, an ascend that had to place its block pressed nothing, and its 78

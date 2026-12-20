@@ -88,6 +88,8 @@ public class FoodChain extends SingleTaskChain {
     // (Tuning fire_drink_hold, FireDrink) the last game tick a drink for a burn was pressed; the cut watch of such a drink, for
     // its line; and whether this drink has said already that a swap of the hand was refused
     private long _fireDrinkAt = Long.MIN_VALUE;
+    // (fire_drink_edge) the last tick an edge in a blaze's sight asked for the drink
+    private long _exposedAt = Long.MIN_VALUE;
     private final FireDrink.Cuts _fireCuts = new FireDrink.Cuts();
     private boolean _handKeptSaid = false;
     // (Tuning fire_drink_gap, FireDrink.burnLately) the last game tick the buddy burned (in lava or on fire)
@@ -330,6 +332,10 @@ public class FoodChain extends SingleTaskChain {
         // drop: the effect takes the fireball's push too. the cell scan only once a blaze sees us and nothing else says drink
         int left = effect == null ? 0 : effect.getDuration();
         boolean exposed = !player.isOnFire() && !asked && left <= FireResRules.REDRINK_TICKS && exposedToBlaze(mod, player);
+        // (Tuning fire_drink_edge: that drink, once at the mouth, goes on though the step down took the edge or the sight away)
+        if (exposed) _exposedAt = now;
+        else exposed = !player.isOnFire() && !asked && left <= FireResRules.REDRINK_TICKS
+                && FireDrink.edgeHolds(FireDrink.edgeOn(), usingFireRes(player), now, _exposedAt);
         // (Tuning fire_drink_gap: a drink under way for a burn goes on through a gap in the on-fire flag)
         boolean gap = !player.isOnFire() && drinkInGap(player, now);
         if (!FireResRules.wantsToDrink(true, left, player.isOnFire() || asked || exposed || gap, blaze)) return false;

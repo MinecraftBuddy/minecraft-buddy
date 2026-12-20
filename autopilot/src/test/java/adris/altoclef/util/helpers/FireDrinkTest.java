@@ -198,4 +198,18 @@ public class FireDrinkTest {
         assertFalse(FireDrink.burnLately(true, false, 100, Long.MIN_VALUE));
         assertFalse(FireDrink.burnLately(true, false, 100, 150));
     }
+
+    // realfort-bos r43.B: the sight of a blaze came and went on a climb, 18 drinks begun and none drunk
+    @Test
+    public void aDrinkAtTheMouthOutlivesTheEdge() {
+        // the whole drink (32 ticks) from the last tick of sight, the gap's end, and one past it
+        assertTrue(FireDrink.edgeHolds(true, true, 132, 100));
+        assertTrue(FireDrink.edgeHolds(true, true, 100 + FireDrink.EDGE_GAP, 100));
+        assertFalse(FireDrink.edgeHolds(true, true, 101 + FireDrink.EDGE_GAP, 100));
+        // no potion in use: the sight gone begins no drink. switched off, never in sight, another world's clock
+        assertFalse(FireDrink.edgeHolds(true, false, 101, 100));
+        assertFalse(FireDrink.edgeHolds(false, true, 101, 100));
+        assertFalse(FireDrink.edgeHolds(true, true, 101, Long.MIN_VALUE));
+        assertFalse(FireDrink.edgeHolds(true, true, 99, 100));
+    }
 }
