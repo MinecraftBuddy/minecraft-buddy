@@ -60,7 +60,9 @@ on a server it does not play on, an order is not asked.
   not count (the autopilot's `home_climb_blocks`, on by default). Never from its own pillar or a block it placed. Planks
   and logs in the bag count as blocks for the climb, the logs cut into planks first; the order's own are kept
   (`home_climb_wood`, on by default). Out of a mine too: after 15 seconds under the base
-  without getting nearer, the buddy comes up beside it (`home_under_base`, on by default). After three tries, or four minutes without getting
+  without getting nearer, the buddy comes up beside it (`home_under_base`, on by default). Deep in a cave and 200 blocks or
+  more from the base, the buddy climbs to the open sky first and goes home from there, which is faster than through the
+  caves (`home_surface_first`, on by default). After three tries, or four minutes without getting
   nearer, the order is given up before it starts: without the base's kit it could bring nothing home. The asker hears
   why ("I can't find a way up to the base, 65 blocks up, so I'm not fetching 4 oak buttons."), Telegram and the panel
   show the same end, and AFK mode comes back if the order had turned it off. With no base set, the notes say
