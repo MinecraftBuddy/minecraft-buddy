@@ -88,6 +88,17 @@ public final class CombatAim {
 
     private boolean overPath;
 
+    // the same, at this very point and not somewhere on the entity: for a look whose direction counts, like the one that sends a ghast's
+    // ball back along it (PunchAim). the plain ask leaves a look alone that is anywhere on the box, up to 7 degrees on a ghast at 17
+    public void wantOverPathAt(Entity entity, Priority priority, Vec3 point) {
+        wantOverPath(entity, priority);
+        exactFor = entity;
+        exact = point;
+    }
+
+    private Entity exactFor;
+    private Vec3 exact;
+
     // whether this tick's asks may take the head from a walking path, see wantOverPath
     boolean overPath() {
         return overPath;
@@ -99,6 +110,8 @@ public final class CombatAim {
         wants.clear();
         wants.idle();
         overPath = false;
+        exactFor = null;
+        exact = null;
         return null;
     }
 
@@ -106,8 +119,11 @@ public final class CombatAim {
     Rotation resolve() {
         Entity entity = wants.who();
         Vec3 preferred = wants.point();
+        Vec3 at = entity != null && entity == exactFor ? exact : null;
         wants.clear();
         overPath = false;
+        exactFor = null;
+        exact = null;
         LocalPlayer player = ctx.player();
         if (entity == null || player == null || entity.isRemoved()) {
             wants.idle();
@@ -135,7 +151,7 @@ public final class CombatAim {
         double[] eye = {eyeVec.x, eyeVec.y, eyeVec.z};
         Rotation now = ctx.playerRotations();
         double[] dir = CombatAimMath.direction(now.getYaw(), now.getPitch());
-        double[] point = CombatAimMath.aimPoint(eye, dir, inner, pref);
+        double[] point = at != null ? new double[]{at.x, at.y, at.z} : CombatAimMath.aimPoint(eye, dir, inner, pref);
         float[] to = CombatAimMath.rotationTo(eye, point);
         float[] stepped = smoother.step(now.getYaw(), now.getPitch(), to[0], to[1], Baritone.settings().smoothCombatAim.value);
         // same limits the per tick reroll has always had, just as a slow wander instead of a shake
@@ -156,6 +172,8 @@ public final class CombatAim {
     void reset() {
         wants.reset();
         overPath = false;
+        exactFor = null;
+        exact = null;
     }
 
     // would a swing right now land on this mob, as the server sees it: the rotation in our last look packet, from our eye,

@@ -212,6 +212,12 @@ public class PlayerExtraController {
         combat().wantOverPath(entity, CombatAim.Priority.KILL_TASK);
     }
 
+    // the same at this very point, see CombatAim.wantOverPathAt
+    public void aimAtOverPath(Entity entity, Vec3 point) {
+        handSettling(_mod.getPlayer());
+        combat().wantOverPathAt(entity, CombatAim.Priority.KILL_TASK, point);
+    }
+
     private CombatAim combat() {
         return _mod.getClientBaritone().getLookBehavior().combat();
     }

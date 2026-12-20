@@ -1033,7 +1033,15 @@ public class MobDefenseChain extends SingleTaskChain {
                 return;
             }
         }
-        mod.getControllerExtras().aimAtOverPath(atShooter ? shooter : best);
+        // (Tuning ghast_punch_aim) along the ball's way back and not just on the ghast: on a narrow stand over the sea this is the only ask
+        // for the look (perch_ball_no_stand skips the one in isProjectileClose), and there the balls flew 4 to 9 degrees wide of a ghast 10 to
+        // 20 off (ghastslag3-aan run 5, 20 Dec 2026)
+        if (atShooter && adris.altoclef.util.helpers.PunchAim.on()) {
+            mod.getControllerExtras().aimAtOverPath(shooter, sendBack(player, best, shooter));
+            _ballLookAt = now;
+        } else {
+            mod.getControllerExtras().aimAtOverPath(atShooter ? shooter : best);
+        }
         // (again only with the look on its ghast: with the look on the ball itself a second punch sends it into the floor)
         if (_punched.containsKey(best.getId()) && !atShooter) return;
         double serverGap = bestGap - lead * bestSpeed;
@@ -1093,7 +1101,11 @@ public class MobDefenseChain extends SingleTaskChain {
         int i = adris.altoclef.util.helpers.PunchAim.ballAt(feet, at.x, at.y, at.z);
         Entity shooter = i < 0 ? null : balls.get(i).getOwner();
         if (shooter == null || !shooter.isAlive() || shooter.distanceTo(mod.getPlayer()) >= 64) return null;
-        Vec3 eye = mod.getPlayer().getEyePosition(), b = balls.get(i).getBoundingBox().getCenter(), g = shooter.getBoundingBox().getCenter();
+        return sendBack(mod.getPlayer(), balls.get(i), shooter);
+    }
+
+    private static Vec3 sendBack(LocalPlayer player, LargeFireball ball, Entity shooter) {
+        Vec3 eye = player.getEyePosition(), b = ball.getBoundingBox().getCenter(), g = shooter.getBoundingBox().getCenter();
         double[] p = adris.altoclef.util.helpers.PunchAim.point(eye.x, eye.y, eye.z, b.x, b.y, b.z, g.x, g.y, g.z);
         return new Vec3(p[0], p[1], p[2]);
     }

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import baritone.behavior.look.CombatAimMath;
 import org.junit.Test;
 
 // (Tuning ghast_punch_aim) the look that sends a ghast's ball back into its ghast
@@ -38,6 +39,21 @@ public class PunchAimTest {
         assertTrue("" + off(new double[]{0, 1.62, 0}, new double[]{0, 0.9, 4}, new double[]{0, 2, 30}),
                 off(new double[]{0, 1.62, 0}, new double[]{0, 0.9, 4}, new double[]{0, 2, 30}) < 0.1);
         assertTrue("within the box the game's crosshair takes", PunchAim.KEEP < 1.5);
+    }
+
+    // ghastslag3-aan run 5: on a narrow stand the look was asked for the ghast itself, and a look anywhere on its box of four blocks stays
+    // where it is (CombatAimMath.aimPoint): 7.5 degrees wide of a ghast 17 off
+    @Test
+    public void aLookOnTheGhastsBoxIsNotTheBallsWayBack() {
+        double[] eye = {0, 1.62, 0}, ghast = {1.7, 5, 17}, ball = {0.3, 0.9 + 4.1 * 3 / 17, 3};   // on its way to the body
+        double[] box = {ghast[0] - 2, ghast[1] - 2, ghast[2] - 2, ghast[0] + 2, ghast[1] + 2, ghast[2] + 2};
+        double[] corner = {ghast[0] - 1.5, ghast[1] - 1.5 - eye[1], ghast[2]};
+        double n = Math.sqrt(corner[0] * corner[0] + corner[1] * corner[1] + corner[2] * corner[2]);
+        double[] kept = CombatAimMath.aimPoint(eye, new double[]{corner[0] / n, corner[1] / n, corner[2] / n}, CombatAimMath.innerBox(box),
+                CombatAimMath.preferredPoint(box, eye[1]));
+        double wide = PunchAim.degrees(kept[0] - eye[0], kept[1] - eye[1], kept[2] - eye[2], ghast[0] - ball[0], ghast[1] - ball[1], ghast[2] - ball[2]);
+        assertTrue("the ask for the ghast, " + wide, wide > 4);
+        assertTrue("the ask for the point, " + off(eye, ball, ghast), off(eye, ball, ghast) < 0.1);
     }
 
     @Test
