@@ -1069,26 +1069,33 @@ public class MobDefenseChain extends SingleTaskChain {
                 Debug.logInternal("combat: punched a ghast's ball back at " + String.format("%.1f", bestGap) + (atShooter ? ", at its ghast" : "")
                         + ", lead " + String.format("%.1f", lead) + " ticks" + (way == null ? "" : ", the look " + String.format("%.1f",
                         adris.altoclef.util.helpers.PunchAim.degrees(look.x, look.y, look.z, way.x, way.y, way.z)) + " degrees off it, "
-                        + String.format("%.0f", way.length()) + " away"));
+                        + String.format("%.0f", way.length()) + " away"
+                        + (adris.altoclef.util.helpers.PunchAim.on() ? now - _ballLookAt <= 2 ? ", aimed" : ", not aimed" : "")));
                 _sentBackTo = atShooter ? shooter : null;
                 _sentBackAt = now;
             }
         }
     }
 
+    // (ghast_punch_aim) the last tick the look was set by ballLook, for the punch's line
+    private long _ballLookAt = Long.MIN_VALUE / 2;
+
     // (Tuning ghast_punch_aim) where to look for the ghast's ball at this place, to send it back into its ghast (PunchAim.point); null with
     // the switch off, no such ball, or its ghast dead or too far to aim at
     private static Vec3 ballLook(AltoClef mod, Vec3 at) {
         if (!adris.altoclef.util.helpers.PunchAim.on()) return null;
-        for (LargeFireball ball : mod.getEntityTracker().getTrackedEntities(LargeFireball.class)) {
-            if (!ball.isAlive() || ball.position().distanceToSqr(at) > 1) continue;
-            Entity shooter = ball.getOwner();
-            if (shooter == null || !shooter.isAlive() || shooter.distanceTo(mod.getPlayer()) >= 64) return null;
-            Vec3 eye = mod.getPlayer().getEyePosition(), b = ball.getBoundingBox().getCenter(), g = shooter.getBoundingBox().getCenter();
-            double[] p = adris.altoclef.util.helpers.PunchAim.point(eye.x, eye.y, eye.z, b.x, b.y, b.z, g.x, g.y, g.z);
-            return new Vec3(p[0], p[1], p[2]);
-        }
-        return null;
+        // (the place is the tracker's, up to a tick or two old: a ball asked for within a block of it was not found at 1.4 blocks a tick,
+        // and the look stayed on its feet, 8 to 10 degrees wide of the ghast, ghastslag2-aan run 2, 20 Dec 2026)
+        List<LargeFireball> balls = new ArrayList<>();
+        for (LargeFireball ball : mod.getEntityTracker().getTrackedEntities(LargeFireball.class)) if (ball.isAlive()) balls.add(ball);
+        double[][] feet = new double[balls.size()][];
+        for (int i = 0; i < feet.length; i++) feet[i] = new double[]{balls.get(i).getX(), balls.get(i).getY(), balls.get(i).getZ()};
+        int i = adris.altoclef.util.helpers.PunchAim.ballAt(feet, at.x, at.y, at.z);
+        Entity shooter = i < 0 ? null : balls.get(i).getOwner();
+        if (shooter == null || !shooter.isAlive() || shooter.distanceTo(mod.getPlayer()) >= 64) return null;
+        Vec3 eye = mod.getPlayer().getEyePosition(), b = balls.get(i).getBoundingBox().getCenter(), g = shooter.getBoundingBox().getCenter();
+        double[] p = adris.altoclef.util.helpers.PunchAim.point(eye.x, eye.y, eye.z, b.x, b.y, b.z, g.x, g.y, g.z);
+        return new Vec3(p[0], p[1], p[2]);
     }
 
     private Creeper getClosestFusingCreeper(AltoClef mod) {
@@ -1283,6 +1290,7 @@ public class MobDefenseChain extends SingleTaskChain {
                                 // (ghast_punch_aim: on the point of a ghast's ball that sends it back into the ghast, not on its feet. this
                                 // look wins over punchGhastBall's ask for the ghast, LookBehavior.resolveCombat)
                                 Vec3 sendBack = projectile.projectileType == LargeFireball.class ? ballLook(mod, projectile.position) : null;
+                                if (sendBack != null) _ballLookAt = mod.getWorld().getGameTime();
                                 LookHelper.lookAt(mod, sendBack != null ? sendBack : projectile.position);
                             }
                         }

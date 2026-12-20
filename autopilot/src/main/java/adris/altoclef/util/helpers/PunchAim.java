@@ -8,8 +8,12 @@ package adris.altoclef.util.helpers;
  * punched in five days at most 149 killed a ghast; three burst by a pack of piglins, each time the end of the buddy.
  */
 public final class PunchAim {
-    // how far from the ball's centre the look may touch it: its box is half a block out, less what our copy of it is off
-    public static final double KEEP = 0.35;
+    // how far from the ball's centre the look may pass it: the game grows a ball that can be hit by 1.0 for the crosshair
+    // (Projectile.getPickRadius), so it reaches 1.5 out, less what our copy of it is off. at 0.35, the first try, a ball that came in
+    // half a block under the eye still kept the look some degrees wide of its ghast
+    public static final double KEEP = 1.2;
+    // a remembered place this near a ball is that ball's: one comes in at some 1.4 blocks a tick, and the place may be a tick or two old
+    public static final double SAME = 4;
 
     private PunchAim() {
     }
@@ -31,6 +35,20 @@ public final class PunchAim {
         double off = Math.sqrt(ox * ox + oy * oy + oz * oz);
         double in = off <= KEEP ? 1 : KEEP / off;
         return new double[]{bx + ox * in, by + oy * in, bz + oz * in};
+    }
+
+    /** Which of these balls (their feet) stood at this remembered place: the nearest one within SAME, -1 for none. pure */
+    public static int ballAt(double[][] balls, double x, double y, double z) {
+        int best = -1;
+        double bestSq = SAME * SAME;
+        for (int i = 0; i < balls.length; i++) {
+            double dx = balls[i][0] - x, dy = balls[i][1] - y, dz = balls[i][2] - z, sq = dx * dx + dy * dy + dz * dz;
+            if (sq <= bestSq) {
+                bestSq = sq;
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** The degrees between two directions. pure */

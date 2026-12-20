@@ -33,6 +33,23 @@ public class PunchAimTest {
     }
 
     @Test
+    public void aBallUnderTheEyeStillGoesStraightAtItsGhast() {
+        // a ball 4 off whose middle is 0.7 under the eye's line to the ghast: inside the crosshair's 1.5, so the look runs its way
+        assertTrue("" + off(new double[]{0, 1.62, 0}, new double[]{0, 0.9, 4}, new double[]{0, 2, 30}),
+                off(new double[]{0, 1.62, 0}, new double[]{0, 0.9, 4}, new double[]{0, 2, 30}) < 0.1);
+        assertTrue("within the box the game's crosshair takes", PunchAim.KEEP < 1.5);
+    }
+
+    @Test
+    public void theBallIsFoundWhereItStoodATickAgo() {
+        double[][] balls = {{20, 60, 0}, {5.0, 60, 0}};
+        assertEquals("1.4 blocks on since the tracker looked", 1, PunchAim.ballAt(balls, 6.42, 60, 0));
+        assertEquals("the nearer of two", 0, PunchAim.ballAt(balls, 18, 60, 0));
+        assertEquals("none near", -1, PunchAim.ballAt(balls, 12, 60, 0));
+        assertEquals(-1, PunchAim.ballAt(new double[0][], 0, 0, 0));
+    }
+
+    @Test
     public void aGhastBehindTheBuddyGetsThePlainBall() {
         double[] p = PunchAim.point(0, 1.6, 0, 0, 1.6, 4, 0, 1.6, -20);
         assertEquals(4, p[2], 1e-9);
