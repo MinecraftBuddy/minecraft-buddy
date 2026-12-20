@@ -56,6 +56,13 @@ public class CreeperStepTask extends CustomBaritoneGoalTask {
     // the raw phase is over for good once we are clear or the ticks are up, it never comes back mid step
     private boolean _raw;
     private boolean _rawLogged;
+    // (creeper_body_width) where the last tick of the hand sprint stood, how many ticks running its keys moved the buddy nowhere,
+    // and until when it counts as stuck: the first step free would else make the old heading good again
+    private net.minecraft.world.phys.Vec3 _rawAt;
+    private int _still;
+    private long _stuckUntil;
+    private boolean _stuckLogged;
+    private static final int STUCK_HOLD = 10;
     private boolean _turnLogged;
     private boolean _issued;
     private boolean _failLogged;
@@ -98,6 +105,10 @@ public class CreeperStepTask extends CustomBaritoneGoalTask {
         _startTick = mod.getWorld().getGameTime();
         _raw = true;
         _rawLogged = false;
+        _rawAt = null;
+        _still = 0;
+        _stuckUntil = Long.MIN_VALUE;
+        _stuckLogged = false;
         _turnLogged = false;
         _issued = false;
         _failLogged = false;
@@ -173,10 +184,22 @@ public class CreeperStepTask extends CustomBaritoneGoalTask {
         // airborne means the cells under us are not the ones we will land on, keep what we were doing
         if (!player.onGround() && !player.isInWater()) {
             mod.getInputControls().release(Input.JUMP);
+            _rawAt = null;
             return true;
         }
+        long tick = mod.getWorld().getGameTime();
+        if (_rawAt != null) _still = CreeperEscape.still(_still, _rawAt.subtract(player.position()).horizontalDistance());
+        _rawAt = player.position();
+        if (CreeperEscape.stuck(_still)) {
+            _stuckUntil = tick + STUCK_HOLD;
+            if (!_stuckLogged) {
+                _stuckLogged = true;
+                Debug.logInternal("[combat] creeper sprint: the keys held and no step for " + _still + " ticks at "
+                        + player.blockPosition().toShortString() + ", another way (" + CreeperEscape.BODY + ")");
+            }
+        }
         CreeperEscape.Heading heading = CreeperEscape.choose(player.getX(), player.getY(), player.getZ(), threats(mod, creeper),
-                others(mod), cells(mod.getWorld()));
+                others(mod), cells(mod.getWorld()), tick < _stuckUntil);
         if (!_rawLogged) {
             _rawLogged = true;
             Debug.logInternal(heading == null

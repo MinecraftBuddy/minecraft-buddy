@@ -207,6 +207,40 @@ public class BasePackTest {
         assertTrue(BasePack.passOver(1, true, true));
     }
 
+    // (pack_pass_again) a walk that comes closer never runs the clock out, however far the container
+    @Test
+    public void theClockCountsTheTicksThatComeNoCloser() {
+        BasePack.WalkClock c = new BasePack.WalkClock();
+        for (int t = 0; t < 400; t++) c.tick(t, 100 - t * 0.2, true);
+        assertFalse(BasePack.passOver(c.ran(), false, false));
+        // and one that stands before it does, in fifteen seconds
+        for (int t = 400; t < 400 + 15 * 20 + 5; t++) c.tick(t, 20, true);
+        assertTrue(BasePack.passOver(c.ran(), false, false));
+    }
+
+    // a flight takes the feet for a while and ends far off: the clock begins again
+    @Test
+    public void theClockStartsAgainAfterABreak() {
+        BasePack.WalkClock c = new BasePack.WalkClock();
+        for (int t = 0; t < 250; t++) c.tick(t, 5, true);
+        assertTrue(c.ran() > 200);
+        c.tick(450, 40, true);
+        assertEquals(0, c.ran());
+        // off: every tick counts, through the break
+        BasePack.WalkClock old = new BasePack.WalkClock();
+        for (int t = 0; t < 250; t++) old.tick(t, 5 - t * 0.01, false);
+        old.tick(450, 40, false);
+        assertEquals(251, old.ran());
+    }
+
+    @Test
+    public void worthAnotherWalkWhenShortAndPossiblyThere() {
+        assertTrue(BasePack.worthAgain(true, false, false));
+        assertTrue(BasePack.worthAgain(true, true, true));
+        assertFalse(BasePack.worthAgain(true, true, false));
+        assertFalse(BasePack.worthAgain(false, false, true));
+    }
+
     // a potion of a kind: the fire resistance line counts and takes only potions of fire resistance, never the bag's or the
     // chest's water bottles (the item alone, "potion", is both)
     @Test

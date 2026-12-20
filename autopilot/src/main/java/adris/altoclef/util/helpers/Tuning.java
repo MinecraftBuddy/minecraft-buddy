@@ -1116,6 +1116,9 @@ public final class Tuning {
             // 8 in the 4 ticks after a swing, the keys going the heading's way meanwhile (CreeperTurn): the one-tick turn of up to
             // half a circle right after a swing was all 17 of zicht's Aim Y flags. 0: the old turn
             java.util.Map.entry("creeper_turn_smooth", 1.0),
+            // (20 Dec 2026, a fix) the step from a creeper counts the body's width and turns another way when the keys move it
+            // nowhere (CreeperEscape.bodyPasses, stuck)
+            java.util.Map.entry("creeper_body_width", 1.0),
             // a boat is boarded only after 3 s of steady client ticks since a freeze (Vulcan Timer A on the ride after one)
             java.util.Map.entry("boat_board_steady", 1.0),
             // (10 Dec 2026, a fix) a boarding in the water holds the jump and boards at once with the eyes under, a boarding given
@@ -1339,6 +1342,9 @@ public final class Tuning {
             // better piece from a later one, and passes over a container whose walk gives up or that is not open after 15 s
             // (BasePack.next with upgrade, BasePack.passOver): the pass that read every chest first read 12 of 114 and took nothing
             java.util.Map.entry("base_pack_as_it_goes", 1.0),
+            // (20 Dec 2026, a fix) that clock counts only ticks that bring the buddy no closer and starts again after a flight, and
+            // a container passed over is asked once more at the end (BasePack.WalkClock, PackFromBaseTask.askAgain)
+            java.util.Map.entry("pack_pass_again", 1.0),
             // (29 Nov 2026, a fix) fire in a cell the body is in, or a hit by fire with fire beside it, makes the survival chain
             // step out to the nearest cell out of the fire at once, the dunk after it (FireDanger, FireStep): with the head in
             // a fire by a ceiling hole and no bucket, 23 hits in 14 s took the buddy from 20 to 2.3 health

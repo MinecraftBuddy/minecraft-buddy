@@ -355,4 +355,58 @@ public class CreeperEscapeTest {
         List<CreeperEscape.At> both = List.of(new CreeperEscape.At(-2.5, 0.5), new CreeperEscape.At(3.5, 0.5));
         assertNull(CreeperEscape.choose(0.5, 64, 0.5, both, world));
     }
+
+    // (creeper_body_width) cascade, realfort-brug2.B run 5: a leaf at head height touches the body's west side, the creeper
+    // stands east, "away" is west past the leaf. the runway's middle line misses the leaf, the body does not
+    @Test
+    public void aLeafBesideTheBodyIsNotPressedAgainst() {
+        FakeWorld leaf = new FakeWorld().set(-1, 65, -1, Kind.SOLID);
+        assertFalse(CreeperEscape.bodyPasses(0.30, 64, 0.2, -0.96, 0.27, false, leaf));
+        // half a block south it is clear
+        assertTrue(CreeperEscape.bodyPasses(0.30, 64, 0.7, -0.96, 0.27, false, leaf));
+        Heading h = CreeperEscape.choose(0.30, 64, 0.2, List.of(new CreeperEscape.At(2.58, 0.2)), leaf);
+        assertNotNull(h);
+        assertTrue("degrees " + h.degrees(), CreeperEscape.bodyPasses(0.30, 64, 0.2, h.dx(), h.dz(), h.jump(), leaf));
+        assertTrue(h.degrees() != 0);
+    }
+
+    // a block the body stands right against is no block in the way of a run along it
+    @Test
+    public void alongAWallIsClear() {
+        FakeWorld wall = new FakeWorld();
+        for (int x = -3; x <= 3; x++) wall.column(x, -1, 64, 65, Kind.SOLID);
+        assertTrue(CreeperEscape.bodyPasses(0.5, 64, 0.3, 1, 0, false, wall));
+        assertFalse(CreeperEscape.bodyPasses(0.5, 64, 0.3, 0.97, -0.24, false, wall));
+    }
+
+    // no heading the whole body gets through: the old answer, a press along a block is still better than none
+    @Test
+    public void aTightPlaceKeepsTheOldAnswer() {
+        FakeWorld posts = new FakeWorld();
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) if (x != 0 && z != 0) posts.column(x, z, 64, 65, Kind.SOLID);
+        // the lane east is free of posts, but the buddy stands off its middle
+        Heading h = CreeperEscape.choose(0.5, 64, 0.8, List.of(new CreeperEscape.At(-2.5, 0.8)), posts);
+        assertNotNull(h);
+    }
+
+    // free ways only past a zombie: pressed against the leaf for long enough, one of those
+    @Test
+    public void stuckTakesTheWayPastAZombie() {
+        FakeWorld leaf = new FakeWorld().set(-1, 65, -1, Kind.SOLID);
+        List<CreeperEscape.At> creeper = List.of(new CreeperEscape.At(2.58, 0.2));
+        List<CreeperEscape.At> zombies = List.of(new CreeperEscape.At(-3, 3.5), new CreeperEscape.At(0.3, 4), new CreeperEscape.At(0.3, -4));
+        Heading stuck = CreeperEscape.choose(0.30, 64, 0.2, creeper, zombies, leaf, true);
+        assertNotNull(stuck);
+        assertTrue(CreeperEscape.bodyPasses(0.30, 64, 0.2, stuck.dx(), stuck.dz(), stuck.jump(), leaf));
+    }
+
+    @Test
+    public void stuckAfterFourTicksWithoutAStep() {
+        int still = 0;
+        for (int i = 0; i < 3; i++) still = CreeperEscape.still(still, 0.01);
+        assertFalse(CreeperEscape.stuck(still));
+        still = CreeperEscape.still(still, 0.0);
+        assertTrue(CreeperEscape.stuck(still));
+        assertFalse(CreeperEscape.stuck(CreeperEscape.still(still, 0.2)));
+    }
 }

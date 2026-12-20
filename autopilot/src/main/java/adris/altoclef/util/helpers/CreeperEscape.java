@@ -16,7 +16,29 @@ public final class CreeperEscape {
     // straight away first, then either side. the sign is just which side gets tried first
     static final int[] FAN = {0, 45, -45, 90, -90};
 
+    // (Tuning creeper_body_width, a fault fix of 20 Dec 2026, on) a body is 0.6 wide and the runway below looks along its middle:
+    // a spruce leaf beside the feet held the buddy for 1.6 s of keys, each heading of the fan in turn pressed against it, until
+    // the creeper went off (cascade, realfort-brug2.B run 5). A heading the body does not get past in its first block is taken
+    // only when there is no other; and with the keys held and the buddy not moving, not even for a zombie on the free ones
+    public static final String BODY = "creeper_body_width";
+    static final double HALF = 0.3;
+    // less than this does not count as touching: a body against a block stands right on its edge
+    static final double TOUCH = 0.02;
+    static final double BODY_AHEAD = 1;
+    // the keys held and the feet moved less than this in a tick, this many ticks running: stuck
+    static final double STUCK_STEP = 0.05;
+    static final int STUCK_TICKS = 4;
+
     private CreeperEscape() {
+    }
+
+    // ticks in a row the keys moved the buddy nowhere, from the last count and the way covered in this tick
+    public static int still(int ticks, double moved) {
+        return moved < STUCK_STEP ? ticks + 1 : 0;
+    }
+
+    public static boolean stuck(int ticks) {
+        return ticks >= STUCK_TICKS;
     }
 
     public enum Kind {
@@ -57,15 +79,28 @@ public final class CreeperEscape {
     // "away" is from the nearest one and the fan goes round from there, but a heading is only as good as the closest creeper it
     // leaves us beside: two on opposite sides score the sidestep best, and a second one behind the first is never run into
     public static Heading choose(double px, double py, double pz, List<At> creepers, Cells cells) {
-        return pick(px, py, pz, creepers, List.of(), cells);
+        return choose(px, py, pz, creepers, List.of(), cells);
     }
 
     // same, but a heading that runs at some other mob (a zombie standing where "away" points) is passed over. when that leaves
     // nothing the creeper only answer stands: a bad heading is still better than no sprint at all, the creeper is the one that
     // explodes
     public static Heading choose(double px, double py, double pz, List<At> creepers, List<At> others, Cells cells) {
-        Heading h = pick(px, py, pz, creepers, others, cells);
-        return h != null || others.isEmpty() ? h : pick(px, py, pz, creepers, List.of(), cells);
+        return choose(px, py, pz, creepers, others, cells, false);
+    }
+
+    // stuck: the keys were held and the buddy did not move (still)
+    public static Heading choose(double px, double py, double pz, List<At> creepers, List<At> others, Cells cells, boolean stuck) {
+        boolean body = Tuning.get(BODY, 0) > 0;
+        if (body) {
+            Heading h = pick(px, py, pz, creepers, others, cells, true);
+            if (h == null && stuck) h = pick(px, py, pz, creepers, List.of(), cells, true);
+            if (h != null) return h;
+        }
+        Heading h = pick(px, py, pz, creepers, others, cells, false);
+        if (h != null || others.isEmpty()) return h;
+        if (body) h = pick(px, py, pz, creepers, List.of(), cells, true);
+        return h != null ? h : pick(px, py, pz, creepers, List.of(), cells, false);
     }
 
     // a mob this close and this much in front of a heading is something we would run into
@@ -82,7 +117,7 @@ public final class CreeperEscape {
         return false;
     }
 
-    private static Heading pick(double px, double py, double pz, List<At> creepers, List<At> others, Cells cells) {
+    private static Heading pick(double px, double py, double pz, List<At> creepers, List<At> others, Cells cells, boolean body) {
         At nearest = null;
         double away = Double.POSITIVE_INFINITY;
         for (At c : creepers) {
@@ -109,7 +144,7 @@ public final class CreeperEscape {
             // (strictly better only, so straight on wins a tie and the fan order stays the tiebreak)
             if (score <= bestScore + 1e-6) continue;
             int jump = runway(px, py, pz, dx, dz, cells);
-            if (jump >= 0 && !intoOther(px, pz, dx, dz, others)) {
+            if (jump >= 0 && !intoOther(px, pz, dx, dz, others) && (!body || bodyPasses(px, py, pz, dx, dz, jump == 1, cells))) {
                 best = new Heading(degrees, dx, dz, jump == 1);
                 bestScore = score;
             }
@@ -170,6 +205,23 @@ public final class CreeperEscape {
             lastZ = z;
         }
         return jump ? 1 : 0;
+    }
+
+    // the whole width of the body gets through the first block of the heading. at a jump the cells a block up count: the step
+    // itself is the runway's business
+    static boolean bodyPasses(double px, double py, double pz, double dx, double dz, boolean jump, Cells cells) {
+        int y = (int) Math.floor(py + 0.2) + (jump ? 1 : 0);
+        double half = HALF - TOUCH;
+        for (double s = STEP / 2; s <= BODY_AHEAD + 1e-9; s += STEP / 2) {
+            double x = px + dx * s;
+            double z = pz + dz * s;
+            for (int cx = (int) Math.floor(x - half); cx <= (int) Math.floor(x + half); cx++) {
+                for (int cz = (int) Math.floor(z - half); cz <= (int) Math.floor(z + half); cz++) {
+                    if (!free(cells, cx, y, cz)) return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean passable(Kind k) {

@@ -93,6 +93,55 @@ public final class BasePack {
         return walkGaveUp || !opened && ranTicks >= PASS_OVER_TICKS;
     }
 
+    // (Tuning pack_pass_again, a fault fix of 20 Dec 2026, on) the clock of that walk counts the ticks that bring the buddy no
+    // closer, and starts again after a break, and what was passed over is asked once more at the pass's end. it counted every
+    // tick with the container shut: two flights from zombies and the way back ran it out 20 blocks from the chest with the
+    // armour and the shields, the pass ended with a helmet 4 blocks from it, and a creeper killed the buddy 85 s later
+    // (cascade, realfort-brug2.B run 5); and four chests went while a way through the base was shut for 10 s
+    // (realfort-doorren3.A run 42)
+    public static final String AGAIN = "pack_pass_again";
+    // containers asked once more, nearest first
+    public static final int AGAIN_MAX = 4;
+
+    public static boolean passAgain() {
+        return Tuning.get(AGAIN, 0) > 0;
+    }
+
+    /** The clock of one walk to a container: the ticks it came no closer. */
+    public static final class WalkClock {
+        // a gap in the ticks longer than this: something else (a flight, a fight) had the feet
+        static final long BREAK = 10;
+        static final double CLOSER = 0.5;
+        private long _ran, _last = Long.MIN_VALUE;
+        private double _best = Double.MAX_VALUE;
+
+        // a tick of the walk with the container shut, this far from it. again off: every tick counts, as before
+        public void tick(long now, double distance, boolean again) {
+            if (again) {
+                if (_last != Long.MIN_VALUE && now - _last > BREAK) {
+                    _ran = 0;
+                    _best = Double.MAX_VALUE;
+                }
+                _last = now;
+                if (distance < _best - CLOSER) {
+                    _best = distance;
+                    _ran = 0;
+                    return;
+                }
+            }
+            _ran++;
+        }
+
+        public long ran() {
+            return _ran;
+        }
+    }
+
+    // is a container passed over worth another walk: with a line short, one never opened, or one that holds some of it
+    public static boolean worthAgain(boolean shortOfSomething, boolean read, boolean holdsSome) {
+        return shortOfSomething && (!read || holdsSome);
+    }
+
     // the next take, or null when every line is met or has nothing left to take from. bag: carried and worn, by id; cached:
     // what the base's chests hold, by id; tried: the pairs (key) whose take brought nothing, passed over from then on (the
     // caller marks them; a take that brought some is asked again while the chests hold more, so a stock split over two

@@ -84,7 +84,7 @@ public class PackFromBaseTask extends Task {
     private Look _look;
     private long _lookSince, _lookBegan;
     // as it goes: the look's ticks of walking so far, whether its container opened, and the walk's give-ups when it began
-    private long _lookRan;
+    private BasePack.WalkClock _lookRan = new BasePack.WalkClock();
     private boolean _lookOpened;
     private int _lookGiveUps;
 
@@ -99,11 +99,13 @@ public class PackFromBaseTask extends Task {
     private String _takeId, _takeKey;
     private int _takeBefore, _takeMax;
     private long _takeMovedAt, _takeBegan;
-    private long _takeRan;
+    private BasePack.WalkClock _takeRan = new BasePack.WalkClock();
     private boolean _takeOpened;
     private int _takeGiveUps;
 
     private boolean _done;
+    // (pack_pass_again) the containers passed over were asked once more
+    private boolean _askedAgain;
 
     public PackFromBaseTask(List<BlockPos> containers, List<BasePack.Line> lines, Supplier<ToIntFunction<String>> bag) {
         this(containers, lines, bag, List::of);
@@ -152,9 +154,9 @@ public class PackFromBaseTask extends Task {
                 _takeMovedAt = now;
             }
             if (open) _takeOpened = true;
-            else _takeRan++;
+            else _takeRan.tick(now, distance(mod, _takeFrom), BasePack.passAgain());
             boolean gaveUp = walkGaveUp(_takeFrom, _takeGiveUps);
-            boolean passOver = asItGoes && BasePack.passOver(_takeRan, _takeOpened, gaveUp);
+            boolean passOver = asItGoes && BasePack.passOver(_takeRan.ran(), _takeOpened, gaveUp);
             if (!passOver && !_take.isFinished(mod) && now - _takeMovedAt <= TAKE_STALL_TICKS && now - _takeBegan <= REACH_TICKS) {
                 setDebugState("Taking " + _takeId + " from the base");
                 return _take;
@@ -171,7 +173,7 @@ public class PackFromBaseTask extends Task {
         if (_look != null) {
             if (!open) _lookSince = now;
             if (open) _lookOpened = true;
-            else _lookRan++;
+            else _lookRan.tick(now, distance(mod, _look.pos()), BasePack.passAgain());
             if (_look.isFinished(mod)) {
                 _looked.add(_look.pos());
                 _read++;
@@ -180,7 +182,7 @@ public class PackFromBaseTask extends Task {
                     _triedHere.clear();
                 }
                 _look = null;
-            } else if (asItGoes && BasePack.passOver(_lookRan, _lookOpened, walkGaveUp(_look.pos(), _lookGiveUps))) {
+            } else if (asItGoes && BasePack.passOver(_lookRan.ran(), _lookOpened, walkGaveUp(_look.pos(), _lookGiveUps))) {
                 _looked.add(_look.pos());
                 passOver(_look.pos(), walkGaveUp(_look.pos(), _lookGiveUps) ? "the walk gave up" : "not open in " + BasePack.PASS_OVER_TICKS / 20 + " s");
                 _look = null;
@@ -222,7 +224,7 @@ public class PackFromBaseTask extends Task {
         if (unlooked != null) {
             _look = new Look(unlooked);
             _lookSince = _lookBegan = now;
-            _lookRan = 0;
+            _lookRan = new BasePack.WalkClock();
             _lookOpened = false;
             _lookGiveUps = InteractWithBlockTask.clicksGivenUp;
             setDebugState("Looking into the base's containers");
@@ -236,6 +238,7 @@ public class PackFromBaseTask extends Task {
             if (takeFromMemory(mod, bag, false, now)) return _take;
             if (_moreAsked || !askMore(mod)) break;
         }
+        if (asItGoes && askAgain(mod, bag)) return null;
         _missing = BasePack.missing(_active, bag);
         _done = true;
         setDebugState("Packed");
@@ -320,7 +323,7 @@ public class PackFromBaseTask extends Task {
         _takeKey = BasePack.key(t.line(), t.id());
         _takeBefore = _takeMax = inBag(mod, t.id(), item);
         _takeMovedAt = _takeBegan = now;
-        _takeRan = 0;
+        _takeRan = new BasePack.WalkClock();
         _takeOpened = false;
         _takeGiveUps = InteractWithBlockTask.clicksGivenUp;
         _take = new PickupFromContainerTask(from, new ItemTarget(item, _takeBefore + n));
@@ -341,6 +344,35 @@ public class PackFromBaseTask extends Task {
     // the walk to the container gave up since the mark was taken (InteractWithBlockTask's count of give-ups and the last one's block)
     private static boolean walkGaveUp(BlockPos pos, int mark) {
         return InteractWithBlockTask.clicksGivenUp != mark && pos.equals(InteractWithBlockTask.givenUpAt);
+    }
+
+    // (pack_pass_again) with a line still short, the containers passed over are looked into once more, the nearest ones: one never
+    // opened, or one that held some of what is short when it was read. false when there are none
+    private boolean askAgain(AltoClef mod, ToIntFunction<String> bag) {
+        if (_askedAgain || !BasePack.passAgain() || _passed.isEmpty()) return false;
+        _askedAgain = true;
+        boolean missing = !BasePack.missing(_active, bag).isEmpty();
+        List<BlockPos> again = new ArrayList<>();
+        for (BlockPos c : _passed) {
+            boolean read = mod.getItemStorage().getContainerAtPosition(c).isPresent();
+            boolean some = read && BasePack.next(_active, bag, id -> countIn(mod, c, id), Set.of(), freeSlots(mod)) != null;
+            if (BasePack.worthAgain(missing, read, some)) again.add(c);
+        }
+        if (again.isEmpty()) return false;
+        again.sort(java.util.Comparator.comparingDouble(c -> distance(mod, c)));
+        if (again.size() > BasePack.AGAIN_MAX) again = again.subList(0, BasePack.AGAIN_MAX);
+        for (BlockPos c : again) {
+            _passed.remove(c);
+            _looked.remove(c);
+            _lookFails.remove(c);
+        }
+        Debug.logInternal("base pack: " + again.size() + " of the containers passed over once more, "
+                + BasePack.missing(_active, bag).size() + " lines short (" + BasePack.AGAIN + ")");
+        return true;
+    }
+
+    private static double distance(AltoClef mod, BlockPos pos) {
+        return Math.sqrt(pos.distToCenterSqr(mod.getPlayer().position()));
     }
 
     private void passOver(BlockPos pos, String why) {
