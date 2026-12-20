@@ -168,6 +168,9 @@ final class RunMemoryFork {
         // mine_no_path_tunnel)
         RunMemory.register("own_tunnel", () -> OwnTunnel.KEPT.size(), () -> OwnTunnel.KEPT.clear(),
                 P + "util.helpers.OwnTunnel#KEPT");
+        // (nest_known) the bee nests sheared, whose bees know flowers
+        RunMemory.register("nests_sheared", () -> BeeNest.shearedNests().size(), () -> BeeNest.forgetAll(),
+                P + "util.helpers.BeeNest#SHEARED");
     }
 
     // the measure line beyond the sizes: positions known per block (every dimension), the farthest wart known in this

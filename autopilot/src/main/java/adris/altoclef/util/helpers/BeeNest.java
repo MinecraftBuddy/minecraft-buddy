@@ -41,6 +41,11 @@ public final class BeeNest {
         SHEARED.remove(nest);
     }
 
+    // a fresh run (RunMemory)
+    public static void forgetAll() {
+        SHEARED.clear();
+    }
+
     public static List<BlockPos> shearedNests() {
         return List.copyOf(SHEARED.keySet());
     }
