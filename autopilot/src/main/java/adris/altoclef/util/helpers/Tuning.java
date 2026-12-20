@@ -169,9 +169,12 @@ public final class Tuning {
             // (fixes of 13 Nov 2026, route-58's phase 2: no punch of a ghast's ball with a zombified piglin by its way back; the
             // trade's search rings start on the side away from the start, and wastes are looked for 16 and 32 above and below too)
             java.util.Map.entry("ghast_punch_zp_guard", 1.0),
-            // (20 Dec 2026, off, under test) a ghast's ball is punched along the way to its ghast: the look was held on the ball's feet, and a
-            // punched ball flies along the look, 4 to 17 degrees wide; the guard on zombified piglins tests that look too (PunchAim)
-            java.util.Map.entry("ghast_punch_aim", 0.0),
+            // (20 Dec 2026, a fix, on since its smoke) a ghast's ball is punched along the way to its ghast: the look was held on the ball's
+            // feet, and a punched ball flies along the look, 4 to 17 degrees wide; the guard on zombified piglins tests that look too
+            // (PunchAim). Smoke ghastslag4 against ghastslag3-uit, 16 summoned ghasts each: 21 of 25 balls within 3 degrees (without:
+            // 1 of 5), all 25 aimed (the first smoke left 10 on narrow stands unaimed), 34.8 hp lost against 83.2, none dead against
+            // one. A fifth of the balls killed its ghast
+            java.util.Map.entry("ghast_punch_aim", 1.0),
             java.util.Map.entry("trade_search_onward", 1.0),
             java.util.Map.entry("trade_wastes_heights", 1.0),
             // (13 Nov 2026, off: in the fire-proof camp one wither skeleton by a blaze or by the buddy keeps the chase off,
