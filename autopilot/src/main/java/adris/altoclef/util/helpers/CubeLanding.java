@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// (Tuning cube_land_guard, off: built 20 Dec 2026) a magma cube coming down on a buddy at an edge gets the raised shield before it
+// (Tuning cube_land_guard, on since 20 Dec 2026) a magma cube coming down on a buddy at an edge gets the raised shield before it
 // lands: stand, sneak, face it, no swing, for HOLD ticks at most, then the normal rules. every range of the fight's own (the rim
 // scan, the engage, the shield) is three-dimensional, so a size 4 cube jumping off a ledge 8 up stayed out of all of them until
 // its blow: 22 ticks of fall seen, the first hit with the shield down, the second with it 1 tick up, off a one-wide bridge and 48

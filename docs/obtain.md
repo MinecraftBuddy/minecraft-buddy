@@ -552,6 +552,8 @@ hunted; their meat is picked up.
   leg, no ore and no animal within 48 blocks.
 - **No meal with a monster in pursuit** within ten blocks (a wither skeleton: fourteen) or a shooter in sight, unless
   only a bite can save the buddy.
+- **Magma cubes from above**: when one jumps down on the buddy at an edge or on a bridge, the buddy stands still, turns to
+  it and raises the shield before it lands. A blocked hit does not push, so the buddy stays on the bridge.
 - **Edges**: no bridge over more than three blocks of nothing, and at a brink a crouched walk, so there is no walking
   off; getting loose never jumps beside a drop.
 - **No climb tried for ever**: a step up (a jump onto a block, a ladder, vines) that runs out of time three times from the

@@ -2041,7 +2041,7 @@ final class CombatBrain {
         _rimStoodAt = now;
     }
 
-    // (Tuning cube_land_guard, off: CubeLanding) nothing committed and a magma cube coming down on us at an edge: the rim's guard
+    // (Tuning cube_land_guard: CubeLanding) nothing committed and a magma cube coming down on us at an edge: the rim's guard
     // (KillAura.rimGuard: faced, sneaking, the shield up, the path paused, no swing) until it lands. the cubes come from the
     // tracker, not from the foes: one 8 up is in no list of theirs. over lava too, there the knock kills. with the key off only a
     // note, for the count
