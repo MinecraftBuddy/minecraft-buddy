@@ -141,6 +141,7 @@ adris.altoclef.util.helpers.PacketsEachTick#frameAt when the frame under way beg
 adris.altoclef.util.helpers.PacketsEachTick#frameGap the time since the frame before, set at each frame
 adris.altoclef.util.helpers.PacketsEachTick#ticks the ticks of the frame under way, from nought at each frame
 adris.altoclef.tasks.movement.HomeWalkTask#besideAt the game tick a walk home last went up beside the base in; read only as the last hundred ticks
+adris.altoclef.tasks.movement.HomeWalkTask#climbedAt the game tick a walk home last climbed to the open sky in; read only as the last five ticks, so an old one says nothing
 adris.altoclef.tasks.movement.HomeWalkTask#gatheredAt the game tick a walk home last gathered blocks in; read only as the last five ticks, so an old one says nothing
 adris.altoclef.Monitors#motionGround,motionIn the last motion packet and whether the body stood on the ground, read once by a log-only probe; no decision reads them
 adris.altoclef.chains.WorldSurvivalChain#_burnt cells kept out of the paths for 30 real seconds after a fire hit; each entry expires by its own time stamp

@@ -54,6 +54,11 @@ final class ObtainSafe {
 		return dim.equals("overworld") && night(p.level()) && (kitArmour(p) < 15 || phantomsDue() || Obtain.routeNightStretch(p)) && !deepUnder(p);
 	}
 
+	/** Whether the buddy would dig in for the night that is on now, were it at the surface: under 15 armour, or phantoms due. */
+	static boolean nightHoldsOutside(LocalPlayer p) {
+		return night(p.level()) && (kitArmour(p) < 15 || phantomsDue());
+	}
+
 	/**
 	 * The armour as the rules on 15 (iron all over) count it: golden boots, the kit's piece for the piglins worn in place of the
 	 * iron ones (steering 202: an iron helmet, chestplate and leggings and golden boots, 14), count as the iron boots they

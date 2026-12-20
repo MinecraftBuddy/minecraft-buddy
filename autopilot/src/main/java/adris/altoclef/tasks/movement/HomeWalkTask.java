@@ -12,6 +12,7 @@ import adris.altoclef.util.helpers.BaseGuard;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.PlacedByUs;
 import adris.altoclef.util.helpers.StorageHelper;
+import adris.altoclef.util.helpers.SurfaceWant;
 import adris.altoclef.util.helpers.Tuning;
 import adris.altoclef.util.helpers.WorldHelper;
 import baritone.altoclef.AltoClefSettings;
@@ -19,9 +20,11 @@ import baritone.api.pathing.goals.Goal;
 import baritone.api.utils.Dimension;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 
 // (Tuning home_climb_blocks, a fix of 17 Dec 2026, on) the walk home to the base's bed (Alto.baseHome), with the blocks for a
 // climb fetched when it stalls for want of them. a base on a height, 50 to 65 blocks above the ground round it, or an order's own
@@ -53,15 +56,27 @@ public class HomeWalkTask extends Task {
     private static volatile long gatheredAt = Long.MIN_VALUE;
     // the last game tick a walk home went up beside the base in (beside)
     private static volatile long besideAt = Long.MIN_VALUE;
+    // the last game tick a walk home climbed to the open sky in (climbing)
+    private static volatile long climbedAt = Long.MIN_VALUE;
     // the last game tick a walk home ran in (woodClimbs)
     private static volatile long walkedAt = Long.MIN_VALUE;
     // (home_climb_wood) the ticks this walk spent cutting logs, and whether it gave cutting up
     private int _cutTicks;
+    // (home_surface_first) the climb to the open sky under way before the walk, and whether the surface would hold the buddy
+    // now (a night it digs in for, up there but not in the deep)
+    private SurfaceClimbTask _up;
+    private final BooleanSupplier _surfaceHolds;
+    private boolean _upNoSaid;
     private boolean _noCut;
     private Task _cut;
 
     public HomeWalkTask(BlockPos bed) {
+        this(bed, () -> false);
+    }
+
+    public HomeWalkTask(BlockPos bed, BooleanSupplier surfaceHolds) {
         _bed = bed;
+        _surfaceHolds = surfaceHolds;
         _walk = walk(null);
     }
 
@@ -121,6 +136,12 @@ public class HomeWalkTask extends Task {
         return at != Long.MIN_VALUE && now >= at && now - at <= 5;
     }
 
+    // whether a walk home climbs to the open sky first now (home_surface_first): no nearer to the bed on the way up
+    public static boolean climbing(long now) {
+        long at = climbedAt;
+        return at != Long.MIN_VALUE && now >= at && now - at <= 5;
+    }
+
     // whether a walk home goes up beside the base now (a fight or a meal between counts with it): its end is on the bed's level,
     // not three blocks under it. on top of its pillar under the base's floor the buddy was that near, and the pack found no way
     // to any chest from there
@@ -169,6 +190,8 @@ public class HomeWalkTask extends Task {
             _emptyAt = Long.MIN_VALUE;
             _lastSpare = spare;
         }
+        Task up = surfaceFirst(mod, feet, now);
+        if (up != null) return up;
         double dist = Math.sqrt(_bed.distToCenterSqr(mod.getPlayer().position()));
         if (spare <= 0 && _lastSpare > 0) {
             _emptyAt = now;
@@ -218,6 +241,42 @@ public class HomeWalkTask extends Task {
             }
         }
         return _walk;
+    }
+
+    // (Tuning home_surface_first) the climb to the open sky before a long walk home out of the deep, null when there is none to
+    // make or it is over. a climb that ended or was given up holds the next one back (SurfaceWant.climbHeld), so a walk that
+    // comes down into a cave again climbs out of it, and a place with no way up is walked from as before
+    private Task surfaceFirst(AltoClef mod, int feet, long now) {
+        if (_up != null && _up.isFinished(mod)) {
+            SurfaceWant.ended(now);
+            if (_up.end() == SurfaceClimbTask.End.GIVEN_UP) SurfaceWant.givenUp(now);
+            _up = null;
+        }
+        if (_up == null) {
+            if (_beside || Tuning.get(HomeClimb.FIRST_SWITCH, 0) <= 0 || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD
+                    || SurfaceWant.climbHeld(now) || mod.getPlayer().isInWater()) return null;
+            BlockPos at = mod.getPlayer().blockPosition();
+            double across = Math.hypot(at.getX() - _bed.getX(), at.getZ() - _bed.getZ());
+            int surface = mod.getWorld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+            if (!HomeClimb.surfaceFirst(across, feet, surface, _bed.getY())) return null;
+            // (the height counts water: under a sea or a lake the climb would aim over it and never get there)
+            boolean wet = !mod.getWorld().getFluidState(new BlockPos(at.getX(), surface - 1, at.getZ())).isEmpty();
+            boolean held = !wet && _surfaceHolds.getAsBoolean();
+            if (wet || held) {
+                if (!_upNoSaid) {
+                    Debug.logInternal(String.format(Locale.ROOT, "home climb: feet y %d, the bed %.0f across: no climb first, %s (home_surface_first)",
+                            feet, across, wet ? "water over the column" : "the night up there holds the buddy"));
+                }
+                _upNoSaid = true;
+                return null;
+            }
+            _upNoSaid = false;
+            Debug.logInternal(String.format(Locale.ROOT, "home climb: feet y %d, surface y %d, the bed %.0f across at y %d: up to the surface first (home_surface_first)",
+                    feet, surface, across, _bed.getY()));
+            _up = new SurfaceClimbTask(HomeClimb.FIRST_SWITCH, now, feet);
+        }
+        climbedAt = now;
+        return _up;
     }
 
     // (home_climb_wood) the cut of the logs, while the climb is short of blocks and the bag holds logs above what is kept. one

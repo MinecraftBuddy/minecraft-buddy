@@ -2448,7 +2448,11 @@ public final class Tuning {
             // place after the rest, and with fewer blocks than the climb left may take the logs are cut into planks first
             // (HomeWalkTask, InventoryBehavior.movementThrowaways). a buddy with 14 logs in the bag went looking for stone, dug
             // its own pillar for it and was stranded on a 1x1 perch with no block to place
-            java.util.Map.entry("home_climb_wood", 1.0));
+            java.util.Map.entry("home_climb_wood", 1.0),
+            // (20 Dec 2026, off, under test) a walk home of 200 blocks or more, and four times the depth, that begins in the caves
+            // climbs to the open sky first, then walks or flies (HomeWalkTask, HomeClimb.surfaceFirst, SurfaceClimbTask). far from
+            // the bed the path's goal is its column, so a walk begun in a cave stayed there all the way, at a third of the speed
+            java.util.Map.entry("home_surface_first", 0.0));
 
     private static Path file;
     private static Properties props = new Properties();

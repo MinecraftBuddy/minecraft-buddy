@@ -165,4 +165,24 @@ public class HomeClimbTest {
     private static boolean isShort(int feetY, int bedY, int gathers, int spare) {
         return spare < HomeClimb.need(feetY, bedY, gathers);
     }
+
+    // (home_surface_first) up first from a cave far from the bed
+    @Test
+    public void aLongWalkOutOfTheDeepGoesUpFirst() {
+        assertTrue(HomeClimb.surfaceFirst(1889, -5, 71, 74));
+        assertTrue(HomeClimb.surfaceFirst(HomeClimb.FIRST_FAR, HomeClimb.FIRST_LOW, HomeClimb.FIRST_LOW + HomeClimb.FIRST_DEEP, 74));
+    }
+
+    // not near the bed, not where the climb takes longer than the walk gains, not from a ditch or inside a mountain, not to a
+    // bed as deep as the feet, not from the surface
+    @Test
+    public void noClimbFirstWhereItDoesNotPay() {
+        assertFalse(HomeClimb.surfaceFirst(HomeClimb.FIRST_FAR - 1, 20, 71, 74));
+        assertFalse(HomeClimb.surfaceFirst(399, -40, 60, 74));
+        assertTrue(HomeClimb.surfaceFirst(400, -40, 60, 74));
+        assertFalse(HomeClimb.surfaceFirst(1889, 50, 50 + HomeClimb.FIRST_DEEP - 1, 90));
+        assertFalse(HomeClimb.surfaceFirst(1889, 51, 130, 90));
+        assertFalse(HomeClimb.surfaceFirst(1889, 30, 90, 48));
+        assertFalse(HomeClimb.surfaceFirst(1889, 71, 70, 151));
+    }
 }

@@ -1448,11 +1448,20 @@ final class Alto {
 		return new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD);
 	}
 
-	private static Object homeWalk(net.minecraft.core.BlockPos bed) { return new adris.altoclef.tasks.movement.HomeWalkTask(bed); }
+	// (home_surface_first: whether the night at the surface would hold the buddy is asked of the buddy's own night rules)
+	private static Object homeWalk(net.minecraft.core.BlockPos bed) {
+		return new adris.altoclef.tasks.movement.HomeWalkTask(bed, () -> {
+			net.minecraft.client.player.LocalPlayer p = AfkHelperClient.mc().player;
+			return p != null && ObtainSafe.nightHoldsOutside(p);
+		});
+	}
 
-	/** Whether the walk home gets blocks for its climb now (home_climb_blocks): no time without getting nearer the bed. */
+	/**
+	 * Whether the walk home gets blocks for its climb now (home_climb_blocks) or goes up to the open sky first
+	 * (home_surface_first): no time without getting nearer the bed.
+	 */
 	static boolean homeGathers(long now) {
-		return present() && adris.altoclef.tasks.movement.HomeWalkTask.gathering(now);
+		return present() && (adris.altoclef.tasks.movement.HomeWalkTask.gathering(now) || adris.altoclef.tasks.movement.HomeWalkTask.climbing(now));
 	}
 
 	/** Whether the walk home climbs beside a base above the buddy now (home_climb_blocks): it ends on the bed's floor. */

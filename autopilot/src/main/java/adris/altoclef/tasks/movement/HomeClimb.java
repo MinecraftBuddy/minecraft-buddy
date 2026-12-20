@@ -93,6 +93,25 @@ public final class HomeClimb {
     public static final int UNDER_TICKS = 15 * 20;
     public static final double UNDER_NEARER = 2;
 
+    // (Tuning home_surface_first, off: a test of 20 Dec 2026) a long walk home that begins deep under the ground goes up to the
+    // open sky first. with the bed's chunk not loaded the path's goal is its column, so a walk begun in a cave stayed in the
+    // caves all the way: 26 of 95 walks of 150 blocks or more, at 1.0 blocks a second, one of them 34 minutes for 1889 blocks
+    // at y -54 to 20. under the open sky the walk is a sprint, and a flight where the bag holds an elytra (the buddy's FlyHome)
+    public static final String FIRST_SWITCH = "home_surface_first";
+    // feet this low or lower, and this deep under the surface over the column: in the caves, not in a ditch or inside a mountain
+    public static final int FIRST_LOW = 50;
+    public static final int FIRST_DEEP = 20;
+    // blocks across to the bed from which the climb pays, and as many times the depth: a stair of 45 blocks takes some two
+    // minutes to dig, 180 blocks across at the difference of the two speeds
+    public static final int FIRST_FAR = 200;
+    public static final int FIRST_RATIO = 4;
+
+    // whether a walk home from feet this deep goes up first, the bed this far across. not to a bed that lies as deep itself
+    public static boolean surfaceFirst(double across, int feetY, int surfaceY, int bedY) {
+        int deep = surfaceY - feetY;
+        return feetY <= FIRST_LOW && deep >= FIRST_DEEP && bedY - feetY >= FIRST_DEEP && across >= Math.max(FIRST_FAR, FIRST_RATIO * deep);
+    }
+
     // the walk home's time under the base. out of a mine the shortest way ends right under the base's floor, where the guard
     // lets no block be broken or placed, and the buddy is never still there: a search that ends a step further, a wander of five
     // blocks, the same again. the walk's own stall came after minutes of that or never (154 of 1285 walks home, three minutes
