@@ -51,6 +51,36 @@ public class PerchBallTest {
     }
 
     @Test
+    public void theStandIsTheBlockThatCarriesTheBody() {
+        // realfort-t2j r48: the bridge's last block 4542 72 -1178, the body's middle pushed to x 4541.91, over air
+        Set<String> bridge = new HashSet<>();
+        for (int x = 4542; x <= 4550; x++) bridge.add(x + " 72 -1178");
+        Cells cells = sea(bridge);
+        assertFalse(PerchBall.perch(cells, 4541, 73, -1178));
+        int[] col = PerchBall.column(cells, 4541.91, 73, -1177.5);
+        assertEquals(4542, col[0]);
+        assertEquals(-1178, col[1]);
+        assertTrue(PerchBall.perch(cells, col[0], 73, col[1]));
+        // the middle over a floor: that one
+        assertEquals(4543, PerchBall.column(cells, 4543.1, 73, -1177.5)[0]);
+        // past the edge with the whole body: the column under the middle, and no stand
+        col = PerchBall.column(cells, 4541.6, 73, -1177.5);
+        assertEquals(4541, col[0]);
+        assertFalse(PerchBall.perch(cells, col[0], 73, col[1]));
+        // the body flush against the block's side is not over it
+        assertEquals(4541, PerchBall.column(cells, 4541.7, 73, -1177.5)[0]);
+    }
+
+    @Test
+    public void onTheStandOnlyAPiglinCloseInTheWayBackKeepsThePunch() {
+        // the ball at the buddy's eyes, its ghast 44 off along x: a piglin 48 along it is past the look, one 3 ahead is in it
+        assertFalse(PunchLine.near(0, 75, 0, 1, 0, 0, PerchBall.ZP_LENGTH, PerchBall.ZP_RADIUS, 48, 75, 0));
+        assertTrue(PunchLine.near(0, 75, 0, 1, 0, 0, PerchBall.ZP_LENGTH, PerchBall.ZP_RADIUS, 3, 74.5, 0.5));
+        // one 5 off beside the line
+        assertFalse(PunchLine.near(0, 75, 0, 1, 0, 0, PerchBall.ZP_LENGTH, PerchBall.ZP_RADIUS, 3, 74.5, 4));
+    }
+
+    @Test
     public void noFloorWithinTwoIsNoStand() {
         Cells cells = sea(pillar(0, 0, 60));
         assertEquals(Integer.MIN_VALUE, PerchBall.standY(cells, 0, 64, 0));

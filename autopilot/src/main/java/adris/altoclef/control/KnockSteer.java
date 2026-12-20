@@ -43,6 +43,10 @@ import net.minecraft.world.phys.Vec3;
 //   beef (dag1223b-proef r6), one with a potion begun in the air (r2). so anything in use is let go of, not the shield alone,
 //   no bite starts (FoodChain.watchUse), a path found in the air does not take the keys over, and the knock's own tick is
 //   reckoned at the sneak's 0.3 when the body was crouched (LocalPlayer.aiStep sets crouching from the last tick's keys)
+// - (Tuning knock_settle, a fault fix of 20 Dec 2026, on) a knock that lands on the stand can leave the body's middle out over the
+//   drop. the edge settle walks a body back only after a path's let go, so with no path the buddy stood for 3 s with 0.21 of its
+//   body on a bridge's end, and the next ball's push needed 0.2 to throw it off (realfort-t2j r48). settleDue tells the settle
+//   of the knock
 public final class KnockSteer {
     public static final Object OWNER = new Object();
 
@@ -100,6 +104,10 @@ public final class KnockSteer {
     private static volatile int _blasts;
     private static volatile double _blastSize;
     private int _lastBlasts;
+    // the game time of the last knock on an order, for the edge settle
+    private static volatile long _knockedAt = Long.MIN_VALUE;
+    // the settle waits till the steer's window is past (the steer needs the keys, and no sneak) and looks this long
+    static final int SETTLE_TICKS = 60;
     private int _armed;
     private int _ticks = -1;
     private int _held = -1;
@@ -109,6 +117,15 @@ public final class KnockSteer {
 
     public static boolean steering() {
         return _steering;
+    }
+
+    static boolean settleWindow(long now, long knockedAt) {
+        return knockedAt != Long.MIN_VALUE && now - knockedAt > ARMED_TICKS_LATE && now - knockedAt <= SETTLE_TICKS;
+    }
+
+    // a knock a moment ago and no steer under way: a body left hanging over a drop walks back onto its block (EdgeSettle)
+    public static boolean settleDue(long now) {
+        return !_steering && settleWindow(now, _knockedAt) && adris.altoclef.util.helpers.Tuning.get("knock_settle", 0) > 0;
     }
 
     public static boolean on() {
@@ -320,6 +337,7 @@ public final class KnockSteer {
         int blasts = _blasts;
         boolean blast = blasts != _lastBlasts && blastArms();
         _lastBlasts = blasts;
+        if ((fresh || blast) && OrderGate.underWay()) _knockedAt = level.getGameTime();
         boolean exact = exact();
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         Cells cells = new Cells() {

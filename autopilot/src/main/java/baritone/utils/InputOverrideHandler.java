@@ -153,6 +153,9 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         // (risk_edge_hold) a path that walked last tick: its let go over a drop holds sneak as a sneak's does
         boolean walkedLastTick = !shiftLastTick && EdgeSettle.holdOn() && player.input instanceof PlayerMovementInput p
                 && (p.keyPresses.forward() || p.keyPresses.backward() || p.keyPresses.left() || p.keyPresses.right());
+        // (knock_settle) a knock let go of nothing, but it leaves the body hanging the same
+        boolean knocked = !shiftLastTick && !walkedLastTick && ctx.world() != null
+                && adris.altoclef.control.KnockSteer.settleDue(ctx.world().getGameTime());
         boolean moveKey = false;
         for (Input input : new Input[]{Input.MOVE_FORWARD, Input.MOVE_BACK, Input.MOVE_LEFT, Input.MOVE_RIGHT, Input.JUMP}) {
             moveKey |= isInputForcedDown(input);
@@ -160,7 +163,9 @@ public final class InputOverrideHandler extends Behavior implements IInputOverri
         // a pause that landed or a path that ended or got swapped is a path not steering. the same executor running a tick
         // with no keys is a look wait, not a let go
         boolean idle = exec == null || baritone.getPathingBehavior().pausedLastTick() || changed;
-        settle.tick(player, ctx.world(), ctx.minecraft().options, shiftLastTick, walkedLastTick, isInputForcedDown(Input.SNEAK), moveKey || !idle);
+        boolean was = settle.active();
+        settle.tick(player, ctx.world(), ctx.minecraft().options, shiftLastTick, walkedLastTick || knocked, isInputForcedDown(Input.SNEAK), moveKey || !idle);
+        if (knocked && !was && settle.active()) adris.altoclef.Debug.logInternal("edge settle: after a knock, no path let go (knock_settle)");
     }
 
     // PlayerMovementInput lays these over the forced keys: sneak down, no jump, no sprint

@@ -14,6 +14,15 @@ import baritone.pathing.movement.CliffAvoidance.Cells;
 //   between the punch's minimum and the arm's reach to the shield, which does not go up here, so nothing met it: over 60 hours
 //   279 balls went that way and 48 burst on the buddy, against 3 of the 34 punched (17 Dec 2026). punched late a ball bursts at
 //   worst where it would have
+// - perch_carry (a fault fix of 20 Dec 2026, on): the stand is the block that carries the body. a ball's push left the buddy with
+//   0.21 of its body on the bridge's last block and its middle over air, the column under the middle has no floor, so the same
+//   stand was none any more: the next ball went to the shield, and its push threw the buddy 33 blocks down (realfort-t2j r48, a2)
+// - perch_zp_line (a fault fix of 20 Dec 2026, on; the critic's change of that night): on such a stand only a zombified piglin
+//   close by and in the ball's way back keeps the punch from it. the rules for one anywhere along 48 blocks of that way
+//   (ghast_punch_zp_guard) and for one within 6 (ghast_punch_zp_near) count on the shield, which does not go up here, so nothing
+//   met the ball: 10 of the 16 left so on such a stand hit, against 9 of the 40 punched, and one let a ball take the bridge's
+//   block and the buddy with it for a piglin 48 blocks off (realfort-doorren.A r3, a2). what angers a pack is the ball's blast,
+//   2 blocks wide (ServerExplosion), not the piglin's distance from the buddy
 // - perch_climb_on (on): on such a stand with the path's goal close above (within CLIMB_SIDE sideways, CLIMB_CAP up) and the
 //   climb left shorter than the way down to the shelter's ground, the ghast shelter lets the climb go on: r44 dug its own
 //   pillar down 21 blocks in the ghast's sight, 16 under the portal, to go back to ground 55 below
@@ -35,6 +44,41 @@ public final class PerchBall {
 
     public static boolean punchOn() {
         return noStandOn() && Tuning.get("perch_ball_punch", 0) > 0;
+    }
+
+    public static boolean carryOn() {
+        return Tuning.get("perch_carry", 0) > 0;
+    }
+
+    public static boolean zpLineOn() {
+        return punchOn() && Tuning.get("perch_zp_line", 0) > 0;
+    }
+
+    // the way back looked along for a piglin on such a stand: this far, and this wide to each side
+    public static final double ZP_LENGTH = 8;
+    public static final double ZP_RADIUS = 1.5;
+
+    // half the body's width
+    private static final double HALF = 0.3;
+    private static final double EPS = 1.0E-7;
+
+    // the column that carries a body with its middle at (px, pz) and its feet in row y: the one under its middle, else the nearest
+    // the body is over that has a floor within two
+    public static int[] column(Cells cells, double px, int y, double pz) {
+        int bx = (int) Math.floor(px), bz = (int) Math.floor(pz);
+        int[] best = {bx, bz};
+        if (standY(cells, bx, y, bz) != Integer.MIN_VALUE) return best;
+        double bestD = Double.MAX_VALUE;
+        for (int x = (int) Math.floor(px - HALF); x <= (int) Math.floor(px + HALF - EPS); x++) {
+            for (int z = (int) Math.floor(pz - HALF); z <= (int) Math.floor(pz + HALF - EPS); z++) {
+                double d = Math.hypot(x + 0.5 - px, z + 0.5 - pz);
+                if (d < bestD && standY(cells, x, y, z) != Integer.MIN_VALUE) {
+                    bestD = d;
+                    best = new int[]{x, z};
+                }
+            }
+        }
+        return best;
     }
 
     // the nearest a ball is still punched: none on such a stand

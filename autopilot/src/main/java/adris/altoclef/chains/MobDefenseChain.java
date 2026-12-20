@@ -952,6 +952,11 @@ public class MobDefenseChain extends SingleTaskChain {
         // inside the punch's minimum. a ball sent back that hits one counts as the buddy's hit and its pack bites: two deaths
         // in phase 2 of the route series of 13 Nov, each hit for 5.5 to 6 about 20 blocks off, the pack on the buddy 1 to 6 s
         // later; see PunchLine)
+        // (perch_zp_line: on a narrow stand over the sea, where no shield goes up for the ball either, only for a piglin close by
+        // and in the line itself, PerchBall)
+        boolean perchLine = adris.altoclef.util.helpers.PerchBall.zpLineOn() && onPerch(mod);
+        double lineLength = perchLine ? adris.altoclef.util.helpers.PerchBall.ZP_LENGTH : adris.altoclef.util.helpers.PunchLine.LENGTH;
+        double lineRadius = perchLine ? adris.altoclef.util.helpers.PerchBall.ZP_RADIUS : adris.altoclef.util.helpers.PunchLine.RADIUS;
         if (adris.altoclef.util.helpers.Tuning.get("ghast_punch_zp_guard", 0) > 0 && !_punched.containsKey(best.getId())) {
             Vec3 from = best.getBoundingBox().getCenter();
             Vec3 dir = atShooter ? shooter.getBoundingBox().getCenter().subtract(from) : from.subtract(eye);
@@ -959,7 +964,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 if (!zp.isAlive()) continue;
                 Vec3 c = zp.getBoundingBox().getCenter();
                 if (!adris.altoclef.util.helpers.PunchLine.near(from.x, from.y, from.z, dir.x, dir.y, dir.z,
-                        adris.altoclef.util.helpers.PunchLine.LENGTH, adris.altoclef.util.helpers.PunchLine.RADIUS, c.x, c.y, c.z)) continue;
+                        lineLength, lineRadius, c.x, c.y, c.z)) continue;
                 _ballInsideAt = now;
                 if (best.getId() != _punchSkipLoggedId) {
                     _punchSkipLoggedId = best.getId();
@@ -974,7 +979,8 @@ public class MobDefenseChain extends SingleTaskChain {
         // counts as the buddy's blast and the pack bites: two phase-2 deaths of route-60 and route-61 had the pack 2 to 6 blocks
         // off, not by the ball's way back)
         double zpNear = adris.altoclef.util.helpers.Tuning.get("ghast_punch_zp_near", 0);
-        if (zpNear > 0 && !_punched.containsKey(best.getId())) {
+        // (perch_zp_line: not on that stand, the ball's blast reaches 2 blocks)
+        if (zpNear > 0 && !perchLine && !_punched.containsKey(best.getId())) {
             Vec3 ballAt = best.getBoundingBox().getCenter();
             for (ZombifiedPiglin zp : mod.getEntityTracker().getTrackedEntities(ZombifiedPiglin.class)) {
                 if (!zp.isAlive()) continue;
@@ -1052,7 +1058,11 @@ public class MobDefenseChain extends SingleTaskChain {
             baritone.pathing.movement.CliffAvoidance.Cells cells = baritone.pathing.movement.CliffAvoidance.of(
                     new baritone.utils.BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));
             boolean was = _perch;
-            _perch = adris.altoclef.util.helpers.PerchBall.perch(cells, feet.getX(), feet.getY(), feet.getZ());
+            // (perch_carry) the column that carries the body, the one under its middle may be air
+            int[] col = adris.altoclef.util.helpers.PerchBall.carryOn()
+                    ? adris.altoclef.util.helpers.PerchBall.column(cells, mod.getPlayer().getX(), feet.getY(), mod.getPlayer().getZ())
+                    : new int[]{feet.getX(), feet.getZ()};
+            _perch = adris.altoclef.util.helpers.PerchBall.perch(cells, col[0], feet.getY(), col[1]);
             if (_perch && !was) Debug.logInternal("perch: a ghast's ball on a narrow stand over the sea at " + feet.toShortString()
                     + ", no pause and no shield for it (perch_ball_no_stand)");
         }

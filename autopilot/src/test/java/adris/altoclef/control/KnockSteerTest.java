@@ -221,4 +221,16 @@ public class KnockSteerTest {
         assertEquals(0.1044, one[0], 0.002);
         assertEquals(0.337, one[1], 0.002);
     }
+
+    @Test
+    public void theSettleWaitsForTheSteersWindowAndLooksForThreeSeconds() {
+        assertFalse(KnockSteer.settleWindow(100, Long.MIN_VALUE));
+        assertFalse(KnockSteer.settleWindow(100, 100));
+        assertFalse(KnockSteer.settleWindow(104, 100));
+        assertTrue(KnockSteer.settleWindow(105, 100));
+        assertTrue(KnockSteer.settleWindow(160, 100));
+        assertFalse(KnockSteer.settleWindow(161, 100));
+        // another world's clock, behind the knock's
+        assertFalse(KnockSteer.settleWindow(50, 100));
+    }
 }

@@ -855,6 +855,11 @@ public final class Tuning {
             // blocked, as on realfort-t2d r44's pillar top (PerchBall, MobDefenseChain.onPerch)
             java.util.Map.entry("perch_ball_no_stand", 1.0),
             java.util.Map.entry("perch_ball_punch", 1.0),
+            // (20 Dec 2026, two fault fixes) that stand is the block that carries the body, also with the body's middle over air
+            // after a push; and only a zombified piglin within 8 in the ball's way back keeps the punch from a ball there, where no
+            // shield goes up for it (PerchBall, MobDefenseChain.onPerch)
+            java.util.Map.entry("perch_carry", 1.0),
+            java.util.Map.entry("perch_zp_line", 1.0),
             // (13 Dec 2026, same) on such a stand with the path's goal within 3 sideways and 24 up, and that climb shorter than the
             // way down, the ghast shelter lets the climb go on: r44's shelter dug its own pillar down 16 under the portal
             // (PerchBall.climbShorter, GhastShelterChain.perchClimb)
@@ -1415,6 +1420,9 @@ public final class Tuning {
             // (19 Dec 2026, a fault fix, on) while the steer has the body nothing is eaten, drunk or drawn and no path takes the
             // keys: a bite leaves a fifth of the push and no sprint (KnockSteer, FoodChain)
             java.util.Map.entry("knock_steer_free", 1.0),
+            // (20 Dec 2026, a fault fix) a knock that leaves the body standing with its middle over a drop and no path steering: the
+            // edge settle walks it back onto its block, as after a path's let go (KnockSteer.settleDue, EdgeSettle)
+            java.util.Map.entry("knock_settle", 1.0),
             // (16 Dec 2026, a fault fix, on) a bed the night could not get to is banned for 5 minutes, so the next try takes
             // another: the same out-of-reach bed in a large base took two tries of 45 s (NightSleepTask.walk)
             java.util.Map.entry("night_bed_unreachable", 1.0),
