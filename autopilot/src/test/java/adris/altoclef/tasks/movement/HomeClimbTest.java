@@ -185,4 +185,15 @@ public class HomeClimbTest {
         assertFalse(HomeClimb.surfaceFirst(1889, 30, 90, 48));
         assertFalse(HomeClimb.surfaceFirst(1889, 71, 70, 151));
     }
+
+    // the sky seen from the bottom of a pit ends no climb, the one from the surface, a slope or a hollow does
+    @Test
+    public void theSkyCountsNearTheSurfaceOrTheBed() {
+        assertTrue(39 < HomeClimb.skyFrom(64, 63));
+        assertTrue(48 < HomeClimb.skyFrom(79, 66));
+        assertTrue(58 < HomeClimb.skyFrom(69, 72));
+        assertTrue(61 >= HomeClimb.skyFrom(68, 64));
+        assertTrue(61 >= HomeClimb.skyFrom(64, 72));
+        assertTrue(113 >= HomeClimb.skyFrom(133, 79));
+    }
 }

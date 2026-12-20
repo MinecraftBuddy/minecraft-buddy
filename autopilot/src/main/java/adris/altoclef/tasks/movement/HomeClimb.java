@@ -112,6 +112,16 @@ public final class HomeClimb {
         return feetY <= FIRST_LOW && deep >= FIRST_DEEP && bedY - feetY >= FIRST_DEEP && across >= Math.max(FIRST_FAR, FIRST_RATIO * deep);
     }
 
+    // the climb's sky counts from this far under the surface or the bed, the lower of the two. at the bottom of an open pit the
+    // sky is in view as well, and the shortest way to the bed's column went back down into the caves from there: the three
+    // climbs of thirteen that ended lower than this (y 39, 48 and 58) all did, none of the ten others
+    public static final int FIRST_PIT = 8;
+
+    // the lowest feet at which the sky in view ends the climb, top the height the climb aims at from its start
+    public static int skyFrom(int top, int bedY) {
+        return Math.min(top, bedY) - FIRST_PIT;
+    }
+
     // the walk home's time under the base. out of a mine the shortest way ends right under the base's floor, where the guard
     // lets no block be broken or placed, and the buddy is never still there: a search that ends a step further, a wander of five
     // blocks, the same again. the walk's own stall came after minutes of that or never (154 of 1285 walks home, three minutes

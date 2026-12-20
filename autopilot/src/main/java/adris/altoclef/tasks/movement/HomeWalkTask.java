@@ -273,7 +273,8 @@ public class HomeWalkTask extends Task {
             _upNoSaid = false;
             Debug.logInternal(String.format(Locale.ROOT, "home climb: feet y %d, surface y %d, the bed %.0f across at y %d: up to the surface first (home_surface_first)",
                     feet, surface, across, _bed.getY()));
-            _up = new SurfaceClimbTask(HomeClimb.FIRST_SWITCH, now, feet);
+            _up = new SurfaceClimbTask(HomeClimb.FIRST_SWITCH, now, feet, HomeClimb.skyFrom(
+                    adris.altoclef.tasks.resources.SurfaceFoodTask.climbTo(surface, mod.getWorld().getSeaLevel()), _bed.getY()));
         }
         climbedAt = now;
         return _up;

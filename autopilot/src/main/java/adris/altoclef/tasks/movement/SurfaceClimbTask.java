@@ -30,6 +30,9 @@ public class SurfaceClimbTask extends Task {
     private final String _tag;
     private final long _began;
     private final int _beganY;
+    // feet lower than this stand in a pit: the sky in view there does not end the climb (HomeClimb.skyFrom)
+    private final int _skyFrom;
+    private boolean _pitSaid;
     private Integer _topY;
     // the walk back up the trail, when it began, and whether it is over (or was never on). kept through onStart: a walk an
     // interruption broke goes on where it was, on the same clock
@@ -47,6 +50,11 @@ public class SurfaceClimbTask extends Task {
     private End _end;
 
     public SurfaceClimbTask(String tag, long now, int feetY) {
+        this(tag, now, feetY, Integer.MIN_VALUE);
+    }
+
+    public SurfaceClimbTask(String tag, long now, int feetY, int skyFrom) {
+        _skyFrom = skyFrom;
         _tag = tag;
         _began = now;
         _beganY = feetY;
@@ -87,7 +95,13 @@ public class SurfaceClimbTask extends Task {
         // light alone flipped from one tick to the next 12 under that surface, and the climb ended as it began, 1456 times in
         // 30 minutes: realfort-oppervlak-proef run 1)
         if (mod.getWorld().canSeeSky(feet.above()) && !adris.altoclef.util.helpers.SurfaceWant.deep(feet.getY(), surface(mod, feet))) {
-            return finish(End.SKY, now, feet, "sky in view at y " + feet.getY());
+            if (feet.getY() >= _skyFrom) {
+                return finish(End.SKY, now, feet, "sky in view at y " + feet.getY());
+            }
+            if (!_pitSaid) {
+                _pitSaid = true;
+                Debug.logInternal(_tag + ": sky in view at y " + feet.getY() + ", in a pit: on up, to y " + _skyFrom + " at least");
+            }
         }
         Task back = trailBack(mod, feet, now);
         if (back != null) {
