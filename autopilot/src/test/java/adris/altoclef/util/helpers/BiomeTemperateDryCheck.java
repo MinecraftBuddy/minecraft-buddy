@@ -378,6 +378,62 @@ public class BiomeTemperateDryCheck {
                 ll < BiomeLine.MIN_PULL ? null : new double[]{lx / land / ll, lz / land / ll}};
     }
 
+    // where the common flowers of the plains stand (the world generation files of 26.3): oxeye daisy, cornflower, azure bluet
+    static final java.util.Set<String> DAISY = java.util.Set.of("plains", "sunflower_plains", "meadow", "flower_forest");
+    static final double[] WALKS = {300, 600, 1000, 1500, 2500};
+
+    /**
+     * How far the nearest ground with the common flowers of the plains is from a base, and, for the bases with none within RING_OUT, on
+     * how many of EVEN even headings the line passes one within the view. An order for one walks; with none near it walks its half
+     * hour for nothing.
+     */
+    @Test
+    public void flowers() throws Exception {
+        String named = System.getenv("TEMPERATE_DRYCHECK");
+        Path input = Path.of(named != null ? named : "build/temperate-drycheck/input.txt");
+        Assume.assumeTrue("no input for the flower dry check", Files.isRegularFile(input));
+        List<int[]> bases = open(input);
+        int[] within = new int[WALKS.length];
+        int need = 0, none = 0;
+        double hits = 0;
+        List<Double> nearest = new ArrayList<>();
+        StringBuilder named16 = new StringBuilder();
+        int n = (int) ((LINE + SIDE + NEAR[0]) / GRID) + 1;
+        for (int[] b : bases) {
+            List<double[]> at = new ArrayList<>();
+            double best = Double.MAX_VALUE;
+            for (int i = -n; i <= n; i++) {
+                for (int j = -n; j <= n; j++) {
+                    if (i * i + j * j > n * n || !DAISY.contains(biomeAt(b[0] + i * GRID, b[1] + j * GRID))) continue;
+                    at.add(new double[]{i * GRID, j * GRID});
+                    best = Math.min(best, Math.hypot(i, j) * GRID);
+                }
+            }
+            nearest.add(best);
+            for (int k = 0; k < WALKS.length; k++) if (best <= WALKS[k]) within[k]++;
+            double even = 0;
+            if (best > RING_OUT) {
+                need++;
+                if (at.isEmpty()) none++;
+                for (int k = 0; k < EVEN; k++)
+                    if (reach(Math.cos(2 * Math.PI * k / EVEN), Math.sin(2 * Math.PI * k / EVEN), at, NEAR[0])) even += 1.0 / EVEN;
+                hits += even;
+            }
+            if (nearest.size() <= 16) named16.append(String.format(Locale.ROOT, "%d: %s%s; ", nearest.size(), at.isEmpty() ? "none" : Math.round(best),
+                    best > RING_OUT ? String.format(Locale.ROOT, " (line %.0f%%)", 100 * even) : ""));
+        }
+        List<Double> sorted = new ArrayList<>(nearest);
+        java.util.Collections.sort(sorted);
+        StringBuilder out = new StringBuilder(String.format(Locale.ROOT, "FLOWERS %d bases, the nearest daisy ground at %.0f, %.0f, %.0f (quartiles), 90%% within %.0f\n",
+                bases.size(), sorted.get(sorted.size() / 4), sorted.get(sorted.size() / 2), sorted.get(sorted.size() * 3 / 4), sorted.get(sorted.size() * 9 / 10)));
+        for (int k = 0; k < WALKS.length; k++) out.append(String.format(Locale.ROOT, "FLOWERS within %.0f: %d (%.0f%%)\n", WALKS[k], within[k], 100.0 * within[k] / bases.size()));
+        out.append(String.format(Locale.ROOT, "FLOWERS none within %d: %d bases, %d of them none within the line's reach; a line passes one within %.0f on %.0f%% of headings\n",
+                RING_OUT, need, none, NEAR[0], need == 0 ? 0 : 100 * hits / need));
+        out.append("FLOWERS the 16 areas: ").append(named16).append('\n');
+        System.out.println(out);
+        Files.writeString(input.resolveSibling("flowers.md"), out.toString());
+    }
+
     static double length(double[][] p) {
         double sum = 0;
         for (int i = 1; i < p.length; i++) sum += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]);
