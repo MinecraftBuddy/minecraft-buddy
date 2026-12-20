@@ -1567,7 +1567,8 @@ final class Obtain {
 		if (!(exec instanceof Alto.Run)) {
 			// (night_route_m34, on since 27 Nov 2026) after the portal phase's last piece the whole order walks or climbs to the portal's site and
 			// builds the frame under the sky ("Going to nether"): begun in the dark, it waits shut in for the morning too
-			if (ObtainRoute.phase() == ObtainRoute.M3_4 && routeNight(p) && nightWait(p, now, ObtainRoute.PORTAL_WALK)) return true;
+			// (portal_walk_night, a test) not for the few steps to the base's own standing portal
+			if (ObtainRoute.phase() == ObtainRoute.M3_4 && routeNight(p) && !portalWalkGoes(p) && nightWait(p, now, ObtainRoute.PORTAL_WALK)) return true;
 			if (exec != null) exec.stop();
 			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:" + item, count, null, 0, List.of(), "by Soprano");
 			stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
@@ -1696,6 +1697,24 @@ final class Obtain {
 		Exchange.emit("obtain", "action", "step", "step", "shut in till the morning, then " + what, "way", "shelter", "y", p.getBlockY());
 		Exchange.emit("obtain", "action", "night wait", "what", "begins", "piece", what, "phase", phase, "time", clock,
 			"deep", ObtainSafe.deepUnder(p), "y", p.getBlockY());
+		return true;
+	}
+
+	/**
+	 * (portal_walk_night, off: a test of 20 Dec 2026) The walk to the portal goes on in the dark: it is the base's own portal, it
+	 * stands, and it is near (ObtainRoute.portalWalkGoes). Told in the events, once per start of the whole order.
+	 */
+	private static boolean portalWalkGoes(LocalPlayer p) {
+		BlockPos portal = Alto.homePortal();
+		if (!Alto.portalWalkNightOn() || homeBed == null || portal == null || !Alto.homePortalStands()) return false;
+		int armour = ObtainSafe.kitArmour(p);
+		if (!ObtainRoute.portalWalkGoes(Math.sqrt(portal.distSqr(homeBed)), homeDist(p), armour, p.getHealth(),
+			ObtainSafe.phantomsDue(), !ObtainSafe.foes(p).isEmpty())) return false;
+		String clock = ObtainRoute.clock(p.level().getOverworldClockTime());
+		long off = Math.round(Math.sqrt(portal.distSqr(p.blockPosition())));
+		routeLine("route: " + ObtainRoute.PORTAL_WALK + " goes on at " + clock + ", the base's portal " + off + " blocks off (portal_walk_night)");
+		Exchange.emit("obtain", "action", "night wait", "what", "goes", "piece", ObtainRoute.PORTAL_WALK, "time", clock, "off", off,
+			"armour", armour, "hp", p.getHealth());
 		return true;
 	}
 

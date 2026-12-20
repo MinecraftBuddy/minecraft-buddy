@@ -388,6 +388,21 @@ final class ObtainRoute {
 	/** (night_route_m34) the name a wait gives the whole order's walk to the portal's site, after the last piece. */
 	static final String PORTAL_WALK = "the walk to the portal";
 
+	/** (portal_walk_night) the portal and the buddy both this near the base's bed, and this armour and health at least. */
+	static final double PORTAL_WALK_NEAR = Base.RADIUS;
+	static final int PORTAL_WALK_ARMOUR = 15;
+	static final float PORTAL_WALK_HP = 16;
+
+	/**
+	 * (Tuning portal_walk_night, off: a test of 20 Dec 2026) The whole order's walk to the base's own standing portal does not wait for the
+	 * morning: a few steps in good armour, at night or in a thunderstorm, against a wait of six minutes by the median in 197
+	 * orders of six days. From the bed: the portal's distance and the buddy's (-1 out of the overworld).
+	 */
+	static boolean portalWalkGoes(double portalFromBed, double feetFromBed, int armour, float hp, boolean phantoms, boolean foes) {
+		return portalFromBed <= PORTAL_WALK_NEAR && feetFromBed >= 0 && feetFromBed <= PORTAL_WALK_NEAR
+			&& armour >= PORTAL_WALK_ARMOUR && hp >= PORTAL_WALK_HP && !phantoms && !foes;
+	}
+
 	/**
 	 * (night_route_m34) Whether this piece, come up in the dark on the night's stretch, waits for the morning: a piece of the
 	 * portal's phase done on the surface. The tables (wood), the food and the bed (animals), the bottles (sand and water), and

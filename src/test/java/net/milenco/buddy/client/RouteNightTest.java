@@ -128,4 +128,18 @@ class RouteNightTest {
 		assertFalse(ObtainRoute.topUpRunOver(false, 1_000_000, 2_000_000), "no top-up asked");
 		assertFalse(ObtainRoute.topUpRunOver(true, 0, 2_000_000), "no time kept");
 	}
+
+	/** (portal_walk_night) the few steps to the base's own portal go on in the dark; every other walk waits. */
+	@Test
+	void theWalkToTheNearPortalGoesOn() {
+		assertTrue(ObtainRoute.portalWalkGoes(20, 5, 20, 20, false, false));
+		assertTrue(ObtainRoute.portalWalkGoes(48, 48, 15, 16, false, false));
+		assertFalse(ObtainRoute.portalWalkGoes(49, 5, 20, 20, false, false), "the portal far from the bed");
+		assertFalse(ObtainRoute.portalWalkGoes(20, 49, 20, 20, false, false), "the buddy far from the bed");
+		assertFalse(ObtainRoute.portalWalkGoes(20, -1, 20, 20, false, false), "out of the overworld");
+		assertFalse(ObtainRoute.portalWalkGoes(20, 5, 14, 20, false, false), "too little armour");
+		assertFalse(ObtainRoute.portalWalkGoes(20, 5, 20, 15, false, false), "hurt");
+		assertFalse(ObtainRoute.portalWalkGoes(20, 5, 20, 20, true, false), "phantoms due");
+		assertFalse(ObtainRoute.portalWalkGoes(20, 5, 20, 20, false, true), "a foe at it");
+	}
 }

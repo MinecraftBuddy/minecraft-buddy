@@ -2439,6 +2439,11 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.Tuning.get("night_route_m34", 0) > 0;
 	}
 
+	/** The autopilot's portal_walk_night switch (off): the last steps to the base's own portal do not wait for the morning, Obtain. */
+	static boolean portalWalkNightOn() {
+		return present() && adris.altoclef.util.helpers.Tuning.get("portal_walk_night", 0) > 0;
+	}
+
 	/** The task of a piece of the route. */
 	private static Run routePiece(net.minecraft.client.player.LocalPlayer p, ObtainRoute.Bag bag, String name) {
 		switch (name) {
