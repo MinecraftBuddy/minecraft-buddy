@@ -195,38 +195,7 @@ public class BiomeSearchPatternDryCheck {
         String named = System.getProperty("searchPatterns", System.getenv("SEARCH_PATTERNS"));
         Path input = Path.of(named != null ? named : "build/search-patterns/input.txt");
         Assume.assumeTrue("no input for the search pattern dry check", Files.isRegularFile(input));
-
-        Long seed = null;
-        String[] draw = null;
-        List<Base> bases = new ArrayList<>();
-        for (String line : Files.readAllLines(input)) {
-            String[] w = line.trim().split("\\s+");
-            if (w[0].equals("seed")) seed = Long.parseLong(w[1]);
-            else if (w[0].equals("base")) bases.add(new Base(w[1], Integer.parseInt(w[2]), Integer.parseInt(w[3]), w.length > 4 ? w[4] : "given"));
-            else if (w[0].equals("random")) draw = w;
-        }
-        if (seed == null) throw new IllegalStateException("no seed in " + input);
-
-        SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
-        HolderLookup.Provider lookup = VanillaRegistries.createWorldLookup();
-        NoiseGeneratorSettings settings = lookup.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
-        random = RandomState.create(lookup.lookupOrThrow(Registries.NOISE), seed, settings);
-        sampler = random.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
-        surface = settings.aquifers().orElseThrow().surfaceLevel();
-        biomes = MultiNoiseBiomeSourceParameterList.knownPresets().get(MultiNoiseBiomeSourceParameterList.Preset.OVERWORLD);
-
-        if (draw != null) {
-            int count = Integer.parseInt(draw[1]), x0 = Integer.parseInt(draw[2]), x1 = Integer.parseInt(draw[3]);
-            int z0 = Integer.parseInt(draw[4]), z1 = Integer.parseInt(draw[5]);
-            Random r = new Random(Long.parseLong(draw[6]));
-            for (int k = 0; k < count; ) {
-                int x = x0 + r.nextInt(x1 - x0 + 1), z = z0 + r.nextInt(z1 - z0 + 1);
-                String id = biomeAt(x, z);
-                if (BiomeLine.in(BiomeLine.Band.OCEAN, id) || id.endsWith("river")) continue;
-                bases.add(new Base(String.format(Locale.ROOT, "r%03d", ++k), x, z, "random"));
-            }
-        }
+        List<Base> bases = load(input, 1);
 
         Map<String, Stats> sets = new LinkedHashMap<>();
         StringBuilder details = new StringBuilder("set\tbase\tx\tz\tgroup\trings\tnearest\theading");
@@ -249,6 +218,138 @@ public class BiomeSearchPatternDryCheck {
         System.out.println(out);
         Files.writeString(input.resolveSibling("table.md"), out.toString());
         Files.writeString(input.resolveSibling("details.tsv"), details.toString());
+    }
+
+    /** The world and the bases of the input file, with {@code times} as many random ones as it asks for (the first ones the same). */
+    private List<Base> load(Path input, int times) throws Exception {
+        Long seed = null;
+        String[] draw = null;
+        List<Base> bases = new ArrayList<>();
+        for (String line : Files.readAllLines(input)) {
+            String[] w = line.trim().split("\\s+");
+            if (w[0].equals("seed")) seed = Long.parseLong(w[1]);
+            else if (w[0].equals("base")) bases.add(new Base(w[1], Integer.parseInt(w[2]), Integer.parseInt(w[3]), w.length > 4 ? w[4] : "given"));
+            else if (w[0].equals("random")) draw = w;
+        }
+        if (seed == null) throw new IllegalStateException("no seed in " + input);
+
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        HolderLookup.Provider lookup = VanillaRegistries.createWorldLookup();
+        NoiseGeneratorSettings settings = lookup.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
+        random = RandomState.create(lookup.lookupOrThrow(Registries.NOISE), seed, settings);
+        sampler = random.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
+        surface = settings.aquifers().orElseThrow().surfaceLevel();
+        biomes = MultiNoiseBiomeSourceParameterList.knownPresets().get(MultiNoiseBiomeSourceParameterList.Preset.OVERWORLD);
+
+        if (draw != null) {
+            int count = times * Integer.parseInt(draw[1]), x0 = Integer.parseInt(draw[2]), x1 = Integer.parseInt(draw[3]);
+            int z0 = Integer.parseInt(draw[4]), z1 = Integer.parseInt(draw[5]);
+            Random r = new Random(Long.parseLong(draw[6]));
+            for (int k = 0; k < count; ) {
+                int x = x0 + r.nextInt(x1 - x0 + 1), z = z0 + r.nextInt(z1 - z0 + 1);
+                String id = biomeAt(x, z);
+                if (BiomeLine.in(BiomeLine.Band.OCEAN, id) || id.endsWith("river")) continue;
+                bases.add(new Base(String.format(Locale.ROOT, "r%03d", ++k), x, z, "random"));
+            }
+        }
+        return bases;
+    }
+
+    /** rings: the outer radius of the rings the heading is read from; the first is what the flight has now. */
+    static final int[] SEEN_OUT = {RING_OUT, 400, 300, 200};
+
+    /**
+     * What a shorter walk round the base costs the flight's heading: P0's line on the heading from rings out to each of
+     * SEEN_OUT, on the same bases (no target column within RING_OUT, whatever the rings read). Four times the input's random
+     * bases. To rings.md beside the input.
+     */
+    @Test
+    public void rings() throws Exception {
+        String named = System.getProperty("searchPatterns", System.getenv("SEARCH_PATTERNS"));
+        Path input = Path.of(named != null ? named : "build/search-patterns/input.txt");
+        Assume.assumeTrue("no input for the search pattern dry check", Files.isRegularFile(input));
+        List<Base> bases = load(input, 4);
+        int[] reach = {0, MAIN}, need = new int[GROUPS.size()];
+        int[][][] hit = new int[SEEN_OUT.length][GROUPS.size()][reach.length], lost = new int[SEEN_OUT.length][GROUPS.size()][reach.length],
+                won = new int[SEEN_OUT.length][GROUPS.size()][reach.length];
+        long[] turned = new long[SEEN_OUT.length];
+        int headings = 0;
+        long t0 = System.currentTimeMillis();
+        for (Base b : bases) {
+            bx = b.x();
+            bz = b.z();
+            cache.clear();
+            levels.clear();
+            boolean[] rings = new boolean[GROUPS.size()];
+            int n = RING_OUT / GRID;
+            for (int i = -n; i <= n; i++)
+                for (int j = -n; j <= n; j++)
+                    if (GRID * Math.hypot(i, j) <= RING_OUT)
+                        for (int g = 0; g < GROUPS.size(); g++) if (!rings[g] && GROUPS.get(g).in().test(at(i, j))) rings[g] = true;
+            BiomeLine.Sums[] seen = new BiomeLine.Sums[SEEN_OUT.length];
+            for (int k = 0; k < seen.length; k++) seen[k] = new BiomeLine.Sums();
+            for (int x = Math.floorDiv(bx - RING_OUT, 16) * 16 + 8; x <= bx + RING_OUT; x += RING_STEP) {
+                for (int z = Math.floorDiv(bz - RING_OUT, 16) * 16 + 8; z <= bz + RING_OUT; z += RING_STEP) {
+                    double r = Math.hypot(x - bx, z - bz);
+                    if (r < RING_IN || r > RING_OUT) continue;
+                    String id = biomeAt(x, z);
+                    if (BiomeLine.in(BiomeLine.Band.OCEAN, id)) continue;
+                    for (int k = 0; k < seen.length; k++)
+                        if (r <= SEEN_OUT[k]) for (int c = 0; c < 16; c++) seen[k].add(id, x + 0.5, z + 0.5);
+                }
+            }
+            for (BiomeLine.Aim aim : List.of(BiomeLine.Aim.WARM, BiomeLine.Aim.MOUNTAIN)) {
+                boolean[][][] got = new boolean[SEEN_OUT.length][GROUPS.size()][reach.length];
+                double cx = bx + 0.5, cz = bz + 0.5;
+                BiomeLine.Heading first = null;
+                for (int k = 0; k < SEEN_OUT.length; k++) {
+                    BiomeLine.Heading h = BiomeLine.heading(aim, cx, cz, cx + 300, cz, seen[k], true);
+                    if (first == null) first = h;
+                    turned[k] += Math.round(Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, h.dx() * first.dx() + h.dz() * first.dz())))));
+                    List<double[]> path = lines(h.dx(), h.dz(), OUT);
+                    List<int[]> near = near(path, NEAR[MAIN]);
+                    for (int g = 0; g < GROUPS.size(); g++) {
+                        if (rings[g] || GROUPS.get(g).aim() != aim) continue;
+                        List<double[]> targets = new ArrayList<>();
+                        for (int[] c : near) if (GROUPS.get(g).in().test(at(c[0], c[1]))) targets.add(new double[]{c[0] * GRID, c[1] * GRID});
+                        for (int r = 0; r < reach.length; r++) got[k][g][r] = first(path, targets, NEAR[reach[r]]) >= 0;
+                    }
+                }
+                headings++;
+                for (int g = 0; g < GROUPS.size(); g++) {
+                    if (rings[g] || GROUPS.get(g).aim() != aim) continue;
+                    need[g]++;
+                    for (int k = 0; k < SEEN_OUT.length; k++)
+                        for (int r = 0; r < reach.length; r++) {
+                            if (got[k][g][r]) hit[k][g][r]++;
+                            if (got[0][g][r] && !got[k][g][r]) lost[k][g][r]++;
+                            if (!got[0][g][r] && got[k][g][r]) won[k][g][r]++;
+                        }
+                }
+            }
+        }
+        StringBuilder out = new StringBuilder(String.format(Locale.ROOT, "%d bases; per radius and group: lines that pass a target within %d / %d, of the cases with none within %d\n\n",
+                bases.size(), (int) NEAR[0], (int) NEAR[MAIN], RING_OUT));
+        for (int k = 0; k < SEEN_OUT.length; k++) {
+            int all = 0;
+            int[] h = new int[reach.length], l = new int[reach.length], w = new int[reach.length];
+            out.append("rings to ").append(SEEN_OUT[k]).append(':');
+            for (int g = 0; g < GROUPS.size(); g++) {
+                out.append(String.format(Locale.ROOT, " %s %d/%d of %d;", GROUPS.get(g).name(), hit[k][g][0], hit[k][g][1], need[g]));
+                all += need[g];
+                for (int r = 0; r < reach.length; r++) {
+                    h[r] += hit[k][g][r];
+                    l[r] += lost[k][g][r];
+                    w[r] += won[k][g][r];
+                }
+            }
+            out.append(String.format(Locale.ROOT, " all %.1f%% / %.1f%% of %d; against the first: lost %d won %d / lost %d won %d; heading turned %.0f deg on average\n",
+                    100.0 * h[0] / all, 100.0 * h[1] / all, all, l[0], w[0], l[1], w[1], (double) turned[k] / headings));
+        }
+        out.append((System.currentTimeMillis() - t0) / 1000).append(" s\n");
+        System.out.println(out);
+        Files.writeString(input.resolveSibling("rings.md"), out.toString());
     }
 
     static String joined() {

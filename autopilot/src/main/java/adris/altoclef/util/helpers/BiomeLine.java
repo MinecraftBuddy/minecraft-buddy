@@ -68,6 +68,20 @@ public final class BiomeLine {
         return flyOn() && Tuning.get(SECOND_SWITCH, 0) > 0;
     }
 
+    /**
+     * (20 Dec 2026, off: 0) With fly_line, the rings' time (game minutes) after which the order's flight may leave already, on
+     * the heading the bands give by then; the walk keeps to the rings until RINGS_TICKS. The flight still leaves only where the
+     * day and the rockets allow (the buddy's FlyLine.notFlown). With 192 rockets that is from 06:00 to about 12:00, and twelve
+     * minutes of rings are more than fourteen hours of the game's clock: an order begun in the morning never flew that day, and
+     * 158 of 643 orders for a far biome were put off as too late in the day, a quarter of those for good. Not for a village's
+     * hay (BiomeWant.forHay): there the walk still finds as much later on.
+     */
+    public static final String FLOOR_SWITCH = "fly_rings_floor";
+
+    static long floorTicks() {
+        return Math.round(Tuning.get(FLOOR_SWITCH, 0) * 1200);
+    }
+
     /** The rings' clock and the bands run: for the walked line (biome_line) or for the flight along it (fly_line). */
     public static boolean ringsOn() {
         return on() || flyOn() || placeGiven();
@@ -261,6 +275,10 @@ public final class BiomeLine {
         private Heading heading;
         /** (fly_line) The flight's heading, worked out with the walk's (heading with flight). */
         private Heading flight;
+        /** Where the buddy was at the line's last tick: the flight's heading before the rings are done (fly_rings_floor). */
+        private double atX, atZ;
+        /** The flight's heading as the bands gave it after 5 and after 8 minutes, for the start's log line. */
+        private Heading after5, after8;
         /** The want's aim (aim), and per chunk seen the sum of its columns' scores for that aim (score): the second line's side. */
         private Aim aim = Aim.OUTWARD;
         private final Long2IntOpenHashMap chunkScore = new Long2IntOpenHashMap();
@@ -290,7 +308,11 @@ public final class BiomeLine {
             if (now != lastTick) {
                 lastTick = now;
                 ticks++;
+                if (heading == null && ticks == 5 * 1200) after5 = BiomeLine.heading(aim, baseX, baseZ, x, z, seen, true);
+                if (heading == null && ticks == 8 * 1200) after8 = BiomeLine.heading(aim, baseX, baseZ, x, z, seen, true);
             }
+            atX = x;
+            atZ = z;
             if (heading == null) {
                 // (steering 235) a place given with the order: no rings, the line heads for it from where the buddy stands
                 double[] g = given();
@@ -306,7 +328,8 @@ public final class BiomeLine {
                 }
                 if (ticks < RINGS_TICKS) return Step.RINGS;
                 heading = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen);
-                flight = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen, true);
+                // (fly_rings_floor) a flight that left before keeps its heading for the order
+                if (flight == null) flight = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen, true);
                 fromX = x;
                 fromZ = z;
                 tx = x + heading.dx() * AHEAD;
@@ -389,10 +412,24 @@ public final class BiomeLine {
 
         /**
          * (fly_line) The heading of the order's flight once the rings have had their time, while w is still the line's want;
-         * null before, or for another want. Fixed for the order, as the walk's.
+         * null before, or for another want. Fixed for the order, as the walk's. (fly_rings_floor) From the floor on, until the
+         * rings are done or the flight has left (flew), the heading by the bands seen so far.
          */
         public synchronized Heading flight(BiomeWant.Where w) {
-            return w != null && w.equals(want) ? flight : null;
+            if (w == null || !w.equals(want)) return null;
+            if (flight != null) return flight;
+            long floor = floorTicks();
+            return floor > 0 && ticks >= floor && !BiomeWant.forHay(want) ? BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true) : null;
+        }
+
+        /** (fly_rings_floor) The order's flight for w left on h: its heading from here on, for the second line too. */
+        public synchronized void flew(BiomeWant.Where w, Heading h) {
+            if (flight == null && w != null && w.equals(want)) flight = h;
+        }
+
+        /** The rings' time so far, in seconds of the game. */
+        public synchronized long ringSeconds() {
+            return ticks / 20;
         }
 
         /** The game log's line at the line's start. */
@@ -402,7 +439,8 @@ public final class BiomeLine {
                 return String.format(Locale.ROOT, "biome line: a place given with the order, %d %d, %d blocks off; heading %d deg from %d %d, for %s",
                         (int) Math.floor(tx), (int) Math.floor(tz), Math.round(Math.hypot(tx - fromX, tz - fromZ)), heading.yaw(),
                         (int) Math.floor(fromX), (int) Math.floor(fromZ), forBlock);
-            String fly = flight != null && flyOn() ? String.format(Locale.ROOT, "; the flight's heading %d deg, bent by %s", flight.yaw(), flight.bent()) : "";
+            String fly = flight != null && flyOn() ? String.format(Locale.ROOT, "; the flight's heading %d deg, bent by %s", flight.yaw(), flight.bent())
+                    + (after5 != null && after8 != null ? String.format(Locale.ROOT, " (after 5 min %d, after 8 min %d)", after5.yaw(), after8.yaw()) : "") : "";
             return String.format(Locale.ROOT, "biome line: rings done after %d s, heading %d deg from %d %d, bent by %s, for %s; aiming at %d %d,"
                             + " outward from %d %d (the %s), columns seen warm %d cold %d mountain %d ocean %d",
                     ticks / 20, heading.yaw(), (int) Math.floor(fromX), (int) Math.floor(fromZ), heading.bent(), forBlock,
@@ -435,6 +473,8 @@ public final class BiomeLine {
             looked.clear();
             heading = null;
             flight = null;
+            atX = atZ = 0;
+            after5 = after8 = null;
             aim = Aim.OUTWARD;
             chunkScore.clear();
             placed = false;

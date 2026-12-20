@@ -804,6 +804,26 @@ final class Alto {
 		return present() && w != null ? adris.altoclef.util.helpers.BiomeLine.ORDER.flight(w) : null;
 	}
 
+	/** (fly_rings_floor) The order's flight for w left on h (BiomeLine.Line.flew); nothing with an older autopilot. */
+	static void lineFlew(adris.altoclef.util.helpers.BiomeWant.Where w, adris.altoclef.util.helpers.BiomeLine.Heading h) {
+		if (!present()) return;
+		try {
+			adris.altoclef.util.helpers.BiomeLine.ORDER.flew(w, h);
+		} catch (LinkageError e) {
+			// an older autopilot: its flight leaves after the rings, with its heading fixed then
+		}
+	}
+
+	/** (fly_line) The seconds of rings the order has walked, -1 without the autopilot or with an older one. */
+	static long lineRings() {
+		if (!present()) return -1;
+		try {
+			return adris.altoclef.util.helpers.BiomeLine.ORDER.ringSeconds();
+		} catch (LinkageError e) {
+			return -1;
+		}
+	}
+
 	/**
 	 * (fly_line) The loaded chunks within r chunks of (x, z) go into the order's line's bands (BiomeLine.sample, each chunk
 	 * once): the flight's ground counts beside the rings'. Only chunks the client has: ClientLevel's hasChunk says true for

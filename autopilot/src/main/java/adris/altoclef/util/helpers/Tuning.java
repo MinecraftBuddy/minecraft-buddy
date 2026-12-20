@@ -1264,6 +1264,9 @@ public final class Tuning {
             // far-biome orders home flying against 31 walking, z 1.96 of 2.00, no harm): with an elytra and rockets at hand the
             // buddy flies out to a far biome; without them (FlyHome.scoutNo: elytra and rockets above the reserve) it walks
             java.util.Map.entry("fly_line", 1.0),
+            // (20 Dec 2026, off: the critic's change of 20 Dec) with fly_line, the minutes of rings after which the flight may leave,
+            // the day and the rockets allowing, rather than after all twelve (BiomeLine.FLOOR_SWITCH); 0 as before
+            java.util.Map.entry(BiomeLine.FLOOR_SWITCH, 0.0),
             // (13 Dec 2026, off: the critic's change of 13 Dec) with fly_line, a line that got going and saw nothing gives the
             // order up only after a second whole line: home to the base's bed, the rockets restocked there from its chests,
             // by the bed (asleep at night) until a take-off window with day for a whole line, then out at 90 degrees to the first

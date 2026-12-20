@@ -355,6 +355,55 @@ public class BiomeLineTest {
         assertNull(line.flight(jungle));
     }
 
+    // (fly_rings_floor) the flight's heading is there from the floor on, by the bands so far; the walk's rings go on
+    @Test
+    public void theFlightMayLeaveFromTheRingsFloorOn() throws Exception {
+        set("fly_line=1\nfly_rings_floor=5\n");
+        Tuning.now(BiomeLine.FLOOR_SWITCH, 0);
+        assertEquals(6000, BiomeLine.floorTicks());
+        BiomeWant.Where jungle = BiomeWant.of("jungle_log");
+        BiomeLine.Line line = new BiomeLine.Line();
+        long t = 0;
+        line.tick(jungle, t++, 0, 0, null, false);
+        while (line.ticks() < 5999) {
+            line.tick(jungle, t++, 0, 300, null, false);
+            assertNull(line.flight(jungle));
+        }
+        assertEquals(BiomeLine.Step.RINGS, line.tick(jungle, t++, 0, 300, null, false));
+        assertEquals(300, line.ringSeconds());
+        assertEquals(0, line.flight(jungle).yaw());
+        assertNull(line.target());
+        assertNull(line.flight(BiomeWant.of("cherry_log")));
+        // it follows the bands until the flight leaves: warm land seen to the east turns it there
+        for (int x = 100; x < 400; x += 4) line.see("jungle", x, 0);
+        BiomeLine.Heading east = line.flight(jungle);
+        assertEquals(-90, east.yaw());
+        // the flight left on it: kept for the order, through the end of the rings and for the second line
+        line.flew(jungle, east);
+        for (int x = -4000; x < -100; x += 4) line.see("jungle", x, 0);
+        while (line.ticks() < BiomeLine.RINGS_TICKS) line.tick(jungle, t++, 0, 300, null, false);
+        assertEquals(east, line.flight(jungle));
+        assertNotNull(line.second(jungle, 0, 0));
+        line.reset();
+        assertNull(line.flight(jungle));
+    }
+
+    // a village's hay keeps its twelve minutes, and with the switch off every order does
+    @Test
+    public void theFloorIsNotForHayAndOffByDefault() throws Exception {
+        set("fly_line=1\nfly_rings_floor=5\n");
+        Tuning.now(BiomeLine.FLOOR_SWITCH, 0);
+        BiomeLine.Line line = new BiomeLine.Line();
+        long t = 0;
+        while (line.ticks() < BiomeLine.RINGS_TICKS - 1) line.tick(BiomeWant.HAY, t++, 0, 300, null, false);
+        assertNull(line.flight(BiomeWant.HAY));
+        line.tick(BiomeWant.HAY, t++, 0, 300, null, false);
+        assertNotNull(line.flight(BiomeWant.HAY));
+        set("fly_line=1\n");
+        Tuning.now(BiomeLine.FLOOR_SWITCH, 0);
+        assertEquals(0, BiomeLine.floorTicks());
+    }
+
     @Test
     public void ringsRunForTheFlightWithBiomeLineOff() throws Exception {
         set("biome_line=0\nfly_line=0\n");

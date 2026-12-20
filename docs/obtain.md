@@ -93,7 +93,9 @@ oak wood, stripped or not, cactus, red sand, and with `fish_swim` cod, by the be
 the base first, for about 12 game minutes. With an elytra and
 rockets in the base's chests, the buddy then flies out in a line, lands by the block it sees and flies home with the goods;
 nothing seen, it comes home and gives the order up with the reason. Without an elytra and rockets it walks on (the switch
-`fly_line`, on by default). With `fly_second_line` (off by default), nothing seen on the first line sends the buddy home
+`fly_line`, on by default). The flight leaves in the morning, so that a whole line fits in the day. With `fly_rings_floor`
+(minutes, off by default) it leaves on the first morning after that much looking on foot, without waiting for all 12
+minutes. With `fly_second_line` (off by default), nothing seen on the first line sends the buddy home
 for more rockets from the base's chests. The buddy waits in the open by the base (asleep in the bed at night) for a day
 long enough for a whole line, then flies a second line at a right angle to the first, toward the side that showed more of the biome's kind of land.
 Only when that line sees nothing too is the order given up, with both reasons.

@@ -644,6 +644,8 @@ final class FlyHome {
 		lineSz = p.getZ();
 		lineHx = h.dx();
 		lineHz = h.dz();
+		// (fly_rings_floor) the order's line keeps this heading; a second line has its own, and a place its bearing
+		if (firstLine.isEmpty() && place == null) Alto.lineFlew(w, h);
 		lineBedX = bedX;
 		lineBedZ = bedZ;
 		lineOut = out;
@@ -656,7 +658,7 @@ final class FlyHome {
 		lastTickAt = System.currentTimeMillis();
 		Vec3 end = pts.get(pts.size() - 1);
 		Exchange.emit("flight", "action", "line begins", "for", scoutFor, "seen", sign != null, "heading", h.yaw(), "bent", h.bent(),
-			"line", firstLine.isEmpty() ? 1 : 2,
+			"line", firstLine.isEmpty() ? 1 : 2, "rings", Alto.lineRings(),
 			"out", Math.round(out), "back", sign != null ? 0 : Math.round(out - FlyLine.along(end.x, end.z, lineSx, lineSz, lineHx, lineHz)),
 			"to", where(BlockPos.containing(pts.get(0))), "rockets", rockets, "reserve", res, "clock", FlyLine.clock(dayTime),
 			"s_left", Math.round(secs), "bed", Math.round(bedAcross), "ashore", ashore);
