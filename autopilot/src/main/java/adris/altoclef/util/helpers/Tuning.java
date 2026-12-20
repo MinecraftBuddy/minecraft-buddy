@@ -2462,7 +2462,10 @@ public final class Tuning {
             // than a fifth of the damage, nobody dead) a walk home of 200 blocks or more, and four times the depth, that begins in the caves
             // climbs to the open sky first, then walks or flies (HomeWalkTask, HomeClimb.surfaceFirst, SurfaceClimbTask). far from
             // the bed the path's goal is its column, so a walk begun in a cave stayed there all the way, at a third of the speed
-            java.util.Map.entry("home_surface_first", 1.0));
+            java.util.Map.entry("home_surface_first", 1.0),
+            // (20 Dec 2026, a fault fix) the walk back along the way in (TrailBackTask: way_out_trail, pickless_way_out, rim_trail_back)
+            // gives a cell up 15 s after the feet last came nearer it, not 15 s after it set out for it
+            java.util.Map.entry("trail_near_clock", 1.0));
 
     private static Path file;
     private static Properties props = new Properties();

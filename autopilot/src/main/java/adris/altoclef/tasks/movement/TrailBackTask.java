@@ -3,6 +3,7 @@ package adris.altoclef.tasks.movement;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.util.helpers.Tuning;
 import net.minecraft.core.BlockPos;
 
 import java.util.List;
@@ -11,8 +12,14 @@ import java.util.List;
 // at a time, newest first: cells the feet stood in, open still where the buddy dug them, so baritone needs no pickaxe for most of
 // the way. a later cell of the trail within reach of the feet is skipped to; a cell not reached in CELL_STUCK ticks is passed for
 // the one before it, and MISSES of those in a row end the walk (failed): the caller climbs by hand from there
+// (trail_near_clock, a fix of 20 Dec 2026, on) the clock runs from the last time the feet came a block nearer the cell than ever,
+// CELL_CAP in all: the trail leaves out what was bridged over the lava sea, so the next cell may be 70 blocks on, more than
+// CELL_STUCK of walking. in 55 of 98 misses of three days the buddy was still coming nearer, and three ways home went round by a new
+// portal, 34 to 47 minutes for 4
 public class TrailBackTask extends Task {
     static final long CELL_STUCK = 300;
+    static final long CELL_CAP = 1800;
+    static final double NEARER = 1;
     static final int MISSES = 3;
     static final double AT = 1.5;
     // a walk's game ticks at most (10 game minutes), then the climb by hand from where it got to
@@ -26,6 +33,9 @@ public class TrailBackTask extends Task {
     private boolean _failed;
     private BlockPos _target;
     private long _since;
+    // the nearest the feet have been to the cell, and when they last came NEARER than that
+    private double _best;
+    private long _nearAt;
     private Task _walk;
 
     // the way from DownTrail.wayBack: newest first, the open cell last
@@ -71,12 +81,19 @@ public class TrailBackTask extends Task {
         BlockPos cell = new BlockPos(c[0], c[1], c[2]);
         if (!cell.equals(_target)) {
             _target = cell;
-            _since = now;
+            _since = _nearAt = now;
+            _best = Math.sqrt(feet.distSqr(cell));
             _walk = new GetToBlockTask(cell);
         }
-        if (now < _since || now - _since > CELL_STUCK) {
+        double off = Math.sqrt(feet.distSqr(cell));
+        if (off <= _best - NEARER) {
+            _best = off;
+            _nearAt = now;
+        }
+        if (missed(now, _since, _nearAt, Tuning.get("trail_near_clock", 1.0) >= 0.5)) {
             _misses++;
-            Debug.logInternal("way back: the cell " + cell.toShortString() + " not reached in " + CELL_STUCK / 20 + " s, "
+            Debug.logInternal("way back: the cell " + cell.toShortString() + " not reached in " + Math.max(0, now - _since) / 20 + " s, "
+                    + Math.round(off) + " blocks off, "
                     + (_misses >= MISSES ? MISSES + " in a row, the way back given up" : "the one before it") + " (" + _tag + ")");
             _next++;
             _target = null;
@@ -85,6 +102,12 @@ public class TrailBackTask extends Task {
         }
         setDebugState("Back the way came, " + left() + " cells to go");
         return _walk;
+    }
+
+    // whether the walk to a cell, begun at since and last nearer it at nearAt, is given up at now (a clock gone back: yes)
+    static boolean missed(long now, long since, long nearAt, boolean nearClock) {
+        if (now < since) return true;
+        return nearClock ? now - nearAt > CELL_STUCK || now - since > CELL_CAP : now - since > CELL_STUCK;
     }
 
     // the walk begun at since is over at now: done or failed (finished), or past CAP (a clock gone back counts as past it)
