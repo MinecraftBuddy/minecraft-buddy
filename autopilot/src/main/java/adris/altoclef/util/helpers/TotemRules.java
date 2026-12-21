@@ -157,6 +157,20 @@ public final class TotemRules {
     // back. Lethal holds LETHAL_HOLD_TICKS after it was last true; sinceLethal: the ticks since then
     public static final int LETHAL_HOLD_TICKS = 10;
 
+    // (a fault fix of 21 Dec 2026) a fall whose landing kills is a lethal tick too: realfort-totemkit-proef run 3 was knocked off a rim
+    // in the nether by a ghast's ball at 18 hp, fell 32 blocks with the totem in the hotbar and died of the landing, no totem gone off.
+    // landed: the fall's landing is known (MLGBucketTask.forecast; none over the void, where no totem helps); damage: what the landing
+    // costs after armour and effects (none into water); life: hp with the absorption
+    public static boolean fallKills(boolean falling, boolean landed, double damage, float life) {
+        return falling && landed && life > 0 && damage >= life;
+    }
+
+    // a fall gives the hand to the bucket only while there is something to clutch with: in the nether the water bucket is no clutch
+    // item, the fall chain says "no clutch item", and the hand held cobblestone through the whole fall of run 3
+    public static boolean fallYields(boolean falling, boolean clutch) {
+        return falling && clutch;
+    }
+
     public static boolean lethalHeld(boolean lethal, long sinceLethal) {
         return lethal || sinceLethal >= 0 && sinceLethal < LETHAL_HOLD_TICKS;
     }

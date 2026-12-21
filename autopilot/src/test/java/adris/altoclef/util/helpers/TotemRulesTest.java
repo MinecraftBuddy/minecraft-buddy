@@ -157,4 +157,25 @@ public class TotemRulesTest {
         assertFalse(TotemRules.lethalHeld(false, TotemRules.LETHAL_HOLD_TICKS));
         assertFalse(TotemRules.lethalHeld(false, Long.MAX_VALUE / 2));
     }
+
+    // a fall whose landing kills is lethal: 28 hp of landing at 18.1 hp (totemkit-proef run 3); none over the void, into water or
+    // when the fall leaves hp to spare
+    @Test
+    public void aFallWhoseLandingKills() {
+        assertTrue(TotemRules.fallKills(true, true, 28, 18.1f));
+        assertTrue(TotemRules.fallKills(true, true, 20, 20));
+        assertFalse(TotemRules.fallKills(true, true, 19.5, 20));
+        assertFalse(TotemRules.fallKills(true, false, 0, 20));
+        assertFalse(TotemRules.fallKills(true, true, 0, 20));
+        assertFalse(TotemRules.fallKills(false, true, 28, 20));
+        assertFalse(TotemRules.fallKills(true, true, 28, 0));
+    }
+
+    // the bucket keeps a fall's hand only with something to clutch with
+    @Test
+    public void theBucketHasTheFallOnlyWithAClutchItem() {
+        assertTrue(TotemRules.fallYields(true, true));
+        assertFalse(TotemRules.fallYields(true, false));
+        assertFalse(TotemRules.fallYields(false, true));
+    }
 }

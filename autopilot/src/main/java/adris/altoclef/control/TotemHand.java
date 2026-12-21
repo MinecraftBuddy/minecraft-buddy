@@ -75,6 +75,13 @@ public final class TotemHand {
         float life = player.getHealth() + player.getAbsorptionAmount();
         boolean tickKills = TotemRules.lethal(life, wither == null ? -1 : wither.getAmplifier(),
                 player.isOnFire() && !fireRes, player.isInLava() && !fireRes);
+        // (a fault fix of 21 Dec 2026, TotemRules.fallKills, fallYields) a fall whose landing kills is a lethal tick too, and the fall
+        // chain has the hand only while it has something to clutch with (no water bucket in the nether)
+        boolean falling = mod.getMLGBucketChain().isFallingOhNo(mod);
+        boolean clutch = falling && adris.altoclef.tasks.movement.MLGBucketTask.hasClutchItem(mod);
+        var landing = falling ? adris.altoclef.tasks.movement.MLGBucketTask.forecast(mod) : java.util.Optional.<adris.altoclef.tasks.movement.MLGBucketTask.FallForecast>empty();
+        boolean fallKills = TotemRules.fallKills(falling, landing.isPresent(), landing.map(f -> f.damage()).orElse(0.0), life);
+        boolean fallYields = TotemRules.fallYields(falling, clutch);
         // (the critic, 18 Dec 2026 00:50) the nearest melee mob's next blow, worked out for this armour and difficulty
         var melee = nearestMeleeFoe(mod, player);
         double meleeAt = melee == null ? Double.POSITIVE_INFINITY : melee.distanceTo(player);
@@ -87,7 +94,7 @@ public final class TotemHand {
         }
         boolean blowKills = TotemRules.meleeKills(life, blow);
         _meleeHeld = blowKills;
-        boolean lethal = tickKills || blowKills;
+        boolean lethal = tickKills || blowKills || fallKills;
         if (lethal) _lethalAt = now;
         lethal = TotemRules.lethalHeld(lethal, now - _lethalAt);
         _holdsThrough = lethal;
@@ -95,6 +102,7 @@ public final class TotemHand {
                 + (blowKills ? ", the blow of a " + BuiltInRegistries.ENTITY_TYPE.getKey(melee.getType()).getPath() + " at "
                 + String.format("%.1f", meleeAt) + " does " + String.format("%.1f", blow) : "")
                 + (tickKills && wither != null ? ", withered" : "") + (tickKills && player.isInLava() ? ", in lava" : tickKills && player.isOnFire() ? ", on fire" : "")
+                + (fallKills ? String.format(", the landing does %.1f", landing.get().damage()) + (clutch ? ", the bucket has the fall" : "") : "")
                 + ", for " + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath());
         _lethalSaid = lethal;
         if (!TotemRules.wants(mode == CombatCommit.Mode.RUN, mode == CombatCommit.Mode.FIGHT, player.getHealth(), burns, lethal)) {
@@ -124,7 +132,7 @@ public final class TotemHand {
         boolean digs = holding || keys.isInputForcedDown(Input.CLICK_LEFT) || _takenAt >= 0 && now - _takenAt < TotemRules.YIELD_TICKS
                 && (hand.is(net.minecraft.tags.ItemTags.PICKAXES) || hand.is(net.minecraft.tags.ItemTags.SHOVELS) || hand.is(net.minecraft.tags.ItemTags.AXES));
         boolean otherUse = keys.isInputForcedDown(Input.CLICK_RIGHT) || player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
-                || mod.getMLGBucketChain().isFallingOhNo(mod);
+                || fallYields;
         boolean escapes = player.isInLava() || player.isInWall() || !player.onGround();
         if (TotemRules.overDig(mode == CombatCommit.Mode.RUN, digs, otherUse, escapes, health, foe, holding, _overDig, lethal)) {
             var path = mod.getClientBaritone().getPathingBehavior();
@@ -144,21 +152,21 @@ public final class TotemHand {
         }
         boolean mainUse = player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
                 && !player.getUseItem().is(Items.TOTEM_OF_UNDYING);
-        if (TotemRules.endsUse(lethal, mainUse, mod.getMLGBucketChain().isFallingOhNo(mod))) {
+        if (TotemRules.endsUse(lethal, mainUse, fallYields)) {
             log("ends the use of " + BuiltInRegistries.ITEM.getKey(player.getUseItem().getItem()).getPath() + " at hp "
                     + String.format("%.1f", player.getHealth() + player.getAbsorptionAmount()) + ", the next " + (blowKills ? "blow" : "tick") + " kills");
             mod.getInputControls().release(Input.CLICK_RIGHT);
             mod.getController().releaseUsingItem(player);
             working = false;
         }
-        if (TotemRules.yields(player.isUsingItem(), working, mod.getMLGBucketChain().isFallingOhNo(mod), _takenAt < 0 ? -1 : now - _takenAt, lethal)) {
+        if (TotemRules.yields(player.isUsingItem(), working, fallYields, _takenAt < 0 ? -1 : now - _takenAt, lethal)) {
             // (a shield up is an item in use too, but of the other hand: changing the slot leaves it up)
             if (!(player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND && !working
                     && (_takenAt < 0 || now - _takenAt >= TotemRules.YIELD_TICKS))) return;
         }
         if (selected != slot) {
             if (!_said) {
-                log("in the hand at hp " + Math.round(player.getHealth()) + (blowKills ? ", the next blow kills" : lethal ? ", the next tick kills" : mode == CombatCommit.Mode.RUN ? ", a run" : ", burning or poisoned")
+                log("in the hand at hp " + Math.round(player.getHealth()) + (blowKills ? ", the next blow kills" : fallKills ? ", the landing kills" : lethal ? ", the next tick kills" : mode == CombatCommit.Mode.RUN ? ", a run" : ", burning or poisoned")
                         + ", for " + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath());
             }
             _said = true;
