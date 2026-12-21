@@ -23,6 +23,18 @@ public final class BeeNest {
     // a nest sheared is gone back to from this far
     public static final double BACK_RANGE = 300;
 
+    // (Tuning nest_wait, a fault fix of 21 Dec 2026, on) a nest waited at whose honey has not risen in this many ticks of day
+    // without rain is let go, for another nest or a search for one: two orders waited out their half hour at one nest that
+    // never filled while a second nest stood unvisited 70 blocks off (cascade, realfort-nooit2 runs 79 and 123: honeycomb 16,
+    // candle 4). Bees stay in by night and in the rain, so only good hours count
+    public static final String WAIT_SWITCH = "nest_wait";
+    public static final long STALE = 4800;
+    // a nest let go is tried again after this long: after a night slept through its bees may well have found a flower
+    public static final long STALE_FOR = 12000;
+
+    // the nests let go, with the game time
+    private static final Map<BlockPos, Long> LET_GO = new HashMap<>();
+
     // the nests sheared, with the game time: their bees know flowers. static: the order is begun anew after a break (a boat, a
     // night) and went to the nearest nest then, whose bees had never found a flower, while the first one filled up 137 blocks
     // off (cascade, realfort-honing-proef run 1)
@@ -41,9 +53,30 @@ public final class BeeNest {
         SHEARED.remove(nest);
     }
 
+    public static boolean waitOn() {
+        return Tuning.get(WAIT_SWITCH, 0) > 0;
+    }
+
+    // whether the nest waited at is let go: its honey has not risen in STALE ticks of good hours
+    public static boolean letGo(long goodTicksSinceRise) {
+        return goodTicksSinceRise >= STALE;
+    }
+
+    public static void letGo(BlockPos nest, long time) {
+        LET_GO.values().removeIf(t -> t > time);
+        LET_GO.put(nest.immutable(), time);
+    }
+
+    // a nest let go not long ago, passed over when the order picks one
+    public static boolean letGone(BlockPos nest, long time) {
+        Long t = LET_GO.get(nest);
+        return t != null && t <= time && time - t < STALE_FOR;
+    }
+
     // a fresh run (RunMemory)
     public static void forgetAll() {
         SHEARED.clear();
+        LET_GO.clear();
     }
 
     public static List<BlockPos> shearedNests() {

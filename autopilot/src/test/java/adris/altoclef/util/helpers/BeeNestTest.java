@@ -95,4 +95,23 @@ public class BeeNestTest {
         BeeNest.forget(b);
         assertFalse(BeeNest.shearedNests().contains(b));
     }
+
+    // (nest_wait) a nest whose honey stays put through four minutes of day is let go, and passed over for half a day
+    @Test
+    public void aNestThatDoesNotFillIsLetGoForAWhile() {
+        BeeNest.forgetAll();
+        assertFalse(BeeNest.letGo(BeeNest.STALE - 1));
+        assertTrue(BeeNest.letGo(BeeNest.STALE));
+        BlockPos nest = new BlockPos(10, 70, 10);
+        assertFalse(BeeNest.letGone(nest, 1000));
+        BeeNest.letGo(nest, 1000);
+        assertTrue(BeeNest.letGone(nest, 1000));
+        assertTrue(BeeNest.letGone(nest, 1000 + BeeNest.STALE_FOR - 1));
+        assertFalse(BeeNest.letGone(nest, 1000 + BeeNest.STALE_FOR));
+        // another nest is not touched; a clock gone back (another world) holds nothing; a fresh run forgets
+        assertFalse(BeeNest.letGone(new BlockPos(11, 70, 10), 1000));
+        assertFalse(BeeNest.letGone(nest, 500));
+        BeeNest.forgetAll();
+        assertFalse(BeeNest.letGone(nest, 1000));
+    }
 }

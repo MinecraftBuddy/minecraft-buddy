@@ -30,6 +30,9 @@ public class CollectHoneycombTask extends ResourceTask {
     private boolean _fire;
     // the nest was full at the last look
     private boolean _full;
+    // (nest_wait) the highest honey seen at the nest waited at, and the ticks of good hours since it last rose
+    private int _honey = -1;
+    private long _still;
 
     public CollectHoneycombTask(int targetCount) {
         super(Items.HONEYCOMB, targetCount);
@@ -106,11 +109,28 @@ public class CollectHoneycombTask extends ResourceTask {
                     take(other);
                     return null;
                 }
-                setDebugState("Waiting for nest to get honey...");
+                int honey = state.getValue(BlockStateProperties.LEVEL_HONEY);
+                if (honey > _honey) {
+                    _honey = honey;
+                    _still = 0;
+                } else if (mod.getWorld().isBrightOutside() && !mod.getWorld().isRaining()) {
+                    _still++;
+                }
+                if (BeeNest.waitOn() && BeeNest.letGo(_still)) {
+                    Debug.logInternal("honeycomb: the nest at " + _nest.toShortString() + " stayed at honey " + honey + " for " + _still
+                            + " ticks of day, let go for another nest or a search (" + BeeNest.WAIT_SWITCH + ")");
+                    BeeNest.letGo(_nest, mod.getWorld().getGameTime());
+                    _nest = null;
+                    return null;
+                }
+                setDebugState("Waiting for nest to get honey... (honey " + honey + ")");
                 return null;
             }
             default -> {
                 _full = true;
+                // the wait after the shears counts from empty
+                _honey = -1;
+                _still = 0;
                 setDebugState("Shearing the nest");
                 return new InteractWithBlockTask(Items.SHEARS, _nest);
             }
@@ -130,6 +150,7 @@ public class CollectHoneycombTask extends ResourceTask {
             boolean seen = mod.getChunkTracker().isChunkLoaded(p);
             BlockState s = mod.getWorld().getBlockState(p);
             if (seen && !s.is(Blocks.BEE_NEST)) continue;
+            if (BeeNest.waitOn() && BeeNest.letGone(p, now)) continue;
             out.add(new BeeNest.Nest(p, Math.sqrt(p.distToCenterSqr(mod.getPlayer().position())),
                     BeeNest.rank(seen ? s.getValue(BlockStateProperties.LEVEL_HONEY) : -1, BeeNest.since(p, now))));
         }
@@ -140,6 +161,8 @@ public class CollectHoneycombTask extends ResourceTask {
         _nest = nest.pos();
         _fire = false;
         _full = false;
+        _honey = -1;
+        _still = 0;
         Debug.logInternal("honeycomb: a nest at " + _nest.toShortString() + ", " + Math.round(nest.distance()) + " off, rank "
                 + nest.rank() + " (" + BeeNest.SWITCH + ")");
     }
