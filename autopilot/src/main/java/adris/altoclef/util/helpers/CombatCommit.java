@@ -1441,6 +1441,13 @@ public final class CombatCommit {
     private String skelSaid;
     private long skelSaidAt = Long.MIN_VALUE / 2;
 
+    // (E1220-2359.1) the brain's word why its cover does not take the buddy this tick, null when it does or the cover is off
+    private String coverWhyNot;
+
+    public void coverWhyNot(String why) {
+        coverWhyNot = why;
+    }
+
     public void skelFacts(Skel facts) {
         skel = facts;
         // (cover_melee_hold) a cover that ended: the next one gets its own note
@@ -1581,6 +1588,35 @@ public final class CombatCommit {
         }
         if (!melee || skel.dig() || skel.shut()) return true;
         return zombieHold(zombies, others);
+    }
+
+    // (E1220-2359.1) the first clause of coverHolds that fails, in the same order, for the witch run's note; no side effects
+    // (zombieHold's note is not touched) and nothing hangs on it. runs from a witch died within a minute in 20 of 90: which
+    // clause sends them on the run decides what rule could keep them in the cover
+    String coverFailWhy(Tick t, Foe witch) {
+        if (skel == null) return "no cover facts";
+        if (!skel.witches().contains(witch.id())) return "a witch the cover does not know";
+        if (!coverTakes(t)) return "the cover does not take the buddy: " + (coverWhyNot == null ? "?" : coverWhyNot);
+        if (skel.lavaNear()) return "lava near";
+        if (!coverForShots(t)) return "another shooter with a line";
+        if (endermanAbout(t) != null) return "an enderman about";
+        if (t.creeperRepeat()) return "a creeper that comes back";
+        boolean melee = false;
+        for (Foe foe : t.foes()) {
+            if (skel.coverKind(foe.id())) continue;
+            if (foe.creeper()) {
+                if (foe.distance() <= SkelCover.CREEPER_RANGE) {
+                    return String.format(java.util.Locale.ROOT, "a creeper %.1f blocks off", foe.distance());
+                }
+                continue;
+            }
+            if (foe.wither()) return "a wither skeleton";
+            if (!foe.melee()) return "a shooter of no cover kind";
+            if (foe.kind() != Kind.NORMAL) return "a " + foe.kind().name().toLowerCase(java.util.Locale.ROOT) + " foe";
+            melee = true;
+        }
+        if (!melee || skel.dig() || skel.shut()) return "none (it holds)";
+        return "a melee mob where the ground will not dig";
     }
 
     // (Tuning cover_melee_hold, 24 Nov 2026, off) where the old rule leaves the cover for melee mobs (the ground will not dig, not
@@ -2957,7 +2993,8 @@ public final class CombatCommit {
                     skelNote(t, "witch cover instead of a run [LOBBER]");
                     return Event.NONE;
                 }
-                if (noMelee(hit)) idleNote = "witch_no_melee: a witch hit us from " + Math.round(hit.distance()) + " blocks, no melee fight: a run out of its range";
+                if (noMelee(hit)) idleNote = "witch_no_melee: a witch hit us from " + Math.round(hit.distance()) + " blocks, no melee fight: a run out of its range"
+                        + " (no cover: " + coverFailWhy(t, hit) + ")";
                 return startRun(t, Why.LOBBER, Event.RUN_START);
             }
             // (witch_no_melee: with an enderman about the witch is no run and no fight either, the rules below go on)

@@ -1306,9 +1306,13 @@ final class CombatBrain {
             // (Tuning skel_cover_wet_fail, a fix of 14 Nov 2026, on: no cover is offered in water, the run's rules have it)
             boolean wetFail = coverOn && SkelCover.wetFailOn();
             // (Tuning cave_notch_cover, off: a notch in a cave wall within reach is a cover on offer too, the dug blocks shut it)
-            boolean coverOffered = (coverWanted || _cover.on()) && (CornerWallTask.offered(mod) || notchHere(mod, player, now))
-                    && !(wetFail && player.isInWater());
+            boolean coverAtHand = (coverWanted || _cover.on()) && (CornerWallTask.offered(mod) || notchHere(mod, player, now));
+            boolean coverWet = wetFail && player.isInWater();
+            boolean coverOffered = coverAtHand && !coverWet;
             boolean coverTakes = coverOn && _cover.takes(now, coverWanted, coverOffered);
+            // (E1220-2359.1) why the cover does not take the buddy, for the witch run's note: nothing hangs on it
+            _commit.coverWhyNot(coverTakes || !coverOn ? null : !coverWanted && !_cover.on() ? "not wanted" : coverWet ? "in water"
+                    : !coverAtHand ? "nothing to build or dig with" : "waiting to retry");
             // (Tuning skel_cover_over_runs and skel_cover_dig_first, fixes of 14 Nov 2026, on: the machine hears whether the
             // ground digs here and whether lava is near, asked only while the cover is in play; the cover digs first with its
             // key, or with a melee mob about)
