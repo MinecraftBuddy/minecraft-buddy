@@ -22,6 +22,8 @@ public final class BeeNest {
     public static final long REFILL = 6000;
     // a nest sheared is gone back to from this far
     public static final double BACK_RANGE = 300;
+    // the server's usual simulation distance, ten chunks: a nest farther off stands still
+    public static final double REACH = 160;
 
     // (Tuning nest_wait, a fault fix of 21 Dec 2026, on) a nest waited at whose honey has not risen in this many ticks of day
     // or rain (waitCounts) is let go, for another nest or a search for one: two orders waited out their half hour at one nest that
@@ -47,6 +49,11 @@ public final class BeeNest {
         // the clock went back: another world
         SHEARED.values().removeIf(t -> t > time);
         SHEARED.put(nest.immutable(), time);
+    }
+
+    // a nest thought full again and found not to be: its clock starts over, or two such nests keep sending the order to each other
+    public static void notFull(BlockPos nest, long time) {
+        if (since(nest, time) >= REFILL) SHEARED.put(nest.immutable(), time);
     }
 
     public static void forget(BlockPos nest) {
@@ -116,9 +123,11 @@ public final class BeeNest {
         return best;
     }
 
-    // leave the nest waited at for this one: only for one that is full, or may well be
+    // leave the nest waited at for this one: for one seen full; for one that may well be full from a nest nothing is known of,
+    // or when it stands within REACH. Out of the server's reach a nest gets no honey while its clock runs on: two nests sheared
+    // before, 290 blocks apart, sent the order to and fro for its last 19 minutes (cascade, realfort-honing4-blok run 1)
     public static boolean rather(Nest other, int rankHere) {
-        return other != null && other.rank() <= 1 && other.rank() < rankHere;
+        return other != null && other.rank() < rankHere && (other.rank() == 0 || other.rank() == 1 && (rankHere == 3 || other.distance() <= REACH));
     }
 
     public static boolean on() {

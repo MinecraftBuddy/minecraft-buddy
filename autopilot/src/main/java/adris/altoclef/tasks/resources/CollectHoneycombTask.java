@@ -103,6 +103,7 @@ public class CollectHoneycombTask extends ResourceTask {
                 // shorn: the honey went from full to none under the shears
                 if (_full) BeeNest.sheared(_nest, mod.getWorld().getGameTime());
                 _full = false;
+                BeeNest.notFull(_nest, mod.getWorld().getGameTime());
                 int here = BeeNest.rank(state.getValue(BlockStateProperties.LEVEL_HONEY), BeeNest.since(_nest, mod.getWorld().getGameTime()));
                 BeeNest.Nest other = BeeNest.best(nests(mod));
                 if (BeeNest.rather(other, here) && !other.pos().equals(_nest)) {

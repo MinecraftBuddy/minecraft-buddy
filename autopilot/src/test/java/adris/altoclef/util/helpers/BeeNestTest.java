@@ -79,6 +79,25 @@ public class BeeNestTest {
         assertFalse(BeeNest.rather(nest(1, 137, -1, BeeNest.REFILL - 1), here));
         assertFalse(BeeNest.rather(nest(1, 20, 3, -1), BeeNest.rank(0, -1)));
         assertFalse(BeeNest.rather(null, here));
+        // a maybe out of the server's reach: only from a nest nothing is known of; one seen full from anywhere
+        assertFalse(BeeNest.rather(nest(1, 290, -1, BeeNest.REFILL), here));
+        assertTrue(BeeNest.rather(nest(1, 290, -1, BeeNest.REFILL), BeeNest.rank(0, -1)));
+    }
+
+    @Test
+    public void aNestFoundNotFullStartsItsClockOver() {
+        BeeNest.forgetAll();
+        BlockPos a = new BlockPos(1000, 70, 1000);
+        BeeNest.sheared(a, 1000);
+        BeeNest.notFull(a, 1000 + BeeNest.REFILL - 1);
+        assertEquals(BeeNest.REFILL - 1, BeeNest.since(a, 1000 + BeeNest.REFILL - 1));
+        BeeNest.notFull(a, 1000 + BeeNest.REFILL);
+        assertEquals(0, BeeNest.since(a, 1000 + BeeNest.REFILL));
+        // a nest never sheared stays unknown
+        BlockPos b = new BlockPos(1100, 70, 1000);
+        BeeNest.notFull(b, 9000);
+        assertEquals(-1, BeeNest.since(b, 9000));
+        BeeNest.forgetAll();
     }
 
     @Test
