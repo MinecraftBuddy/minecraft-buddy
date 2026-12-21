@@ -133,6 +133,11 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
             simple("obsidian", Items.OBSIDIAN, CollectObsidianTask::new).dontMineIfPresent();
             simple("wool", ItemHelper.WOOL, CollectWoolTask::new);
             simple("egg", Items.EGG, CollectEggsTask::new);
+            // (21 Dec 2026) a chicken lays the egg of its variant (CollectEggsTask): brown in warm biomes, blue in cold ones.
+            // "eggs" is the recipe tag #minecraft:eggs, any of the three: cake and pumpkin pie take it
+            simple("brown_egg", Items.BROWN_EGG, count -> new CollectEggsTask(new Item[]{Items.BROWN_EGG}, count));
+            simple("blue_egg", Items.BLUE_EGG, count -> new CollectEggsTask(new Item[]{Items.BLUE_EGG}, count));
+            simple("eggs", CollectEggsTask.ALL_EGGS, count -> new CollectEggsTask(CollectEggsTask.ALL_EGGS, count));
             mob("bone", Items.BONE, Skeleton.class);
             mob("gunpowder", Items.GUNPOWDER, Creeper.class);
             simple("ender_pearl", Items.ENDER_PEARL, KillEndermanTask::new);
@@ -680,8 +685,8 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
             shapedRecipe2x2("suspicious_stew", Items.SUSPICIOUS_STEW, 1, "red_mushroom", "brown_mushroom", "bowl", "suspicious_stew_flower");
             shapedRecipe3x3("bread", Items.BREAD, 1, "wheat", "wheat", "wheat", o, o, o, o, o, o);
             shapedRecipe3x3("cookie", Items.COOKIE, 8, "wheat", "cocoa_beans", "wheat", o, o, o, o, o, o);
-            shapedRecipe2x2("pumpkin_pie", Items.PUMPKIN_PIE, 1, "pumpkin", "sugar", o, "egg");
-            shapedRecipe3x3("cake", Items.CAKE, 1, "milk", "milk", "milk", "sugar", "egg", "sugar", "wheat", "wheat", "wheat").dontMineIfPresent();
+            shapedRecipe2x2("pumpkin_pie", Items.PUMPKIN_PIE, 1, "pumpkin", "sugar", o, "eggs");
+            shapedRecipe3x3("cake", Items.CAKE, 1, "milk", "milk", "milk", "sugar", "eggs", "sugar", "wheat", "wheat", "wheat").dontMineIfPresent();
             {
                 String g = "gold_nugget";
                 shapedRecipe3x3("golden_carrot", Items.GOLDEN_CARROT, 1, g, g, g, g, "carrot", g, g, g, g);
