@@ -4,21 +4,27 @@ import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.Task;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.EntityHitResult;
 
 public class ShearSheepTask extends AbstractDoToEntityTask {
 
-    public ShearSheepTask() {
+    // the colours of sheep to shear
+    private final Set<DyeColor> _colors;
+
+    public ShearSheepTask(Set<DyeColor> colors) {
         super(0, -1, -1);
+        _colors = colors;
     }
 
     @Override
     protected boolean isSubEqual(AbstractDoToEntityTask other) {
-        return other instanceof ShearSheepTask;
+        return other instanceof ShearSheepTask task && task._colors.equals(_colors);
     }
 
     @Override
@@ -37,12 +43,13 @@ public class ShearSheepTask extends AbstractDoToEntityTask {
 
     @Override
     protected Optional<Entity> getEntityTarget(AltoClef mod) {
-        return mod.getEntityTracker().getClosestEntity(mod.getPlayer().position(), ShearSheepTask::readyToShear, Sheep.class);
+        return mod.getEntityTracker().getClosestEntity(mod.getPlayer().position(), e -> readyToShear(e, _colors), Sheep.class);
     }
 
     // shared with CollectWoolTask, so it never picks us for a flock with nothing to shear and the two cannot drift apart
-    public static boolean readyToShear(Entity entity) {
-        return entity instanceof Sheep sheep && sheep.readyForShearing() && !sheep.isSheared();
+    // (21 Dec 2026, a fix) of the colours asked for alone: an order for one colour sheared any sheep in view
+    public static boolean readyToShear(Entity entity, Set<DyeColor> colors) {
+        return entity instanceof Sheep sheep && sheep.readyForShearing() && !sheep.isSheared() && colors.contains(sheep.getColor());
     }
 
     @Override

@@ -114,4 +114,12 @@ public class BeeNestTest {
         BeeNest.forgetAll();
         assertFalse(BeeNest.letGone(nest, 1000));
     }
+
+    @Test
+    public void rainCountsTowardLettingGoAndAClearNightDoesNot() {
+        assertTrue(BeeNest.waitCounts(true, false));
+        assertTrue(BeeNest.waitCounts(true, true));
+        assertTrue(BeeNest.waitCounts(false, true));
+        assertFalse(BeeNest.waitCounts(false, false));
+    }
 }

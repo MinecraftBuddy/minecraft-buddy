@@ -153,4 +153,16 @@ public class SurfaceWantTest {
         assertFalse(SurfaceWant.climbHeld(5000 + SurfaceWant.ENDED_HOLD));
         SurfaceWant.clear();
     }
+
+    @Test
+    public void anAnimalOfTheSurfaceIsAWantAndAMonsterOrASquidIsNone() {
+        SurfaceWant.clear();
+        SurfaceWant.wanderAnimal(net.minecraft.world.entity.monster.zombie.Zombie.class, 100);
+        SurfaceWant.wanderAnimal(null, 100);
+        assertNull(SurfaceWant.what(100));
+        SurfaceWant.wanderAnimal(net.minecraft.world.entity.animal.sheep.Sheep.class, 100);
+        assertEquals("sheep", SurfaceWant.what(100));
+        assertTrue(SurfaceWant.surfaceOnly("lily_pad"));
+        SurfaceWant.clear();
+    }
 }

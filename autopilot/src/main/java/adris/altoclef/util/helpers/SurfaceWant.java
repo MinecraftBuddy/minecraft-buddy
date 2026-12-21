@@ -50,7 +50,7 @@ public final class SurfaceWant {
             "cactus_flower", "sunflower", "lilac", "rose_bush", "peony");
     static final Set<String> PLANTS = Set.of(
             "sugar_cane", "cactus", "pumpkin", "melon", "melon_slice", "bamboo", "bamboo_sapling", "sweet_berry_bush", "sweet_berries", "cocoa",
-            "cocoa_beans");
+            "cocoa_beans", "lily_pad");
     // (19 Dec 2026) the fields' crops and hay: villages and outposts, never under the ground. a search for wheat spent at least
     // 9 of its 40 minutes in caves (realfort-dorp2-proef r4)
     static final Set<String> FIELDS = Set.of("wheat", "hay_block", "carrots", "potatoes", "beetroots");
@@ -114,6 +114,24 @@ public final class SurfaceWant {
 
     public static boolean on() {
         return Tuning.get(SWITCH, 0) > 0;
+    }
+
+    /**
+     * (21 Dec 2026) The animals that live on the surface alone, by class: 26.3 spawns them on grass, sand or snow in the light. A
+     * search for sheep that began at y -16, where the order had dug its lapis, stayed below for some twenty minutes
+     * (realfort-wide4 r2, 16 light blue wool).
+     */
+    static final java.util.Map<Class<?>, String> ANIMALS = java.util.Map.of(
+            net.minecraft.world.entity.animal.sheep.Sheep.class, "sheep",
+            net.minecraft.world.entity.animal.cow.Cow.class, "cow",
+            net.minecraft.world.entity.animal.chicken.Chicken.class, "chicken",
+            net.minecraft.world.entity.animal.pig.Pig.class, "pig",
+            net.minecraft.world.entity.animal.rabbit.Rabbit.class, "rabbit");
+
+    /** A tick of a wander for an animal of this class: a want when it lives on the surface alone, else nothing. */
+    public static void wanderAnimal(Class<?> kind, long now) {
+        String what = kind == null ? null : ANIMALS.get(kind);
+        if (what != null) want(what, now);
     }
 
     /** A tick of a wander for {@code what} (an id), at game tick now. */

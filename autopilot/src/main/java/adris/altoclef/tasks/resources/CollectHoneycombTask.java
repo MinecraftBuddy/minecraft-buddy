@@ -30,7 +30,7 @@ public class CollectHoneycombTask extends ResourceTask {
     private boolean _fire;
     // the nest was full at the last look
     private boolean _full;
-    // (nest_wait) the highest honey seen at the nest waited at, and the ticks of good hours since it last rose
+    // (nest_wait) the highest honey seen at the nest waited at, and the ticks of day (rain too) since it last rose
     private int _honey = -1;
     private long _still;
 
@@ -113,7 +113,7 @@ public class CollectHoneycombTask extends ResourceTask {
                 if (honey > _honey) {
                     _honey = honey;
                     _still = 0;
-                } else if (mod.getWorld().isBrightOutside() && !mod.getWorld().isRaining()) {
+                } else if (BeeNest.waitCounts(mod.getWorld().isBrightOutside(), mod.getWorld().isRaining())) {
                     _still++;
                 }
                 if (BeeNest.waitOn() && BeeNest.letGo(_still)) {

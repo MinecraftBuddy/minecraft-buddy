@@ -24,9 +24,9 @@ public final class BeeNest {
     public static final double BACK_RANGE = 300;
 
     // (Tuning nest_wait, a fault fix of 21 Dec 2026, on) a nest waited at whose honey has not risen in this many ticks of day
-    // without rain is let go, for another nest or a search for one: two orders waited out their half hour at one nest that
+    // or rain (waitCounts) is let go, for another nest or a search for one: two orders waited out their half hour at one nest that
     // never filled while a second nest stood unvisited 70 blocks off (cascade, realfort-nooit2 runs 79 and 123: honeycomb 16,
-    // candle 4). Bees stay in by night and in the rain, so only good hours count
+    // candle 4). A clear night does not count: the order sleeps through it
     public static final String WAIT_SWITCH = "nest_wait";
     public static final long STALE = 4800;
     // a nest let go is tried again after this long: after a night slept through its bees may well have found a flower
@@ -57,7 +57,14 @@ public final class BeeNest {
         return Tuning.get(WAIT_SWITCH, 0) > 0;
     }
 
-    // whether the nest waited at is let go: its honey has not risen in STALE ticks of good hours
+    // whether a tick at the nest counts toward letting it go: by day, and in the rain, dark or not. bees stay in the nest while
+    // it rains, so no honey comes however long the wait, while a full nest elsewhere is as good as ever (realfort-honing3-blok
+    // run 1: a whole day of rain at honey 3, not counted, to the run's end). the night in clear weather does not count
+    public static boolean waitCounts(boolean brightOutside, boolean raining) {
+        return brightOutside || raining;
+    }
+
+    // whether the nest waited at is let go: its honey has not risen in STALE ticks that count
     public static boolean letGo(long goodTicksSinceRise) {
         return goodTicksSinceRise >= STALE;
     }

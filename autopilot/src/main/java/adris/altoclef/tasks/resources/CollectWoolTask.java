@@ -128,6 +128,7 @@ public class CollectWoolTask extends ResourceTask {
                     && !sheep.isSheared() && !sheep.isBaby(), Sheep.class);
             if (dyeCraft(adris.altoclef.util.helpers.Tuning.get("wool_dye_craft", 0) > 0, colour == DyeColor.WHITE,
                     adris.altoclef.TaskCatalogue.taskExists(dye), seen)) {
+                if (adris.altoclef.util.helpers.Tuning.get("wool_dye_any", 0) > 0) return dyeAny(mod, colour, dye);
                 setDebugState("Dyeing white wool " + colour.getName());
                 ItemTarget white = new ItemTarget("white_wool", 1);
                 ItemTarget d = new ItemTarget(dye, 1);
@@ -147,9 +148,9 @@ public class CollectWoolTask extends ResourceTask {
 
         // (shears and no sheep ready to shear used to park us in a shear task that can only wander, so the kill task below
         // never got its turn)
-        if (mod.getItemStorage().hasItem(Items.SHEARS) && mod.getEntityTracker().entityFound(ShearSheepTask::readyToShear, Sheep.class)) {
+        if (mod.getItemStorage().hasItem(Items.SHEARS) && mod.getEntityTracker().entityFound(e -> ShearSheepTask.readyToShear(e, _colors), Sheep.class)) {
             // Shear sheep.
-            return new ShearSheepTask();
+            return new ShearSheepTask(_colors);
         }
 
         // Only option left is to Kill la Kill.
@@ -172,6 +173,40 @@ public class CollectWoolTask extends ResourceTask {
 
     static int dyeTarget(boolean step, int count, int held) {
         return step && count >= ENDLESS ? held + DYE_STEP : count;
+    }
+
+    // (Tuning wool_dye_any, a fix of 21 Dec 2026, on) the wool to dye is of any colour but the one asked for, as 26.3's recipe
+    // takes it: white alone is 5 sheep in 100 where the land is warm or cold (SheepColorSpawnRules), and an order walked past
+    // brown and black flocks for it. the wool first, all of it, then the dye: sheep stand up in the daylight, the lapis lies
+    // below, and an order that dug for its dye first looked for sheep from down there (realfort-wide4 r2). the crafting goes one
+    // colour of wool at a time, each a recipe of its own
+    private Task dyeAny(AltoClef mod, DyeColor colour, String dye) {
+        DyeColor[] all = DyeColor.values();
+        int[] held = new int[all.length];
+        for (int i = 0; i < all.length; i++) held[i] = mod.getItemStorage().getItemCount(ItemHelper.getColorfulItems(all[i]).wool);
+        int own = colour.ordinal();
+        int need = dyeTarget(adris.altoclef.util.helpers.Tuning.get("wool_dye_step", 0) > 0, _count, held[own]) - held[own];
+        int from = dyeFrom(held, own, need);
+        if (from < 0) {
+            setDebugState("Getting wool of any colour to dye " + colour.getName());
+            return new CollectWoolTask(Arrays.stream(all).filter(c -> c != colour).toArray(DyeColor[]::new), need);
+        }
+        setDebugState("Dyeing " + all[from].getName() + " wool " + colour.getName());
+        return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(_wools[0], held[own] + Math.min(held[from], need),
+                adris.altoclef.util.CraftingRecipe.newShapedRecipe(all[from].getName() + "_wool_dyed_" + colour.getName(), new ItemTarget[]{
+                        new ItemTarget(ItemHelper.getColorfulItems(all[from]).wool, 1), new ItemTarget(dye, 1), null, null}, 1)));
+    }
+
+    // (wool_dye_any) the colour of wool (its ordinal) to dye next: the first held one that is not the colour asked for, so a
+    // colour is used up before the next; -1 while the bag holds less than need of them all together: more wool first. pure
+    static int dyeFrom(int[] held, int own, int need) {
+        int first = -1, others = 0;
+        for (int i = 0; i < held.length; i++) {
+            if (i == own || held[i] <= 0) continue;
+            others += held[i];
+            if (first < 0) first = i;
+        }
+        return others >= need ? first : -1;
     }
 
     // (wool_dye_craft) whether one colour of wool is crafted from white wool and its dye: not white, its dye gettable, no

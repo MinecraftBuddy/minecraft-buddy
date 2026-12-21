@@ -64,6 +64,13 @@ public class DoToClosestEntityTask extends AbstractDoToClosestObjectTask<Entity>
         return mod.getPlayer().position();
     }
 
+    // (surface_wander, 21 Dec 2026) the wander with only a sheep of another colour or a penned one in view says what it is for too
+    @Override
+    protected Task getWanderTask(AltoClef mod) {
+        if (mod.getWorld() != null) adris.altoclef.util.helpers.SurfaceWant.wanderAnimal(targetClass(), mod.getWorld().getGameTime());
+        return super.getWanderTask(mod);
+    }
+
     @Override
     protected Task getGoalTask(Entity obj) {
         return _getTargetTask.apply(obj);

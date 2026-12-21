@@ -40,4 +40,22 @@ public class CollectWoolDyeCraftTest {
         assertTrue(adris.altoclef.util.helpers.Tuning.get("bed_own_colour", 0) > 0);
         assertTrue(adris.altoclef.util.helpers.Tuning.get("wool_dye_step", 0) > 0);
     }
+
+    // (wool_dye_any) more wool while the other colours together fall short, then a held colour that is not the one asked for
+    @Test
+    public void woolOfAnyOtherColourIsDyed() {
+        int own = 3;
+        int[] held = new int[16];
+        assertEquals(-1, CollectWoolTask.dyeFrom(held, own, 4));
+        held[own] = 9;
+        assertEquals(-1, CollectWoolTask.dyeFrom(held, own, 4));
+        held[12] = 3;
+        assertEquals(-1, CollectWoolTask.dyeFrom(held, own, 4));
+        held[15] = 1;
+        assertEquals(12, CollectWoolTask.dyeFrom(held, own, 4));
+        // three dyed, one to go: the next colour
+        held[12] = 0;
+        assertEquals(15, CollectWoolTask.dyeFrom(held, own, 1));
+        assertTrue(adris.altoclef.util.helpers.Tuning.get("wool_dye_any", 0) > 0);
+    }
 }
