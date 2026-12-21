@@ -113,11 +113,12 @@ public class BiomeWantTest {
         }
     }
 
-    // (village_line, off) wheat and hay are looked for where a village holds hay, by the hay itself, and no place is known by it
+    // (village_line, on by default since realfort-dorp4, 21 Dec 2026) wheat and hay are looked for where a village holds hay, by the
+    // hay itself, and no place is known by it
     @Test
     public void wheatIsLookedForByAVillagesHayWithTheSwitchOn() throws Exception {
-        assertNull("off by default", BiomeWant.of("wheat"));
-        assertNull(BiomeWant.of("hay_block"));
+        org.junit.Assert.assertNotNull("on by default", BiomeWant.of("wheat"));
+        org.junit.Assert.assertNotNull(BiomeWant.of("hay_block"));
         String was = System.getProperty("buddy.tuning");
         java.nio.file.Path tuning = java.nio.file.Files.createTempFile("tuning", ".properties");
         java.nio.file.Files.writeString(tuning, BiomeWant.VILLAGE_SWITCH + "=1");

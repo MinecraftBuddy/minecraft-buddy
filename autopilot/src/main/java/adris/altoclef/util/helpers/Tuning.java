@@ -794,19 +794,21 @@ public final class Tuning {
             // (18 Dec 2026, a fix) the obsidian of a lit nether portal's frame is never broken by a path or a mine
             // (MovementHelper.portalFrame): a path to a stem under the base portal's nether side broke its frame
             java.util.Map.entry("portal_frame_keep", 1.0),
-            // (18 Dec 2026, off, under test) a wander for something only on the surface (SurfaceWant: flowers, cane, cactus,
+            // (on since 21 Dec 2026: realfort-dorp4 with village_line, 16 wheat from nine bases with no village within 600, confirmed at
+            // 30 pairs, home 27 against 16, z 2.84 against 2.45, the guard clear) a wander for something only on the surface (SurfaceWant: flowers, cane, cactus,
             // pumpkin, melon, bamboo, berries, cocoa, the biome-bound trees) keeps to the surface: the explore's heuristic aims at
             // the surface over each node's column instead of y 64 (ExploreProcess.SurfaceGoal), and a wander 8 or more under the
             // surface with no sky in view climbs out first (SurfaceClimbTask), no new climb for 15 minutes after one given up.
             // realfort-nooit r14 (orange tulips) spent its last 13 minutes in dripstone caves, realfort-idnaam5-proef r2 (stripped
             // acacia) was in one when its flight came due. the wander's depth line is written with the switch off too
-            java.util.Map.entry(SurfaceWant.SWITCH, 0.0),
+            java.util.Map.entry(SurfaceWant.SWITCH, 1.0),
             // (18 Dec 2026, off, under test) the four tulips are wanted in the flower forest, the tulip itself the flight's sign
             // (BiomeWant.TULIPS): the order gets the line and the flight there instead of walking the plains' noise patches
             java.util.Map.entry(BiomeWant.TULIP_SWITCH, 0.0),
-            // (19 Dec 2026, off, under test) an order for wheat or hay, or what is made of wheat, that wandered the rings' time with
+            // (on since 21 Dec 2026, with surface_wander: realfort-dorp4 confirmed at 30 pairs, home 27 against 16) an order for wheat or
+            // hay, or what is made of wheat, that wandered the rings' time with
             // neither in view flies the order's line for a village's hay (BiomeWant.VILLAGE), and walks on after a line that saw none
-            java.util.Map.entry(BiomeWant.VILLAGE_SWITCH, 0.0),
+            java.util.Map.entry(BiomeWant.VILLAGE_SWITCH, 1.0),
             // (19 Dec 2026, a fault fix) an iron golem that swings at something else beside the buddy is no foe: the flag of a
             // neutral mob within 3.5 counted as "after us", and a blow at a golem that fights a zombie turns it on the buddy
             // (7.5 to 21.5 a hit). it counts once it hit the buddy or was hit (NeutralMobs, EntityHelper.isAfterUs)
