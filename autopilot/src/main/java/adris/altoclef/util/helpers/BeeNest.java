@@ -71,6 +71,19 @@ public final class BeeNest {
         return brightOutside || raining;
     }
 
+    // a campfire calms the bees from up to this many blocks under the nest (CampfireBlock.isSmokeyPos)
+    public static final int SMOKE = 5;
+
+    // how far under the nest its campfire goes: on the ground straight below, within SMOKE, for the order put it two under the
+    // nest always: with the ground four under it that was a cell in the air, and it tried for ten minutes (cascade,
+    // realfort-honing5-blok run 2). open[i]: the cell i + 1 under the nest takes a block; solid[i]: that cell bears one.
+    // no ground in reach, or something in between: two under the nest as before, against the trunk
+    public static int fireBelow(boolean[] open, boolean[] solid) {
+        for (int i = 0; i < SMOKE && open[i]; i++)
+            if (solid[i + 1]) return i + 1;
+        return 2;
+    }
+
     // whether the nest waited at is let go: its honey has not risen in STALE ticks that count
     public static boolean letGo(long goodTicksSinceRise) {
         return goodTicksSinceRise >= STALE;

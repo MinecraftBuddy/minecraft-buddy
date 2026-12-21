@@ -89,7 +89,7 @@ public class CollectHoneycombTask extends ResourceTask {
             }
             case PLACE_FIRE -> {
                 setDebugState("Placing campfire");
-                return new PlaceBlockTask(_nest.below(2), Blocks.CAMPFIRE);
+                return new PlaceBlockTask(fireSpot(mod, _nest), Blocks.CAMPFIRE);
             }
             case GET_SHEARS -> {
                 setDebugState("Getting shears");
@@ -187,6 +187,18 @@ public class CollectHoneycombTask extends ResourceTask {
     @Override
     protected boolean shouldAvoidPickingUp(AltoClef mod) {
         return false;
+    }
+
+    // where the nest's campfire goes (BeeNest.fireBelow)
+    private static BlockPos fireSpot(AltoClef mod, BlockPos nest) {
+        boolean[] open = new boolean[BeeNest.SMOKE + 1], solid = new boolean[BeeNest.SMOKE + 1];
+        for (int i = 0; i <= BeeNest.SMOKE; i++) {
+            BlockPos p = nest.below(i + 1);
+            BlockState s = mod.getWorld().getBlockState(p);
+            open[i] = s.canBeReplaced() && s.getFluidState().isEmpty();
+            solid[i] = WorldHelper.isSolid(mod, p);
+        }
+        return nest.below(BeeNest.fireBelow(open, solid));
     }
 
     private boolean isCampfireUnderNest(AltoClef mod, BlockPos pos) {

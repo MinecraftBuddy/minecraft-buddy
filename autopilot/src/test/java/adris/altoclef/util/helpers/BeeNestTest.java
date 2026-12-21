@@ -84,6 +84,28 @@ public class BeeNestTest {
         assertTrue(BeeNest.rather(nest(1, 290, -1, BeeNest.REFILL), BeeNest.rank(0, -1)));
     }
 
+    // cells from right under the nest down: '.' open, '#' ground, 'x' in the way and no ground (a fence, water)
+    private static int fire(String cells) {
+        boolean[] open = new boolean[cells.length()], solid = new boolean[cells.length()];
+        for (int i = 0; i < cells.length(); i++) {
+            open[i] = cells.charAt(i) == '.';
+            solid[i] = cells.charAt(i) == '#';
+        }
+        return BeeNest.fireBelow(open, solid);
+    }
+
+    @Test
+    public void theCampfireGoesOnTheGroundInReachOfItsSmoke() {
+        assertEquals(1, fire(".#####"));
+        assertEquals(2, fire("..####"));
+        assertEquals(4, fire("....##"));
+        assertEquals(5, fire(".....#"));
+        // the ground too far down, or something in the way: against the trunk, as before
+        assertEquals(2, fire("......"));
+        assertEquals(2, fire("...x##"));
+        assertEquals(2, fire("######"));
+    }
+
     @Test
     public void aNestFoundNotFullStartsItsClockOver() {
         BeeNest.forgetAll();
