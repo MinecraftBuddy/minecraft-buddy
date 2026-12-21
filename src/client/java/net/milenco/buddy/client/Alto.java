@@ -2439,7 +2439,7 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.Tuning.get("night_route_m34", 0) > 0;
 	}
 
-	/** The autopilot's portal_walk_night switch (off): the last steps to the base's own portal do not wait for the morning, Obtain. */
+	/** The autopilot's portal_walk_night switch (on since 21 Dec 2026): the last steps to the base's own portal do not wait for the morning, Obtain. */
 	static boolean portalWalkNightOn() {
 		return present() && adris.altoclef.util.helpers.Tuning.get("portal_walk_night", 0) > 0;
 	}

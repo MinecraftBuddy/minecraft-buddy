@@ -394,7 +394,7 @@ final class ObtainRoute {
 	static final float PORTAL_WALK_HP = 16;
 
 	/**
-	 * (Tuning portal_walk_night, off: a test of 20 Dec 2026) The whole order's walk to the base's own standing portal does not wait for the
+	 * (Tuning portal_walk_night, on since 21 Dec 2026 by the block realfort-nachtportaal) The whole order's walk to the base's own standing portal does not wait for the
 	 * morning: a few steps in good armour, at night or in a thunderstorm, against a wait of six minutes by the median in 197
 	 * orders of six days. From the bed: the portal's distance and the buddy's (-1 out of the overworld).
 	 */

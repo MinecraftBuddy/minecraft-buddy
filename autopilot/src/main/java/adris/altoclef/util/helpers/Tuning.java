@@ -2486,10 +2486,11 @@ public final class Tuning {
             // (20 Dec 2026, a fault fix) the walk back along the way in (TrailBackTask: way_out_trail, pickless_way_out, rim_trail_back)
             // gives a cell up 15 s after the feet last came nearer it, not 15 s after it set out for it
             java.util.Map.entry("trail_near_clock", 1.0),
-            // (off: a switched rule for a paired A/B block, 20 Dec 2026; read by the buddy, Obtain.portalWalkGoes) the last walk to the
-            // base's own standing portal, within 48 blocks of the bed, in 15 armour and 16 health with no foe at it and no phantoms
-            // due, does not wait for the morning (night_route_m34's wait)
-            java.util.Map.entry("portal_walk_night", 0.0));
+            // (on since 21 Dec 2026: realfort-nachtportaal, orders begun early in the night on a server that keeps its night, alive in
+            // the nether within 4 game minutes 12 of 13 against 0, z 3.46 against 2.45, nobody dead; read by the buddy,
+            // Obtain.portalWalkGoes) the last walk to the base's own standing portal, within 48 blocks of the bed, in 15 armour and 16
+            // health with no foe at it and no phantoms due, does not wait for the morning (night_route_m34's wait)
+            java.util.Map.entry("portal_walk_night", 1.0));
 
     private static Path file;
     private static Properties props = new Properties();

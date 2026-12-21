@@ -1567,7 +1567,7 @@ final class Obtain {
 		if (!(exec instanceof Alto.Run)) {
 			// (night_route_m34, on since 27 Nov 2026) after the portal phase's last piece the whole order walks or climbs to the portal's site and
 			// builds the frame under the sky ("Going to nether"): begun in the dark, it waits shut in for the morning too
-			// (portal_walk_night, a test) not for the few steps to the base's own standing portal
+			// (portal_walk_night) not for the few steps to the base's own standing portal
 			if (ObtainRoute.phase() == ObtainRoute.M3_4 && routeNight(p) && !portalWalkGoes(p) && nightWait(p, now, ObtainRoute.PORTAL_WALK)) return true;
 			if (exec != null) exec.stop();
 			step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:" + item, count, null, 0, List.of(), "by Soprano");
@@ -1701,7 +1701,7 @@ final class Obtain {
 	}
 
 	/**
-	 * (portal_walk_night, off: a test of 20 Dec 2026) The walk to the portal goes on in the dark: it is the base's own portal, it
+	 * (portal_walk_night, on since 21 Dec 2026) The walk to the portal goes on in the dark: it is the base's own portal, it
 	 * stands, and it is near (ObtainRoute.portalWalkGoes). Told in the events, once per start of the whole order.
 	 */
 	private static boolean portalWalkGoes(LocalPlayer p) {
