@@ -287,6 +287,11 @@ public final class BanPolicy {
         return bans.banAll(blocks, "by a creeper we ran from, or past it", CREEPER_WAY, "logs/ores by or past the creeper near " + x + " " + z);
     }
 
+    // (creeper_way_mobs) the mobs by that creeper or past it, for the same time: the hunt's next pick is another one
+    public static int creeperWayMobs(Bans bans, Iterable<Key> mobs, int x, int z) {
+        return bans.banAll(mobs, "by a creeper we ran from, or past it", CREEPER_WAY, "mobs by or past the creeper near " + x + " " + z);
+    }
+
     // WorldSurvivalChain (drown_ore_ban): the drown escape began while a block was being broken under water; it and the same
     // kind within two of it are out two minutes, so the next pick is not the same ore from the same water
     public static final long DROWNED_AT = 2400;

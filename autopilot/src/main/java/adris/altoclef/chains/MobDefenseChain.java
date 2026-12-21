@@ -40,6 +40,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -114,6 +115,12 @@ public class MobDefenseChain extends SingleTaskChain {
     private boolean _coverDigNoted;
     // (lava_dig_keep_tool) the same for the lava escape's dig
     private boolean _lavaDigNoted;
+    // (corner_bite) the last mob, no creeper, that hit us with its own body, and the game tick of that hit
+    private int _biterId = -1;
+    private long _bitAt = Long.MIN_VALUE / 2;
+    // (corner_bite) the biter the hands are on this tick while a creeper is held, null for none; and the one last told in the log
+    private Mob _cornerBiter;
+    private int _cornerBiteSaid = -1;
     // sneak while clicking, same reason as PlaceStationTask: a chest or a table in the wall opens instead of taking the block
     // game time of the last tick the projectile shield was called for. the food chain asks projectileDodging() and keeps its hands off
     // the use key for it: its swap back to the food and release on the way out is what dropped the shield mid volley
@@ -436,7 +443,14 @@ public class MobDefenseChain extends SingleTaskChain {
             // straight through the block we just put up
             // (a wall beside us is no door in the way: with a way out open the step runs, it does not sit behind a block)
             boolean capped = _capPlaced && (_capBeside == null || _creeperNoHeading);
-            if (_creeperStep.cornered()) {
+            if (_creeperStep.cornered() && _cornerBiter != null) {
+                // (corner_bite) the creeper unlit and low on charge, a mob in reach biting: the aura has the hands and its own
+                // shield this tick (doForceField), the hold keeps the feet still. the creeper's shield is back the tick it lights
+                stopShielding(mod);
+                creeperShield = true;
+                setTask(new IdleTask());
+                stepPriority = Math.max(CREEPER_STEP_PRIORITY, hold);
+            } else if (_creeperStep.cornered()) {
                 if (creeper != null) LookHelper.lookAt(mod, creeper.getEyePosition());
                 if (StorageHelper.getItemStackInSlot(PlayerSlot.OFFHAND_SLOT).getItem() != Items.SHIELD) {
                     mod.getSlotHandler().forceEquipItemToOffhand(Items.SHIELD);
@@ -559,6 +573,7 @@ public class MobDefenseChain extends SingleTaskChain {
         // (Tuning creeper_no_heading_block) a creeper step that stands with no heading keeps its hands: a run's aura is all feet,
         // and a zombie hit the buddy 9 times while the step stood on its path (test heel). under the flee line too, as a fight
         boolean standHit = creeperStandHit();
+        _cornerBiter = cornerBiter(mod);
         // (Tuning pillbox_hold_melee, a fix of 14 Nov 2026, on: shut in the skeleton cover, the hands stay on what hits in reach with
         // a line, under the flee line too: a melee mob there is no reason to leave, and the swing list keeps to the ones that hit)
         boolean coverHands = _brain.coverHands();
@@ -588,14 +603,15 @@ public class MobDefenseChain extends SingleTaskChain {
             _killAura.setRimGuard(-1);
             mod.getClientBaritone().getPathingBehavior().requestPause();
         } else {
-            _killAura.setPolicy((_brain.auraKiting() && !standHit) || coverDig, _brain.auraShield(),
-                    !coverDig && (_brain.auraFighting() || standHit || coverHands), standHit ? -1 : _brain.fightTarget());
+            _killAura.setPolicy((_brain.auraKiting() && !standHit && _cornerBiter == null) || coverDig, _brain.auraShield(),
+                    !coverDig && (_brain.auraFighting() || standHit || coverHands || _cornerBiter != null),
+                    _cornerBiter != null ? _cornerBiter.getId() : standHit ? -1 : _brain.fightTarget());
             _killAura.setRimGuard(lavaDig ? -1 : _brain.auraRimGuard(), _brain.auraRimGuard() >= 0 && _brain.auraRimGuard() == _brain.landGuard());
         }
 
         // hit what is on us.
         List<Entity> entities = mod.getEntityTracker().getCloseEntities();
-        int fightId = _brain.fightTarget();
+        int fightId = _cornerBiter != null ? _cornerBiter.getId() : _brain.fightTarget();
         boolean fightApplied = false;
         boolean cubeApplied = false;
         try {
@@ -609,7 +625,8 @@ public class MobDefenseChain extends SingleTaskChain {
                             // what a task kept out of mob defense without taking it off the aura (a blaze beside us in
                             // the rod task), that one is the aura's by the task's own say
                             if (LookHelper.seesPlayer(entity, mod.getPlayer(), 10)
-                                    && FoeRules.auraMaySwingAt(_brain.swingsAt(entity.getId()) || standHit && inArmReach(mod, entity),
+                                    && FoeRules.auraMaySwingAt(_brain.swingsAt(entity.getId()) || standHit && inArmReach(mod, entity)
+                                            || _cornerBiter != null && entity.getId() == _cornerBiter.getId(),
                                     mod.getBehaviour().shouldExcludeFromMobDefense(entity))) {
                                 shouldForce = true;
                             }
@@ -757,6 +774,30 @@ public class MobDefenseChain extends SingleTaskChain {
         if (adris.altoclef.util.helpers.Tuning.get("creeper_no_heading_block", 0) <= 0) return false;
         if (_mainTask instanceof CreeperStepTask step) return step.handsFree();
         return _capPlaced && _creeperNoHeading;
+    }
+
+    // (corner_bite) the mob the hands go to while a creeper is held with the shield up, or null: see CornerBite. the bite is read
+    // here every tick (getLastDamageSource forgets after 40 ticks): a mob, no creeper, that hit with its own body
+    private Mob cornerBiter(AltoClef mod) {
+        LocalPlayer self = mod.getPlayer();
+        long now = mod.getWorld().getGameTime();
+        DamageSource source = self.hurtTime > 0 ? self.getLastDamageSource() : null;
+        if (source != null && source.getEntity() instanceof Mob mob && !(mob instanceof Creeper) && source.getDirectEntity() == mob) {
+            if (_biterId != mob.getId() || self.hurtTime >= 9) _bitAt = now - (10 - self.hurtTime);
+            _biterId = mob.getId();
+        }
+        if (!adris.altoclef.util.helpers.CornerBite.on() || !_creeperStep.cornered() || _biterId < 0) return null;
+        if (!(mod.getWorld().getEntity(_biterId) instanceof Mob biter) || !biter.isAlive()) return null;
+        if (!(mod.getWorld().getEntity(_creeperStep.creeperId()) instanceof Creeper creeper)) return null;
+        boolean lit = creeper.getSwellDir() > 0 || creeper.isIgnited();
+        boolean on = adris.altoclef.util.helpers.CornerBite.handsOn(true, lit, creeper.getSwelling(1), inArmReach(mod, biter),
+                now - _bitAt);
+        if (!on) return null;
+        if (_cornerBiteSaid != biter.getId()) {
+            _cornerBiteSaid = biter.getId();
+            Debug.logInternal("creeper held, unlit: the hands on the " + biter.getType().toShortString() + " that bites, the shield back at the hiss");
+        }
+        return biter;
     }
 
     // (creeper_no_heading_block) a mob, no creeper, within the arm's reach of the buddy's eye

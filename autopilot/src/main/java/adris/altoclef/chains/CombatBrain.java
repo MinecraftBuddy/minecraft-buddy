@@ -2687,6 +2687,24 @@ final class CombatBrain {
         if (!keys.isEmpty()) {
             adris.altoclef.trackers.BanPolicy.creeperWay(mod.getBans(), keys, (int) Math.floor(spots.get(0)[0]), (int) Math.floor(spots.get(0)[1]));
         }
+        // (Tuning creeper_way_mobs, a fix of 21 Dec 2026, on) and the mobs a task hunts there: the pursuit of one is a way back to
+        // the creeper as much as a log is. in realfort-nooit2 run 51 (spider eyes) the run ended clear 28 blocks off, the ban
+        // took seven logs and ores, 'Staying with the current pursuit' walked straight back to the spider beside the creeper,
+        // and the blast took 18.9 to 0. a creeper is never banned: the step and the run need it in view
+        if (adris.altoclef.util.helpers.Tuning.get("creeper_way_mobs", 0) <= 0) return;
+        java.util.Set<adris.altoclef.trackers.Bans.Key> mobs = new java.util.LinkedHashSet<>();
+        for (Mob m : mod.getWorld().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(48))) {
+            if (!m.isAlive() || m instanceof Creeper || Math.abs(m.getY() - player.getY()) > adris.altoclef.util.helpers.CreeperWay.LEVEL) continue;
+            for (double[] c : spots) {
+                if (adris.altoclef.util.helpers.CreeperWay.onTheWay(player.getX(), player.getZ(), c[0], c[1], m.getX(), m.getZ())) {
+                    mobs.add(adris.altoclef.trackers.Bans.Key.entity(m.getId()));
+                    break;
+                }
+            }
+        }
+        if (!mobs.isEmpty()) {
+            adris.altoclef.trackers.BanPolicy.creeperWayMobs(mod.getBans(), mobs, (int) Math.floor(spots.get(0)[0]), (int) Math.floor(spots.get(0)[1]));
+        }
     }
 
     private static String nameOf(AltoClef mod, int id) {

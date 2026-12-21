@@ -950,6 +950,10 @@ public final class Tuning {
             // bow mob in reach with a line that hit us may be the pick; contact behind a wall is no progress (CombatCommit.lineFacts):
             // a silverfish behind a copper block was fought through the block while a skeleton at 1.1 shot for 55 s (mobs12 r45)
             java.util.Map.entry("cornered_line", 1.0),
+            // (21 Dec 2026, a fix, on) a creeper held with the shield up, unlit and low on charge: a mob in arm's reach that bit
+            // within 30 ticks gets the hands, the shield back on the creeper when it lights (CornerBite; mobs19 r17: a zombie bit
+            // 36 times from the side while the hold faced an unlit creeper behind a block)
+            java.util.Map.entry("corner_bite", 1.0),
             // (15 Dec 2026; on since 19 Dec, after the same day) a spot to land on from the air has the sky open over the five by
             // five round it, not over its own column alone (the buddy's Glide.openOverhead): no landing into a gap between crowns
             java.util.Map.entry("land_open_sky", 1.0),
@@ -2126,6 +2130,9 @@ public final class Tuning {
             // here passes it, are out for a minute and a half. the task walked back past the same unlit creeper to the same oak
             // log every ~17 s for 4.8 minutes, CombatBrain (20 Nov 2026)
             java.util.Map.entry("creeper_way_ban", 1.0),
+            // (21 Dec 2026, a fix, on) and the mobs by that creeper or past it, so a hunt picks another (CombatBrain.creeperWayBan;
+            // nooit2 r51: the spider pursuit walked back to the creeper it had just run from)
+            java.util.Map.entry("creeper_way_mobs", 1.0),
             // the nether pickaxe's craft aims at one more than the bag holds of that tool: a worn one in the bag made the craft
             // "done" before it began, and the gold step ended on the pickaxes kept in 6 of 13 nether runs, NetherPickTask (20 Nov 2026)
             java.util.Map.entry("pick_count_held", 1.0),
