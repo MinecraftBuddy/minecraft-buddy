@@ -384,6 +384,9 @@ gate lacks is fetched by safer steps first, all of it planned together.
   fire damage: burning, the blazes' fireballs and lava. In lava or on fire, that drink goes first: the fights pause and
   the hand keeps the bottle until it is drunk, while the way out of the lava goes on (the switch `fire_drink_hold`, on
   by default).
+- **A totem of undying** on an order that goes into the nether, when the base holds one and the costly switch `totems`
+  is on: one comes along. Low on health in a run, or when the next blow or a tick of fire or the wither would kill, the
+  buddy holds it in the main hand, so the game uses it (the switch `totem_hand`, on by default).
 - **The brew**: with the autopilot the nether kit also takes three water bottles and a redstone
   dust, each a piece of its own and filled in the overworld, the redstone tried once an order. In the fortress the autopilot's
   blaze hunt then picks up a nether wart and a magma cream when they are close by and, with two rods for the stand and

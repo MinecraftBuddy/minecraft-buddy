@@ -1087,9 +1087,10 @@ final class Alto {
 			adris.altoclef.Debug.logInternal("base pack: phantom count " + Rest.estimate() + ", " + (due ? "a bed packed" : "no bed") + " (pack_bed_phantoms)");
 			if (due) lines.add(new adris.altoclef.util.helpers.BasePack.Line("bed", VanillaData.tag("item", "beds"), 1));
 		}
-		// (totem_hand, off) an order that goes deep or into the nether takes one totem of undying when the base holds one and the
-		// player lets it (the costly things): the autopilot holds it while a run goes wrong (TotemHand)
-		if (totemHandOn() && leg.ordinal() >= ObtainKit.Danger.DEEP.ordinal() && ObtainCostly.on(ObtainCostly.Thing.TOTEM))
+		// (totem_hand, on since 21 Dec 2026: the player's word, a totem along on a nether order) an order that goes into the nether
+		// takes one totem of undying when the base holds one and the player lets it (the costly things): the autopilot holds it
+		// while a run goes wrong (TotemHand). A deep order in the overworld takes none: only the nether was asked
+		if (totemHandOn() && leg.ordinal() >= ObtainKit.Danger.NETHER.ordinal() && ObtainCostly.on(ObtainCostly.Thing.TOTEM))
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("totem", java.util.List.of("totem_of_undying"), 1));
 		// (fly_home, off) an order whose way stays in the overworld takes an elytra and a stack of rockets as well, when the base
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
@@ -2615,7 +2616,7 @@ final class Alto {
 	}
 
 	/**
-	 * (the autopilot's totem_hand, off) a totem of undying comes along and is held in the main hand while a run goes wrong, so
+	 * (the autopilot's totem_hand, on since 21 Dec 2026) a totem of undying comes along on a nether order and is held in the main hand while a run goes wrong, so
 	 * during an order the buddy leaves the off hand to the shield (Stash.totem).
 	 */
 	static boolean totemHandOn() { return present() && adris.altoclef.util.helpers.Tuning.get("totem_hand", 0) > 0; }

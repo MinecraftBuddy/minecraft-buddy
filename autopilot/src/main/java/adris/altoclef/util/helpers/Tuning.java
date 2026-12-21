@@ -2490,7 +2490,13 @@ public final class Tuning {
             // the nether within 4 game minutes 12 of 13 against 0, z 3.46 against 2.45, nobody dead; read by the buddy,
             // Obtain.portalWalkGoes) the last walk to the base's own standing portal, within 48 blocks of the bed, in 15 armour and 16
             // health with no foe at it and no phantoms due, does not wait for the morning (night_route_m34's wait)
-            java.util.Map.entry("portal_walk_night", 1.0));
+            java.util.Map.entry("portal_walk_night", 1.0),
+            // (on since 21 Dec 2026: the player's word, a totem of undying along on a nether order when the base holds one; read by the
+            // buddy too, Alto.pack packs it for such an order and the costly switch "totems" can keep it home) TotemHand: a totem in
+            // the bag goes into the main hand in a run at 10 hp or less and holds it while the next tick or blow kills. The smokes
+            // over three wither skeletons at 2 hp: 21 pops, alive a minute later after 18; 8 ordinary orders with a totem in the
+            // base, 7 home and no hand that flipped. With no totem in the bag it does nothing
+            java.util.Map.entry(TotemRules.SWITCH, 1.0));
 
     private static Path file;
     private static Properties props = new Properties();
