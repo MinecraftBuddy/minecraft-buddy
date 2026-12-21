@@ -72,6 +72,16 @@ public class MineAndCollectTask extends ResourceTask {
     private final TimerGame _cursorStackTimer = new TimerGame(3);
 
     private final MineOrCollectTask _subtask;
+    // (drown_ore_ban, a fault fix of 21 Dec 2026) the block the pursuit is after and the tick of it, for WorldSurvivalChain: the drown
+    // escape leaves the target too, not only the block the path was breaking on the way to it (realfort-nooit2 run 56: the path broke
+    // dirt over sand under water, the ban fell on the dirt, and the task went back for the same sand 36 times in half an hour)
+    private static volatile BlockPos _targetNow;
+    private static volatile int _targetAt = Integer.MIN_VALUE / 2;
+
+    // the target of a pursuit that ticked within the last two seconds, or null
+    public static BlockPos targetNow(int now) {
+        return now - _targetAt <= 40 ? _targetNow : null;
+    }
 
     // the catalogue's ores, the ones CataloguedResourceTask is allowed to mine as one (see together)
     private boolean _ore;
@@ -2149,6 +2159,10 @@ public class MineAndCollectTask extends ResourceTask {
 
         @Override
         protected Task onTick(AltoClef mod) {
+            if (_miningPos != null) {
+                _targetNow = _miningPos.immutable();
+                _targetAt = WorldHelper.getTicks();
+            }
             // (Tuning stone_pit_first) the pit first, ahead of the pursuit's watches: what it digs is no stone of ours
             Task pit = stonePit(mod);
             if (pit != null) {

@@ -1148,7 +1148,24 @@ public class WorldSurvivalChain extends SingleTaskChain {
         for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, 2, 2))) {
             if (level.getBlockState(p).getBlock() == kind) keys.add(adris.altoclef.trackers.Bans.Key.block(dim, p.getX(), p.getY(), p.getZ()));
         }
+        // (a fault fix of 21 Dec 2026) the block the pursuit is after goes too, with its kind within two: the block being broken may be
+        // only the path's way to it (dirt over sand under water, realfort-nooit2 run 56)
+        BlockPos target = adris.altoclef.tasks.resources.MineAndCollectTask.targetNow(WorldHelper.getTicks());
+        if (target != null && banTargetToo(true, target.equals(at), target.distToCenterSqr(mod.getPlayer().position()))) {
+            net.minecraft.world.level.block.Block want = level.getBlockState(target).getBlock();
+            if (want != Blocks.AIR && want != Blocks.WATER) {
+                for (BlockPos p : BlockPos.betweenClosed(target.offset(-2, -2, -2), target.offset(2, 2, 2))) {
+                    if (level.getBlockState(p).getBlock() == want) keys.add(adris.altoclef.trackers.Bans.Key.block(dim, p.getX(), p.getY(), p.getZ()));
+                }
+                keys.add(adris.altoclef.trackers.Bans.Key.block(dim, target.getX(), target.getY(), target.getZ()));
+            }
+        }
         adris.altoclef.trackers.BanPolicy.drownedAt(mod.getBans(), keys, at.getX(), at.getY(), at.getZ());
+    }
+
+    // the pursuit's own target is left with the block being broken when it is another block, near (six blocks) the feet
+    static boolean banTargetToo(boolean target, boolean sameAsBreaking, double distSqFromFeet) {
+        return target && !sameAsBreaking && distSqFromFeet <= 36;
     }
 
     // a cell to stand in with the head in air: nothing solid in it or over it, no fluid at the head, no lava

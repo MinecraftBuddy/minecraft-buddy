@@ -75,4 +75,13 @@ public class DrownLidTest {
     public void offNoBan() {
         assertFalse(WorldSurvivalChain.drownBanNow(false, true, false, true));
     }
+
+    // (drown_ore_ban, 21 Dec 2026) the pursuit's target goes with the path's block, when it is another block and near
+    @Test
+    public void theTargetNearGoesToo() {
+        assertTrue(WorldSurvivalChain.banTargetToo(true, false, 9));
+        assertFalse(WorldSurvivalChain.banTargetToo(true, true, 0));
+        assertFalse(WorldSurvivalChain.banTargetToo(true, false, 37));
+        assertFalse(WorldSurvivalChain.banTargetToo(false, false, 0));
+    }
 }
