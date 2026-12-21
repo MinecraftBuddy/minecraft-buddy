@@ -866,9 +866,19 @@ final class Alto {
 		return item != null && OF_WHEAT.contains(item.replace("minecraft:", "")) && present() && adris.altoclef.util.helpers.BiomeWant.villageLine();
 	}
 
-	/** (village_line) The line was for a village's hay: having seen none it does not give the order up, the walk goes on. */
+	/** (animal_line, off) An order that hunts an animal of the surface: it takes the line's rockets. */
+	static boolean animalBound(String item) {
+		return present() && adris.altoclef.util.helpers.BiomeWant.animalLine() && adris.altoclef.util.helpers.BiomeWant.animalOf(item) != null;
+	}
+
+	/** (animal_line) The order's item, for the autopilot to know which hunt is the order's own (BiomeWant.orderFor); null for none. */
+	static void orderAnimal(String item) {
+		if (present()) adris.altoclef.util.helpers.BiomeWant.orderFor(item);
+	}
+
+	/** (village_line, animal_line) The line was for a village's hay or an animal: having seen none it does not give the order up, the walk goes on. */
 	static boolean walksOn(adris.altoclef.util.helpers.BiomeWant.Where w) {
-		return present() && adris.altoclef.util.helpers.BiomeWant.forHay(w);
+		return present() && adris.altoclef.util.helpers.BiomeWant.walksOn(w);
 	}
 
 	/**
@@ -1100,7 +1110,7 @@ final class Alto {
 				&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA)) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"),
-				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn(), tulipBound(Obtain.item()) || villageBound(Obtain.item()))));
+				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn(), tulipBound(Obtain.item()) || villageBound(Obtain.item()) || animalBound(Obtain.item()))));
 		}
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;

@@ -131,7 +131,10 @@ public final class SurfaceWant {
     /** A tick of a wander for an animal of this class: a want when it lives on the surface alone, else nothing. */
     public static void wanderAnimal(Class<?> kind, long now) {
         String what = kind == null ? null : ANIMALS.get(kind);
-        if (what != null) want(what, now);
+        if (what == null) return;
+        want(what, now);
+        // (animal_line) the order's own animal: the wander's rings time out into the order's line
+        BiomeWant.wanderAnimal(what, now);
     }
 
     /** A tick of a wander for {@code what} (an id), at game tick now. */

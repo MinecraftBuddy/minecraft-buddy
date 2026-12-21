@@ -458,4 +458,24 @@ public class BiomeLineTest {
         assertEquals(0, off[1]);
         assertNull("no flight heading yet", line.second(cactus, 0, 0));
     }
+
+    // (animal_line) snow all round: the flight for a sheep leaves after five minutes, straight outward; with farm land seen it does not
+    @Test
+    public void barrenLandLetsTheFlightForAnAnimalGoEarly() {
+        BiomeWant.Where sheep = BiomeWant.ANIMALS.get("sheep");
+        assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(sheep));
+        for (boolean farm : new boolean[]{false, true}) {
+            BiomeLine.Line line = new BiomeLine.Line();
+            long t = 0;
+            line.tick(sheep, t++, 0, 0, null, false);
+            for (int i = 0; i < 90; i++) line.see("snowy_plains", i, 0);
+            for (int i = 0; i < (farm ? 10 : 9); i++) line.see("plains", i, 0);
+            while (line.ticks() < BiomeLine.BARREN_TICKS - 1) line.tick(sheep, t++, 0, 500, null, false);
+            assertNull(line.flight(sheep));
+            assertEquals(BiomeLine.Step.RINGS, line.tick(sheep, t, 0, 500, null, false));
+            BiomeLine.Heading h = line.flight(sheep);
+            assertEquals(farm, h == null);
+            if (h != null) assertTrue(h.dz() > 0.7);
+        }
+    }
 }

@@ -378,6 +378,119 @@ public class BiomeTemperateDryCheck {
                 ll < BiomeLine.MIN_PULL ? null : new double[]{lx / land / ll, lz / land / ll}};
     }
 
+    // ---------- the animals of the surface, and lily pads (animal_line) ----------
+
+    /** Where 26.3 spawns none of sheep, cows, pigs and chickens though it is land (OverworldBiomes, BiomeDefaultFeatures.farmAnimals). */
+    static final java.util.Set<String> NO_FARM = java.util.Set.of("snowy_plains", "ice_spikes", "desert", "river", "frozen_river", "beach", "snowy_beach",
+            "stony_shore", "snowy_slopes", "grove", "frozen_peaks", "jagged_peaks", "stony_peaks", "mangrove_swamp", "pale_garden", "mushroom_fields",
+            "meadow", "cherry_grove");
+    static final java.util.Set<String> RABBIT = java.util.Set.of("desert", "snowy_plains", "ice_spikes", "grove", "taiga", "snowy_taiga",
+            "old_growth_pine_taiga", "old_growth_spruce_taiga", "flower_forest", "snowy_slopes", "meadow", "cherry_grove");
+    static final Map<String, Predicate<String>> ANIMAL = new LinkedHashMap<>();
+
+    static {
+        ANIMAL.put("sheep, cow", id -> !NO_FARM.contains(id) && !id.contains("ocean"));
+        ANIMAL.put("rabbit", RABBIT::contains);
+        ANIMAL.put("lily pad", id -> id.equals("swamp") || id.equals("mangrove_swamp"));
+    }
+
+    static final String[] ANIMAL_RULES = {"outward (mean of 8)", "away from the sea", "away from ice and peaks", "away from both", "toward its land seen"};
+
+    /**
+     * For the bases whose ring (RING_IN to RING_OUT) is under a tenth the wanted land: how often a line passes such land within 128,
+     * per heading, and how far along it lies first.
+     */
+    @Test
+    public void animals() throws Exception {
+        String named = System.getenv("TEMPERATE_DRYCHECK");
+        Path input = Path.of(named != null ? named : "build/temperate-drycheck/input.txt");
+        Assume.assumeTrue("no input for the animal dry check", Files.isRegularFile(input));
+        List<int[]> bases = open(input);
+        StringBuilder out = new StringBuilder();
+        for (Map.Entry<String, Predicate<String>> g : ANIMAL.entrySet()) {
+            int need = 0;
+            double[] got = new double[ANIMAL_RULES.length];
+            int[] bends = new int[got.length];
+            List<Double> along = new ArrayList<>();
+            StringBuilder areas = new StringBuilder();
+            for (int n = 0; n < bases.size(); n++) {
+                int[] b = bases.get(n);
+                double[][] sum = new double[3][3];
+                int all = 0;
+                for (int x = b[0] - RING_OUT; x <= b[0] + RING_OUT; x += RING_STEP) {
+                    for (int z = b[1] - RING_OUT; z <= b[1] + RING_OUT; z += RING_STEP) {
+                        double d = Math.hypot(x - b[0], z - b[1]);
+                        if (d < RING_IN || d > RING_OUT) continue;
+                        String id = biomeAt(x, z);
+                        all++;
+                        boolean ice = id.startsWith("snowy_") && !id.equals("snowy_taiga") || id.startsWith("frozen_") || id.equals("deep_frozen_ocean")
+                                || id.equals("ice_spikes") || id.equals("grove") || id.endsWith("_peaks");
+                        boolean[] in = {id.contains("ocean"), ice, g.getValue().test(id)};
+                        for (int k = 0; k < 3; k++) {
+                            if (!in[k]) continue;
+                            sum[k][0]++;
+                            sum[k][1] += x - b[0];
+                            sum[k][2] += z - b[1];
+                        }
+                    }
+                }
+                double share = sum[2][0] / all;
+                if (share >= 0.1) {
+                    if (n < 16) areas.append(String.format(Locale.ROOT, "%d %.0f%%; ", n + 1, 100 * share));
+                    continue;
+                }
+                need++;
+                double[] sea = side(sum[0], -1), cold = side(sum[1], -1), both = sea == null ? cold : cold == null ? sea : unit(sea[0] + cold[0], sea[1] + cold[1]);
+                double[][] h = {null, sea, cold, both, side(sum[2], 1)};
+                double even = 0;
+                for (int k = 0; k < EVEN; k++) {
+                    double f = first(b, Math.cos(2 * Math.PI * k / EVEN), Math.sin(2 * Math.PI * k / EVEN), g.getValue());
+                    if (f == Double.MAX_VALUE) continue;
+                    even += 1.0 / EVEN;
+                    along.add(f);
+                }
+                if (n < 16) areas.append(String.format(Locale.ROOT, "**%d** %.0f%%, %.0f of 8", n + 1, 100 * share, even * 8));
+                for (int k = 0; k < h.length; k++) {
+                    double f = h[k] == null ? -1 : first(b, h[k][0], h[k][1], g.getValue());
+                    if (h[k] != null) bends[k]++;
+                    got[k] += h[k] == null ? even : f < Double.MAX_VALUE ? 1 : 0;
+                    if (n < 16 && k > 0) areas.append(h[k] == null ? " -" : f < Double.MAX_VALUE ? String.format(Locale.ROOT, " %.0f", f) : " none");
+                }
+                if (n < 16) areas.append("; ");
+            }
+            java.util.Collections.sort(along);
+            out.append(String.format(Locale.ROOT, "%n### %s: %d bases, %d with under a tenth of its land round them%n%n| heading | bases it bends | passes it within 128 |%n|---|---|---|%n",
+                    g.getKey(), bases.size(), need));
+            for (int k = 0; k < got.length && need > 0; k++)
+                out.append(String.format(Locale.ROOT, "| %s | %d | %.0f%% |%n", ANIMAL_RULES[k], bends[k], 100 * got[k] / need));
+            if (!along.isEmpty()) out.append(String.format(Locale.ROOT, "%nFirst seen at %.0f, %.0f, %.0f along (quartiles).%n", along.get(along.size() / 4),
+                    along.get(along.size() / 2), along.get(along.size() * 3 / 4)));
+            out.append("\nThe first 16 bases (share; bold: hits of 8 even headings, then the rules' first sight): ").append(areas).append('\n');
+        }
+        System.out.println(out);
+        Files.writeString(input.resolveSibling("animals.md"), out.toString());
+    }
+
+    /** The way to (sign 1) or from (-1) the middle of columns summed as {n, x, z}; null with too few of them or no side. */
+    private static double[] side(double[] sum, int sign) {
+        if (sum[0] < BiomeLine.MIN_COLUMNS) return null;
+        double x = sum[1] / sum[0], z = sum[2] / sum[0];
+        return Math.hypot(x, z) < BiomeLine.MIN_PULL ? null : unit(sign * x, sign * z);
+    }
+
+    private static double[] unit(double x, double z) {
+        double l = Math.hypot(x, z);
+        return l < 0.1 ? null : new double[]{x / l, z / l};
+    }
+
+    /** How far along the line from b the land is first within 128 to either side; MAX_VALUE for never. */
+    private double first(int[] b, double hx, double hz, Predicate<String> land) {
+        for (int u = 128; u <= LINE; u += GRID)
+            for (int v = -128; v <= 128; v += GRID)
+                if (land.test(biomeAt((int) Math.round(b[0] + hx * u - hz * v), (int) Math.round(b[1] + hz * u + hx * v)))) return u;
+        return Double.MAX_VALUE;
+    }
+
     // where the common flowers of the plains stand (the world generation files of 26.3): oxeye daisy, cornflower, azure bluet
     static final java.util.Set<String> DAISY = java.util.Set.of("plains", "sunflower_plains", "meadow", "flower_forest");
     static final double[] WALKS = {300, 600, 1000, 1500, 2500};

@@ -560,6 +560,7 @@ final class Obtain {
 		Alto.orderStart();
 		// nothing of the base broken or built while the order runs (after the stop above, which clears the last order's)
 		Alto.guardBase(base, PACK_NEAR, it);
+		Alto.orderAnimal(it);
 		item = it;
 		count = n;
 		by = who;

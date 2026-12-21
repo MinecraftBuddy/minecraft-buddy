@@ -157,4 +157,27 @@ public class BiomeWantTest {
         assertFalse(BiomeWant.ofOutpost(15, -20, tower));
         assertFalse(BiomeWant.ofOutpost(10, -20, java.util.List.of()));
     }
+
+    // (animal_line) which orders hunt an animal, and where it lives
+    @Test
+    public void ordersThatHuntAnAnimal() {
+        assertEquals("sheep", BiomeWant.animalOf("minecraft:light_blue_wool"));
+        assertEquals("sheep", BiomeWant.animalOf("white_bed"));
+        assertEquals("cow", BiomeWant.animalOf("leather"));
+        assertEquals("cow", BiomeWant.animalOf("leather_boots"));
+        assertEquals("chicken", BiomeWant.animalOf("feather"));
+        assertEquals("rabbit", BiomeWant.animalOf("rabbit_hide"));
+        // the cactus for the dye has the order's line; the rest hunts nothing
+        for (String id : new String[]{"green_wool", "lime_carpet", "moss_carpet", "pale_moss_carpet", "white_dye", "bedrock", "egg", null})
+            assertNull(id, BiomeWant.animalOf(id));
+        for (String animal : BiomeWant.ANIMALS.keySet()) {
+            assertEquals(animal, BiomeWant.animalIn(BiomeWant.ANIMALS.get(animal)));
+            assertTrue(BiomeWant.walksOn(BiomeWant.ANIMALS.get(animal)));
+            assertFalse(BiomeWant.biomesByBlock().containsKey(animal));
+        }
+        assertFalse(BiomeWant.ANIMALS.get("sheep").biomes().contains("snowy_plains"));
+        assertTrue(BiomeWant.ANIMALS.get("rabbit").biomes().contains("snowy_plains"));
+        assertNull(BiomeWant.animalIn(BiomeWant.of("cactus")));
+        assertFalse(BiomeWant.walksOn(BiomeWant.of("cactus")));
+    }
 }

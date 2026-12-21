@@ -1,5 +1,6 @@
 package adris.altoclef.util.helpers;
 
+import adris.altoclef.tasks.resources.PreyScan;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.ChunkPos;
@@ -130,6 +131,105 @@ public final class BiomeWant {
         return HAY.equals(w);
     }
 
+    /** A line for hay or an animal that saw none does not give the order up: on foot it may still turn up. */
+    public static boolean walksOn(Where w) {
+        return forHay(w) || animalIn(w) != null;
+    }
+
+    /**
+     * (Tuning animal_line, off: 21 Dec 2026, as minecraft-critic changed it) The animals an order hunts, by entity id, and the
+     * biomes 26.3 spawns them in (OverworldBiomes, BiomeDefaultFeatures.farmAnimals). No sheep, cow, pig or chicken lives in snow,
+     * on ice, in a desert, by a river or on a peak; rabbits live just there, in the taigas and in flower forests. The sign is the animal itself
+     * (animalNear): a group stands in a chunk in ten, and a cow is sent to a client 128 blocks across at the rig's view, however
+     * high it flies. Out of biomesByBlock, as hay: the biome alone is no place to go to.
+     * Offline on the rig's seed (BiomeTemperateDryCheck.animals): 10 of 316 bases have under a tenth of farm land round them, and
+     * a line at any heading reaches it from 99 in 100, half within 576 blocks; for rabbits 148 bases, 86 in 100. So the heading is
+     * straight outward (BiomeLine.aim).
+     */
+    public static final String ANIMAL_SWITCH = "animal_line";
+    private static final String ANIMAL = "animal:";
+    private static final List<String> FARM = List.of("plains", "sunflower_plains", "forest", "flower_forest", "birch_forest",
+            "old_growth_birch_forest", "dark_forest", "dappled_forest", "taiga", "snowy_taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga",
+            "savanna", "savanna_plateau", "windswept_savanna", "jungle", "sparse_jungle", "bamboo_jungle", "windswept_hills",
+            "windswept_gravelly_hills", "windswept_forest", "swamp", "badlands", "eroded_badlands", "wooded_badlands");
+    static final Map<String, Where> ANIMALS = Map.of(
+            "sheep", where(FARM, ANIMAL + "sheep"),
+            "cow", where(FARM, ANIMAL + "cow"),
+            "pig", where(FARM, ANIMAL + "pig"),
+            "chicken", where(FARM, ANIMAL + "chicken"),
+            "rabbit", where(List.of("desert", "snowy_plains", "ice_spikes", "grove", "taiga", "snowy_taiga", "old_growth_pine_taiga",
+                    "old_growth_spruce_taiga", "flower_forest", "dappled_forest", "snowy_slopes", "meadow", "cherry_grove"), ANIMAL + "rabbit"));
+
+    public static boolean animalLine() {
+        return Tuning.get(ANIMAL_SWITCH, 0) > 0;
+    }
+
+    /** The animal the want is for (its entity id), null for a want of blocks. */
+    static String animalIn(Where w) {
+        if (w == null || w.signs().size() != 1) return null;
+        String sign = w.signs().iterator().next();
+        return sign.startsWith(ANIMAL) ? sign.substring(ANIMAL.length()) : null;
+    }
+
+    /**
+     * The animal an order for this item hunts, by the item's id, null for none. Not for what is dyed green, lime or cyan: that
+     * order's one line is for the dye's cactus. Pure.
+     */
+    public static String animalOf(String item) {
+        if (item == null) return null;
+        String i = item.startsWith("minecraft:") ? item.substring("minecraft:".length()) : item;
+        if (i.startsWith("green_") || i.startsWith("lime_") || i.startsWith("cyan_")) return null;
+        if (i.equals("wool") || i.endsWith("_wool") || i.endsWith("_carpet") && !i.startsWith("moss") && !i.startsWith("pale_moss") || i.equals("bed")
+                || i.endsWith("_bed") || i.endsWith("_banner") || i.equals("painting") || i.equals("mutton") || i.equals("cooked_mutton")) return "sheep";
+        if (i.equals("leather") || i.startsWith("leather_") || i.equals("beef") || i.equals("cooked_beef") || i.equals("item_frame")
+                || i.equals("saddle")) return "cow";
+        if (i.equals("porkchop") || i.equals("cooked_porkchop")) return "pig";
+        if (i.equals("chicken") || i.equals("cooked_chicken") || i.equals("feather")) return "chicken";
+        if (i.equals("rabbit") || i.equals("cooked_rabbit") || i.startsWith("rabbit_")) return "rabbit";
+        return null;
+    }
+
+    /**
+     * The animal of the order under way, set by the buddy at each order's start (Alto.orderAnimal), null for none. Only its hunt
+     * is a want: a hunt for dinner goes through the same task, and another want would start the order's line over.
+     */
+    private static volatile String ordered;
+
+    public static void orderFor(String item) {
+        ordered = animalOf(item);
+    }
+
+    /** A tick of a wander for this animal (its entity id): a want when the order is for it and animal_line is on. */
+    public static synchronized void wanderAnimal(String animal, long now) {
+        if (animal == null || !animal.equals(ordered) || !animalLine() || !kept()) return;
+        want = ANIMALS.get(animal);
+        wantAt = now;
+        wantFor = animal;
+    }
+
+    /**
+     * The nearest animal of this kind the hunt would take, minDist or more across: grown, a sheep with its wool, none a player keeps
+     * (PreyScan), under the open sky, off the base's ground. The block it stands on; null with none.
+     */
+    static BlockPos animalNear(Level level, String animal, double fromX, double fromZ, double minDist) {
+        if (!(level instanceof net.minecraft.client.multiplayer.ClientLevel client)) return null;
+        BaseGuard.Box base = BaseGuard.box();
+        BlockPos best = null;
+        double bestD = Double.POSITIVE_INFINITY;
+        for (net.minecraft.world.entity.Entity e : client.entitiesForRendering()) {
+            if (!e.isAlive() || !BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals(animal)) continue;
+            if (e instanceof net.minecraft.world.entity.LivingEntity l && l.isBaby()) continue;
+            if (e instanceof net.minecraft.world.entity.animal.sheep.Sheep s && s.isSheared()) continue;
+            double d = Math.hypot(e.getX() - fromX, e.getZ() - fromZ);
+            BlockPos at = e.blockPosition();
+            if (d < minDist || d >= bestD || !level.canSeeSky(at) || PreyScan.keptAnimal(e)) continue;
+            if (base != null && (base.contains(at.getX(), at.getY(), at.getZ()) || base.inGrounds(at.getX(), at.getY(), at.getZ()))) continue;
+            best = at.below();
+            bestD = d;
+        }
+        return best;
+    }
+
     private static Where entry(String id) {
         Where w = MAP.get(id);
         if (w == null && FishSwim.on()) w = FISH.get(id);
@@ -252,6 +352,8 @@ public final class BiomeWant {
      */
     public static BlockPos signNear(Level level, Iterable<ChunkPos> loaded, Where w, double fromX, double fromZ, double minDist) {
         if (forHay(w)) return hayNear(level, loaded, fromX, fromZ, minDist);
+        String animal = animalIn(w);
+        if (animal != null) return animalNear(level, animal, fromX, fromZ, minDist);
         boolean biomeWillDo = !forFlowers(w);
         int step = step(w), first = step > 1 ? 1 : 0;
         BlockPos best = null, inBiome = null;

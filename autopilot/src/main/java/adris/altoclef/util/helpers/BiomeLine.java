@@ -158,6 +158,16 @@ public final class BiomeLine {
         return Aim.OUTWARD;
     }
 
+    /** The aim of a want: an animal's land lies on every side (BiomeWant.ANIMALS), so straight outward; else by its biomes. */
+    static Aim aim(BiomeWant.Where w) {
+        return BiomeWant.animalIn(w) != null ? Aim.OUTWARD : aim(w.biomes());
+    }
+
+    /** (animal_line) The rings' time after which the flight for an animal may leave where the land seen holds none of it... */
+    static final long BARREN_TICKS = 5 * 1200;
+    /** ...under this share of the columns seen in the animal's biomes. */
+    static final double BARREN_SHARE = 0.1;
+
     /** The columns seen per band: how many, and the sums of their x and z. */
     static final class Sums {
         private final long[] n = new long[Band.values().length];
@@ -284,6 +294,8 @@ public final class BiomeLine {
         private final Long2IntOpenHashMap chunkScore = new Long2IntOpenHashMap();
         /** (steering 235) The line heads for a place given with the order. */
         private boolean placed;
+        /** The columns seen, and those of them in the want's biomes. */
+        private long columns, wanted;
 
         /**
          * One tick of a wander for w at game tick now, the buddy at (x, z). base: the order's base (BaseGuard's box), null
@@ -294,7 +306,7 @@ public final class BiomeLine {
             if (!w.equals(want)) {
                 reset();
                 want = w;
-                aim = aim(w.biomes());
+                aim = BiomeLine.aim(w);
                 if (base != null) {
                     baseX = base.x() + 0.5;
                     baseZ = base.z() + 0.5;
@@ -327,9 +339,9 @@ public final class BiomeLine {
                     return Step.START;
                 }
                 if (ticks < RINGS_TICKS) return Step.RINGS;
-                heading = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen);
+                heading = BiomeLine.heading(aim, baseX, baseZ, x, z, seen);
                 // (fly_rings_floor) a flight that left before keeps its heading for the order
-                if (flight == null) flight = BiomeLine.heading(aim(w.biomes()), baseX, baseZ, x, z, seen, true);
+                if (flight == null) flight = BiomeLine.heading(aim, baseX, baseZ, x, z, seen, true);
                 fromX = x;
                 fromZ = z;
                 tx = x + heading.dx() * AHEAD;
@@ -367,6 +379,8 @@ public final class BiomeLine {
 
         synchronized void see(String biome, double x, double z) {
             seen.add(biome, x, z);
+            columns++;
+            if (want != null && want.biomes().contains(biome)) wanted++;
             int sc = score(aim, biome);
             if (sc != 0) chunkScore.addTo(ChunkPos.pack((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4), sc);
         }
@@ -418,6 +432,9 @@ public final class BiomeLine {
         public synchronized Heading flight(BiomeWant.Where w) {
             if (w == null || !w.equals(want)) return null;
             if (flight != null) return flight;
+            // (animal_line) snow, sea or sand all round: no sheep comes of more rings
+            if (BiomeWant.animalIn(want) != null && ticks >= BARREN_TICKS && columns >= MIN_COLUMNS && wanted < BARREN_SHARE * columns)
+                return BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true);
             long floor = floorTicks();
             return floor > 0 && ticks >= floor && !BiomeWant.forHay(want) ? BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true) : null;
         }
@@ -478,6 +495,7 @@ public final class BiomeLine {
             aim = Aim.OUTWARD;
             chunkScore.clear();
             placed = false;
+            columns = wanted = 0;
         }
     }
 
