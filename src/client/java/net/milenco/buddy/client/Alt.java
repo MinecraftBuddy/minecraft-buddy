@@ -97,7 +97,7 @@ public final class Alt {
 		if (mc.level != null) for (var e : mc.level.getEntities(p, p.getBoundingBox().inflate(16)))
 			if (e instanceof net.minecraft.world.entity.LivingEntity) surroundings.add(who(e) + " " + Math.round(e.distanceTo(p)) + "m");
 		Exchange.emit("damage", "from", was, "to", now, "kind", kind, "by", by, "at once", direct,
-			"x", p.getBlockX(), "y", p.getBlockY(), "z", p.getBlockZ(), "air", p.getAirSupply(),
+			"x", p.getBlockX(), "y", p.getBlockY(), "z", p.getBlockZ(), "dim", p.level().dimension().identifier().toString(), "air", p.getAirSupply(),
 			"under_water", p.isUnderWater(), "burning", p.isOnFire(), "lava", p.isInLava(), "surroundings", String.join(", ", surroundings));
 	}
 
