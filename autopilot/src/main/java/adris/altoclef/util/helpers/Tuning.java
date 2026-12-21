@@ -785,12 +785,14 @@ public final class Tuning {
             // (19 Dec 2026, a fix) and one dropped with a full bag once the buddy is near it from a side the dropped walk never stood
             // on (CampSide): the refill kept the bag full, so the line above never took one back
             java.util.Map.entry("camp_takeback_side", 1.0),
-            // (17 Dec 2026, off, under test) the walk to a blaze camp goes back over its own bridge and digs blocks before the bag
+            // (on since 21 Dec 2026: realfort-brug2 confirmed the three together at 89 pairs, home within 25 game minutes A 46,
+            // B 69, stalls A 13, B 3, the guard clear)
+            // (17 Dec 2026) the walk to a blaze camp goes back over its own bridge and digs blocks before the bag
             // is empty over the lava sea (CampRefill, CampRefillStep)
-            java.util.Map.entry("camp_refill", 0.0),
-            // (18 Dec 2026, off, under test, with camp_refill) before the camp walk's bridge leaves firm ground: the blocks its
-            // path will place, and some spare, against the bag; short, the difference is dug there first (CampRefill.gate)
-            java.util.Map.entry("camp_bank_gate", 0.0),
+            java.util.Map.entry("camp_refill", 1.0),
+            // (18 Dec 2026, with camp_refill; on since 21 Dec 2026, brug2) before the camp walk's bridge leaves firm ground: the
+            // blocks its path will place, and some spare, against the bag; short, the difference is dug there first (CampRefill.gate)
+            java.util.Map.entry("camp_bank_gate", 1.0),
             // (18 Dec 2026, a fix) the obsidian of a lit nether portal's frame is never broken by a path or a mine
             // (MovementHelper.portalFrame): a path to a stem under the base portal's nether side broke its frame
             java.util.Map.entry("portal_frame_keep", 1.0),
@@ -1097,8 +1099,8 @@ public final class Tuning {
             // one wide at y 81 to a tip 18 above the spawner with no way down, and waited 90 s there in the ghasts' sight: 14
             // losses since 10 Dec, 5 of them knocks off that tip; a level way runs along the shore with one gap of about 12
             // onto the fortress's bridge. camp_route_level priced only the sea, and only once 10 above. The walk's start
-            // height is logged with it off too. Off: no ceiling, as before
-            java.util.Map.entry("camp_ceiling", 0.0),
+            // height is logged with it off too. Off: no ceiling, as before. On since 21 Dec 2026 (brug2, with camp_refill)
+            java.util.Map.entry("camp_ceiling", 1.0),
             // (4 Dec 2026, a switched rule) the blaze camp walk drops its spawner at the first sea stuck, as camp_stall does,
             // at any height and with any bag (CampSeaDrop): at a fortress whose spawners lie across the lava sea the walk
             // bridged out until the bag ran short, the walk back took it to the shore to try again, and camp_stall dropped
