@@ -16,6 +16,9 @@ public class BiomeWantTest {
         assertEquals(java.util.Set.of("red_sand"), w.signs());
         assertTrue(BiomeWant.of("cactus").biomes().contains("desert"));
         assertTrue(BiomeWant.of("cocoa").signs().contains("jungle_leaves"));
+        // the sapling's want: the three autumn leaves together
+        assertEquals(java.util.Set.of("dappled_forest"), BiomeWant.of("orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves").biomes());
+        assertEquals(java.util.Set.of("dappled_forest"), BiomeWant.of("poplar_log").biomes());
         assertEquals(java.util.Set.of("cherry_grove"), BiomeWant.of("cherry_leaves").biomes());
     }
 

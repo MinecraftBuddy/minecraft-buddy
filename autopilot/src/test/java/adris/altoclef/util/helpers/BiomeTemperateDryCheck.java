@@ -402,12 +402,22 @@ public class BiomeTemperateDryCheck {
      */
     @Test
     public void animals() throws Exception {
+        lines(ANIMAL, "animals.md");
+    }
+
+    /** The same for the poplars' one biome. */
+    @Test
+    public void poplars() throws Exception {
+        lines(Map.of("dappled forest", id -> id.equals("dappled_forest")), "poplars.md");
+    }
+
+    private void lines(Map<String, Predicate<String>> groups, String file) throws Exception {
         String named = System.getenv("TEMPERATE_DRYCHECK");
         Path input = Path.of(named != null ? named : "build/temperate-drycheck/input.txt");
         Assume.assumeTrue("no input for the animal dry check", Files.isRegularFile(input));
         List<int[]> bases = open(input);
         StringBuilder out = new StringBuilder();
-        for (Map.Entry<String, Predicate<String>> g : ANIMAL.entrySet()) {
+        for (Map.Entry<String, Predicate<String>> g : groups.entrySet()) {
             int need = 0;
             double[] got = new double[ANIMAL_RULES.length];
             int[] bends = new int[got.length];
@@ -468,7 +478,7 @@ public class BiomeTemperateDryCheck {
             out.append("\nThe first 16 bases (share; bold: hits of 8 even headings, then the rules' first sight): ").append(areas).append('\n');
         }
         System.out.println(out);
-        Files.writeString(input.resolveSibling("animals.md"), out.toString());
+        Files.writeString(input.resolveSibling(file), out.toString());
     }
 
     /** The way to (sign 1) or from (-1) the middle of columns summed as {n, x, z}; null with too few of them or no side. */

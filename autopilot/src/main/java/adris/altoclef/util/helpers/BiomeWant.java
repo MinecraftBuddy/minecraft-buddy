@@ -47,6 +47,9 @@ public final class BiomeWant {
     private static final Where JUNGLE_WOOD = where(JUNGLE, "jungle_leaves", "jungle_log");
     private static final Where MANGROVE = where(List.of("mangrove_swamp"), "mangrove_leaves", "mangrove_log", "mangrove_roots");
     private static final Where DARK_OAK = where(List.of("dark_forest"), "dark_oak_leaves", "dark_oak_log");
+    // 26.3 grows poplars in the dappled forest alone (trees_dappled_forest, its only user). Left out of this table until 21 Dec
+    // 2026: all fifteen orders for poplar since 8 Dec wandered on foot, none came home with it
+    private static final Where POPLAR = where(List.of("dappled_forest"), "orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves", "poplar_log");
     private static final Where PALE_OAK = where(List.of("pale_garden"), "pale_oak_leaves", "pale_oak_log");
 
     /** Block id (no namespace) to where it grows. */
@@ -70,6 +73,10 @@ public final class BiomeWant {
             Map.entry("mangrove_roots", MANGROVE),
             Map.entry("dark_oak_log", DARK_OAK),
             Map.entry("dark_oak_leaves", DARK_OAK),
+            Map.entry("poplar_log", POPLAR),
+            Map.entry("orange_poplar_leaves", POPLAR),
+            Map.entry("red_poplar_leaves", POPLAR),
+            Map.entry("yellow_poplar_leaves", POPLAR),
             Map.entry("pale_oak_log", PALE_OAK),
             Map.entry("pale_oak_leaves", PALE_OAK));
 

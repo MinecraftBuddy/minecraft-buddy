@@ -90,8 +90,8 @@ on a server it does not play on, an order is not asked.
   a player's words (an order, `yes`, `no`, `stop`, or none for the status) and `"from":"Steve"` names who asks. The order
   that waits is `obtain.pending` in `state.json`, and in the `status` event.
 
-**Far biomes**: an order for something that grows only in a far biome (acacia, cherry, jungle, mangrove, dark oak or pale
-oak wood, stripped or not, cactus, red sand, and with `fish_swim` cod, by the beach of a sea) is looked for on foot round
+**Far biomes**: an order for something that grows only in a far biome (acacia, cherry, jungle, mangrove, dark oak, pale
+oak or poplar wood, stripped or not, cactus, red sand, and with `fish_swim` cod, by the beach of a sea) is looked for on foot round
 the base first, for about 12 game minutes. With an elytra and
 rockets in the base's chests, the buddy then flies out in a line, lands by the block it sees and flies home with the goods;
 nothing seen, it comes home and gives the order up with the reason. Without an elytra and rockets it walks on (the switch
