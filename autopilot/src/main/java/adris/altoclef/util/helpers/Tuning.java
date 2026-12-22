@@ -1198,7 +1198,7 @@ public final class Tuning {
             java.util.Map.entry(ShearHand.SWITCH, 1.0),
             // (8 Dec 2026, a fix; read by the buddy, Alto.noSafeWay) an order whose only way is one the buddy keeps off ends at once,
             // given up alive with the reason (NoSafeWay): tall grass and large fern never drop themselves, the netherite upgrade
-            // template is a bastion's, wild potatoes grow only in villages' fields; each stalled 40 minutes in a sweep from a base
+            // template is a bastion's, a village's potatoes and beetroots are not ripe; each stalled 40 minutes in a sweep from a base
             java.util.Map.entry(NoSafeWay.SWITCH, 1.0),
             // (8 Dec 2026, a fix) kelp within two blocks of the water's top is broken from the surface past the ocean rule, and its
             // drops are picked up at the water's top (KelpReach); deeper kelp and every other block keep the ocean rule

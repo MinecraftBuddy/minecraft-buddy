@@ -66,6 +66,19 @@ public class NoSafeWayTest {
     }
 
     @Test
+    public void beetrootsComeFromTheBagOrAChest() {
+        for (String id : new String[]{"beetroot", "beetroot_soup"}) {
+            assertEquals(id, NoSafeWay.BEETROOT, NoSafeWay.why(id, 1, EMPTY, NOWHERE));
+            assertNull(id, NoSafeWay.why(id, 1, EMPTY, stored(id)));
+        }
+        assertNull(NoSafeWay.why("beetroot_soup", 1, EMPTY, stored("beetroot")));
+        assertNull(NoSafeWay.why("beetroot_soup", 1, bag(Map.of("beetroot", 6)), NOWHERE));
+        // seeds and carrots did come home from a walk
+        assertNull(NoSafeWay.why("beetroot_seeds", 16, EMPTY, NOWHERE));
+        assertNull(NoSafeWay.why("carrot", 16, EMPTY, NOWHERE));
+    }
+
+    @Test
     public void rabbitStewNeedsAPotatoToo() {
         assertEquals(NoSafeWay.POTATO, NoSafeWay.why("rabbit_stew", 1, EMPTY, NOWHERE));
         assertNull(NoSafeWay.why("rabbit_stew", 1, bag(Map.of("potato", 1)), NOWHERE));

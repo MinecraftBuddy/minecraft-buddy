@@ -54,8 +54,8 @@ public final class SurfaceWant {
             // the poplar has leaves in three autumn colours and none plain
             "orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves");
     // (19 Dec 2026) the fields' crops and hay: villages and outposts, never under the ground. a search for wheat spent at least
-    // 9 of its 40 minutes in caves (realfort-dorp2-proef r4)
-    static final Set<String> FIELDS = Set.of("wheat", "hay_block", "carrots", "potatoes", "beetroots");
+    // 9 of its 40 minutes in caves (realfort-dorp2-proef r4). the bell too: it has no recipe, a village's square holds one
+    static final Set<String> FIELDS = Set.of("wheat", "hay_block", "bell", "carrots", "potatoes", "beetroots");
     static final Set<String> BIOME_TREES = Set.of("acacia", "cherry", "jungle", "mangrove", "dark_oak", "pale_oak",
             // (22 Dec 2026) a flight for poplar wood came due under the ground and waited there for open sky until too late in the day
             // (cascade, realfort-populier1-hout run 2)

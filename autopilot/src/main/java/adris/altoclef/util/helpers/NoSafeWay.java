@@ -12,9 +12,11 @@ import java.util.function.ToIntFunction;
 //   plant's own item never drops, only village chests hold it. One order broke 2446 tall grass in 40 minutes.
 // - netherite gear and the upgrade template: the template comes only from a bastion's chests, and the buddy keeps away from
 //   bastions (FireResTradeRules.BASTION_KEEP_OFF); helmet, sword, shovel and hoe went 0 of 36, stalled in the nether.
-// - potato and baked potato: potatoes grow in the wild only in villages' fields, which the buddy does not take from (as a
-//   player's farm); baked potato went 0 of 9. Rabbit stew takes a baked potato and the poisonous one comes from the same
+// - potato and baked potato: potatoes grow in the wild in villages' fields, and a village is made with them just planted
+//   (26.3's farm processors swap wheat for the crop at age 0), so none is ripe; baked potato went 0 of 9. Rabbit stew takes a baked potato and the poisonous one comes from the same
 //   crop: 0 of 3 and 0 of 2, the half hour or more walked for a potato that is nowhere (22 Dec 2026).
+// - beetroot and its soup: the same fields, just planted too, in few villages; 0 of 3 (22 Dec 2026). Beetroot seeds and
+//   carrots keep their walk: orders for them did come home.
 // The way is there when the bag holds the key item for every piece the order still needs, or a container the autopilot knows
 // (the base's chests, looked into by the stocking pass) holds the key item or the order's item: the resource task fetches
 // from those.
@@ -38,7 +40,8 @@ public final class NoSafeWay {
 
     static final String PLANT = "the plant's own item never drops (shears give the small plant), only village chests have it";
     static final String TEMPLATE = "the netherite upgrade template comes only from a bastion";
-    static final String POTATO = "potatoes grow in the wild only in villages' fields, which the buddy does not take from";
+    static final String POTATO = "a village's potatoes are only just planted, none of them ripe";
+    static final String BEETROOT = "a village's beetroots are only just planted, none of them ripe";
 
     private static final Map<String, Way> WAYS = new HashMap<>();
 
@@ -53,6 +56,8 @@ public final class NoSafeWay {
         WAYS.put("potato", new Way("potato", POTATO));
         WAYS.put("baked_potato", new Way("potato", POTATO));
         WAYS.put("poisonous_potato", new Way("poisonous_potato", POTATO));
+        WAYS.put("beetroot", new Way("beetroot", BEETROOT));
+        WAYS.put("beetroot_soup", new Way("beetroot", BEETROOT));
         WAYS.put("rabbit_stew", new Way("potato", "baked_potato", POTATO));
     }
 
