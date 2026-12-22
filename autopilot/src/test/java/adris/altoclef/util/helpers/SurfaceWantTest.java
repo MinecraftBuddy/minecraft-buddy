@@ -34,7 +34,8 @@ public class SurfaceWantTest {
                 "dandelion", "poppy", "sunflower", "rose_bush", "sugar_cane", "cactus", "pumpkin", "melon", "melon_slice", "bamboo",
                 "sweet_berry_bush", "sweet_berries", "cocoa", "cocoa_beans", "acacia_log", "acacia_leaves", "acacia_sapling", "acacia_wood",
                 "stripped_acacia_log", "cherry_log", "cherry_sapling", "jungle_log", "jungle_sapling", "mangrove_log", "mangrove_roots",
-                "mangrove_propagule", "dark_oak_log", "dark_oak_sapling", "pale_oak_log", "pale_oak_sapling", "wheat", "hay_block",
+                "mangrove_propagule", "dark_oak_log", "dark_oak_sapling", "pale_oak_log", "pale_oak_sapling", "poplar_log",
+                "stripped_poplar_wood", "poplar_sapling", "red_poplar_leaves", "wheat", "hay_block",
                 "carrots", "potatoes", "beetroots"}) {
             assertTrue(id, SurfaceWant.surfaceOnly(id));
         }
@@ -64,7 +65,8 @@ public class SurfaceWantTest {
         for (String tree : SurfaceWant.BIOME_TREES) {
             all.add(tree + "_log");
             all.add(tree + "_wood");
-            all.add(tree + "_leaves");
+            // the poplar's leaves are listed by colour
+            if (!tree.equals("poplar")) all.add(tree + "_leaves");
             // the mangrove's sapling is the propagule
             if (!tree.equals("mangrove")) all.add(tree + "_sapling");
         }

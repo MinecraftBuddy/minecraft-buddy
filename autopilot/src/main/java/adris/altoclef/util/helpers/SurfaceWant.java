@@ -24,7 +24,7 @@ import java.util.Set;
  * Surface only: the small and tall flowers, sugar cane, cactus, pumpkin, melon, bamboo, sweet berries, cocoa, the fields' crops
  * and hay, and the logs,
  * wood, leaves and saplings of the trees that grow in some biomes only (BiomeWant: acacia, cherry, jungle, mangrove, dark oak,
- * pale oak). Not grass, ferns or azalea (lush caves have them), not oak, birch or spruce (every run's first wood: LogReach,
+ * pale oak, poplar). Not grass, ferns or azalea (lush caves have them), not oak, birch or spruce (every run's first wood: LogReach,
  * log_far_surface and next_pick_more already climb for logs, and two climbs would fight), not what also generates under the
  * ground (glow berries, moss, dripstone, mushrooms, spore blossoms, dripleaves) and not ores, stone or mob drops.
  */
@@ -50,11 +50,16 @@ public final class SurfaceWant {
             "cactus_flower", "sunflower", "lilac", "rose_bush", "peony");
     static final Set<String> PLANTS = Set.of(
             "sugar_cane", "cactus", "pumpkin", "melon", "melon_slice", "bamboo", "bamboo_sapling", "sweet_berry_bush", "sweet_berries", "cocoa",
-            "cocoa_beans", "lily_pad");
+            "cocoa_beans", "lily_pad",
+            // the poplar has leaves in three autumn colours and none plain
+            "orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves");
     // (19 Dec 2026) the fields' crops and hay: villages and outposts, never under the ground. a search for wheat spent at least
     // 9 of its 40 minutes in caves (realfort-dorp2-proef r4)
     static final Set<String> FIELDS = Set.of("wheat", "hay_block", "carrots", "potatoes", "beetroots");
-    static final Set<String> BIOME_TREES = Set.of("acacia", "cherry", "jungle", "mangrove", "dark_oak", "pale_oak");
+    static final Set<String> BIOME_TREES = Set.of("acacia", "cherry", "jungle", "mangrove", "dark_oak", "pale_oak",
+            // (22 Dec 2026) a flight for poplar wood came due under the ground and waited there for open sky until too late in the day
+            // (cascade, realfort-populier1-hout run 2)
+            "poplar");
 
     /** A block or item id (with or without the namespace) that only grows on the surface. Pure. */
     public static boolean surfaceOnly(String id) {
