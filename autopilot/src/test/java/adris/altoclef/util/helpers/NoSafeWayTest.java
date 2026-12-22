@@ -66,6 +66,19 @@ public class NoSafeWayTest {
     }
 
     @Test
+    public void rabbitStewNeedsAPotatoToo() {
+        assertEquals(NoSafeWay.POTATO, NoSafeWay.why("rabbit_stew", 1, EMPTY, NOWHERE));
+        assertNull(NoSafeWay.why("rabbit_stew", 1, bag(Map.of("potato", 1)), NOWHERE));
+        assertNull(NoSafeWay.why("rabbit_stew", 1, bag(Map.of("baked_potato", 1)), NOWHERE));
+        assertNull(NoSafeWay.why("rabbit_stew", 2, bag(Map.of("baked_potato", 1, "potato", 1)), NOWHERE));
+        assertEquals(NoSafeWay.POTATO, NoSafeWay.why("rabbit_stew", 2, bag(Map.of("baked_potato", 1)), NOWHERE));
+        assertNull(NoSafeWay.why("rabbit_stew", 1, EMPTY, stored("baked_potato")));
+        assertNull(NoSafeWay.why("rabbit_stew", 1, EMPTY, stored("potato")));
+        assertEquals(NoSafeWay.POTATO, NoSafeWay.why("poisonous_potato", 4, EMPTY, stored("potato")));
+        assertNull(NoSafeWay.why("poisonous_potato", 4, EMPTY, stored("poisonous_potato")));
+    }
+
+    @Test
     public void otherOrdersAreLeftAlone() {
         assertNull(NoSafeWay.why("short_grass", 1, EMPTY, NOWHERE));
         assertNull(NoSafeWay.why("glow_lichen", 1, EMPTY, NOWHERE));

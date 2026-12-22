@@ -13,7 +13,8 @@ import java.util.function.ToIntFunction;
 // - netherite gear and the upgrade template: the template comes only from a bastion's chests, and the buddy keeps away from
 //   bastions (FireResTradeRules.BASTION_KEEP_OFF); helmet, sword, shovel and hoe went 0 of 36, stalled in the nether.
 // - potato and baked potato: potatoes grow in the wild only in villages' fields, which the buddy does not take from (as a
-//   player's farm); baked potato went 0 of 9.
+//   player's farm); baked potato went 0 of 9. Rabbit stew takes a baked potato and the poisonous one comes from the same
+//   crop: 0 of 3 and 0 of 2, the half hour or more walked for a potato that is nowhere (22 Dec 2026).
 // The way is there when the bag holds the key item for every piece the order still needs, or a container the autopilot knows
 // (the base's chests, looked into by the stocking pass) holds the key item or the order's item: the resource task fetches
 // from those.
@@ -28,7 +29,11 @@ public final class NoSafeWay {
     }
 
     // what an order's way hangs on (by item id, no namespace), and why it has none without it
-    private record Way(String key, String why) {
+    // also: another item that serves as the key does (a baked potato for the stew), or null
+    private record Way(String key, String also, String why) {
+        Way(String key, String why) {
+            this(key, null, why);
+        }
     }
 
     static final String PLANT = "the plant's own item never drops (shears give the small plant), only village chests have it";
@@ -47,6 +52,8 @@ public final class NoSafeWay {
         }
         WAYS.put("potato", new Way("potato", POTATO));
         WAYS.put("baked_potato", new Way("potato", POTATO));
+        WAYS.put("poisonous_potato", new Way("poisonous_potato", POTATO));
+        WAYS.put("rabbit_stew", new Way("potato", "baked_potato", POTATO));
     }
 
     // why an order for `count` of `item` has no safe way, or null. `bag` counts an item id in the bag; `stored` says a container
@@ -60,7 +67,9 @@ public final class NoSafeWay {
         if (needed <= 0) return null;
         // the key item as the order itself: every one still needed has to come by that way
         int keys = way.key().equals(id) ? 0 : bag.applyAsInt(way.key());
+        if (way.also() != null) keys += bag.applyAsInt(way.also());
         if (keys >= needed) return null;
+        if (way.also() != null && stored.test(way.also())) return null;
         if (stored.test(way.key()) || stored.test(id)) return null;
         return way.why();
     }
