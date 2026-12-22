@@ -4476,8 +4476,8 @@ public final class CombatCommit {
         }
         // (creeper_gone_run_end) the run for a creeper that keeps coming back is over once no creeper is listed (it blew, died or
         // went) while a witch is: running on in the witch's line, slower than the witch with a bite on the move, gave it harming
-        // on the back until dead (mobs18 r44, 20 Dec 2026). idle then hands the witch's next hit to the cover again
-        if (why == Why.REPEAT_CREEPER && Tuning.get("creeper_gone_run_end", 0) > 0 && creeperGoneWitchStays(t.foes())) {
+        // on the back until dead (mobs18 r44, 20 Dec 2026). not off the ground: afloat there is no cover to dig. idle then hands the witch's next hit to the cover again
+        if (why == Why.REPEAT_CREEPER && fleeGround && Tuning.get("creeper_gone_run_end", 0) > 0 && creeperGoneWitchStays(t.foes())) {
             long nowhere = creeperRunNowhereAt;
             idleNote = "creeper_gone_run_end: the creeper is gone and a witch is not: the run for it ends";
             Event over = end(t, Event.RUN_CLEAR);

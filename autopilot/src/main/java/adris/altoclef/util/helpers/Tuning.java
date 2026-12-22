@@ -1317,6 +1317,9 @@ public final class Tuning {
             // (1 Dec 2026, a fix) the heal stand never begins afloat: to the nearest dry land first (CombatBrain.healStand); a heal
             // began afloat among four drowned, akker2 A run 5
             java.util.Map.entry("heal_ashore", 1.0),
+            // (22 Dec 2026, a fault fix, on) with a witch within 24 that land is 16 or more from it and no nearer than the buddy is, else
+            // a swim away for up to 15 s, and no cover begins afloat meanwhile (WitchShore)
+            java.util.Map.entry("heal_ashore_witch", 1.0),
             // (2 Dec 2026, a fix) one colour of wool with a gettable dye and no sheep of it in sight is crafted from white wool
             // and the dye (CollectWoolTask.dyeCraft): light blue wool and pink carpet stalled 40 minutes, verf smokes
             java.util.Map.entry("wool_dye_craft", 1.0),

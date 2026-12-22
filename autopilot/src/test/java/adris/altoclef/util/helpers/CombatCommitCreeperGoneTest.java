@@ -67,6 +67,7 @@ public class CombatCommitCreeperGoneTest {
 
     private static CombatCommit running() {
         CombatCommit c = new CombatCommit();
+        c.fleeFacts(true, false, false, SkelCover.HP_LINE);
         assertEquals(Event.RUN_START, c.step(tick(NOW, true, creeper(2.5), witch(9))));
         assertEquals(Why.REPEAT_CREEPER, c.why());
         return c;
@@ -87,6 +88,17 @@ public class CombatCommitCreeperGoneTest {
         CombatCommit c = running();
         c.step(tick(NOW + 1, false, witch(9)));
         assertEquals(Mode.RUN, c.mode());
+    }
+
+    // ended in the water it would lead to a cover that cannot be dug there
+    @Test
+    public void afloatTheRunGoesOnUntilThereIsGround() {
+        CombatCommit c = running();
+        c.fleeFacts(false, false, false, SkelCover.HP_LINE);
+        c.step(tick(NOW + 1, false, witch(9)));
+        assertEquals(Mode.RUN, c.mode());
+        c.fleeFacts(true, false, false, SkelCover.HP_LINE);
+        assertEquals(Event.RUN_CLEAR, c.step(tick(NOW + 2, false, witch(9))));
     }
 
     @Test

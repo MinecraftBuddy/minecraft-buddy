@@ -16,6 +16,7 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.MountRules;
 import adris.altoclef.util.helpers.SkelCover;
 import adris.altoclef.util.helpers.WitchRules;
+import adris.altoclef.util.helpers.WitchShore;
 import adris.altoclef.tasks.speedrun.gamer.tasks.WitherGapTask;
 import adris.altoclef.util.helpers.WitherGapRules;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -475,11 +476,77 @@ final class CombatBrain {
             return _healUp;
         }
         long now = mod.getWorld().getGameTime();
+        // (heal_ashore_witch) with a witch about: not to land beside it
+        List<double[]> witches = WitchShore.on() ? witchesAbout(p) : List.of();
+        if (!witches.isEmpty()) {
+            adris.altoclef.tasksystem.Task swim = witchShore(mod, p, witches, now);
+            if (swim != null) return swim;
+        }
         if (_healLand == null || now < _healLandAt || now - _healLandAt >= HEAL_LAND_LOOK) {
             _healLandAt = now;
             _healLand = adris.altoclef.util.helpers.LandFinder.nearestLand(mod, p.blockPosition(), HEAL_LAND_REACH, false);
         }
         return _healLand == null ? _healUp : new adris.altoclef.tasks.movement.GetToBlockTask(_healLand);
+    }
+
+    // (heal_ashore_witch) the shore picked away from the witches, or the point swum to with no such shore; when the swim away
+    // began, when it was last asked and when the shore was last looked for (game ticks)
+    private BlockPos _witchShore, _witchAway;
+    private long _witchSwimFrom, _witchSwimAt = Long.MIN_VALUE / 2, _witchLookAt;
+
+    // the living witches within WitchShore.ABOUT, from the world and not from the foe list: a run that ends clear has just
+    // dropped them there. {x, y of the eye, z}
+    private static List<double[]> witchesAbout(LocalPlayer p) {
+        List<double[]> witches = new ArrayList<>();
+        for (Entity e : ((net.minecraft.client.multiplayer.ClientLevel) p.level()).entitiesForRendering()) {
+            if (e instanceof net.minecraft.world.entity.monster.Witch w && w.isAlive() && w.distanceTo(p) <= WitchShore.ABOUT)
+                witches.add(new double[] {w.getX(), w.getEyeY(), w.getZ()});
+        }
+        return witches;
+    }
+
+    // the swim ashore with a witch about, or null: none left to make (no such shore, and the swim away had its time)
+    private adris.altoclef.tasksystem.Task witchShore(AltoClef mod, LocalPlayer p, List<double[]> witches, long now) {
+        if (now < _witchSwimAt || now - _witchSwimAt > WitchShore.AGAIN) {
+            _witchShore = _witchAway = null;
+            _witchSwimFrom = now;
+            _witchLookAt = Long.MIN_VALUE / 2;
+        }
+        _witchSwimAt = now;
+        double px = p.getX(), pz = p.getZ();
+        // the pick stays while it holds: a new look a second turned the swim round four times in 4 s
+        if (_witchShore != null && !WitchShore.landOk(_witchShore.getX() + 0.5, _witchShore.getZ() + 0.5, px, pz, witches, true)) _witchShore = null;
+        if (_witchShore == null && now - _witchLookAt >= HEAL_LAND_LOOK) {
+            _witchLookAt = now;
+            _witchShore = adris.altoclef.util.helpers.LandFinder.nearestLand(mod, p.blockPosition(), HEAL_LAND_REACH, false,
+                    land -> WitchShore.landOk(land.getX() + 0.5, land.getZ() + 0.5, px, pz, witches, false),
+                    land -> !witchSees(p, witches, land));
+            if (_witchShore != null) Debug.logInternal("combat: heal_ashore_witch: ashore at " + _witchShore.toShortString() + ", "
+                    + witches.size() + " witch(es) about");
+        }
+        if (_witchShore != null) return new adris.altoclef.tasks.movement.GetToBlockTask(_witchShore);
+        if (now - _witchSwimFrom >= WitchShore.AWAY_TICKS) return null;
+        if (_witchAway == null || Math.hypot(_witchAway.getX() + 0.5 - px, _witchAway.getZ() + 0.5 - pz) < WitchShore.AWAY_NEAR) {
+            double[] to = WitchShore.away(px, pz, witches);
+            _witchAway = BlockPos.containing(to[0], p.getY(), to[1]);
+            Debug.logInternal("combat: heal_ashore_witch: no shore clear of the witch, swimming away to " + _witchAway.toShortString());
+        }
+        return new adris.altoclef.tasks.movement.GetToXZTask(_witchAway.getX(), _witchAway.getZ());
+    }
+
+    // the swim is under way: the cover waits for the ground, the head out of the water between two strokes is no ground
+    private boolean witchSwim(long now) {
+        return now >= _witchSwimAt && now - _witchSwimAt <= HEAL_LAND_LOOK;
+    }
+
+    private static boolean witchSees(LocalPlayer p, List<double[]> witches, BlockPos land) {
+        Vec3 head = new Vec3(land.getX() + 0.5, land.getY() + 1.5, land.getZ() + 0.5);
+        for (double[] w : witches) {
+            if (p.level().clip(new net.minecraft.world.level.ClipContext(new Vec3(w[0], w[1], w[2]), head,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType()
+                    == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+        }
+        return false;
     }
 
     // afloat (in the water, no floor under the feet) with the switch on: to land before the heal stand. pure
@@ -1326,7 +1393,7 @@ final class CombatBrain {
             boolean wetFail = coverOn && SkelCover.wetFailOn();
             // (Tuning cave_notch_cover, off: a notch in a cave wall within reach is a cover on offer too, the dug blocks shut it)
             boolean coverAtHand = (coverWanted || _cover.on()) && (CornerWallTask.offered(mod) || notchHere(mod, player, now));
-            boolean coverWet = wetFail && player.isInWater();
+            boolean coverWet = wetFail && (player.isInWater() || witchSwim(now) && !player.onGround());
             boolean coverOffered = coverAtHand && !coverWet;
             boolean coverTakes = coverOn && _cover.takes(now, coverWanted, coverOffered);
             // (E1220-2359.1) why the cover does not take the buddy, for the witch run's note: nothing hangs on it
