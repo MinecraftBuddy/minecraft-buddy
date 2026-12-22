@@ -387,24 +387,41 @@ final class Flight {
 	 * the take-off was chosen for, as long as it hits nothing, or hits later than the plan does. The fan's steepest look is
 	 * {@link #PITCHES}'s -40, so a climb of -65 to -90 past a rock ahead was dropped on its first tick for a look at -40 into
 	 * that rock: of 851 take-offs in six days 4% hit a wall after a climb of -50, 22% after -65, 37% after -80, 55% after -90.
+	 * A climb steeper than the first of {@link #CLIMBS} was chosen because something stands ahead: that one is held over a safe
+	 * plan too, as long as it hits nothing. The fan's safe way past the rock turned the look flat within a few ticks and passed
+	 * it by a quarter block, while the rocket's pull began a tick off the reckoning (0.8 blocks): 6 of 14 still hit.
 	 */
 	static Plan holdClimb(World w, State s, Plan plan, double yaw, double climbPitch, int ticksUp, int rocketTicks) {
+		boolean steep = climbPitch < CLIMBS[0];
 		int left = climbTicks(rocketTicks) - ticksUp;
-		if (plan.safe() || left <= 0) return plan;
+		if (left <= 0 || plan.safe() && !steep) return plan;
+		Result own = climbOn(w, s, plan.rocket, yaw, climbPitch, left, rocketTicks);
+		if (own.event == Event.NONE) return new Plan(yaw, climbPitch, plan.rocket, plan.score, own);
+		// a little lower or nearer than reckoned, the climb picked may no longer clear the rock: a steeper one that does
+		if (steep) for (double pitch : CLIMBS) {
+			if (pitch >= climbPitch) continue;
+			Result r = climbOn(w, s, plan.rocket, yaw, pitch, left, rocketTicks);
+			if (r.event == Event.NONE) return new Plan(yaw, pitch, plan.rocket, plan.score, r);
+		}
+		return plan.safe() || own.tick <= plan.result.tick ? plan : new Plan(yaw, climbPitch, plan.rocket, plan.score, own);
+	}
+
+	/** The rest of the take-off's climb, {@code left} ticks along one look: NONE when it meets nothing. */
+	private static Result climbOn(World w, State s, boolean rocket, double yaw, double pitch, int left, int rocketTicks) {
 		State c = s.copy();
-		if (plan.rocket && c.rocket == 0) c.rocket = rocketTicks;
+		if (rocket && c.rocket == 0) c.rocket = rocketTicks;
 		Result r = new Result();
 		for (int t = 0; t < left; t++) {
-			Event e = step(w, c, yaw, climbPitch);
+			Event e = step(w, c, yaw, pitch);
 			if (e == Event.NONE) continue;
 			r.event = e; r.tick = t;
 			if (e == Event.LANDED) { r.landVy = c.vy; r.landHorizontal = c.horizontal(); }
 			break;
 		}
 		r.end = c;
-		if (r.event != Event.NONE && r.tick <= plan.result.tick) return plan;
-		return new Plan(yaw, climbPitch, plan.rocket, plan.score, r);
+		return r;
 	}
+
 
 	/** A take-off that hit a wall holds the next one: near the wall, and anywhere until the hp can take another hit (up to 7.2). */
 	static final double WALL_NEAR = 24;

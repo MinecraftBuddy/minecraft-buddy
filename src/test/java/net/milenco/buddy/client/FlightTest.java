@@ -346,13 +346,20 @@ class FlightTest {
 		hit.event = Flight.Event.HIT;
 		hit.tick = 6;
 		Flight.Plan bad = new Flight.Plan(EAST, -40, false, 0, hit);
-		assertEquals(-80, Flight.holdClimb(niche, s, bad, EAST, -80, 0, 15).pitch, 1e-9);
+		assertEquals(-90, Flight.holdClimb(niche, s, bad, EAST, -80, 0, 15).pitch, 1e-9);
 		assertEquals(bad, Flight.holdClimb(niche, s, bad, EAST, -80, Flight.climbTicks(15), 15));
 		Flight.Plan safe = new Flight.Plan(EAST, -40, false, 0, new Flight.Result());
-		assertEquals(safe, Flight.holdClimb(niche, s, safe, EAST, -80, 0, 15));
+		// a safe way takes over from the plain climb, not from a steep one picked for the rock ahead, while that one is clear
+		assertEquals(safe, Flight.holdClimb(niche, s, safe, EAST, Flight.CLIMBS[0], 0, 15));
+		Flight.World rock = (x, y, z) -> y <= 63 || x >= 6 && y <= 78;
+		assertEquals(-80, Flight.holdClimb(rock, s, safe, EAST, -80, 0, 15).pitch, 1e-9);
+		// nearer the rock than reckoned that climb meets it, straight up does not
+		assertEquals(-90, Flight.holdClimb(niche, s, safe, EAST, -80, 0, 15).pitch, 1e-9);
+		assertEquals(safe, Flight.holdClimb(rock, s, safe, EAST, -80, Flight.climbTicks(15), 15));
 		// the climb blocked before the plan's own hit: the plan stays
 		Flight.World lid = (x, y, z) -> y <= 63 || y == 67;
 		assertEquals(bad, Flight.holdClimb(lid, s, bad, EAST, -80, 0, 15));
+		assertEquals(safe, Flight.holdClimb(lid, s, safe, EAST, -80, 0, 15));
 	}
 
 	@Test
