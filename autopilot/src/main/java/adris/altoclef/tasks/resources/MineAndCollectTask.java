@@ -80,7 +80,8 @@ public class MineAndCollectTask extends ResourceTask {
 
     // the target of a pursuit that ticked within the last two seconds, or null
     public static BlockPos targetNow(int now) {
-        return now - _targetAt <= 40 ? _targetNow : null;
+        // (the ticks count from the connection: after a reconnect an old target's tick lies ahead)
+        return now >= _targetAt && now - _targetAt <= 40 ? _targetNow : null;
     }
 
     // the catalogue's ores, the ones CataloguedResourceTask is allowed to mine as one (see together)
