@@ -58,6 +58,9 @@ public final class BiomeWant {
             // natural red sandstone lies under the badlands' red sand: the flight lands by the sand
             Map.entry("red_sandstone", RED_SAND),
             Map.entry("cactus", CACTUS),
+            // 26.3's waterlily feature is in the two swamps alone, 40 tries a chunk. Left out until 22 Dec 2026: three orders wandered
+            // on foot, none came home with it
+            Map.entry("lily_pad", where(List.of("swamp", "mangrove_swamp"), "lily_pad")),
             Map.entry("acacia_log", ACACIA),
             Map.entry("acacia_leaves", ACACIA),
             Map.entry("cherry_log", CHERRY),
