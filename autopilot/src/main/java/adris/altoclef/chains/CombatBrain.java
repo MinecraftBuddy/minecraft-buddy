@@ -753,6 +753,32 @@ final class CombatBrain {
         };
     }
 
+    // (Tuning boat_shared_leave, a fault fix of 22 Dec 2026, on) a monster in the other seat of the buddy's boat: out at once, at sea
+    // too. the game leaves whoever shares the vehicle out of the crosshair (ProjectileUtil.getEntityHitResult, getRootVehicle), so no
+    // swing at it ever lands, while it hits each second and rides along on every run: a drowned took a buddy in full diamond from
+    // 19 hp to dead in 135 s, sword in hand (realfort-oever-proef r3). a boat takes any mob that touches it while nobody drives it.
+    // left behind, the monster sits in the boat and does not follow
+    private Entity _sharedBoat;
+
+    private void leaveSharedBoat(AltoClef mod, LocalPlayer player) {
+        Entity boat = player.getVehicle();
+        if (!(boat instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat)
+                || adris.altoclef.util.helpers.Tuning.get("boat_shared_leave", 0) <= 0) {
+            _sharedBoat = null;
+            return;
+        }
+        for (Entity e : boat.getPassengers()) {
+            if (e == player || !e.isAlive() || !(e instanceof net.minecraft.world.entity.monster.Enemy)) continue;
+            if (_sharedBoat != boat) {
+                _sharedBoat = boat;
+                Debug.logInternal("combat: " + e.getType().getDescriptionId() + " sits in the buddy's boat: out of it (boat_shared_leave)");
+                mod.getClientBaritone().getPathingBehavior().cancelEverything();
+            }
+            mod.getInputControls().tryPress(baritone.api.utils.input.Input.SNEAK);
+            return;
+        }
+    }
+
     // (Tuning cell_mob_swing, a fault fix of 19 Dec 2026, on) the foes standing in the buddy's own cell, walls at the eye's height on
     // all four sides: the pillbox went up with a witch, a zombie and a skeleton in the hole, the witch counted as outside its walls,
     // and the buddy stood 14 s beside it without a swing (realfort-mobs17 r20). not a creeper: its own step answers it.
@@ -1264,6 +1290,7 @@ final class CombatBrain {
         boolean inFight = _commit.mode() == Mode.FIGHT && !_commit.perching() && !_commit.gapping();
         boolean shotByExcluded = gatherFoes(mod, dimension, book, now, player, mobs, foes, inFight);
         noteCellMobs(mod, player, mobs, foes, book, now);
+        leaveSharedBoat(mod, player);
         if (inFight) addBlazesThatHitUs(mod, dimension, book, now, player, mobs, foes);
         // a swelling creeper stops being angry at us (the fuse goal pushes the chase aside), so the hostile list drops it right when
         // the run away from it needs to see it

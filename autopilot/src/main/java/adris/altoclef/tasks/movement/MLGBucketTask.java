@@ -302,6 +302,13 @@ public class MLGBucketTask extends Task {
             mod.getInputControls().release(Input.JUMP);
     }
 
+    // (Tuning mlg_landable, a fault fix of 22 Dec 2026, on) a top the feet are below already is no landing: the block beside a cliff.
+    // the rays start at half the body's height and at its corners a tick on, so they met the ledge the buddy had just slid past,
+    // and the only bucket went on that with 66 blocks still to fall (realfort-mobs20 r2)
+    static boolean landable(double top, double feet) {
+        return top <= feet + 0.01;
+    }
+
     private static Optional<BlockPos> getBlockWeWillLandOn(AltoClef mod) {
         Vec3 velCheck = mod.getPlayer().getDeltaMovement();
         AABB b = mod.getPlayer().getBoundingBox().move(velCheck);
@@ -313,12 +320,14 @@ public class MLGBucketTask extends Task {
                 new Vec3(b.minX, c.y, b.maxZ),
                 new Vec3(b.maxX, c.y, b.maxZ),
         };
+        boolean passedCheck = adris.altoclef.util.helpers.Tuning.get("mlg_landable", 0) > 0;
+        double feet = mod.getPlayer().getY();
         BlockHitResult result = null;
         double bestSqDist = Double.POSITIVE_INFINITY;
         for (Vec3 rayOrigin : coords) {
             ClipContext rctx = castDown(rayOrigin);
             BlockHitResult hit = mod.getWorld().clip(rctx);
-            if (hit.getType() == HitResult.Type.BLOCK) {
+            if (hit.getType() == HitResult.Type.BLOCK && (!passedCheck || landable(hit.getLocation().y, feet))) {
                 double curDis = hit.getLocation().distanceToSqr(rayOrigin);
                 if (curDis < bestSqDist) {
                     result = hit;

@@ -48,4 +48,12 @@ public class MLGLandingPickTest {
         assertFalse(MLGBucketTask.replacesBest(false, false, true, true, false, false, false));
         assertFalse(MLGBucketTask.replacesBest(false, false, true, false, true, false, false));
     }
+
+    @Test
+    public void aLedgeTheFeetHavePassedIsNoLanding() {
+        // mobs20 r2: the feet at 134.6 beside a ledge with its top at 135
+        assertFalse(MLGBucketTask.landable(135, 134.6));
+        assertTrue(MLGBucketTask.landable(135, 135));
+        assertTrue(MLGBucketTask.landable(68, 134.6));
+    }
 }

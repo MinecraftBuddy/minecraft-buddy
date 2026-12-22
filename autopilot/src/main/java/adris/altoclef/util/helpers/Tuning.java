@@ -934,6 +934,12 @@ public final class Tuning {
             // (14 Dec 2026, a fault fix) a kill task seated in a boat by the land gets out first: seated, the head and legs cannot reach a
             // mob behind, and a spider on the bank killed the buddy in its boat (realfort-zwem-proef r6), AbstractDoToEntityTask
             java.util.Map.entry("fight_leave_boat", 1.0),
+            // (22 Dec 2026, a fault fix) out of a boat with a monster in its other seat, at sea too: no swing at it can land
+            // (CombatBrain.leaveSharedBoat)
+            java.util.Map.entry("boat_shared_leave", 1.0),
+            // (22 Dec 2026, a fault fix) the water clutch counts no block as the landing whose top is above the feet already
+            // (MLGBucketTask.landable)
+            java.util.Map.entry("mlg_landable", 1.0),
             // (14 Dec 2026, a fault fix) a burn tick ("on_fire") no longer sends the buddy a step out of the fire: in a blaze fight it
             // stepped the buddy to and fro nine times in 24 s and cut the hiding and the run short (realfort-vloerzicht-proef r2), FireDanger.stepHit
             java.util.Map.entry("fire_step_no_burn", 1.0),
