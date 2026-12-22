@@ -266,6 +266,8 @@ public abstract class CustomBaritoneGoalTask extends Task implements ITaskRequir
                     }
                     _backTask = null;
                 }
+                // (home_climb_long) standing still for the long search is no stall
+                if (mod.getClientBaritone().getPathingBehavior().longSearchUnderWay()) _checker.reset();
                 boolean noProgress = !_checker.check(mod);
                 // (S137, the repair after smoke7, Tuning risk_goal_once: the goal given up from where the buddy stands, a round
                 // of search from here found no way: the stall now, not after the checks. smoke7 r2 stood 42 s on one block)

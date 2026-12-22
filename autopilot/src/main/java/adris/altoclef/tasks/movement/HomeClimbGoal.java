@@ -7,7 +7,7 @@ import net.minecraft.core.BlockPos;
 // (Tuning home_climb_blocks) near the base's bed, the search led up beside the box the base's guard keeps whole and not into the
 // dead end under it (HomeClimb.aside). used once the plain walk home got nowhere: a player's stairs under the base are found
 // by that one
-final class HomeClimbGoal extends GoalNear {
+final class HomeClimbGoal extends GoalNear implements adris.altoclef.util.baritone.LongSearchGoal {
     private final BlockPos _bed;
     private final int _r;
 

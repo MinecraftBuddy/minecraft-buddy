@@ -205,6 +205,16 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         return start != null && start.equals(feet) && want != null && want.equals(goal) && now >= at && now - at <= NO_STEP_TICKS;
     }
 
+    // (Tuning home_climb_long) the long search after one cut off by the clock, and the one under way
+    private final LongSearch longSearch = new LongSearch();
+    private volatile AbstractNodeCostSearch longUnderWay;
+
+    // a long search runs: standing still is no stall meanwhile
+    public boolean longSearchUnderWay() {
+        AbstractNodeCostSearch search = longUnderWay;
+        return search != null && search == inProgress;
+    }
+
     // (the repair after smoke7) this goal was given up from the block the buddy stands on: a request for it fails at once. a task
     // that walks there takes that as its stall, now rather than after its stuck checks
     public boolean givenUpHere(Goal goal) {
@@ -1023,6 +1033,14 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             primaryTimeout = adris.altoclef.util.helpers.WallScale.ms(Baritone.settings().planAheadPrimaryTimeoutMS.value);
             failureTimeout = adris.altoclef.util.helpers.WallScale.ms(Baritone.settings().planAheadFailureTimeoutMS.value);
         }
+        boolean longer = current == null && goal instanceof adris.altoclef.util.baritone.LongSearchGoal
+                && adris.altoclef.util.helpers.Tuning.get("home_climb_long", 0) > 0 && longSearch.take(new BetterBlockPos(start), goalKey(goal), tickCount);
+        if (longer) {
+            failureTimeout = Math.max(failureTimeout, adris.altoclef.util.helpers.WallScale.ms(LongSearch.MS));
+            adris.altoclef.Debug.logInternal("search: cut off from " + start.getX() + "," + start.getY() + "," + start.getZ() + " to " + goal
+                    + ", once for up to " + LongSearch.MS / 1000 + " s (home_climb_long)");
+        }
+        final long failureLimit = failureTimeout;
         AbstractNodeCostSearch pathfinder = createPathfinder(start, goal, current == null ? null : current.getPath(), context);
         // (the buddy's fork, S137 step 2: a search that plans ahead starts where the walk will be when the path ends, so the mob
         // field prices its nodes that much later)
@@ -1050,10 +1068,11 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         }
         final AbstractNodeCostSearch unpriced = plain;
         inProgress = pathfinder;
+        longUnderWay = longer ? pathfinder : null;
         hold.started(new SearchKey(new BetterBlockPos(start), goal), tickCount);
         Baritone.getExecutor().execute(() -> {
             try {
-                runSearch(pathfinder, unpriced, start, goal, talkAboutIt, primaryTimeout, failureTimeout);
+                runSearch(pathfinder, unpriced, start, goal, talkAboutIt, primaryTimeout, failureLimit);
             } finally {
                 // only clear our own slot: a forceCancel plus a fresh search can have replaced us while we were still running
                 // (and the finally means a throwing calc can't leave inProgress stuck either)
@@ -1255,6 +1274,10 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                             if (once && (!spotOn() || (taken.exhausted() && takenMs > TRIVIAL_MS))) {
                                 givenUp.note(new BetterBlockPos(start), goalKey(goal), tickCount);
                             }
+                        }
+                        if (calcResult.getType() == PathCalculationResult.Type.FAILURE && !taken.exhausted()
+                                && goal instanceof adris.altoclef.util.baritone.LongSearchGoal) {
+                            longSearch.cut(new BetterBlockPos(start), goalKey(goal), tickCount);
                         }
                         // (Tuning station_no_step_ban) a search that got not one node nearer its goal, by its start and goal
                         if (calcResult.getType() == PathCalculationResult.Type.FAILURE && taken.noStep()) {
