@@ -657,7 +657,8 @@ public final class SkelCoverTask extends Task {
             for (BlockPos cell : boxCells) if (CornerWallTask.solid(level, cell)) up++;
             Debug.logInternal("combat: " + boxLead + "pillbox up at " + boxFeet.toShortString() + ": " + up + " of " + boxCells.size()
                     + " cells shut" + (CornerWallTask.solid(level, boxFeet.above(2)) ? ""
-                    : ", no top (nothing to put it against" + (topJumps > 0 ? ", " + topJumps + (topJumps == 1 ? " jump" : " jumps") + " for a support" : "") + ")"));
+                    : ", no top (nothing to put it against" + (topJumps > 0 ? ", " + topJumps + (topJumps == 1 ? " jump" : " jumps") + " for a support" : "") + ")")
+                    + openWhy(level, player));
             if (up == 0) return failOrDig(mod, "no block of the pillbox went in at " + boxFeet.toShortString());
             return stand(mod);
         }
@@ -738,6 +739,35 @@ public final class SkelCoverTask extends Task {
 
     static boolean cornerFaceOn() {
         return adris.altoclef.util.helpers.Tuning.get("pillbox_corner_face", 0) > 0;
+    }
+
+    // (23 Dec 2026, log only) why each side at the eye's height stayed open, "" with all four shut: half the boxes of three days had
+    // one to three sides open (92 of 184 shut), most often the last in the order, and no line said what kept the block out
+    private String openWhy(Level level, LocalPlayer player) {
+        StringBuilder why = new StringBuilder();
+        for (int i = 0; i < 4 && i < boxCells.size(); i++) {
+            BlockPos cell = boxCells.get(i);
+            if (CornerWallTask.solid(level, cell)) continue;
+            why.append(why.isEmpty() ? "; open: " : ", ").append("side ").append(i + 1).append(' ')
+                    .append(Direction.getApproximateNearest(cell.getX() - boxFeet.getX(), 0, cell.getZ() - boxFeet.getZ()).getName())
+                    .append(" (").append(cellWhy(level, player, cell)).append("; under it ").append(cellWhy(level, player, cell.below())).append(')');
+        }
+        if (why.isEmpty()) return "";
+        return why + String.format(Locale.ROOT, "; the body at %.2f %.2f in the cell, %d ticks to its middle, %d clicks, round %d",
+                player.getX() - boxFeet.getX(), player.getZ() - boxFeet.getZ(), centreTicks, boxClicks, boxRounds);
+    }
+
+    private String cellWhy(Level level, LocalPlayer player, BlockPos cell) {
+        if (CornerWallTask.solid(level, cell)) return "solid";
+        String block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(cell).getBlock()).getPath();
+        if (!level.getFluidState(cell).isEmpty() || !level.getBlockState(cell).canBeReplaced()) return block + " in it";
+        AABB box = new AABB(cell);
+        if (player.getBoundingBox().intersects(box)) return "the body in it";
+        for (net.minecraft.world.entity.Entity e : level.getEntities(player, box)) {
+            if (e.blocksBuilding) return "a " + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath() + " in it";
+        }
+        if (boxSkipped.contains(cell)) return "its click failed";
+        return CornerWallTask.support(level, player, cell, CornerWallTask.BESIDE_SUPPORT) == null ? "no face in sight" : "free";
     }
 
     private boolean boxUsable(Level level, LocalPlayer player, BlockPos cell) {
