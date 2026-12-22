@@ -2442,6 +2442,9 @@ public final class Tuning {
             // idle gives the witch's next hit to the cover again (CombatCommit.run). The critic's change of 20 Dec 23:30: not the
             // cover refusing the run, the run ending with its creeper
             java.util.Map.entry("creeper_gone_run_end", 0.0),
+            // (22 Dec 2026, off until its smoke) a run from a witch asks again for the strike, then for the dug-in cover, once what refused
+            // them at its start is gone (CombatCommit.witchRunTurns)
+            java.util.Map.entry("witch_run_cover", 0.0),
             // (on since 17 Dec 2026, tested by orders of 16: salmon 3 of 3 and cod 3 of 3 home) salmon and cod are swum after under water, by day in open water, with a breath at 150 of 300 air and
             // on to other water after 3 misses (FishSwim, FishHuntTask): the walk finds no path to a fish under water (16 salmon: 8 in
             // 32 minutes)

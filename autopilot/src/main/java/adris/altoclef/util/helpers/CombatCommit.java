@@ -1867,6 +1867,66 @@ public final class CombatCommit {
         return best;
     }
 
+    // (Tuning witch_run_cover, off; E1220-2359.1, as minecraft-critic changed it on 22 Dec 2026) a run from a witch asked for the
+    // strike and the cover once, at its start: a creeper or a zombie that refused both was gone seconds later and the run went on
+    // for its 25 s in the witch's line, the splashes on the back (two deaths read, 20 hp to 0). now the run asks again: the strike
+    // first, by its own gates, once it holds for TURN_STRIKE_TICKS; else the dug-in cover, once it holds for TURN_COVER_TICKS in a
+    // run TURN_RUN_TICKS old, the witch within the strike's range with a line, no melee mob near enough to drop into the open
+    // hole, TURN_COVER_HP or more, and once in TURN_AGAIN_TICKS. half of these runs get clear in 12 s and are left alone
+    static final int TURN_STRIKE_TICKS = 5, TURN_COVER_TICKS = 10;
+    static final long TURN_RUN_TICKS = 40, TURN_AGAIN_TICKS = 600;
+    static final double TURN_MELEE_RANGE = 6;
+    static final float TURN_COVER_HP = 8;
+    private int turnStrike, turnCover;
+    private long turnCoverAt = Long.MIN_VALUE / 2;
+    private boolean turnLowSaid;
+    private String turnWhy = "?";
+    private boolean strikeFromRun;
+
+    // the strike under way took over from a run: the run's path is still walked and has to go
+    public boolean strikeFromRun() {
+        return strikeFromRun;
+    }
+
+    private Event witchRunTurns(Tick t) {
+        Foe struck = strikeFoe(t, why);
+        turnStrike = struck == null ? 0 : turnStrike + 1;
+        if (turnStrike >= TURN_STRIKE_TICKS) {
+            String note = turnNote(t, struck, "the strike");
+            Event event = startStrike(t, struck, Why.LOBBER);
+            strikeFromRun = true;
+            idleNote = note + "; " + idleNote;
+            return event;
+        }
+        Foe witch = struck == null ? turnWitch(t) : null;
+        turnCover = witch == null ? 0 : turnCover + 1;
+        if (turnCover < TURN_COVER_TICKS || t.now() - startTick < TURN_RUN_TICKS || t.now() - turnCoverAt < TURN_AGAIN_TICKS) return null;
+        if (t.health() < TURN_COVER_HP) {
+            if (!turnLowSaid) idleNote = turnNote(t, witch, "no cover under " + Math.round(TURN_COVER_HP) + " hp, it would have been");
+            turnLowSaid = true;
+            return null;
+        }
+        turnCoverAt = t.now();
+        idleNote = turnNote(t, witch, "the cover");
+        return end(t, Event.RUN_TO_COVER);
+    }
+
+    private String turnNote(Tick t, Foe witch, String what) {
+        return String.format(java.util.Locale.ROOT, "witch_run_cover: %s, hp %.1f, the witch %.1f blocks off, %.1f s into the run "
+                + "(no cover at its start: %s; now: %s)", what, t.health(), witch.distance(), (t.now() - startTick) / 20.0, turnWhy, coverFailWhy(t, witch));
+    }
+
+    // the nearest witch within the strike's range with a line that the cover holds against, null for none or with a melee mob near
+    private Foe turnWitch(Tick t) {
+        Foe best = null;
+        for (Foe foe : t.foes()) {
+            if (foe.melee() && foe.distance() <= TURN_MELEE_RANGE && (skel == null || !skel.shut())) return null;
+            if (foe.kind() != Kind.LOBBER || !foe.sight() || foe.distance() > WitchRules.STRIKE_RANGE) continue;
+            if (best == null || foe.distance() < best.distance()) best = foe;
+        }
+        return best != null && witchCoverInstead(t, best) ? best : null;
+    }
+
     private boolean strikeCreeper(Tick t) {
         for (Foe foe : t.foes()) {
             if (foe.creeper() && foe.distance() <= LOW_HP_RANGE) return true;
@@ -2995,7 +3055,10 @@ public final class CombatCommit {
                 }
                 if (noMelee(hit)) idleNote = "witch_no_melee: a witch hit us from " + Math.round(hit.distance()) + " blocks, no melee fight: a run out of its range"
                         + " (no cover: " + coverFailWhy(t, hit) + ")";
-                return startRun(t, Why.LOBBER, Event.RUN_START);
+                String noCover = coverFailWhy(t, hit);
+                Event ran = startRun(t, Why.LOBBER, Event.RUN_START);
+                turnWhy = noCover;
+                return ran;
             }
             // (witch_no_melee: with an enderman about the witch is no run and no fight either, the rules below go on)
             if (!noMelee(hit)) {
@@ -4128,6 +4191,7 @@ public final class CombatCommit {
         // a new fight with a mob we once gave up on is a clean slate with it (it hit us since, or we are boxed in with it)
         ignored.remove(foe.id());
         strikeId = -1;
+        strikeFromRun = false;
         noteChase(t);
         // (a chain in a fast corner is still that corner. wiping it here left cornered on with nothing able to ever end it, and
         // took the heavy bail with it)
@@ -4199,6 +4263,10 @@ public final class CombatCommit {
             runDistance = RUN_DISTANCE;
         }
         startTick = t.now();
+        turnStrike = 0;
+        turnCover = 0;
+        turnLowSaid = false;
+        turnWhy = "?";
         clearSince = -1;
         shakeSince = -1;
         witherListed = -1;
@@ -4381,6 +4449,11 @@ public final class CombatCommit {
         }
         // (mounted_no_run) a mounted melee mob about the run: it ends in the cover where the buddy stands
         if (!walling && mountInstead(t, why)) return end(t, Event.RUN_TO_COVER);
+        // (witch_run_cover) what kept the buddy from the strike or the cover when a witch's run began is gone: the run ends in it
+        if (why == Why.LOBBER && !walling && Tuning.get("witch_run_cover", 0) > 0) {
+            Event turned = witchRunTurns(t);
+            if (turned != null) return turned;
+        }
         // melee only things we cannot outrun: stack up right here instead of jogging (and instead of turning round on them later)
         int perchH = perchAt(t);
         if (perchH > 0) return startPerch(t, perchH, "run " + why);

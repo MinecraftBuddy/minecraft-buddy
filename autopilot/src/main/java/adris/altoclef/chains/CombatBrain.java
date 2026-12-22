@@ -1548,7 +1548,8 @@ final class CombatBrain {
                 }
                 // a fight that took over from a run: the run's path is still alive, and CritTiming holds the opener while one is
                 // (the perch stands where we are, the run's path would walk us off before the pillar is up)
-                if (event == Event.RUN_TO_FIGHT || event == Event.RUN_CHASED_FIGHT || event == Event.PERCH_START || event == Event.GAP_START) {
+                if (event == Event.RUN_TO_FIGHT || event == Event.RUN_CHASED_FIGHT || event == Event.PERCH_START || event == Event.GAP_START
+                        || event == Event.FIGHT_START && _commit.strikeFromRun()) {
                     mod.getClientBaritone().getPathingBehavior().cancelEverything();
                 }
             }
