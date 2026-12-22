@@ -9,6 +9,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.block.BaseFireBlock;
 
 // the buddy's fork: a fire between us and a blaze fight's corner, put out before the walk (the pathfinder never walks through
 // fire, and a fireball's fire in the door left the run to the corner without a path, corner17 run 4). one fire gets
@@ -55,7 +56,11 @@ public final class FireOnTheWay {
     public Task step(AltoClef mod, BlockPos to) {
         long now = mod.getWorld().getGameTime();
         banned.values().removeIf(t -> now < t || now - t > BAN_TICKS);
-        BlockPos f = BlazeShelter.fireAhead(mod.getWorld(), mod.getPlayer().position(), to, banned.keySet());
+        // the fire under way first, until it is out, left alone or passed: the nearest changes with every step, and the walk
+        // turned between two of them
+        BlockPos f = at != null && !banned.containsKey(at) && mod.getWorld().getBlockState(at).getBlock() instanceof BaseFireBlock
+                && BlazeShelter.ahead(mod.getPlayer().position(), to, at) ? at
+                : BlazeShelter.fireAhead(mod.getWorld(), mod.getPlayer().position(), to, banned.keySet());
         if (f == null) {
             begun.clear();
             at = null;

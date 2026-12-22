@@ -46,4 +46,16 @@ public class FireOnTheWayTest {
         // the way left for longer than the give up: afresh
         assertEquals(300, FireOnTheWay.begin(begun, a, 300, stepped));
     }
+
+    // a fire once gone for stays the one while in reach and nearer the corner; passed or out of reach it is not
+    @Test
+    public void aFireIsAheadTillPassed() {
+        net.minecraft.core.BlockPos corner = new net.minecraft.core.BlockPos(10, 64, 0);
+        net.minecraft.world.phys.Vec3 us = new net.minecraft.world.phys.Vec3(0.5, 64, 0.5);
+        assertEquals(true, BlazeShelter.ahead(us, corner, new net.minecraft.core.BlockPos(3, 64, 1)));
+        assertEquals(true, BlazeShelter.ahead(us, corner, new net.minecraft.core.BlockPos(3, 65, -1)));
+        assertEquals(false, BlazeShelter.ahead(us, corner, new net.minecraft.core.BlockPos(-1, 64, 0)));
+        assertEquals(false, BlazeShelter.ahead(us, corner, new net.minecraft.core.BlockPos(5, 64, 0)));
+        assertEquals(false, BlazeShelter.ahead(us, corner, new net.minecraft.core.BlockPos(3, 67, 0)));
+    }
 }

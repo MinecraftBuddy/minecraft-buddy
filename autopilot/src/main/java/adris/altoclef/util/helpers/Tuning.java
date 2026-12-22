@@ -1595,6 +1595,7 @@ public final class Tuning {
             java.util.Map.entry("route_trade_known", 1.0),
             java.util.Map.entry("run_bite_wither", 14.0),
             java.util.Map.entry("run_shelter_wither", 1.0),
+            java.util.Map.entry("run_no_douse", 1.0),
             java.util.Map.entry("run_turn_fight", 1.0),
             // (2 Dec 2026, a fix) a run in the nether with a melee chaser within 12 (out of its sight only closer than 8): the
             // run's goal measures the crowd's distance flat, so it stays ahead of them on the ground, and its search prices a

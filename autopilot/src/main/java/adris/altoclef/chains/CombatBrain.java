@@ -897,6 +897,22 @@ final class CombatBrain {
                     nearShelter = false;
                     shelter = null;
                 }
+                // (Tuning run_no_douse, on: a fire before the corner is not put out with a wither skeleton within DOUSE_WITHER of
+                // us, and the corner is off for the whole run. the way to the fire led in between the two skeletons it ran from:
+                // three blows with the shield down, cascade, realfort-t2l run 62)
+                if (nearShelter && adris.altoclef.util.helpers.Tuning.get("run_no_douse", 0) > 0) {
+                    long run = _commit.startTick();
+                    if (_cornerOff != run && witherNear(mod.getPlayer().blockPosition(), DOUSE_WITHER)
+                            && adris.altoclef.util.helpers.BlazeShelter.fireAhead(mod.getWorld(), mod.getPlayer().position(), shelter, java.util.Set.of()) != null) {
+                        _cornerOff = run;
+                        adris.altoclef.Debug.logInternal("combat: the run passes the blaze fight's corner at " + shelter.toShortString()
+                                + ", a fire before it and a wither skeleton within " + (int) DOUSE_WITHER + " of us");
+                    }
+                    if (_cornerOff == run) {
+                        nearShelter = false;
+                        shelter = null;
+                    }
+                }
                 if (fleeSearch && !nearShelter) return flee();
                 // (the buddy's fork, stand_model on, in the nether: the run's goal is the model's cell, the corner one cell among
                 // the rest; with no cell from it the corner and the committed run as before. not for the meter's run: the
@@ -1032,6 +1048,9 @@ final class CombatBrain {
     // second (3.3 blocks) it takes to close on a buddy who stopped in the corner
     static final double SHELTER_WITHER = 6;
     private net.minecraft.core.BlockPos _shelterSkipped;
+    // run_no_douse: no fire is put out on a run with a wither skeleton this near; the start tick of the run whose corner is off
+    static final double DOUSE_WITHER = 8;
+    private long _cornerOff = Long.MIN_VALUE;
 
     private boolean witherNear(net.minecraft.core.BlockPos at, double range) {
         net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atBottomCenterOf(at);

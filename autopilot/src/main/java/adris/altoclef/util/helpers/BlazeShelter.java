@@ -106,6 +106,15 @@ public final class BlazeShelter {
         return best;
     }
 
+    /** Whether a fire once found is still ahead: in reach, and nearer to the corner than we are. Pure. */
+    static boolean ahead(Vec3 from, BlockPos to, BlockPos fire) {
+        BlockPos feet = BlockPos.containing(from);
+        if (Math.abs(fire.getX() - feet.getX()) > FIRE_REACH || Math.abs(fire.getZ() - feet.getZ()) > FIRE_REACH
+                || Math.abs(fire.getY() - feet.getY()) > 1) return false;
+        Vec3 c = Vec3.atBottomCenterOf(to);
+        return Vec3.atBottomCenterOf(fire).distanceTo(c) < from.distanceTo(c);
+    }
+
     // the volley clock (steering 20): when each blaze about turned charged (Blaze.isOnFire is its charge, the client sees it; a
     // charged blaze shoots the moment it sees us once 60 ticks have passed), by its id, in game ticks. ticked by AltoClef every
     // tick, read by the looks (BlazeLureTask) and the pillbox's building (BlazePillboxTask)
