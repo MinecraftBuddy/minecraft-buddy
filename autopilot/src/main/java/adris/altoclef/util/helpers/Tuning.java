@@ -1487,6 +1487,9 @@ public final class Tuning {
             // (22 Dec 2026, a fix) where a warden was seen no mob under the ground is hunted for the rest of the order, and a
             // search there climbs out first (WardenSpot)
             java.util.Map.entry(WardenSpot.SWITCH, 1.0),
+            // (22 Dec 2026, a fix) a walk home stalled beside the base with the sea over the cave goes to the nearest land first and
+            // home from there (HomeShore)
+            java.util.Map.entry(HomeShore.SWITCH, 1.0),
             // (16 Dec 2026, a fault fix, on) a bed the night could not get to is banned for 5 minutes, so the next try takes
             // another: the same out-of-reach bed in a large base took two tries of 45 s (NightSleepTask.walk)
             java.util.Map.entry("night_bed_unreachable", 1.0),

@@ -9,6 +9,7 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.CraftingRecipe;
 import adris.altoclef.util.RecipeTarget;
 import adris.altoclef.util.helpers.BaseGuard;
+import adris.altoclef.util.helpers.HomeShore;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.PlacedByUs;
 import adris.altoclef.util.helpers.StorageHelper;
@@ -69,6 +70,10 @@ public class HomeWalkTask extends Task {
     private boolean _upNoSaid;
     private boolean _noCut;
     private Task _cut;
+    // (home_climb_shore) the leg to land under way when the sea is over the cave, its ticks, and the places gone to
+    private Task _shore;
+    private int _shoreTicks;
+    private final java.util.List<int[]> _shores = new java.util.ArrayList<>();
 
     public HomeWalkTask(BlockPos bed) {
         this(bed, () -> false);
@@ -190,6 +195,8 @@ public class HomeWalkTask extends Task {
             _emptyAt = Long.MIN_VALUE;
             _lastSpare = spare;
         }
+        Task shore = shore(mod, feet, BaseGuard.box());
+        if (shore != null) return shore;
         Task up = surfaceFirst(mod, feet, now);
         if (up != null) return up;
         double dist = Math.sqrt(_bed.distToCenterSqr(mod.getPlayer().position()));
@@ -241,6 +248,50 @@ public class HomeWalkTask extends Task {
             }
         }
         return _walk;
+    }
+
+    // (home_climb_shore) the walk beside the base stalled again with the sea over the column: the leg to the nearest land, null
+    // when none is due. the walk home is made anew after it
+    private Task shore(AltoClef mod, int feet, BaseGuard.Box box) {
+        if (_shore != null) {
+            if (!_shore.isFinished(mod) && ++_shoreTicks < HomeShore.LEG_TICKS) {
+                setDebugState("To land first, the sea is over the way home");
+                return _shore;
+            }
+            Debug.logInternal(String.format(Locale.ROOT, "home climb: the leg to land %s after %d s, at %s, walking on (home_climb_shore)",
+                    _shore.isFinished(mod) ? "is done" : "took too long", _shoreTicks / 20, mod.getPlayer().blockPosition().toShortString()));
+            _shore = null;
+            _stalled = false;
+            if (box != null) _walk = walk(box);
+            return null;
+        }
+        if (!_stalled || !_beside || box == null || _shores.size() >= HomeShore.MAX_LEGS || Tuning.get(HomeShore.SWITCH, 0) <= 0
+                || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return null;
+        net.minecraft.world.level.Level world = mod.getWorld();
+        HomeShore.Columns columns = new HomeShore.Columns() {
+            @Override
+            public int top(int x, int z) {
+                if (!world.hasChunk(x >> 4, z >> 4)) return Integer.MIN_VALUE;
+                return world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            }
+
+            @Override
+            public boolean fluid(int x, int y, int z) {
+                return !world.getFluidState(new BlockPos(x, y, z)).isEmpty();
+            }
+        };
+        BlockPos at = mod.getPlayer().blockPosition();
+        if (!HomeShore.waterOver(at.getX(), feet, at.getZ(), columns)) return null;
+        int[] land = HomeShore.nearest(at.getX(), at.getZ(), _bed.getX(), _bed.getZ(), box.r(), world.getSeaLevel(), _shores, columns);
+        if (land == null) return null;
+        _shores.add(land);
+        _stalled = false;
+        _shoreTicks = 0;
+        BlockPos to = new BlockPos(land[0], land[1], land[2]);
+        Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s with the sea over it: to land at %s first, %.0f across (leg %d, home_climb_shore)",
+                at.toShortString(), to.toShortString(), Math.hypot(land[0] - at.getX(), land[2] - at.getZ()), _shores.size()));
+        _shore = new GetWithinRangeOfBlockTask(to, 2);
+        return _shore;
     }
 
     // (Tuning home_surface_first) the climb to the open sky before a long walk home out of the deep, null when there is none to
