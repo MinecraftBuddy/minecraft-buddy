@@ -31,4 +31,19 @@ public class FireOnTheWayTest {
     public void tenSecondsIs200Ticks() {
         assertEquals(200, FireOnTheWay.SKIP_MIN_TICKS);
     }
+
+    // realfort-t2l run 62: two fires side by side, each the nearest in turn; each keeps its own clock and reaches the give up
+    @Test
+    public void twoFiresInTurnKeepTheirClocks() {
+        java.util.Map<net.minecraft.core.BlockPos, Long> begun = new java.util.HashMap<>();
+        net.minecraft.core.BlockPos a = new net.minecraft.core.BlockPos(11571, 66, -333), b = a.east();
+        long stepped = Long.MIN_VALUE / 2;
+        for (long now = 100; now <= 100 + FireOnTheWay.GIVE_UP_TICKS + 1; now++) {
+            boolean first = now % 10 < 5;
+            assertEquals(first ? 100 : 105, FireOnTheWay.begin(begun, first ? a : b, now, stepped));
+            stepped = now;
+        }
+        // the way left for longer than the give up: afresh
+        assertEquals(300, FireOnTheWay.begin(begun, a, 300, stepped));
+    }
 }

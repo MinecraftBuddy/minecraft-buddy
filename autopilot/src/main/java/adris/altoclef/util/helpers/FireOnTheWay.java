@@ -24,8 +24,11 @@ public final class FireOnTheWay {
     static final long SKIP_LOG_TICKS = 200;
 
     private final Map<BlockPos, Long> banned = new HashMap<>();
+    // when each fire was first gone for. (22 Dec 2026) one clock began afresh whenever the nearest fire changed, so two fires side
+    // by side, each the nearest in turn, never reached the give up (cascade, realfort-t2l run 62)
+    private final Map<BlockPos, Long> begun = new HashMap<>();
+    private long steppedAt = Long.MIN_VALUE / 2;
     private BlockPos at;
-    private long since;
     private Task task;
     private long skipLoggedAt = Long.MIN_VALUE / 2;
 
@@ -42,11 +45,19 @@ public final class FireOnTheWay {
         return fx.isInfiniteDuration() ? Integer.MAX_VALUE : fx.getDuration();
     }
 
+    // the tick a fire was first gone for: kept while the way goes on, whichever fire is the nearest in between; afresh once the
+    // way was left for GIVE_UP_TICKS (a fire lit again in the same spot later gets its own time). Pure but for the map
+    static long begin(Map<BlockPos, Long> begun, BlockPos fire, long now, long steppedAt) {
+        if (now < steppedAt || now - steppedAt > GIVE_UP_TICKS) begun.clear();
+        return begun.computeIfAbsent(fire.immutable(), k -> now);
+    }
+
     public Task step(AltoClef mod, BlockPos to) {
         long now = mod.getWorld().getGameTime();
         banned.values().removeIf(t -> now < t || now - t > BAN_TICKS);
         BlockPos f = BlazeShelter.fireAhead(mod.getWorld(), mod.getPlayer().position(), to, banned.keySet());
         if (f == null) {
+            begun.clear();
             at = null;
             task = null;
             return null;
@@ -67,14 +78,16 @@ public final class FireOnTheWay {
                 return null;
             }
         }
+        long since = begin(begun, f, now, steppedAt);
+        steppedAt = now;
         if (!f.equals(at)) {
             at = f;
-            since = now;
             task = new PutOutFireTask(f);
             Debug.logInternal("rods: a fire on the way to the corner at " + f.toShortString() + ", out first");
         }
         if (now - since > GIVE_UP_TICKS) {
             banned.put(f, now);
+            begun.remove(f);
             Debug.logInternal("rods: the fire at " + f.toShortString() + " did not go out in " + GIVE_UP_TICKS + " ticks, left alone");
             at = null;
             task = null;
