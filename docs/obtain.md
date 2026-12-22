@@ -102,7 +102,7 @@ for more rockets from the base's chests. The buddy waits in the open by the base
 long enough for a whole line, then flies a second line at a right angle to the first, toward the side that showed more of the biome's kind of land.
 Only when that line sees nothing too is the order given up, with both reasons.
 
-**Animals**: with `animal_line` (off by default) an order that needs sheep, cows, pigs, chickens or rabbits (wool,
+**Animals**: with `animal_line` (on by default) an order that needs sheep, cows, pigs, chickens or rabbits (wool,
 leather, feathers, meat) flies out the same way, after 5 minutes of looking when the land round the base has hardly any
 place where that animal lives, else after 12. Nothing seen, the buddy lands and looks on from there on foot.
 

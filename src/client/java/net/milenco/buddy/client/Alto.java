@@ -866,7 +866,7 @@ final class Alto {
 		return item != null && OF_WHEAT.contains(item.replace("minecraft:", "")) && present() && adris.altoclef.util.helpers.BiomeWant.villageLine();
 	}
 
-	/** (animal_line, off) An order that hunts an animal of the surface: it takes the line's rockets. */
+	/** (animal_line, on) An order that hunts an animal of the surface: it takes the line's rockets. */
 	static boolean animalBound(String item) {
 		return present() && adris.altoclef.util.helpers.BiomeWant.animalLine() && adris.altoclef.util.helpers.BiomeWant.animalOf(item) != null;
 	}

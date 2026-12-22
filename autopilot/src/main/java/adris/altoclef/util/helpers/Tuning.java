@@ -807,9 +807,10 @@ public final class Tuning {
             // (18 Dec 2026, off, under test) the four tulips are wanted in the flower forest, the tulip itself the flight's sign
             // (BiomeWant.TULIPS): the order gets the line and the flight there instead of walking the plains' noise patches
             java.util.Map.entry(BiomeWant.TULIP_SWITCH, 0.0),
-            // (21 Dec 2026, off, under test) an order that hunts sheep, cows, pigs, chickens or rabbits and sees none flies its line for one
+            // (21 Dec 2026) an order that hunts sheep, cows, pigs, chickens or rabbits and sees none flies its line for one
             // (BiomeWant.ANIMALS), after five minutes already where the land seen holds none
-            java.util.Map.entry(BiomeWant.ANIMAL_SWITCH, 0.0),
+            // (on since 22 Dec 2026: 36 pairs of leather, wool and rabbit orders, 35 home with it, 28 without, none dead)
+            java.util.Map.entry(BiomeWant.ANIMAL_SWITCH, 1.0),
             // (on since 21 Dec 2026, with surface_wander: realfort-dorp4 confirmed at 30 pairs, home 27 against 16) an order for wheat or
             // hay, or what is made of wheat, that wandered the rings' time with
             // neither in view flies the order's line for a village's hay (BiomeWant.VILLAGE), and walks on after a line that saw none

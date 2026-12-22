@@ -144,7 +144,7 @@ public final class BiomeWant {
     }
 
     /**
-     * (Tuning animal_line, off: 21 Dec 2026, as minecraft-critic changed it) The animals an order hunts, by entity id, and the
+     * (Tuning animal_line, on since 22 Dec 2026; 21 Dec 2026, as minecraft-critic changed it) The animals an order hunts, by entity id, and the
      * biomes 26.3 spawns them in (OverworldBiomes, BiomeDefaultFeatures.farmAnimals). No sheep, cow, pig or chicken lives in snow,
      * on ice, in a desert, by a river or on a peak; rabbits live just there, in the taigas and in flower forests. The sign is the animal itself
      * (animalNear): a group stands in a chunk in ten, and a cow is sent to a client 128 blocks across at the rig's view, however
