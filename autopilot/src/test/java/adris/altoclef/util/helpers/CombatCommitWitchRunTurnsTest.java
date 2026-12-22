@@ -79,6 +79,7 @@ public class CombatCommitWitchRunTurnsTest {
         c.witchMeleeFacts(true, false);
         c.skelFacts(new Skel(Set.of(), Set.of(), false, false, 0, true, SkelCover.CLOSE_HP, SkelCover.RANGE, dig, false, true,
                 Set.of(WITCH), false));
+        c.fleeFacts(true, blade, false, SkelCover.HP_LINE);
         c.witchStrikeFacts(true, true, Long.MIN_VALUE / 2, blade, false, false, false);
         return c;
     }
@@ -121,6 +122,16 @@ public class CombatCommitWitchRunTurnsTest {
         long n = NOW + CombatCommit.TURN_RUN_TICKS + CombatCommit.COOLDOWN + 1;
         assertEquals(Event.RUN_START, c.step(tick(n, 14, witch(9, 1), creeper(4))));
         for (int i = 1; i <= 80; i++) assertNotEquals("tick " + i, Event.RUN_TO_COVER, c.step(tick(n + i, 14, witch(9, i))));
+    }
+
+    @Test
+    public void offTheGroundTheCoverWaits() {
+        CombatCommit c = running(false);
+        c.fleeFacts(false, false, false, SkelCover.HP_LINE);
+        for (int i = 1; i <= 60; i++) c.step(tick(NOW + i, 14, witch(9, i)));
+        assertEquals(Mode.RUN, c.mode());
+        c.fleeFacts(true, false, false, SkelCover.HP_LINE);
+        assertEquals(Event.RUN_TO_COVER, c.step(tick(NOW + 61, 14, witch(9, 61))));
     }
 
     @Test

@@ -1901,6 +1901,8 @@ public final class CombatCommit {
         Foe witch = struck == null ? turnWitch(t) : null;
         turnCover = witch == null ? 0 : turnCover + 1;
         if (turnCover < TURN_COVER_TICKS || t.now() - startTick < TURN_RUN_TICKS || t.now() - turnCoverAt < TURN_AGAIN_TICKS) return null;
+        // (the first firing, off the ground at the water's edge: the cover gave up after a second and the run began anew)
+        if (!fleeGround) return null;
         if (t.health() < TURN_COVER_HP) {
             if (!turnLowSaid) idleNote = turnNote(t, witch, "no cover under " + Math.round(TURN_COVER_HP) + " hp, it would have been");
             turnLowSaid = true;
