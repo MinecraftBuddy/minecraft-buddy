@@ -1069,6 +1069,7 @@ public final class Tuning {
             // magma cube, the drink began four or five times in 5 s, none ended, and the buddy burned to death with four
             // potions in the bag (row E1111-1055.5, two of the three anchor runs read on 1 Dec)
             java.util.Map.entry("fire_drink_hold", 1.0),
+            java.util.Map.entry("throw_hand_hold", 1.0),
             // (1 Dec 2026, steering 217, his word: fire resistance whenever it is needed, no longer kept for the spawner) with no
             // effect on, a blaze within 48 that has a line to the buddy while the buddy stands at an edge over lava or a lethal
             // drop is reason to drink (FireResRules.exposed). With the effect on a fireball does nothing at all, the push

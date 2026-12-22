@@ -282,6 +282,8 @@ public class KillAura {
     // either. the aim is asked for every tick here and not just on the swing tick, the turn takes a few ticks
     private void readyTheWeapon(AltoClef mod, Entity entity) {
         if (entity == null || entity instanceof LargeFireball) return;
+        // (Tuning throw_hand_hold) a splash about to go at the feet needs the head down
+        if (adris.altoclef.tasks.resources.FireResTrade.throwHolds(mod)) return;
         if (entity instanceof Mob mob && EntityHelper.isCalmNeutral(mod, mob)) return;
         if (inFieldRange(mod, entity)) {
             mod.getControllerExtras().aimAt(entity, CombatAim.Priority.AURA);
@@ -323,6 +325,7 @@ public class KillAura {
         if (entity == null) return;
         // second guard: a wolf nobody poked is not our enemy, whatever put it in the target list
         if (entity instanceof Mob mob && EntityHelper.isCalmNeutral(mod, mob)) return;
+        if (adris.altoclef.tasks.resources.FireResTrade.throwHolds(mod)) return;
         if (!(entity instanceof LargeFireball)) {
             mod.getControllerExtras().aimAt(entity, CombatAim.Priority.AURA);
         }

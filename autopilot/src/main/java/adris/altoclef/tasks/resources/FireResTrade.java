@@ -790,6 +790,12 @@ public final class FireResTrade {
         return ThrowAtFeetTask.due(now);
     }
 
+    // (Tuning throw_hand_hold) that throw has the hand and the head: no weapon swap and no aim at a foe until it is out
+    public static boolean throwHolds(AltoClef mod) {
+        return adris.altoclef.util.helpers.Tuning.get("throw_hand_hold", 1) > 0 && mod.getWorld() != null
+                && throwDue(mod.getWorld().getGameTime());
+    }
+
     // every fire resistance potion of this form in the bag, the hotbar and the offhand
     static int count(AltoClef mod, Form form) {
         if (mod.getPlayer() == null) return 0;

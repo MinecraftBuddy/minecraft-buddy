@@ -80,6 +80,12 @@ public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
         if (mod.getFoodChain() != null && mod.getFoodChain().fireDrinkHolds()) {
             return true;
         }
+        // (Tuning throw_hand_hold, a fault fix of 22 Dec 2026, on) a splash of fire resistance about to be thrown at the feet has the
+        // hand as a drink has: the fight took the sword back every tick, the head never came down, and the buddy stood three
+        // seconds in lava beside a magma cube with the potion never thrown (realfort-t2m r3)
+        if (adris.altoclef.tasks.resources.FireResTrade.throwHolds(mod)) {
+            return true;
+        }
         // (Tuning totem_hand) the next tick of wither, fire or lava or the next blow kills: the totem keeps the hand and no swing
         // goes out, which would open the shield (TotemRules.lethal, meleeKills)
         if (adris.altoclef.control.TotemHand.holdsThrough()) {
