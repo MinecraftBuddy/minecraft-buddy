@@ -281,7 +281,7 @@ public class HomeWalkTask extends Task {
             }
         };
         BlockPos at = mod.getPlayer().blockPosition();
-        if (!HomeShore.waterOver(at.getX(), feet, at.getZ(), columns)) return null;
+        if (!HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns)) return null;
         int[] land = HomeShore.nearest(at.getX(), at.getZ(), _bed.getX(), _bed.getZ(), box.r(), world.getSeaLevel(), _shores, columns);
         if (land == null) return null;
         _shores.add(land);

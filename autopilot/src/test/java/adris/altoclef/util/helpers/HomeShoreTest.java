@@ -24,11 +24,30 @@ public class HomeShoreTest {
 
     @Test
     public void theSeaOverTheCave() {
-        assertTrue(HomeShore.waterOver(0, 47, 0, SEA));
-        assertFalse(HomeShore.waterOver(50, 47, 0, SEA));
+        assertTrue(HomeShore.waterOver(0, 47, 0, 63, SEA));
+        assertFalse(HomeShore.waterOver(50, 47, 0, 63, SEA));
         // swimming at the top, not under it
-        assertFalse(HomeShore.waterOver(0, 62, 0, SEA));
-        assertFalse(HomeShore.waterOver(95, 47, 0, SEA));
+        assertFalse(HomeShore.waterOver(0, 62, 0, 63, SEA));
+        assertFalse(HomeShore.waterOver(95, 47, 0, 63, SEA));
+    }
+
+    @Test
+    public void underTheBasesFloorOverTheSea() {
+        // a floor at 67 over the whole place, air under it; from x 2 on the sea, before it a dry pocket open to the floor
+        HomeShore.Columns pad = new HomeShore.Columns() {
+            public int top(int x, int z) {
+                return 68;
+            }
+
+            public boolean fluid(int x, int y, int z) {
+                return x >= 2 && y > 50 && y <= 62;
+            }
+        };
+        assertTrue(HomeShore.waterOver(6, 53, 0, 63, pad));
+        assertTrue(HomeShore.waterOver(0, 53, 0, 63, pad));
+        // no water near, and the feet over the sea's level under the floor
+        assertFalse(HomeShore.waterOver(-6, 53, 0, 63, pad));
+        assertFalse(HomeShore.waterOver(6, 64, 0, 63, pad));
     }
 
     @Test

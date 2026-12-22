@@ -30,10 +30,24 @@ public final class HomeShore {
         boolean fluid(int x, int y, int z);
     }
 
-    /** The feet are SurfaceWant.DEEP or more under the top and that top is a fluid. */
-    public static boolean waterOver(int x, int feetY, int z, Columns columns) {
-        int top = columns.top(x, z);
-        return top != Integer.MIN_VALUE && SurfaceWant.deep(feetY, top) && columns.fluid(x, top - 1, z);
+    // the columns looked at for water this far round the feet
+    static final int BESIDE = 2;
+
+    /**
+     * Water lies over the feet or right beside the way up: a column within BESIDE whose top is SurfaceWant.DEEP or more over the
+     * feet, with a fluid on top or at the sea's own level. Under a base on a pad in the sea the top is the base's floor, with the
+     * water below it, and an air pocket beside the water is no way up either: no path breaks a block next to a fluid
+     * (realfort-zeegrot-proef r4, 23 minutes there with this leg never begun).
+     */
+    public static boolean waterOver(int x, int feetY, int z, int seaLevel, Columns columns) {
+        for (int cx = x - BESIDE; cx <= x + BESIDE; cx++) {
+            for (int cz = z - BESIDE; cz <= z + BESIDE; cz++) {
+                int top = columns.top(cx, cz);
+                if (top == Integer.MIN_VALUE || !SurfaceWant.deep(feetY, top)) continue;
+                if (columns.fluid(cx, top - 1, cz) || feetY < seaLevel - 1 && columns.fluid(cx, seaLevel - 1, cz)) return true;
+            }
+        }
+        return false;
     }
 
     /**
