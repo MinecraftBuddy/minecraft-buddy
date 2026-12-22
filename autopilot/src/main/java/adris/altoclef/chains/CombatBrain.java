@@ -1396,6 +1396,8 @@ final class CombatBrain {
                     strike && raiderAbout(mod));
             _commit.witchStrikePast(WitchRules.strikePastOn() && player.getArmorValue() >= WitchRules.STRIKE_PAST_ARMOUR
                     && witchWithin(foes, WitchRules.STRIKE_KEEP) ? plainSkeletons(mod) : null);
+            // (Tuning strike_no_way, a fault fix of 22 Dec 2026, on) no strike at a witch the approach would refuse to walk to
+            _commit.witchStrikeNoWay(strike && adris.altoclef.util.helpers.Tuning.get("strike_no_way", 0) > 0 ? refusedWitches(mod, foes) : java.util.Set.of());
             // (Tuning wither_gap) the world's side of a gap that holds, handed over before the step as the perch's is
             if (_commit.gapping()) _commit.gapFacts(gapFacts(player, foes));
             // (Tuning pack_run_early, a fix of 3 Dec 2026, on: the pack of wither skeletons on our floor, PackRunEarly) the nether only
@@ -2329,6 +2331,15 @@ final class CombatBrain {
         java.util.Set<Integer> ids = new java.util.HashSet<>();
         for (Entity entity : mod.getEntityTracker().getHostiles()) {
             if (entity.getType() == EntityTypes.SKELETON || entity.getType() == EntityTypes.STRAY) ids.add(entity.getId());
+        }
+        return ids;
+    }
+
+    // (strike_no_way) the witches among the foes that are banned for want of a path
+    private static java.util.Set<Integer> refusedWitches(AltoClef mod, List<Foe> foes) {
+        java.util.Set<Integer> ids = new java.util.HashSet<>();
+        for (Foe foe : foes) {
+            if (foe.kind() == Kind.LOBBER && mod.getBans().entityBanned(foe.id())) ids.add(foe.id());
         }
         return ids;
     }

@@ -1825,6 +1825,14 @@ public final class CombatCommit {
         strikePast = plain;
     }
 
+    // (Tuning strike_no_way) the witches the walk to a mob refuses (no path found to them lately): a strike at one stood still in
+    // its line until the let go, 6 s and 6.1 hp a time against 2.0 for the others, none of 8 such witches dead
+    private Set<Integer> strikeNoWay = Set.of();
+
+    public void witchStrikeNoWay(Set<Integer> refused) {
+        strikeNoWay = refused;
+    }
+
     // (witch_strike at 3) the dash at the witch is under way: no shield goes up for an arrow, it walks at a fifth behind it
     public boolean strikeDash() {
         return strikePast != null && strikeId >= 0 && mode == Mode.FIGHT && targetId() == strikeId;
@@ -1859,6 +1867,7 @@ public final class CombatCommit {
         Foe best = null;
         for (Foe foe : t.foes()) {
             if (foe.kind() != Kind.LOBBER || best != null && foe.distance() >= best.distance()) continue;
+            if (foe.distance() > WitchRules.STRIKE_REACH && strikeNoWay.contains(foe.id())) continue;
             if (WitchRules.strikeArmed(true, strikeOnSight, t.now(), strikeOutAt, strikeSpent.getOrDefault(foe.id(), Long.MIN_VALUE / 2),
                     strikeMissed.contains(foe.id()))
                     && WitchRules.strike(foe.distance(), foe.y(), t.health(), strikePoisoned, foe.sight(), skel != null && skel.shut(), strikeBlade,

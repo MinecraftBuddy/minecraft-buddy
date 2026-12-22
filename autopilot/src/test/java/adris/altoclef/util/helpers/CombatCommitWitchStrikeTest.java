@@ -271,6 +271,23 @@ public class CombatCommitWitchStrikeTest {
     }
 
     @Test
+    public void notAtAWitchWithNoWayToIt() {
+        CombatCommit c = onSight(false);
+        c.witchStrikeNoWay(Set.of(WITCH));
+        assertFalse(strikes(c, NOW, 20, witch(9)));
+        // within reach no walk is needed; another mob's refusal is none of its own; a way again and it is struck at
+        assertTrue(strikes(c, NOW + 1, 20, witch(WitchRules.STRIKE_REACH)));
+        CombatCommit other = onSight(false);
+        other.witchStrikeNoWay(Set.of(WITCH + 1));
+        assertTrue(strikes(other, NOW, 20, witch(9)));
+        CombatCommit again = onSight(false);
+        again.witchStrikeNoWay(Set.of(WITCH));
+        assertFalse(strikes(again, NOW, 20, witch(9)));
+        again.witchStrikeNoWay(Set.of());
+        assertTrue(strikes(again, NOW + 1, 20, witch(9)));
+    }
+
+    @Test
     public void aWitchCarriesItsHeightForTheStrike() {
         assertTrue(CombatCommit.carriesHeight(witch(8)));
         assertFalse(CombatCommit.carriesHeight(new Foe(1, 3, false, false, NEVER, Kind.NORMAL)));

@@ -2437,6 +2437,9 @@ public final class Tuning {
             // deaths. 2: on sight and after a hit too, before any cover, once a minute a witch. 3: past the line of one plain skeleton
             // or stray too, in 16 armour or more
             java.util.Map.entry("witch_strike", 3.0),
+            // (22 Dec 2026, a fault fix, on) no strike at a witch further than 4.5 that the walk to a mob refuses (banned for want of a
+            // path): of 91 strikes in 6 days 8 began at one, stood in its line for up to 6 s, 6.1 hp lost against 2.0, none dead
+            java.util.Map.entry("strike_no_way", 1.0),
             // (20 Dec 2026, off, a fault fix under its smoke) the run for a creeper that keeps coming back ends once no creeper is listed
             // and a witch is: mobs18 r44 ran on 22 s in a witch's line after the creeper had blown, harming on the back until dead;
             // idle gives the witch's next hit to the cover again (CombatCommit.run). The critic's change of 20 Dec 23:30: not the
