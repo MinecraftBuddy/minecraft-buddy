@@ -107,6 +107,7 @@ public final class RunMemory {
         adris.altoclef.tasks.resources.MineAndCollectTask.forgetLogClimb();
         adris.altoclef.tasks.movement.TimeoutWanderTask.forgetClimb();
         SurfaceWant.clear();
+        WardenSpot.clear();
         double value = Tuning.now(SWITCH, 0);
         boolean fresh = clearsNow(value);
         Map<String, Object> out = new LinkedHashMap<>();

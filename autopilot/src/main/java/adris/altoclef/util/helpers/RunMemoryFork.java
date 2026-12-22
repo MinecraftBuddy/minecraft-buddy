@@ -174,6 +174,8 @@ final class RunMemoryFork {
         RunMemory.register("own_tunnel", () -> OwnTunnel.KEPT.size(), () -> OwnTunnel.KEPT.clear(),
                 P + "util.helpers.OwnTunnel#KEPT");
         // (nest_known) the bee nests sheared, whose bees know flowers
+        // (warden_spot) where wardens were seen
+        RunMemory.register("warden_spot", () -> WardenSpot.size(), () -> WardenSpot.clear(), P + "util.helpers.WardenSpot#SPOTS");
         RunMemory.register("nests_sheared", () -> BeeNest.shearedNests().size(), () -> BeeNest.forgetAll(),
                 P + "util.helpers.BeeNest#SHEARED", P + "util.helpers.BeeNest#LET_GO");
     }

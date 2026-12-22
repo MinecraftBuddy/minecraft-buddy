@@ -1481,6 +1481,12 @@ public final class Tuning {
             // (20 Dec 2026, a fault fix) a knock that leaves the body standing with its middle over a drop and no path steering: the
             // edge settle walks it back onto its block, as after a path's let go (KnockSteer.settleDue, EdgeSettle)
             java.util.Map.entry("knock_settle", 1.0),
+            // (22 Dec 2026, a fix) with the shield up before a lit creeper a knock off a stand is not steered: the steer lowers the
+            // shield, and a short fall costs less than the blast (KnockSteer.shieldFirst)
+            java.util.Map.entry("knock_creeper_shield", 1.0),
+            // (22 Dec 2026, a fix) where a warden was seen no mob under the ground is hunted for the rest of the order, and a
+            // search there climbs out first (WardenSpot)
+            java.util.Map.entry(WardenSpot.SWITCH, 1.0),
             // (16 Dec 2026, a fault fix, on) a bed the night could not get to is banned for 5 minutes, so the next try takes
             // another: the same out-of-reach bed in a large base took two tries of 45 s (NightSleepTask.walk)
             java.util.Map.entry("night_bed_unreachable", 1.0),

@@ -324,6 +324,38 @@ public final class KnockSteer {
         return !supported(land[0], land[1], top, cells) && deepUnder(land[0], land[1], top, cells);
     }
 
+    // (Tuning knock_creeper_shield, a fault fix of 22 Dec 2026, on) a zombie's blow on a ledge began a steer that lowered the shield
+    // for 8 ticks before a lit creeper. it blew with the shield up again for 3 ticks, where a shield blocks from its fifth: 8.4 hp,
+    // against about 1 for the fall (realfort-mobs20 r47)
+    static final double CREEPER_NEAR = 6;
+    static final int SHORT_FALL = 8;
+
+    private static boolean creeperShield(LocalPlayer p, Level level, Cells cells) {
+        if (adris.altoclef.util.helpers.Tuning.get("knock_creeper_shield", 0) <= 0 || !p.isUsingItem() || !p.getUseItem().is(Items.SHIELD)) return false;
+        boolean lit = !level.getEntitiesOfClass(net.minecraft.world.entity.monster.Creeper.class, p.getBoundingBox().inflate(CREEPER_NEAR),
+                c -> c.isAlive() && c.distanceTo(p) <= CREEPER_NEAR && (c.getSwellDir() > 0 || c.isIgnited())).isEmpty();
+        return lit && shortFall(p.getX(), p.getY(), p.getZ(), p.getHealth(), cells);
+    }
+
+    // every column within two of the body has ground at most SHORT_FALL under the feet with no lava over it, and the fall leaves
+    // more than 4 hp
+    static boolean shortFall(double x, double y, double z, float health, Cells cells) {
+        int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+        int deepest = 0;
+        for (int cx = bx - 2; cx <= bx + 2; cx++) {
+            for (int cz = bz - 2; cz <= bz + 2; cz++) {
+                int drop = -1;
+                for (int d = 0; d <= SHORT_FALL && drop < 0; d++) {
+                    if (cells.lava(cx, by - 1 - d, cz)) return false;
+                    if (cells.solid(cx, by - 1 - d, cz)) drop = d;
+                }
+                if (drop < 0) return false;
+                deepest = Math.max(deepest, drop);
+            }
+        }
+        return health > Math.max(0, deepest - 3) + 4;
+    }
+
     // every tick, after the chains and before the edge brake (which lets go of its sneak while a move key is down)
     public void tick(AltoClef mod) {
         LocalPlayer p = mod.getPlayer();
@@ -391,6 +423,12 @@ public final class KnockSteer {
             // (LivingEntity.knockback), and the sneak no longer holds then: that is steered. the window goes on
             if (liftedOn() && sneakHolds(p.onGround(), v.y, p.isShiftKeyDown())) return;
             if (!offTheStand(p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.onGround(), p.getYRot(), _feet, _top, cells)) return;
+            // (knock_creeper_shield) the shield stays up before a lit creeper when the fall is a short one
+            if (creeperShield(p, level, cells)) {
+                Debug.logInternal("knock steer: a lit creeper within " + (int) CREEPER_NEAR + " and a short fall: the shield stays up, no steer (knock_creeper_shield)");
+                _armed = 0;
+                return;
+            }
             _ticks = 0;
             _steering = true;
             _lowered = 0;

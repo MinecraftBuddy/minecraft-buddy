@@ -53,7 +53,8 @@ public class DoToClosestEntityTask extends AbstractDoToClosestObjectTask<Entity>
     @Override
     protected Optional<Entity> getClosestTo(AltoClef mod, Vec3 pos) {
         if (!mod.getEntityTracker().entityFound(_targetEntities)) return Optional.empty();
-        return mod.getEntityTracker().getClosestEntity(pos, _shouldInteractWith, _targetEntities);
+        return mod.getEntityTracker().getClosestEntity(pos,
+                _shouldInteractWith.and(e -> !adris.altoclef.util.helpers.WardenSpot.refuses(e)), _targetEntities);
     }
 
     @Override
@@ -68,6 +69,8 @@ public class DoToClosestEntityTask extends AbstractDoToClosestObjectTask<Entity>
     @Override
     protected Task getWanderTask(AltoClef mod) {
         if (mod.getWorld() != null) adris.altoclef.util.helpers.SurfaceWant.wanderAnimal(targetClass(), mod.getWorld().getGameTime());
+        // (warden_spot) near where a warden was seen the search is for the surface
+        if (mod.getWorld() != null) adris.altoclef.util.helpers.WardenSpot.wander("mob", mod.getWorld().getGameTime());
         return super.getWanderTask(mod);
     }
 
@@ -85,7 +88,8 @@ public class DoToClosestEntityTask extends AbstractDoToClosestObjectTask<Entity>
 
     @Override
     protected boolean isValid(AltoClef mod, Entity obj) {
-        return obj.isAlive() && mod.getEntityTracker().isEntityReachable(obj);
+        // (warden_spot) the held pursuit too: it walked back down to the warden
+        return obj.isAlive() && mod.getEntityTracker().isEntityReachable(obj) && !adris.altoclef.util.helpers.WardenSpot.refuses(obj);
     }
 
     @Override

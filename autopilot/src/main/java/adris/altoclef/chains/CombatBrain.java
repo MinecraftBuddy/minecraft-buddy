@@ -1209,11 +1209,18 @@ final class CombatBrain {
                 java.util.Arrays.copyOf(z, k), nearest);
     }
 
+    private List<? extends Mob> _crowdWardens = List.of();
+
     // the goal asks this from the main thread once a tick
     private List<Entity> crowd() {
         LocalPlayer player = _player;
         if (player == null) return new ArrayList<>(_foeMobs);
-        return new ArrayList<>(FoeRules.<Mob>crowdWithBlazes(_foeMobs, _crowdBlazes, m -> m.distanceTo(player), Mob::isAlive, BLAZE_CROWD_RANGE));
+        List<Entity> crowd = new ArrayList<>(FoeRules.<Mob>crowdWithBlazes(_foeMobs, _crowdBlazes, m -> m.distanceTo(player), Mob::isAlive, BLAZE_CROWD_RANGE));
+        // (warden_spot) a run from other mobs steers clear of a warden past the foe list's 16 too
+        for (Mob warden : _crowdWardens) {
+            if (warden.isAlive() && !crowd.contains(warden)) crowd.add(warden);
+        }
+        return crowd;
     }
 
     private static List<Mob> trackedBlazes(AltoClef mod) {
@@ -1280,6 +1287,7 @@ final class CombatBrain {
             _stance = CombatRules.Stance.CALM;
             return;
         }
+        _crowdWardens = adris.altoclef.util.helpers.WardenSpot.tick(player);
         countShots(player, now);
         EntityTracker tracker = mod.getEntityTracker();
         Provocations book = tracker.getProvocations();

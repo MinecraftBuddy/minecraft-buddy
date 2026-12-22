@@ -80,20 +80,24 @@ public class KillEndermanTask extends ResourceTask {
         }
         // (pearl_order_lava_leave) an enderman inside the lava spot is not there for this order while the spot lasts
         // (the game time read in the test: an equal KillEntitiesTask is kept, and with it the first predicate)
-        Predicate<Entity> fair = e -> !leave || !_lavaSpot.covers(e.getX(), e.getY(), e.getZ(), e.level().getGameTime());
+        // (warden_spot) nor is one under the ground near where a warden was seen
+        boolean pick = leave || adris.altoclef.util.helpers.WardenSpot.on();
+        Predicate<Entity> fair = e -> (!leave || !_lavaSpot.covers(e.getX(), e.getY(), e.getZ(), e.level().getGameTime()))
+                && !adris.altoclef.util.helpers.WardenSpot.refuses(e);
         // Dimension
-        if (leave ? mod.getEntityTracker().getClosestEntity(fair, Enderman.class).isEmpty() : !mod.getEntityTracker().entityFound(Enderman.class)) {
+        if (pick ? mod.getEntityTracker().getClosestEntity(fair, Enderman.class).isEmpty() : !mod.getEntityTracker().entityFound(Enderman.class)) {
             // the target dimension is null unless somebody forced one, and a null dimension is an NPE in the switch
             // of DefaultGoToDimensionTask. nothing forced = hunt right here, like KillAndLootTask does
             if (isInWrongDimension(mod)) {
                 return getToCorrectDimensionTask(mod);
             }
             if (leave) setDebugState("Looking for endermen");
+            adris.altoclef.util.helpers.WardenSpot.wander("enderman", now);
             return new TimeoutWanderTask();
         }
 
         // Kill the angry one
-        Optional<Entity> enderman = leave ? mod.getEntityTracker().getClosestEntity(fair, Enderman.class) : mod.getEntityTracker().getClosestEntity(Enderman.class);
+        Optional<Entity> enderman = pick ? mod.getEntityTracker().getClosestEntity(fair, Enderman.class) : mod.getEntityTracker().getClosestEntity(Enderman.class);
         if (enderman.isPresent()) {
             Enderman endermanEntity = (Enderman) enderman.get();
             final int TOO_FAR_AWAY = 256;
@@ -103,7 +107,7 @@ public class KillEndermanTask extends ResourceTask {
             }
         }
         // Attack the closest one
-        if (leave) {
+        if (pick) {
             setDebugState("Hunting the closest enderman");
             return new KillEntitiesTask(fair, Enderman.class);
         }

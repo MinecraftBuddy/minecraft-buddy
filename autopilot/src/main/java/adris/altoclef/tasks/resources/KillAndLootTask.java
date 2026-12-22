@@ -181,6 +181,7 @@ public class KillAndLootTask extends ResourceTask {
                 adris.altoclef.util.helpers.BiomeWant.wander(new String[]{"cod"}, mod.getWorld().getGameTime());
             if (_onlyId < 0 && mod.getWorld() != null)
                 adris.altoclef.util.helpers.SurfaceWant.wanderAnimal(_toKill, mod.getWorld().getGameTime());
+            if (mod.getWorld() != null) adris.altoclef.util.helpers.WardenSpot.wander("mob", mod.getWorld().getGameTime());
             return new TimeoutWanderTask();
         }
         // We found the mob!
