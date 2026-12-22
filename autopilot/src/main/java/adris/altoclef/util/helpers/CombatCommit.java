@@ -742,9 +742,15 @@ public final class CombatCommit {
     // nearestWither: the closest tracked wither skeleton, seen or not, foe or not (infinity for none). one that walked behind a
     // pillar is still walking at us, and the bite it caught was the one it came round the corner for
     // poisonRun: poison_run_bite's case holds (poisonRun below); witchShut: a witch keeps the meal shut (WitchRules.keepsMealShut)
+    // afterPoison: that case holds for a poison that has just run out (poison_after_bite), for the log line
     public record Bite(boolean shotAt, double nearestFast, boolean biting, double nearestMelee, boolean hungry, double nearestWither,
-                       boolean poisonRun, boolean witchShut) {
+                       boolean poisonRun, boolean witchShut, boolean afterPoison) {
         public static final Bite NONE = new Bite(false, Double.POSITIVE_INFINITY, false);
+
+        public Bite(boolean shotAt, double nearestFast, boolean biting, double nearestMelee, boolean hungry, double nearestWither,
+                    boolean poisonRun, boolean witchShut) {
+            this(shotAt, nearestFast, biting, nearestMelee, hungry, nearestWither, poisonRun, witchShut, false);
+        }
 
         public Bite(boolean shotAt, double nearestFast, boolean biting) {
             this(shotAt, nearestFast, biting, 0, false);
@@ -759,7 +765,7 @@ public final class CombatCommit {
         }
 
         Bite notBiting() {
-            return new Bite(shotAt, nearestFast, false, nearestMelee, hungry, nearestWither, poisonRun, witchShut);
+            return new Bite(shotAt, nearestFast, false, nearestMelee, hungry, nearestWither, poisonRun, witchShut, afterPoison);
         }
     }
 
@@ -790,6 +796,36 @@ public final class CombatCommit {
 
     public static boolean poisonRun(boolean poisoned, int food, float hp, double poisonToCome) {
         return poisonRun(poisonRunBiteOn(), CombatRules.poisonHungryOn(), poisoned, food, hp, poisonToCome);
+    }
+
+    // (Tuning poison_after_bite, a fault fix of 23 Dec 2026, on; minecraft-critic changed it, critic-log) the poison's case at low hp,
+    // where it shut too soon. on: the poison still to come is capped at the hp above 1 (BurnClock.poisonHp), so under 4 hp
+    // POISON_BITE_TO_COME was never met however long the poison ran; under POISON_AFTER_HP it no longer counts. after: the poison
+    // gone at 2 hp made the witch shut the meal again, and her harming splash was next (realfort-mobs20 r62: 5 s at hp 2.0, food
+    // 18, 48 beef, no bite); for POISON_AFTER_TICKS a witch counts as she does during the poison. another shooter's line keeps
+    // the bite shut there (shotNow, without the latch)
+    public static final float POISON_AFTER_HP = 8;
+    public static final long POISON_AFTER_TICKS = 100;
+
+    static boolean poisonAfterOn() {
+        return Tuning.get("poison_after_bite", 0) > 0;
+    }
+
+    public static boolean poisonLow(boolean key, boolean poisonHungry, boolean poisoned, int food, float hp) {
+        return key && poisonHungry && poisoned && food < 20 && hp > 0 && hp < POISON_AFTER_HP;
+    }
+
+    public static boolean poisonLow(boolean poisoned, int food, float hp) {
+        return poisonLow(poisonRunBiteOn() && poisonAfterOn(), CombatRules.poisonHungryOn(), poisoned, food, hp);
+    }
+
+    // since: ticks since the poison was last seen on this player in this world, negative for never
+    public static boolean poisonJustOver(boolean key, boolean poisoned, long since, int food, float hp) {
+        return key && !poisoned && since >= 0 && since <= POISON_AFTER_TICKS && food < 20 && hp > 0 && hp < POISON_AFTER_HP;
+    }
+
+    public static boolean poisonJustOver(boolean poisoned, long since, int food, float hp) {
+        return poisonJustOver(poisonRunBiteOn() && poisonAfterOn() && CombatRules.poisonHungryOn(), poisoned, since, food, hp);
     }
 
     // poison_run_bite's gate, in place of the run's lines while the case holds: a shooter's line and the shot latch do not count
@@ -915,8 +951,8 @@ public final class CombatCommit {
             // (poison_run_bite: said apart, so the meals it opens can be counted)
             boolean poisonOpen = poisonBiteOpen(bite, creeperClose) && (mode == Mode.RUN || holding)
                     && (bite.shotAt() || runBiteBlocked(nearest, bite) || runBiteWither(bite));
-            if (poisonOpen) return (holding ? "recovering" : "running") + ", poisoned, no melee mob within "
-                    + (int) (bite.biting() ? POISON_BITE_ABORT : POISON_BITE_START) + ", free to eat (poison_run_bite)";
+            if (poisonOpen) return (holding ? "recovering" : "running") + (bite.afterPoison() ? ", the poison just over" : ", poisoned") + ", no melee mob within "
+                    + (int) (bite.biting() ? POISON_BITE_ABORT : POISON_BITE_START) + ", free to eat (" + (bite.afterPoison() ? "poison_after_bite" : "poison_run_bite") + ")";
             if (holding) return "recovering, " + near + ", free to eat";
             return mode == Mode.RUN ? "running, " + near + ", free to eat" : "calm, " + near;
         }

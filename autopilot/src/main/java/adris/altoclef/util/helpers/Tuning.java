@@ -974,6 +974,9 @@ public final class Tuning {
             // shooter's line, with no melee foe within 6, nothing fast within 9, no lit creeper and no witch within 5 with a line
             // (CombatCommit.poisonBiteOpen): a run went 13 s from 10 to 1.8 hp poisoned with no bite and 56 beef in the bag
             java.util.Map.entry("poison_run_bite", 1.0),
+            // (23 Dec 2026, a fault fix, as the critic changed it) that bite under 8 hp also with little poison to come, and for 5 s after
+            // the poison: at 2 hp the witch shut the meal again and killed (CombatCommit.poisonLow, poisonJustOver)
+            java.util.Map.entry("poison_after_bite", 1.0),
             java.util.Map.entry("wither_before_cube", 1.0),
             // (17 Dec 2026, a fix) a corner fight goes on to the next wither skeleton in reach after a kill, also when all its blows
             // landed on the shield (CombatCommit.witherCornerNext): it ended there, and the pack's run began inside their reach

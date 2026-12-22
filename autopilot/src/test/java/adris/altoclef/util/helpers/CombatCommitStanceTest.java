@@ -373,4 +373,31 @@ public class CombatCommitStanceTest {
         assertFalse(CombatCommit.poisonRun(true, true, true, 17, 15, 6));
         assertFalse(CombatCommit.poisonRun(true, true, true, 17, 7, 2));
     }
+
+    // (poison_after_bite) realfort-mobs20 r62: the poison over at hp 2.0, food 18, the witch about 10 off, no bite for 5 s
+    @Test
+    public void theBiteAtLowHpWithThePoisonNearlyOrJustOver() {
+        assertTrue(CombatCommit.poisonLow(true, true, true, 18, 3.9f));
+        assertTrue(CombatCommit.poisonLow(true, true, true, 17, 7));
+        assertFalse(CombatCommit.poisonLow(true, true, true, 17, 8));
+        assertFalse(CombatCommit.poisonLow(true, true, true, 20, 3));
+        assertFalse(CombatCommit.poisonLow(true, true, false, 18, 3));
+        assertFalse(CombatCommit.poisonLow(false, true, true, 18, 3));
+
+        assertTrue(CombatCommit.poisonJustOver(true, false, 99, 18, 2));
+        assertFalse(CombatCommit.poisonJustOver(true, false, 101, 18, 2));
+        assertFalse(CombatCommit.poisonJustOver(true, false, -1, 18, 2));
+        assertFalse(CombatCommit.poisonJustOver(true, true, 0, 18, 2));
+        assertFalse(CombatCommit.poisonJustOver(true, false, 10, 18, 8));
+        assertFalse(CombatCommit.poisonJustOver(true, false, 10, 20, 2));
+        assertFalse(CombatCommit.poisonJustOver(false, false, 10, 18, 2));
+
+        double inf = Double.POSITIVE_INFINITY;
+        // the latch of the last throw alone does not shut it, a witch close by with a line does
+        CombatCommit.Bite after = new CombatCommit.Bite(true, inf, false, inf, true, inf, true, false, true);
+        assertEquals(Stance.CALM, CombatCommit.stance(Mode.RUN, 2, inf, false, false, after));
+        assertTrue(CombatCommit.stanceWhy(Mode.RUN, 2, inf, false, after).contains("poison_after_bite"));
+        assertFalse(CombatCommit.stance(Mode.RUN, 2, 4.9, false, false,
+                new CombatCommit.Bite(true, inf, false, inf, true, inf, true, true, true)) == Stance.CALM);
+    }
 }

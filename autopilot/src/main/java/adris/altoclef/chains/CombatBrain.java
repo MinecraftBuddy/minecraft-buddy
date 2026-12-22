@@ -129,6 +129,9 @@ final class CombatBrain {
     private int _meleeAround;
     private boolean _shotAt;
     private long _shotUntil = Long.MIN_VALUE / 2;
+    // (poison_after_bite) when and in which world the poison was last on, -1 for not since the last reset
+    private long _poisonedAt = -1;
+    private net.minecraft.world.level.Level _poisonedIn;
     // (risk_calm_bite) when the line that the meter's calm opened a meal last went out
     private long _calmMealSaidAt = Long.MIN_VALUE / 2;
     // a melee fight with the target close, the shield is up for its swing (CombatRules.fightShield)
@@ -867,6 +870,8 @@ final class CombatBrain {
         _meleeAround = 0;
         _shotAt = false;
         _shotUntil = Long.MIN_VALUE / 2;
+        _poisonedAt = -1;
+        _poisonedIn = null;
         _fightShield = false;
         _rim = false;
         _cubeHazard = false;
@@ -1711,6 +1716,12 @@ final class CombatBrain {
         // a line on us", with no saturation for the regen. the skeletons keep their rule
         boolean poisonEat = WitchRules.poisonEatOn();
         boolean poisonedNow = player.hasEffect(MobEffects.POISON);
+        // (poison_after_bite) the poison ran out moments ago at low hp: the witch goes on as she does for a poisoned buddy
+        if (player.isDeadOrDying() || _poisonedIn != player.level()) _poisonedAt = -1;
+        _poisonedIn = player.level();
+        if (poisonedNow) _poisonedAt = now;
+        boolean poisonOver = CombatCommit.poisonJustOver(poisonedNow, _poisonedAt < 0 ? -1 : now - _poisonedAt,
+                player.getFoodData().getFoodLevel(), player.getHealth());
         boolean witchNoMelee = adris.altoclef.util.helpers.Tuning.get("witch_no_melee", 0) > 0;
         // (witch_melee_reach: the run cornered, or the cover hit through by a witch in reach, is any hand's swing)
         boolean witchStuck = _commit.cornered() || covered;
@@ -1719,7 +1730,7 @@ final class CombatBrain {
             Foe foe = foes.get(i);
             boolean witch = foe.kind() == Kind.LOBBER;
             // (poison_eat) this witch keeps no meal shut
-            boolean witchFree = witch && !WitchRules.keepsMealShut(poisonEat, poisonedNow, foe.distance(), foe.sight());
+            boolean witchFree = witch && !WitchRules.keepsMealShut(poisonEat, poisonedNow || poisonOver, foe.distance(), foe.sight());
             // (skel_cover) in cover a skeleton with no line is no reason to put off a meal: it cannot shoot and does not walk up
             // (witch_cover: nor a witch with none)
             boolean lineless = covered && ((_seen.kinds().contains(foe.id()) && !_seen.lineIds().contains(foe.id()))
@@ -1836,9 +1847,13 @@ final class CombatBrain {
         net.minecraft.world.effect.MobEffectInstance poison = player.getEffect(MobEffects.POISON);
         boolean poisonRun = poison != null && CombatCommit.poisonRun(true, player.getFoodData().getFoodLevel(), player.getHealth(),
                 adris.altoclef.util.helpers.BurnClock.poisonHp(poison.getDuration(), poison.getAmplifier(), player.getHealth()));
+        // (poison_after_bite) low, however much is still to come; and just over, unless another shooter has a line right now
+        if (CombatCommit.poisonLow(poison != null, player.getFoodData().getFoodLevel(), player.getHealth())) poisonRun = true;
+        boolean afterPoison = poisonOver && !shotAt;
+        if (afterPoison) poisonRun = true;
         CombatCommit.Bite bite = new CombatCommit.Bite(biteShot, nearestFast, mod.getFoodChain().isBiting(),
                 nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning,
-                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), biteWither(player), poisonRun, witchShut);
+                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), biteWither(player), poisonRun, witchShut, afterPoison);
         _stance = stance(mod, nearest, creeperClose, bite);
         logStance(mod, dimension, now, nearest, creeperClose, bite);
         logHurt(mod, dimension, foes);
