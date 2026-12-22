@@ -310,6 +310,51 @@ class FlightTest {
 		assertTrue(pitch < Flight.CLIMBS[0], "pitch " + pitch);
 	}
 
+	/** A take-off flown on from the glide's start: the climb picked, then a plan every other tick; true when it hits a wall. */
+	private static boolean takeOffHits(Flight.World w, Flight.Goal goal, boolean held) {
+		double pitch = Flight.takeoffPitch(w, 0.5, 64, 0.5, EAST, 15);
+		assertFalse(Double.isNaN(pitch));
+		Flight.State s = new Flight.State(0.5, 65.2, 0.5, 0, 0, 0, EAST, pitch, 15);
+		Flight.Plan p = null;
+		for (int t = 0; t < 60; t++) {
+			if ((t & 1) == 0) {
+				p = Flight.best(w, s, goal, false, 15);
+				if (held) p = Flight.holdClimb(w, s, p, EAST, pitch, t, 15);
+			}
+			Flight.Event e = Flight.step(w, s, p.yaw, p.pitch);
+			if (e == Flight.Event.HIT) return true;
+			if (e != Flight.Event.NONE) return false;
+		}
+		return false;
+	}
+
+	@Test
+	void theSteepClimbPastARockIsHeld() {
+		// a stand in a niche: rock three blocks ahead and to both sides, 14 high, open behind and above
+		Flight.World niche = (x, y, z) -> y <= 63 || (x >= 3 || Math.abs(z) >= 4 || x <= -5) && y <= 78;
+		Flight.Goal goal = new Flight.Goal(1000, 70, 0, 0, 0, 0, false);
+		assertTrue(Flight.takeoffPitch(niche, 0.5, 64, 0.5, EAST, 15) < Flight.CLIMBS[0]);
+		assertTrue(takeOffHits(niche, goal, false), "the fan alone climbs clear: this rock shows nothing");
+		assertFalse(takeOffHits(niche, goal, true));
+	}
+
+	@Test
+	void theClimbIsHeldOnlyWhileItsRocketPullsAndNothingBetterIsThere() {
+		Flight.World niche = (x, y, z) -> y <= 63 || x >= 3 && y <= 78;
+		Flight.State s = new Flight.State(0.5, 65.2, 0.5, 0, 0, 0, EAST, -80, 15);
+		Flight.Result hit = new Flight.Result();
+		hit.event = Flight.Event.HIT;
+		hit.tick = 6;
+		Flight.Plan bad = new Flight.Plan(EAST, -40, false, 0, hit);
+		assertEquals(-80, Flight.holdClimb(niche, s, bad, EAST, -80, 0, 15).pitch, 1e-9);
+		assertEquals(bad, Flight.holdClimb(niche, s, bad, EAST, -80, Flight.climbTicks(15), 15));
+		Flight.Plan safe = new Flight.Plan(EAST, -40, false, 0, new Flight.Result());
+		assertEquals(safe, Flight.holdClimb(niche, s, safe, EAST, -80, 0, 15));
+		// the climb blocked before the plan's own hit: the plan stays
+		Flight.World lid = (x, y, z) -> y <= 63 || y == 67;
+		assertEquals(bad, Flight.holdClimb(lid, s, bad, EAST, -80, 0, 15));
+	}
+
 	@Test
 	void noTakeOffUnderARoof() {
 		// leaves eight blocks up over the whole stand: no climb clears them, so the buddy walks out first

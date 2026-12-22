@@ -544,6 +544,9 @@ final class Glide {
 				plan = Flight.best(world(level), s, goal, true, rocketTicks(p));
 				hold = false;
 			}
+			// the take-off's climb past what stands ahead, held while its rocket pulls: the fan has no look that steep
+			if (mode == Mode.FLY && airborneAt > 0)
+				plan = Flight.holdClimb(world(level), s, plan, takeoffYaw(p), climbPitch, ticks - airborneAt, rocketTicks(p));
 			rocketHeld = hold;
 			if (plan.rocket && rocketLeft == 0 && rocketCooldown == 0 && ticks >= noRocketUntil) {
 				boolean high = mode == Mode.FLY && height >= SHOT_HIGH;

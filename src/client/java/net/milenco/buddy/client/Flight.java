@@ -373,10 +373,37 @@ final class Flight {
 		for (double pitch : CLIMBS) {
 			State s = new State(x, y + 1.2, z, 0, 0, 0, yaw, pitch, rocketTicks);
 			boolean clear = !blocked(w, s.x, s.y, s.z);
-			for (int t = 0; clear && t < rocketTicks + 5; t++) if (step(w, s, yaw, pitch) == Event.HIT) clear = false;
+			for (int t = 0; clear && t < climbTicks(rocketTicks); t++) if (step(w, s, yaw, pitch) == Event.HIT) clear = false;
 			if (clear) return pitch;
 		}
 		return Double.NaN;
+	}
+
+	/** How long after the glide's start the climb takeoffPitch worked out is held: as long as it looked ahead. */
+	static int climbTicks(int rocketTicks) { return rocketTicks + 5; }
+
+	/**
+	 * The plan while the take-off's rocket pulls, {@code ticksUp} after the glide began: with no safe way in the fan, the climb
+	 * the take-off was chosen for, as long as it hits nothing, or hits later than the plan does. The fan's steepest look is
+	 * {@link #PITCHES}'s -40, so a climb of -65 to -90 past a rock ahead was dropped on its first tick for a look at -40 into
+	 * that rock: of 851 take-offs in six days 4% hit a wall after a climb of -50, 22% after -65, 37% after -80, 55% after -90.
+	 */
+	static Plan holdClimb(World w, State s, Plan plan, double yaw, double climbPitch, int ticksUp, int rocketTicks) {
+		int left = climbTicks(rocketTicks) - ticksUp;
+		if (plan.safe() || left <= 0) return plan;
+		State c = s.copy();
+		if (plan.rocket && c.rocket == 0) c.rocket = rocketTicks;
+		Result r = new Result();
+		for (int t = 0; t < left; t++) {
+			Event e = step(w, c, yaw, climbPitch);
+			if (e == Event.NONE) continue;
+			r.event = e; r.tick = t;
+			if (e == Event.LANDED) { r.landVy = c.vy; r.landHorizontal = c.horizontal(); }
+			break;
+		}
+		r.end = c;
+		if (r.event != Event.NONE && r.tick <= plan.result.tick) return plan;
+		return new Plan(yaw, climbPitch, plan.rocket, plan.score, r);
 	}
 
 	/** A take-off that hit a wall holds the next one: near the wall, and anywhere until the hp can take another hit (up to 7.2). */
