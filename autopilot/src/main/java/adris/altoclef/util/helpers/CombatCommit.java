@@ -1857,6 +1857,38 @@ public final class CombatCommit {
     }
 
     // (witch_strike) the nearest witch to strike at, for a run reason of the witch's own (its line, its throw) or none
+    // (Tuning witch_strike_poison, on; L285, as minecraft-critic changed it on 22 Dec 2026) poison still to come and the cover to be
+    // had: a witch out of reach is not struck, the cover is dug or finished and its exit arms a clean strike. closing in on a
+    // witch swaps its slowness for harming, 6 a throw past any armour, and the poison runs on: 18 hp became 0.8
+    // (realfort-dag28mobs-proef r3). the witch is not marked as struck. with no cover the strike stays: a run in its line is worse
+    static final double STRIKE_POISON_LEFT = 2;
+    private static final long STRIKE_HELD_GAP = 100;
+    private double strikePoisonLeft;
+    private long strikeHeldAt = Long.MIN_VALUE / 2;
+    private String strikeHeldNote;
+
+    // the hp the poison on the buddy still takes, 0 with the switch off
+    public void witchStrikePoison(double left) {
+        strikePoisonLeft = left;
+    }
+
+    // the last strike held back, once, for the log
+    public String takeStrikeHeld() {
+        String note = strikeHeldNote;
+        strikeHeldNote = null;
+        return note;
+    }
+
+    private boolean strikePoisonHolds(Tick t, Foe witch) {
+        if (strikePoisonLeft <= STRIKE_POISON_LEFT || witch.distance() <= WitchRules.STRIKE_REACH || !witchCoverInstead(t, witch)) return false;
+        if (t.now() - strikeHeldAt >= STRIKE_HELD_GAP || t.now() < strikeHeldAt) {
+            strikeHeldAt = t.now();
+            strikeHeldNote = String.format(java.util.Locale.ROOT, "witch_strike_poison: no strike at a witch %.1f blocks off, hp %.1f with "
+                    + "%.0f of poison to come: the cover first", witch.distance(), t.health(), strikePoisonLeft);
+        }
+        return true;
+    }
+
     private Foe strikeFoe(Tick t, Why run) {
         if (!strikeKey || run != Why.NONE && run != Why.SHOT && run != Why.LOBBER) return null;
         if (meter != null || endermanAbout(t) != null || t.creeperRepeat()) return null;
@@ -1871,7 +1903,8 @@ public final class CombatCommit {
             if (WitchRules.strikeArmed(true, strikeOnSight, t.now(), strikeOutAt, strikeSpent.getOrDefault(foe.id(), Long.MIN_VALUE / 2),
                     strikeMissed.contains(foe.id()))
                     && WitchRules.strike(foe.distance(), foe.y(), t.health(), strikePoisoned, foe.sight(), skel != null && skel.shut(), strikeBlade,
-                    strikeWeak, strikeCreeper(t), strikeLava(t), otherShooterLine(t.foes(), foe), melee, strikeRaid)) best = foe;
+                    strikeWeak, strikeCreeper(t), strikeLava(t), otherShooterLine(t.foes(), foe), melee, strikeRaid)
+                    && !strikePoisonHolds(t, foe)) best = foe;
         }
         return best;
     }

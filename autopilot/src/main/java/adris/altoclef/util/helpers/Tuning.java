@@ -2447,6 +2447,9 @@ public final class Tuning {
             // deaths. 2: on sight and after a hit too, before any cover, once a minute a witch. 3: past the line of one plain skeleton
             // or stray too, in 16 armour or more
             java.util.Map.entry("witch_strike", 3.0),
+            // (22 Dec 2026, a fault fix, on) with more than 2 hp of poison still to come and the witch's cover to be had, no strike at a
+            // witch out of reach: the cover first (CombatCommit.strikePoisonHolds)
+            java.util.Map.entry("witch_strike_poison", 1.0),
             // (22 Dec 2026, a fault fix, on) no strike at a witch further than 4.5 that the walk to a mob refuses (banned for want of a
             // path): of 91 strikes in 6 days 8 began at one, stood in its line for up to 6 s, 6.1 hp lost against 2.0, none dead
             java.util.Map.entry("strike_no_way", 1.0),

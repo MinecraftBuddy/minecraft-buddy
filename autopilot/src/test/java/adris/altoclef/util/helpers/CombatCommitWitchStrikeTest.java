@@ -292,4 +292,42 @@ public class CombatCommitWitchStrikeTest {
         assertTrue(CombatCommit.carriesHeight(witch(8)));
         assertFalse(CombatCommit.carriesHeight(new Foe(1, 3, false, false, NEVER, Kind.NORMAL)));
     }
+
+    // (witch_strike_poison) on sight, poisoned at 18.1 hp, the poison left handed in; cover: the dug-in cover knows this witch
+    private static CombatCommit poisoned(double left, boolean cover) {
+        CombatCommit c = onSight(true);
+        if (!cover) {
+            c.skelFacts(new CombatCommit.Skel(Set.of(), Set.of(), true, false, 0, true, SkelCover.CLOSE_HP, SkelCover.RANGE, true, false, true,
+                    Set.of(), false));
+        }
+        c.witchStrikePoison(left);
+        return c;
+    }
+
+    @Test
+    public void poisonToComeAndACoverHoldTheFarStrike() {
+        CombatCommit c = poisoned(16, true);
+        assertFalse(strikes(c, NOW, 18.1f, witch(10)));
+        assertTrue(c.takeStrikeHeld().startsWith("witch_strike_poison:"));
+        // not marked as struck: with the poison gone the same witch is
+        facts(c, true, true, Long.MIN_VALUE / 2, false);
+        c.witchStrikePoison(0);
+        assertTrue(strikes(c, NOW + 200, 19, witch(10)));
+    }
+
+    @Test
+    public void theHeldStrikeIsSaidOnceInFiveSeconds() {
+        CombatCommit c = poisoned(16, true);
+        strikes(c, NOW, 18.1f, witch(10));
+        c.takeStrikeHeld();
+        strikes(c, NOW + 20, 18.1f, witch(10));
+        assertEquals(null, c.takeStrikeHeld());
+    }
+
+    @Test
+    public void nearlyOverPoisonWithinReachOrNoCoverStrikesAsBefore() {
+        assertTrue(strikes(poisoned(2, true), NOW, 18.1f, witch(10)));
+        assertTrue(strikes(poisoned(16, true), NOW, 18.1f, witch(4)));
+        assertTrue(strikes(poisoned(16, false), NOW, 18.1f, witch(10)));
+    }
 }

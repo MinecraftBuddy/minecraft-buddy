@@ -1488,6 +1488,11 @@ final class CombatBrain {
             _commit.witchStrikeFacts(strike, strikeSight, _cover.witchOutAt(), strike && hasBlade(mod),
                     strike && player.hasEffect(MobEffects.WEAKNESS), strike && player.hasEffect(MobEffects.POISON),
                     strike && raiderAbout(mod));
+            // (Tuning witch_strike_poison, a fault fix of 22 Dec 2026, on) the poison still to come, for the strike that waits for the cover
+            net.minecraft.world.effect.MobEffectInstance strikePoison = strike && adris.altoclef.util.helpers.Tuning.get("witch_strike_poison", 0) > 0
+                    ? player.getEffect(MobEffects.POISON) : null;
+            _commit.witchStrikePoison(strikePoison == null ? 0
+                    : adris.altoclef.util.helpers.BurnClock.poisonHp(strikePoison.getDuration(), strikePoison.getAmplifier(), player.getHealth()));
             _commit.witchStrikePast(WitchRules.strikePastOn() && player.getArmorValue() >= WitchRules.STRIKE_PAST_ARMOUR
                     && witchWithin(foes, WitchRules.STRIKE_KEEP) ? plainSkeletons(mod) : null);
             // (Tuning strike_no_way, a fault fix of 22 Dec 2026, on) no strike at a witch the approach would refuse to walk to
@@ -1513,6 +1518,8 @@ final class CombatBrain {
             Event event = _commit.step(tick);
             String note = _commit.takeNote();
             if (note != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + note);
+            String heldNote = _commit.takeStrikeHeld();
+            if (heldNote != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + heldNote);
             String perchNote = _commit.takePerchNote();
             if (perchNote != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + perchNote);
             String holdNote = _commit.takeHoldNote();
