@@ -27,4 +27,17 @@ public class LavaDigTest {
         assertFalse(LavaDig.handsOff(true, true, "column 1,2,3"));
         assertFalse(LavaDig.handsOff(true, true, "own"));
     }
+
+    @Test
+    public void standsOnTheFloorToMineInLava() {
+        String slate = "break 90256,-17,-3097 Block{minecraft:deepslate} avoid=false reach=true look=true";
+        assertTrue(Tuning.get(LavaDig.STAND_SWITCH, 0) > 0);
+        assertTrue(LavaDig.stands(true, true, true, slate));
+        assertFalse(LavaDig.stands(false, true, true, slate));
+        // water, deep lava with no floor under the feet, and nothing to mine: up as before
+        assertFalse(LavaDig.stands(true, false, true, slate));
+        assertFalse(LavaDig.stands(true, true, false, slate));
+        assertFalse(LavaDig.stands(true, true, true, null));
+        assertFalse(LavaDig.stands(true, true, true, "falling"));
+    }
 }

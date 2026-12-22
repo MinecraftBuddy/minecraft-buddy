@@ -17,6 +17,8 @@
 
 package baritone.pathing.movement;
 
+import adris.altoclef.util.helpers.Tuning;
+import adris.altoclef.util.helpers.LavaDig;
 import baritone.Baritone;
 import baritone.api.IBaritone;
 import baritone.api.pathing.movement.IMovement;
@@ -203,7 +205,7 @@ public abstract class Movement implements IMovement, MovementHelper {
                 // us or below and that never lets go of the bottom, so running low on air goes up no matter where dest is
                 if (lowRoof()) {
                     obeyLowRoof();
-                } else if ((ctx.player().position().y < dest.y + BOB_CLEARANCE || Surfacing.wantsAir(ctx.player())) && !underHangingWater()) {
+                } else if ((ctx.player().position().y < dest.y + BOB_CLEARANCE || Surfacing.wantsAir(ctx.player())) && !underHangingWater() && !standsToDig()) {
                     currentState.setInput(Input.JUMP, true);
                 }
             }
@@ -236,6 +238,13 @@ public abstract class Movement implements IMovement, MovementHelper {
         }
 
         return currentState.getStatus();
+    }
+
+    // (lava_dig_stand) mining with the feet in lava and a full block right under them: stand on it (LavaDig.stands)
+    private boolean standsToDig() {
+        BlockPos under = BlockPos.containing(ctx.player().position()).below();
+        return LavaDig.stands(Tuning.get(LavaDig.STAND_SWITCH, 0) > 0, ctx.player().isInLava(),
+                BlockStateInterface.get(ctx, under).isCollisionShapeFullBlock(ctx.world(), under), preparedHold);
     }
 
     private boolean capHoldsWalk() {

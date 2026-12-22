@@ -947,6 +947,9 @@ public final class Tuning {
             // mob defense keeps its hands off: no sword, no swing, no shield (a raised shield breaks nothing); a cube hit the buddy's back
             // nine times while one brick stood 40 ticks unbroken (realfort-ghastvloer-proef r4), LavaDig
             java.util.Map.entry("lava_dig_keep_tool", 1.0),
+            // (22 Dec 2026, a fault fix) mining a way out with the feet in lava on a solid floor, the path stands on it: off the ground
+            // a block takes five times as long (realfort-warden-proef r8, dead), LavaDig
+            java.util.Map.entry(LavaDig.STAND_SWITCH, 1.0),
             // (14 Dec 2026; on since 15 Dec 2026 by the maintainer's word, with the shield down while it steers) a blow that throws the
             // buddy off a narrow stand over a drop or lava: the move keys that land it back on the stand, held in the air (KnockSteer;
             // brug-proef r1, ghastvloer-proef r4)

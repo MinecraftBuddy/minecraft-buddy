@@ -20,4 +20,14 @@ public final class LavaDig {
     public static boolean handsOff(boolean on, boolean escaping, String preparedHold) {
         return on && escaping && preparedHold != null && preparedHold.startsWith("break ");
     }
+
+    // (Tuning lava_dig_stand, a fault fix of 22 Dec 2026, on) a path that mines a block with the feet in lava on a solid floor
+    // stands on that floor for it: no jump key. A block breaks five times as slowly with the feet off the ground, and the bob
+    // that keeps the body up in a liquid held it there: two deepslate took 130 ticks in one block of lava, at a hit every ten,
+    // where 24 do standing (realfort-warden-proef r8, dead from 20 hp). In deeper lava, or with nothing to mine, the bob stays.
+    public static final String STAND_SWITCH = "lava_dig_stand";
+
+    public static boolean stands(boolean on, boolean inLava, boolean floorUnder, String preparedHold) {
+        return on && inLava && floorUnder && preparedHold != null && preparedHold.startsWith("break ");
+    }
 }
