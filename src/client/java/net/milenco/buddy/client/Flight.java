@@ -379,6 +379,20 @@ final class Flight {
 		return Double.NaN;
 	}
 
+	/** A take-off that hit a wall holds the next one: near the wall, and anywhere until the hp can take another hit (up to 7.2). */
+	static final double WALL_NEAR = 24;
+	static final long WALL_TICKS = 6000;
+	static final float WALL_HP = 14;
+
+	/**
+	 * No take-off {@code dist} blocks across from the wall the last one hit {@code ticks} ago: the walk goes on past it first.
+	 * The stop at the wall ends as a safe landing, so the flight home began again from the same ledge into the same rock,
+	 * five times in a minute, the last one deadly.
+	 */
+	static boolean wallHolds(double dist, long ticks, float hp) {
+		return ticks >= 0 && ticks < WALL_TICKS && (dist < WALL_NEAR || hp < WALL_HP);
+	}
+
 	/** The first air above the ground at a column, leaves and water counted as ground (the game's MOTION_BLOCKING heightmap); Integer.MIN_VALUE where unknown. */
 	@FunctionalInterface
 	interface Heights {

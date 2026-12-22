@@ -192,6 +192,7 @@ final class Glide {
 
 	/** (fly_home) The take-off here toward {@code to} has room to climb (climb, with roomAbove): the spot is open enough to fly from. */
 	static boolean canClimbToward(LocalPlayer p, Vec3 to) {
+		if (Flight.wallHolds(Math.hypot(p.getX() - wallX, p.getZ() - wallZ), p.level().getGameTime() - wallAt, p.getHealth())) return false;
 		return !Double.isNaN(climb(p, (float) Flight.yawTo(p.getX(), p.getZ(), to.x, to.z)));
 	}
 
@@ -588,8 +589,17 @@ final class Glide {
 		if (fresh || early) Exchange.emit("flight", "action", "wall hit", "after_ticks", airborneAt > 0 ? ticks - airborneAt : -1,
 			"hp", Math.round(p.getHealth()), "speed", round2(p.getDeltaMovement().horizontalDistance()), "stops", early,
 			"x", Math.round(p.getX()), "y", Math.round(p.getY()), "z", Math.round(p.getZ()));
-		if (early) stop("hit a wall at the take-off");
+		if (early) {
+			wallX = p.getX();
+			wallZ = p.getZ();
+			wallAt = p.level().getGameTime();
+			stop("hit a wall at the take-off");
+		}
 	}
+
+	/** Where and when (game time) a take-off last hit a wall: no new one from there (Flight.wallHolds). */
+	private static double wallX, wallZ;
+	private static long wallAt = Long.MIN_VALUE / 2;
 
 	/** A glide that ended within this many ticks of its start, this near its stand, is a take-off to try again. */
 	private static final int RETRY_TICKS = 30, RETRY_REACH = 8;

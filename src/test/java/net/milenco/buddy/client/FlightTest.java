@@ -1,6 +1,7 @@
 package net.milenco.buddy.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -453,5 +454,17 @@ class FlightTest {
 		Flight.State s = new Flight.State(0, 80, 0, 1.2, 0, 0, EAST, 0, 0);
 		double far = toPoint(w, h, s, 700, 70, 400, 30, st -> st.x >= 80 && st.y < 86);
 		assertTrue(far > 300, "not over the forest: " + Math.round(far));
+	}
+
+	@Test
+	void aWallHitHoldsTheNextTakeOff() {
+		assertTrue(Flight.wallHolds(4, 30, 20));
+		assertFalse(Flight.wallHolds(Flight.WALL_NEAR, 30, 20));
+		// hurt by it, nowhere until healed; and only for a while
+		assertTrue(Flight.wallHolds(200, 30, 7.2f));
+		assertFalse(Flight.wallHolds(4, Flight.WALL_TICKS, 7.2f));
+		// another world's clock, or no hit yet
+		assertFalse(Flight.wallHolds(4, -1, 7.2f));
+		assertFalse(Flight.wallHolds(0, Long.MAX_VALUE / 2, 20));
 	}
 }
