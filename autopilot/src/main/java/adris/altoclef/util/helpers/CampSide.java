@@ -55,8 +55,10 @@ public final class CampSide {
     }
 
     // whether the walk of a spawner taken back by this rule has ended where the dropped one did: toTip from that place, the
-    // walk no closer for stall ticks
-    public static boolean oldTip(boolean sideBefore, double toTip, long stall) {
-        return sideBefore && toTip <= OLD_TIP && stall >= Math.round(OLD_TIP_S * 20);
+    // walk no closer for stall ticks. best: the nearest this walk came to its camp; within CampStallRules.NEAR it arrived, and the
+    // place the old walk came nearest is then the camp itself, no dead end (22 Dec 2026: a spawner that had just given three rods
+    // was dropped so, the old end 2 blocks from the camp, and the run found no other in 20 minutes)
+    public static boolean oldTip(boolean sideBefore, double toTip, long stall, Double best) {
+        return sideBefore && best != null && best > CampStallRules.NEAR && toTip <= OLD_TIP && stall >= Math.round(OLD_TIP_S * 20);
     }
 }

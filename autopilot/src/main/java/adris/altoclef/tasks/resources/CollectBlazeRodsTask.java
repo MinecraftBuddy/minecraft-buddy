@@ -3141,7 +3141,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         BlockPos spawner = _foundBlazeSpawner;
         BlockPos tip = spawner == null ? null : _campOldTip.get(spawner);
         if (tip == null || !adris.altoclef.util.helpers.CampSide.oldTip(_campSideTaken.contains(spawner),
-                Math.sqrt(mod.getPlayer().blockPosition().distSqr(tip)), _campWalkStall)) return false;
+                Math.sqrt(mod.getPlayer().blockPosition().distSqr(tip)), _campWalkStall, _campWalkBest)) return false;
         Debug.logInternal("blaze camp: the walk to the camp at " + camp.toShortString() + " ended at " + mod.getPlayer().blockPosition().toShortString()
                 + ", the old end at " + tip.toShortString() + " again, the spawner at " + spawner.toShortString() + " dropped for the run (camp_takeback_side)");
         campDrop(mod, spawner.immutable(), true, "camp_takeback_side");

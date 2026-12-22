@@ -69,9 +69,11 @@ public class CampSideTest {
 
     @Test
     public void theOldTipEndsTheSecondWalkButNotOnTheWayPast() {
-        assertTrue(CampSide.oldTip(true, 8, 200));
-        assertFalse("passing it", CampSide.oldTip(true, 2, 60));
-        assertFalse("elsewhere", CampSide.oldTip(true, 9, 400));
-        assertFalse("a first walk", CampSide.oldTip(false, 2, 400));
+        assertTrue(CampSide.oldTip(true, 8, 200, 19.0));
+        assertFalse("passing it", CampSide.oldTip(true, 2, 60, 19.0));
+        assertFalse("elsewhere", CampSide.oldTip(true, 9, 400, 19.0));
+        assertFalse("a first walk", CampSide.oldTip(false, 2, 400, 19.0));
+        assertFalse("the camp was reached: the old end is the camp itself", CampSide.oldTip(true, 2, 400, 1.7));
+        assertFalse("no walk yet", CampSide.oldTip(true, 2, 400, null));
     }
 }

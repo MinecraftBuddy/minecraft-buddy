@@ -1287,6 +1287,10 @@ public class NetherPhase implements PhaseHandler {
         List<BlockPos> near = StrongholdScan.nearest(known, mod.getPlayer().blockPosition(), SCAN_CANDIDATES);
         for (BlockPos p : near) {
             BlockState state = mod.getWorld().getBlockState(p);
+            // the buddy bridges with nether bricks too, and one brick is a fortress here: its own bridge was handed to the old
+            // search as one (22 Dec 2026), which walked back to it for the rest of the run
+            if (sight == Sight.FORTRESS && adris.altoclef.util.helpers.PlacedByUs.GLOBAL.recentWithin(p.getX(), p.getY(), p.getZ(),
+                    mod.getWorld().getGameTime(), adris.altoclef.util.helpers.PlacedByUs.KEEP_TICKS)) continue;
             if (isOneOf(state, blocks) && crowdedEnough(sight, all, p)) {
                 return Optional.of(new RunState.Pos(p.getX(), p.getY(), p.getZ()));
             }
