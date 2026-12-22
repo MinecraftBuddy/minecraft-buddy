@@ -1762,6 +1762,12 @@ final class Alto {
 			String id = AfkHelperClient.itemId(in.getItem(i));
 			if (id.endsWith("_boat") || id.endsWith("_raft")) return false;
 		}
+		// no boat is made in a fight: poisoned, in the line of a witch 8 blocks off, the order was put aside for one and the
+		// buddy swam for the shore with the shield down, dead six seconds later (a client is not told that a witch is
+		// aggressive, so foes alone does not see it)
+		if (p.hasEffect(net.minecraft.world.effect.MobEffects.POISON) || !ObtainSafe.foes(p).isEmpty()
+				|| !p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Witch.class, p.getBoundingBox().inflate(16),
+						w -> w.isAlive() && p.hasLineOfSight(w)).isEmpty()) return false;
 		// the water keeps turning it back: twice in five game minutes its explore swam out and Soprano's open water rule
 		// brought it ashore again (LandFinder). the food search did that 98 times on one coast and found nothing in 74 game
 		// minutes, and the night found it at sea; with a boat the explore crosses, and a boat is no open water to be turned
