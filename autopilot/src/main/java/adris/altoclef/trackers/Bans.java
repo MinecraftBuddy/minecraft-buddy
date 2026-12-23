@@ -372,6 +372,14 @@ public final class Bans {
         return banned(Key.entity(id));
     }
 
+    // the everybody bans on this mob, but for the ones for this reason
+    public synchronized boolean entityBannedBut(int id, String reason) {
+        for (Ban b : bans.getOrDefault(Key.entity(id), List.of())) {
+            if (b.holds(now, null) && !b.isFor(reason)) return true;
+        }
+        return false;
+    }
+
     public synchronized int count() {
         int n = 0;
         for (List<Ban> list : bans.values()) {

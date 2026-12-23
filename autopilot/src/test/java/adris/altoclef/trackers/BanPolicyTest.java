@@ -187,6 +187,18 @@ public class BanPolicyTest {
         assertEquals(0, BanPolicy.creeperWayFight(bans, 7, "witch"));
     }
 
+    // (creeper_way_fight) nor does that ban keep a strike off: only one for its own reason does
+    @Test
+    public void theCreepersBanRefusesNoFight() {
+        bans.tick(0);
+        BanPolicy.creeperWayMobs(bans, List.of(Key.entity(7)), 10, 20);
+        assertFalse(BanPolicy.fightRefused(bans, 7, true));
+        assertTrue(BanPolicy.fightRefused(bans, 7, false));
+        BanPolicy.noPath(bans, 7, "witch");
+        assertTrue(BanPolicy.fightRefused(bans, 7, true));
+        assertFalse(BanPolicy.fightRefused(bans, 9, true));
+    }
+
     // (rod_ban_short) a rod on the ground lives five minutes: left for 30 s only
     @Test
     public void aRodIsLeftForLessLong() {

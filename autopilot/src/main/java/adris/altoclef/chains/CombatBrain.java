@@ -2553,8 +2553,9 @@ final class CombatBrain {
     // (strike_no_way) the witches among the foes that are banned for want of a path
     private static java.util.Set<Integer> refusedWitches(AltoClef mod, List<Foe> foes) {
         java.util.Set<Integer> ids = new java.util.HashSet<>();
+        boolean fight = adris.altoclef.util.helpers.Tuning.get("creeper_way_fight", 0) > 0;
         for (Foe foe : foes) {
-            if (foe.kind() == Kind.LOBBER && mod.getBans().entityBanned(foe.id())) ids.add(foe.id());
+            if (foe.kind() == Kind.LOBBER && adris.altoclef.trackers.BanPolicy.fightRefused(mod.getBans(), foe.id(), fight)) ids.add(foe.id());
         }
         return ids;
     }

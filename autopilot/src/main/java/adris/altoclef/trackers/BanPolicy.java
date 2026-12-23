@@ -309,6 +309,12 @@ public final class BanPolicy {
         return bans.liftAll(CREEPER_WAY_REASON, key -> key.equals(Key.entity(id)), what + " by the creeper, it is fought");
     }
 
+    // (creeper_way_fight) whether the walk to this mob refuses it for a fight: the creeper's ban does not count, the fight lifts it.
+    // read as 'no path' it kept the strike off a witch 5 to 10 blocks away for the whole 90 s (hekseten9b-proef run 2, dead)
+    public static boolean fightRefused(Bans bans, int id, boolean creeperWayFight) {
+        return creeperWayFight ? bans.entityBannedBut(id, CREEPER_WAY_REASON) : bans.entityBanned(id);
+    }
+
     // WorldSurvivalChain (drown_ore_ban): the drown escape began while a block was being broken under water; it and the same
     // kind within two of it are out two minutes, so the next pick is not the same ore from the same water
     public static final long DROWNED_AT = 2400;
