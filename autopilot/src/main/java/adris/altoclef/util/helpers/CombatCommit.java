@@ -743,13 +743,19 @@ public final class CombatCommit {
     // pillar is still walking at us, and the bite it caught was the one it came round the corner for
     // poisonRun: poison_run_bite's case holds (poisonRun below); witchShut: a witch keeps the meal shut (WitchRules.keepsMealShut)
     // afterPoison: that case holds for a poison that has just run out (poison_after_bite), for the log line
+    // keep: the bite under way is finished whatever plain mob is close (bite_finish, BiteFinish.keep)
     public record Bite(boolean shotAt, double nearestFast, boolean biting, double nearestMelee, boolean hungry, double nearestWither,
-                       boolean poisonRun, boolean witchShut, boolean afterPoison) {
+                       boolean poisonRun, boolean witchShut, boolean afterPoison, boolean keep) {
         public static final Bite NONE = new Bite(false, Double.POSITIVE_INFINITY, false);
 
         public Bite(boolean shotAt, double nearestFast, boolean biting, double nearestMelee, boolean hungry, double nearestWither,
                     boolean poisonRun, boolean witchShut) {
             this(shotAt, nearestFast, biting, nearestMelee, hungry, nearestWither, poisonRun, witchShut, false);
+        }
+
+        public Bite(boolean shotAt, double nearestFast, boolean biting, double nearestMelee, boolean hungry, double nearestWither,
+                    boolean poisonRun, boolean witchShut, boolean afterPoison) {
+            this(shotAt, nearestFast, biting, nearestMelee, hungry, nearestWither, poisonRun, witchShut, afterPoison, false);
         }
 
         public Bite(boolean shotAt, double nearestFast, boolean biting) {
@@ -765,7 +771,7 @@ public final class CombatCommit {
         }
 
         Bite notBiting() {
-            return new Bite(shotAt, nearestFast, false, nearestMelee, hungry, nearestWither, poisonRun, witchShut, afterPoison);
+            return new Bite(shotAt, nearestFast, false, nearestMelee, hungry, nearestWither, poisonRun, witchShut, afterPoison, false);
         }
     }
 
@@ -836,6 +842,12 @@ public final class CombatCommit {
                 && bite.nearestWither() >= CombatRules.RUN_BITE_START;
     }
 
+    // (bite_finish) the bite goes on: a lit creeper and a witch that keeps the meal shut still end it, as the wither skeleton in its
+    // blow's reach does in BiteFinish.keep
+    static boolean biteKept(Bite bite, boolean creeperClose) {
+        return bite.keep() && bite.biting() && bite.poisonRun() && !creeperClose && !bite.witchShut();
+    }
+
     // a fight is no mealtime, except when we are hungry and no melee mob is within FIGHT_BITE_RANGE: the skeleton we are walking up
     // to cannot stop a bite, and regen needs the food bar (hunger 17 with no saturation means no regen at all)
     static final double FIGHT_BITE_RANGE = 4;
@@ -891,6 +903,7 @@ public final class CombatCommit {
     // hasFood: see CombatRules.stance
     public static CombatRules.Stance stance(Mode mode, float health, double nearest, boolean creeperClose, boolean gapple,
                                             Bite bite, boolean recovering, boolean hasFood) {
+        if (biteKept(bite, creeperClose)) return CombatRules.Stance.CALM;
         boolean fighting = fighting(mode, recovering, health, nearest, creeperClose, bite);
         // chewing a gapple counts as "biting" too, and the abort line is 5: without this the gapple that a hurt run wants at
         // 5 to 10 blocks would be dropped on the next tick and picked up on the one after, forever
@@ -946,6 +959,7 @@ public final class CombatCommit {
     public static String stanceWhy(Mode mode, float health, double nearest, boolean creeperClose, Bite bite, boolean recovering) {
         String near = Double.isInfinite(nearest) ? "nothing angry in sight" : "nearest " + Math.round(nearest) + " blocks";
         boolean holding = recovering && mode == Mode.NONE;
+        if (biteKept(bite, creeperClose)) return near + ", the bite is finished (bite_finish)";
         if (!fighting(mode, recovering, health, nearest, creeperClose, bite)) {
             if (mode == Mode.FIGHT) return "fighting, no melee mob within " + (int) FIGHT_BITE_RANGE;
             // (poison_run_bite: said apart, so the meals it opens can be counted)
@@ -2796,10 +2810,29 @@ public final class CombatCommit {
 
     // ---- PERCH
 
+    // (Tuning perch_waits_bite, a fault fix of 23 Dec 2026, on) the ticks left of a bite that the poison's case opened, -1 for none. a
+    // pillar begun 8 ticks into one at 7.4 hp cut it with the zombie 9.5 off, never left the floor, and the run died at the end of it
+    private int biteLeft = -1;
+
+    public void biteLeft(int ticks) {
+        biteLeft = ticks;
+    }
+
+    static boolean biteBeforePerch(int left, List<Foe> foes) {
+        if (left < 0) return false;
+        for (Foe foe : foes) {
+            if (foe.ranged() && !foe.creeper()) continue;
+            double gain = foe.fast() ? BiteFinish.SPIDER_GAIN : BiteFinish.WALKER_GAIN;
+            if (BiteFinish.arrival(foe.distance(), gain) <= left) return false;
+        }
+        return true;
+    }
+
     // how tall a pillar to stack right here, 0 for not now. every chaser within 8 is a melee only perch species, at least one is heavy or
     // fast (or a run hit us already), no shooter has hit us lately, and the spot works (PerchRules.perchHeight)
     private int perchAt(Tick t) {
         PerchRules.Facts f = perch;
+        if (biteBeforePerch(biteLeft, t.foes())) return 0;
         if (f == null || t.now() - perchFailedAt < PerchRules.REPERCH_TICKS) return 0;
         if (why == Why.REPEAT_CREEPER && mode == Mode.RUN) return 0;
         if (t.now() - f.shotAt() <= PerchRules.SHOT_QUIET) return 0;

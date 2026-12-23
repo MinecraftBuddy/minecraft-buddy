@@ -146,6 +146,11 @@ public final class TotemRules {
         return DangerMeter.afterArmour(onDifficulty(rawFromIron(iron), difficulty), armour, toughness);
     }
 
+    // the same from the raw damage itself (a mob's own and its weapon's)
+    public static double blowRaw(double raw, int difficulty, double armour, double toughness) {
+        return DangerMeter.afterArmour(onDifficulty(raw, difficulty), armour, toughness);
+    }
+
     // totem7-proef run 1: cornered at 2 hp by three wither skeletons, the totem gave the hand to the sword and the next blow killed.
     // The totem and the shield hold till the pop, and no swing opens the shield (TotemHand.holdsThrough). hp with the absorption
     public static boolean meleeKills(float hp, double blow) {

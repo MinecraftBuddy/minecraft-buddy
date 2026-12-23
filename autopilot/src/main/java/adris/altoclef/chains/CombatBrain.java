@@ -132,6 +132,9 @@ final class CombatBrain {
     // (poison_after_bite) when and in which world the poison was last on, -1 for not since the last reset
     private long _poisonedAt = -1;
     private net.minecraft.world.level.Level _poisonedIn;
+    // (bite_finish) the bite under way, and whether it was kept last tick, for the log line
+    private final adris.altoclef.util.helpers.BiteFinish.Watch _biteWatch = new adris.altoclef.util.helpers.BiteFinish.Watch();
+    private boolean _biteKept;
     // (risk_calm_bite) when the line that the meter's calm opened a meal last went out
     private long _calmMealSaidAt = Long.MIN_VALUE / 2;
     // a melee fight with the target close, the shield is up for its swing (CombatRules.fightShield)
@@ -879,6 +882,9 @@ final class CombatBrain {
         _shotUntil = Long.MIN_VALUE / 2;
         _poisonedAt = -1;
         _poisonedIn = null;
+        _biteWatch.reset();
+        _biteKept = false;
+        _commit.biteLeft(-1);
         _fightShield = false;
         _rim = false;
         _cubeHazard = false;
@@ -1729,10 +1735,19 @@ final class CombatBrain {
         boolean poisonEat = WitchRules.poisonEatOn();
         boolean poisonedNow = player.hasEffect(MobEffects.POISON);
         // (poison_after_bite) the poison ran out moments ago at low hp: the witch goes on as she does for a poisoned buddy
-        if (player.isDeadOrDying() || _poisonedIn != player.level()) _poisonedAt = -1;
+        if (player.isDeadOrDying() || _poisonedIn != player.level()) {
+            _poisonedAt = -1;
+            _biteWatch.reset();
+        }
         _poisonedIn = player.level();
         if (poisonedNow) _poisonedAt = now;
-        boolean poisonOver = CombatCommit.poisonJustOver(poisonedNow, _poisonedAt < 0 ? -1 : now - _poisonedAt,
+        boolean biteFinish = adris.altoclef.util.helpers.BiteFinish.on();
+        boolean chewing = chewingFood(mod, player);
+        if (_biteWatch.before(biteFinish && chewing, player.getFoodData().getFoodLevel(), poisonedNow, now) && _poisonedAt >= 0) {
+            Debug.logInternal("food: a bite cut short after the poison, its " + CombatCommit.POISON_AFTER_TICKS / 20 + " s start again (bite_finish)");
+        }
+        long poisonSince = _biteWatch.since(_poisonedAt);
+        boolean poisonOver = CombatCommit.poisonJustOver(poisonedNow, _poisonedAt < 0 ? -1 : now - poisonSince,
                 player.getFoodData().getFoodLevel(), player.getHealth());
         boolean witchNoMelee = adris.altoclef.util.helpers.Tuning.get("witch_no_melee", 0) > 0;
         // (witch_melee_reach: the run cornered, or the cover hit through by a witch in reach, is any hand's swing)
@@ -1742,7 +1757,7 @@ final class CombatBrain {
             Foe foe = foes.get(i);
             boolean witch = foe.kind() == Kind.LOBBER;
             // (poison_eat) this witch keeps no meal shut
-            boolean witchFree = witch && !WitchRules.keepsMealShut(poisonEat, poisonedNow || poisonOver, foe.distance(), foe.sight());
+            boolean witchFree = witch && !WitchRules.keepsMealShut(poisonEat, poisonedNow || poisonOver || _biteWatch.latched(), foe.distance(), foe.sight());
             // (skel_cover) in cover a skeleton with no line is no reason to put off a meal: it cannot shoot and does not walk up
             // (witch_cover: nor a witch with none)
             boolean lineless = covered && ((_seen.kinds().contains(foe.id()) && !_seen.lineIds().contains(foe.id()))
@@ -1863,12 +1878,74 @@ final class CombatBrain {
         if (CombatCommit.poisonLow(poison != null, player.getFoodData().getFoodLevel(), player.getHealth())) poisonRun = true;
         boolean afterPoison = poisonOver && !shotAt;
         if (afterPoison) poisonRun = true;
+        // (bite_finish) a bite begun in the case keeps it to its end, and goes on past a plain mob whose blows leave the buddy alive
+        _biteWatch.bite(biteFinish && chewing, poisonRun, player.getFoodData().getFoodLevel(), player.getUseItemRemainingTicks());
+        boolean latched = _biteWatch.latched();
+        if (latched) poisonRun = true;
+        _commit.biteLeft(chewing && poisonRun && adris.altoclef.util.helpers.Tuning.get("perch_waits_bite", 0) > 0
+                ? Math.max(0, player.getUseItemRemainingTicks()) : -1);
+        boolean keep = latched && !_commit.perching() && !_commit.gapping() && biteKeeps(mod, player, foes, poison, nearestMelee);
         CombatCommit.Bite bite = new CombatCommit.Bite(biteShot, nearestFast, mod.getFoodChain().isBiting(),
                 nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning,
-                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), biteWither(player), poisonRun, witchShut, afterPoison);
+                mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), biteWither(player), poisonRun, witchShut, afterPoison, keep);
         _stance = stance(mod, nearest, creeperClose, bite);
         logStance(mod, dimension, now, nearest, creeperClose, bite);
         logHurt(mod, dimension, foes);
+    }
+
+    // food in use, not a drink and not a golden apple (its stance is its own)
+    private static boolean chewingFood(AltoClef mod, LocalPlayer player) {
+        if (!player.isUsingItem() || !mod.getFoodChain().isBiting()) return false;
+        net.minecraft.world.item.ItemStack stack = player.getUseItem();
+        return stack.has(net.minecraft.core.component.DataComponents.FOOD) && !stack.is(net.minecraft.world.item.Items.GOLDEN_APPLE)
+                && !stack.is(net.minecraft.world.item.Items.ENCHANTED_GOLDEN_APPLE);
+    }
+
+    // (bite_finish) the mobs from the world, not only the foe list: a zombie 4 off was missing from it while the bite went on.
+    // an enderman or a zombified piglin counts only as a foe
+    private boolean biteKeeps(AltoClef mod, LocalPlayer player, List<Foe> foes, net.minecraft.world.effect.MobEffectInstance poison, double nearestMelee) {
+        net.minecraft.world.food.FoodProperties food = player.getUseItem().get(net.minecraft.core.component.DataComponents.FOOD);
+        if (food == null) return false;
+        int difficulty = mod.getWorld().getDifficulty().getId();
+        List<adris.altoclef.util.helpers.BiteFinish.Biter> biters = new java.util.ArrayList<>();
+        int shooters = 0;
+        for (Mob mob : mod.getWorld().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(16), Mob::isAlive)) {
+            boolean foe = false;
+            for (Foe f : foes) foe |= f.id() == mob.getId();
+            boolean calmKind = mob instanceof net.minecraft.world.entity.monster.Enderman || mob instanceof net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+            if (!foe && (calmKind || !(mob instanceof net.minecraft.world.entity.monster.Enemy))) continue;
+            // (a witch has her own say, witchShut)
+            if (mob instanceof net.minecraft.world.entity.monster.Witch) continue;
+            if (MobReachability.isRanged(mob) && !(mob instanceof WitherSkeleton)) {
+                if (mob.hasLineOfSight(player)) shooters++;
+                continue;
+            }
+            boolean walker = SkelCoverTask.adultZombie(mob);
+            boolean spider = mob instanceof net.minecraft.world.entity.monster.spider.Spider && !(mob instanceof net.minecraft.world.entity.monster.spider.CaveSpider);
+            double blow = 0;
+            if (walker || spider) {
+                double raw = (walker ? 3 : 2) + adris.altoclef.util.helpers.ItemHelper.getAttackDamage(mob.getMainHandItem().getItem()) - 1;
+                blow = adris.altoclef.util.helpers.TotemRules.blowRaw(raw, difficulty, player.getArmorValue(),
+                        player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+            }
+            biters.add(new adris.altoclef.util.helpers.BiteFinish.Biter(walker || spider, mob.distanceTo(player),
+                    Math.hypot(mob.getX() - player.getX(), mob.getZ() - player.getZ()),
+                    spider ? adris.altoclef.util.helpers.BiteFinish.SPIDER_GAIN : adris.altoclef.util.helpers.BiteFinish.WALKER_GAIN, blow));
+        }
+        int left = player.getUseItemRemainingTicks();
+        double arrows = shooters * (difficulty >= 3 ? 1.6 : 1.0);
+        int poisonTicks = poison == null ? 0 : poison.getDuration(), amplifier = poison == null ? 0 : poison.getAmplifier();
+        boolean keep = adris.altoclef.util.helpers.BiteFinish.keep(player.getHealth(), player.getFoodData().getFoodLevel(), food.nutrition(),
+                left, poisonTicks, amplifier, biters, arrows);
+        // said only where the old line would have cut it
+        boolean matters = nearestMelee < CombatCommit.POISON_BITE_ABORT;
+        if (matters && keep != _biteKept) {
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "food: bite_finish: %s at hp %.1f, %d ticks left, nearest %.1f, %d mobs, %d shooters, %.1f hp left if all of it lands",
+                    keep ? "the bite goes on" : "the bite is let go", player.getHealth(), left, nearestMelee, biters.size(), shooters,
+                    adris.altoclef.util.helpers.BiteFinish.after(player.getHealth(), Math.max(0, left), poisonTicks, amplifier, biters, arrows)));
+        }
+        _biteKept = matters && keep;
+        return keep;
     }
 
     // the cheap foe check first, the cell scan only when one is close enough to matter (rimScan). same edge the kill task steps back from.
