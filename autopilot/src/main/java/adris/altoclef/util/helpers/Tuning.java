@@ -969,6 +969,8 @@ public final class Tuning {
             // within 30 ticks gets the hands, the shield back on the creeper when it lights (CornerBite; mobs19 r17: a zombie bit
             // 36 times from the side while the hold faced an unlit creeper behind a block)
             java.util.Map.entry("corner_bite", 1.0),
+            // a run through water: one charged blow at the mob in reach that bit, the path paused for it (WetSwing, 23 Dec 2026)
+            java.util.Map.entry("wet_run_swing", 1.0),
             // (15 Dec 2026; on since 19 Dec, after the same day) a spot to land on from the air has the sky open over the five by
             // five round it, not over its own column alone (the buddy's Glide.openOverhead): no landing into a gap between crowns
             java.util.Map.entry("land_open_sky", 1.0),

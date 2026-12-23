@@ -120,6 +120,9 @@ public class MobDefenseChain extends SingleTaskChain {
     private long _bitAt = Long.MIN_VALUE / 2;
     // (corner_bite) the biter the hands are on this tick while a creeper is held, null for none; and the one last told in the log
     private Mob _cornerBiter;
+    // (wet_run_swing) the mob in reach the hands go to in a run through water, this tick, or null; and the pause for the blow
+    private Mob _wetBiter;
+    private final adris.altoclef.util.helpers.WetSwing _wetSwing = new adris.altoclef.util.helpers.WetSwing();
     private int _cornerBiteSaid = -1;
     // sneak while clicking, same reason as PlaceStationTask: a chest or a table in the wall opens instead of taking the block
     // game time of the last tick the projectile shield was called for. the food chain asks projectileDodging() and keeps its hands off
@@ -596,10 +599,16 @@ public class MobDefenseChain extends SingleTaskChain {
         coverDig = coverDig || lavaDig;
         // (Tuning small_cube_blow) a small magma cube about to hit gets the aura's blow, in a run and under the flee line too
         net.minecraft.world.entity.monster.cubemob.MagmaCube cubeBlow = coverDig || standHit ? null : smallCubeBlow(mod);
+        _wetBiter = coverDig || standHit || cubeBlow != null || _cornerBiter != null ? null : wetBiter(mod);
         if (cubeBlow != null) {
             // the hands on the cube as in a committed fight (its target first, the flee line the blow's own call), and the path
             // paused for the blow: the aim never takes the head from a walking path (CombatAim)
             _killAura.setPolicy(false, _brain.auraShield(), true, cubeBlow.getId());
+            _killAura.setRimGuard(-1);
+            mod.getClientBaritone().getPathingBehavior().requestPause();
+        } else if (_wetBiter != null) {
+            // (wet_run_swing) no shield: it slows the swim and stops the blow
+            _killAura.setPolicy(false, false, true, _wetBiter.getId());
             _killAura.setRimGuard(-1);
             mod.getClientBaritone().getPathingBehavior().requestPause();
         } else {
@@ -611,7 +620,7 @@ public class MobDefenseChain extends SingleTaskChain {
 
         // hit what is on us.
         List<Entity> entities = mod.getEntityTracker().getCloseEntities();
-        int fightId = _cornerBiter != null ? _cornerBiter.getId() : _brain.fightTarget();
+        int fightId = _cornerBiter != null ? _cornerBiter.getId() : _wetBiter != null ? _wetBiter.getId() : _brain.fightTarget();
         boolean fightApplied = false;
         boolean cubeApplied = false;
         try {
@@ -626,7 +635,8 @@ public class MobDefenseChain extends SingleTaskChain {
                             // the rod task), that one is the aura's by the task's own say
                             if (LookHelper.seesPlayer(entity, mod.getPlayer(), 10)
                                     && FoeRules.auraMaySwingAt(_brain.swingsAt(entity.getId()) || standHit && inArmReach(mod, entity)
-                                            || _cornerBiter != null && entity.getId() == _cornerBiter.getId(),
+                                            || _cornerBiter != null && entity.getId() == _cornerBiter.getId()
+                                            || _wetBiter != null && entity.getId() == _wetBiter.getId(),
                                     mod.getBehaviour().shouldExcludeFromMobDefense(entity))) {
                                 shouldForce = true;
                             }
@@ -798,6 +808,40 @@ public class MobDefenseChain extends SingleTaskChain {
             Debug.logInternal("creeper held, unlit: the hands on the " + biter.getType().toShortString() + " that bites, the shield back at the hiss");
         }
         return biter;
+    }
+
+    // (wet_run_swing) the mob to hit in a run through water, while WetSwing has the path wait for the blow, or null: the one that
+    // bit last (cornerBiter reads it), or a drowned with its trident up; within reach, in sight and no creeper near. an idle
+    // drowned is left: a blow calls the others
+    private Mob wetBiter(AltoClef mod) {
+        LocalPlayer self = mod.getPlayer();
+        long now = mod.getWorld().getGameTime();
+        Mob at = null;
+        if (adris.altoclef.util.helpers.WetSwing.on() && _brain.mode() == CombatCommit.Mode.RUN && self.isInWater() && !self.onGround()
+                && !self.isUsingItem() && !mod.getFoodChain().needsToEat() && _brain.auraRimGuard() < 0 && !_creeperStep.active()) {
+            if (now - _bitAt <= adris.altoclef.util.helpers.WetSwing.BITE_TICKS && mod.getWorld().getEntity(_biterId) instanceof Mob biter
+                    && wetTarget(mod, self, biter)) {
+                at = biter;
+            } else {
+                for (var d : mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Drowned.class,
+                        self.getBoundingBox().inflate(ReachRules.MELEE_REACH + 1))) {
+                    if (d.isAggressive() && d.getMainHandItem().is(Items.TRIDENT) && wetTarget(mod, self, d)
+                            && (at == null || d.distanceToSqr(self) < at.distanceToSqr(self))) at = d;
+                }
+            }
+            if (at != null && !mod.getWorld().getEntitiesOfClass(Creeper.class,
+                    self.getBoundingBox().inflate(adris.altoclef.util.helpers.WetSwing.CREEPER), Creeper::isAlive).isEmpty()) at = null;
+        }
+        boolean hands = _wetSwing.tick(now, at != null, self.getAttackStrengthScale(0), self.getCurrentItemAttackStrengthDelay());
+        if (_wetSwing.said() != null) {
+            Debug.logInternal("combat: wet_run_swing: " + _wetSwing.said() + (at == null ? "" : String.format(java.util.Locale.ROOT,
+                    " at the %s %.1f off", adris.altoclef.util.helpers.MobReachability.shortName(at), self.distanceTo(at))));
+        }
+        return hands ? at : null;
+    }
+
+    private static boolean wetTarget(AltoClef mod, LocalPlayer self, Mob mob) {
+        return mob.isAlive() && inArmReach(mod, mob) && !mod.getBehaviour().shouldExcludeFromForcefield(mob) && LookHelper.seesPlayer(mob, self, 10);
     }
 
     // (creeper_no_heading_block) a mob, no creeper, within the arm's reach of the buddy's eye
