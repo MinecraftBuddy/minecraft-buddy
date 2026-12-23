@@ -62,6 +62,26 @@ public class CombatCommitCoverFailWhyTest {
         assertEquals("a witch the cover does not know", c.coverFailWhy(tick(witch()), witch()));
     }
 
+    // (cover_zombie_far) no ground to dig, the box not shut: a mob too far off to be here in time does not void the cover
+    private static String why(double distance, boolean adult, boolean witchKnown) {
+        CombatCommit c = new CombatCommit();
+        c.skelFacts(new Skel(Set.of(), Set.of(), false, false, 0, true, 0, 16, false, false, true,
+                witchKnown ? Set.of(WITCH) : Set.of(), false, false, 0, adult ? Set.of(5) : Set.of()));
+        Foe mob = new Foe(5, distance, false, false, NEVER, Kind.NORMAL, distance - 0.5);
+        return c.coverFailWhy(tick(witch(), mob), witch());
+    }
+
+    @Test
+    public void aMeleeMobFarOffDoesNotVoidTheCover() {
+        String near = "a melee mob where the ground will not dig";
+        assertEquals("none (it holds)", why(16, true, true));
+        assertEquals("none (it holds)", why(8.1, true, true));
+        assertEquals(near, why(7.9, true, true));
+        assertEquals("none (it holds)", why(12.1, false, true));
+        assertEquals(near, why(11.9, false, true));
+        assertEquals(near, why(10, false, true));
+    }
+
     @Test
     public void theWitchAloneHolds() {
         CombatCommit c = with(true, false, Set.of(WITCH));

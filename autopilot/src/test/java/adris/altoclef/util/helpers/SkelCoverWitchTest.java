@@ -53,6 +53,40 @@ public class SkelCoverWitchTest {
         assertTrue(h.witchOutAt() < 0);
     }
 
+    // one failure of the cover at now, taken again just before it
+    private static void fails(SkelCover.Hold h, long now, String failed) {
+        h.witchFacts(true, true, true, 1, 8, 8);
+        h.step(now - 1, true, true, 14, LINE, 0, FAR, FAR, false, null, true, false);
+        assertTrue(h.on());
+        h.step(now, true, true, 14, LINE, 0, FAR, FAR, false, failed, true, false);
+        assertFalse(h.on());
+    }
+
+    // (cover_ground_retry) off the ground rests half a second, twice in 10 s, then 10 s; any other failure 10 s at once
+    @Test
+    public void offTheGroundIsAskedAgainSoon() {
+        SkelCover.Hold h = taken();
+        String air = "off the ground 1 s at 1, 2, 3";
+        fails(h, 121, air);
+        assertTrue(h.soon(121 + SkelCover.GROUND_RETRY_TICKS - 1));
+        assertFalse(h.takes(121 + SkelCover.GROUND_RETRY_TICKS - 1, true, true));
+        assertTrue(h.takes(121 + SkelCover.GROUND_RETRY_TICKS, true, true));
+        assertFalse(h.soon(121 + SkelCover.GROUND_RETRY_TICKS));
+        fails(h, 160, air);
+        assertTrue(h.takes(160 + SkelCover.GROUND_RETRY_TICKS, true, true));
+        fails(h, 200, air);
+        assertFalse(h.soon(201));
+        assertFalse(h.takes(200 + SkelCover.RETRY_FAILED_TICKS - 1, true, true));
+        // 10 s after the first the count is new
+        fails(h, 200 + SkelCover.RETRY_FAILED_TICKS + 1, air);
+        assertTrue(h.soon(200 + SkelCover.RETRY_FAILED_TICKS + 2));
+
+        SkelCover.Hold other = taken();
+        fails(other, 121, "no block of the pillbox went in at 1, 2, 3");
+        assertFalse(other.soon(122));
+        assertFalse(other.takes(121 + SkelCover.GROUND_RETRY_TICKS, true, true));
+    }
+
     @Test
     public void fullHpIsNoWayOutWhileThePoisonIsOn() {
         SkelCover.Hold h = taken();

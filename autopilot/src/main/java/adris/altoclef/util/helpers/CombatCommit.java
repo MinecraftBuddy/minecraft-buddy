@@ -1632,12 +1632,28 @@ public final class CombatCommit {
                 continue;
             }
             if (!foe.melee() || foe.kind() != Kind.NORMAL || foe.wither()) return false;
+            if (coverFarMelee(t, foe)) continue;
             melee = true;
             if (skel.adultZombies().contains(foe.id())) zombies++;
             else others = true;
         }
         if (!melee || skel.dig() || skel.shut()) return true;
         return zombieHold(zombies, others);
+    }
+
+    // (Tuning cover_zombie_far; E1223-0750.1) with a witch the cover holds against about, a plain melee mob too far off to be here
+    // before a box of blocks is shut (1 to 3 s) does not void the cover: at 4 hp a box a second old was dropped for a run through
+    // water because a zombie came within 16, and the harming on that run killed (realfort-dag02mobs-proef r13). adult zombies walk
+    // slower than the rest. the cover from a skeleton alone is as it was
+    static final double FAR_ZOMBIE = 8, FAR_MELEE = 12;
+
+    private boolean coverFarMelee(Tick t, Foe foe) {
+        if (foe.distance() <= (skel.adultZombies().contains(foe.id()) ? FAR_ZOMBIE : FAR_MELEE)) return false;
+        if (Tuning.get("cover_zombie_far", 0) <= 0) return false;
+        for (Foe other : t.foes()) {
+            if (other.kind() == Kind.LOBBER && skel.witches().contains(other.id())) return true;
+        }
+        return false;
     }
 
     // (E1220-2359.1) the first clause of coverHolds that fails, in the same order, for the witch run's note; no side effects
@@ -1663,6 +1679,7 @@ public final class CombatCommit {
             if (foe.wither()) return "a wither skeleton";
             if (!foe.melee()) return "a shooter of no cover kind";
             if (foe.kind() != Kind.NORMAL) return "a " + foe.kind().name().toLowerCase(java.util.Locale.ROOT) + " foe";
+            if (coverFarMelee(t, foe)) continue;
             melee = true;
         }
         if (!melee || skel.dig() || skel.shut()) return "none (it holds)";
@@ -1922,6 +1939,13 @@ public final class CombatCommit {
         strikePoisonLeft = left;
     }
 
+    // (cover_ground_retry) the cover failed for being off the ground and is asked again within half a second
+    private boolean strikeCoverSoon;
+
+    public void witchCoverSoon(boolean soon) {
+        strikeCoverSoon = soon;
+    }
+
     // the last strike held back, once, for the log
     public String takeStrikeHeld() {
         String note = strikeHeldNote;
@@ -1930,7 +1954,7 @@ public final class CombatCommit {
     }
 
     private boolean strikePoisonHolds(Tick t, Foe witch) {
-        if (strikePoisonLeft <= STRIKE_POISON_LEFT || witch.distance() <= WitchRules.STRIKE_REACH || !witchCoverInstead(t, witch)) return false;
+        if (strikePoisonLeft <= STRIKE_POISON_LEFT || witch.distance() <= WitchRules.STRIKE_REACH || !strikeCoverSoon && !witchCoverInstead(t, witch)) return false;
         if (t.now() - strikeHeldAt >= STRIKE_HELD_GAP || t.now() < strikeHeldAt) {
             strikeHeldAt = t.now();
             strikeHeldNote = String.format(java.util.Locale.ROOT, "witch_strike_poison: no strike at a witch %.1f blocks off, hp %.1f with "
@@ -3956,7 +3980,12 @@ public final class CombatCommit {
             return event;
         }
         Foe swap = takeover(t, target);
-        if (swap != null) return startFight(t, swap, swapWhy, Event.FIGHT_NEXT, chain);
+        if (swap != null) {
+            String again = strikeBitten(t, target, swap);
+            Event event = startFight(t, swap, swapWhy, Event.FIGHT_NEXT, chain);
+            if (again != null) idleNote = again;
+            return event;
+        }
         return fightOn(t, target);
     }
 
@@ -4110,6 +4139,24 @@ public final class CombatCommit {
     private boolean walkingToBlaze(Tick t, Foe target) {
         return lobberPick && t.health() > FLEE_HP && target.distance() <= BLAZE_SWAP_RANGE + FLYER_SLACK
                 && Math.abs(target.y()) <= BLAZE_FLOOR_HEIGHT + FLYER_SLACK;
+    }
+
+    // (Tuning strike_rearm_bite; E1223-0750.1) a spider's bite of 0.4 hp ended the strike at a witch after one blow, and the witch
+    // stood booked as struck for a minute: nobody swung at it for 11 s within 4.5 blocks at 19 hp, it drank and threw, and 68 of
+    // the last 70 hp were its (realfort-dag02mobs-proef r13). so a takeover by a plain melee mob takes the witch off the books,
+    // once in STRIKE_AGAIN_TICKS a witch, and idle strikes again by its own gates once that mob is dead. the takeover itself
+    // stays: with the bite on us the walk at a witch 4 off is the worse one
+    private final Map<Integer, Long> strikeRearmed = new HashMap<>();
+
+    private String strikeBitten(Tick t, Foe target, Foe swap) {
+        if (target.id() != strikeId || Tuning.get("strike_rearm_bite", 0) <= 0) return null;
+        if (!swap.melee() || swap.kind() != Kind.NORMAL || swap.wither() || swap.creeper() || swap.standsAndFights()) return null;
+        strikeRearmed.values().removeIf(at -> t.now() - at > WitchRules.STRIKE_AGAIN_TICKS || at > t.now());
+        if (strikeRearmed.putIfAbsent(target.id(), t.now()) != null) return null;
+        strikeSpent.remove(target.id());
+        strikeMissed.remove(target.id());
+        return String.format(java.util.Locale.ROOT, "strike_rearm_bite: #%d bit into the strike at a witch %.1f blocks off (hp %.1f), "
+                + "the strike may start again", swap.id(), target.distance(), t.health());
     }
 
     // the one we are swinging at is not the one hitting us. a shooter target with a melee foe that hit us in reach: that foe,

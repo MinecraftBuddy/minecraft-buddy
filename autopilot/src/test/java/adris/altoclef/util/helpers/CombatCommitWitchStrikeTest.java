@@ -119,6 +119,30 @@ public class CombatCommitWitchStrikeTest {
         assertFalse(strikes(one, NOW, 20, witch(8)));
     }
 
+    // (strike_rearm_bite) a spider's bite takes the fight over; with the spider dead the strike starts again, once a minute
+    private static Foe biter(int id, Kind kind) {
+        return new Foe(id, 1.5, false, false, 0, kind, 1.0);
+    }
+
+    @Test
+    public void aBiteThatEndsTheStrikeDoesNotSpendIt() {
+        CombatCommit c = onSight(false);
+        assertTrue(strikes(c, NOW, 20, witch(3)));
+        c.step(tick(NOW + 5, 19.6f, witch(3), witch(3), biter(4, Kind.NORMAL)));
+        assertEquals(4, c.targetId());
+        assertTrue(c.takeNote().startsWith("strike_rearm_bite:"));
+        long now = NOW + 40;
+        boolean again = false;
+        for (int i = 0; i < 10 && !again; i++) again = strikes(c, now + i, 19.6f, witch(3));
+        assertTrue(again);
+        // the second bite leaves it spent
+        c.step(tick(now + 20, 19.2f, witch(3), witch(3), biter(6, Kind.NORMAL)));
+        assertEquals(6, c.targetId());
+        String note = c.takeNote();
+        assertFalse(note != null && note.startsWith("strike_rearm_bite:"));
+        for (int i = 0; i < 10; i++) assertFalse(strikes(c, now + 60 + i, 19.2f, witch(3)));
+    }
+
     // one a minute a witch, another witch at once; after a cover again sooner, unless the last one never got within reach
     @Test
     public void onceAMinuteAWitch() {
@@ -322,6 +346,17 @@ public class CombatCommitWitchStrikeTest {
         c.takeStrikeHeld();
         strikes(c, NOW + 20, 18.1f, witch(10));
         assertEquals(null, c.takeStrikeHeld());
+    }
+
+    // (cover_ground_retry) the cover only waits half a second for the ground: the strike waits with it
+    @Test
+    public void aCoverAskedAgainSoonHoldsTheFarStrike() {
+        CombatCommit c = poisoned(16, false);
+        c.witchCoverSoon(true);
+        assertFalse(strikes(c, NOW, 18.1f, witch(10)));
+        assertFalse(strikes(c, NOW + 5, 18.1f, witch(10)));
+        c.witchCoverSoon(false);
+        assertTrue(strikes(c, NOW + 10, 18.1f, witch(10)));
     }
 
     @Test

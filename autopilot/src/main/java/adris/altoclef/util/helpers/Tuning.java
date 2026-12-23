@@ -2505,6 +2505,15 @@ public final class Tuning {
             // (22 Dec 2026, a fault fix, on) with more than 2 hp of poison still to come and the witch's cover to be had, no strike at a
             // witch out of reach: the cover first (CombatCommit.strikePoisonHolds)
             java.util.Map.entry("witch_strike_poison", 1.0),
+            // (23 Dec 2026, a fault fix, on) a strike at a witch that a bite of a plain melee mob took over counts as not struck, once a
+            // minute a witch: it may start again once that mob is dead (CombatCommit.strikeBitten)
+            java.util.Map.entry("strike_rearm_bite", 1.0),
+            // (23 Dec 2026, a fault fix, on) a cover that failed only for being off the ground is asked again after half a second, twice
+            // in 10 s, in place of 10 s; the strike at a witch with poison to come waits for it (SkelCover.failRetry)
+            java.util.Map.entry("cover_ground_retry", 1.0),
+            // (23 Dec 2026, a fault fix, on) the cover from a witch where the ground will not dig is not refused for a zombie over 8
+            // blocks off or another plain melee mob over 12: the box is shut before it is here (CombatCommit.coverFarMelee)
+            java.util.Map.entry("cover_zombie_far", 1.0),
             // (22 Dec 2026, a fault fix, on) no strike at a witch further than 4.5 that the walk to a mob refuses (banned for want of a
             // path): of 91 strikes in 6 days 8 began at one, stood in its line for up to 6 s, 6.1 hp lost against 2.0, none dead
             java.util.Map.entry("strike_no_way", 1.0),

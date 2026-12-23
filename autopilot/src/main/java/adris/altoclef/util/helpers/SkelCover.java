@@ -27,6 +27,10 @@ public final class SkelCover {
     public static final long STALL_TICKS = 1200;
     public static final long RETRY_STALL_TICKS = 600;
     public static final long RETRY_FAILED_TICKS = 200;
+    // (cover_ground_retry) the rest after a cover that failed for being off the ground, how often in RETRY_FAILED_TICKS, its words
+    public static final long GROUND_RETRY_TICKS = 10;
+    public static final int GROUND_TRIES = 2;
+    public static final String OFF_GROUND = "off the ground";
 
     public static boolean coverOn() {
         return Tuning.get("skel_cover", 0) > 0;
@@ -533,7 +537,7 @@ public final class SkelCover {
                 return;
             }
             if (failed != null) {
-                leave(now, "no cover here (" + failed + ")", RETRY_FAILED_TICKS);
+                leave(now, "no cover here (" + failed + ")", failRetry(now, failed));
                 return;
             }
             // (witch_cover: no witch within LEAVE_RANGE either, and the poison over) (mounted_no_run: nor a mounted mob)
@@ -632,7 +636,7 @@ public final class SkelCover {
             if (!tillDawn()) {
                 leave(now, why, retry);
             } else if (failed != null) {
-                leave(now, "no cover here (" + failed + ")", RETRY_FAILED_TICKS);
+                leave(now, "no cover here (" + failed + ")", failRetry(now, failed));
             } else if (!dawnSaid) {
                 dawnSaid = true;
                 note = String.format(Locale.ROOT, "%s: %s, but night on the surface at %.1f hp: the cover is held until dawn (night_hole_bedless)",
@@ -650,6 +654,30 @@ public final class SkelCover {
         // (witch_strike) the tick a witch's cover was last left with the hp back, far in the past for never
         public long witchOutAt() {
             return witchOutAt;
+        }
+
+        // (Tuning cover_ground_retry; E1223-0750.1) off the ground for a second (a knock, the edge of water) says nothing about the
+        // ground a step further, and was the first cause of a cover that failed, 26 of about 90. the 10 s rest after it left the
+        // buddy in a witch's line with poison to come, in a run or a strike (realfort-hap-proef r9). so it rests half a second,
+        // GROUND_TRIES times in RETRY_FAILED_TICKS; in water no cover is offered, whatever this clock says
+        private long groundFrom = Long.MIN_VALUE / 2;
+        private int groundTries;
+        private long soonUntil = Long.MIN_VALUE / 2;
+
+        private long failRetry(long now, String failed) {
+            if (!failed.startsWith(OFF_GROUND) || Tuning.get("cover_ground_retry", 0) <= 0) return RETRY_FAILED_TICKS;
+            if (now < groundFrom || now - groundFrom > RETRY_FAILED_TICKS) {
+                groundFrom = now;
+                groundTries = 0;
+            }
+            if (++groundTries > GROUND_TRIES) return RETRY_FAILED_TICKS;
+            soonUntil = now + GROUND_RETRY_TICKS;
+            return GROUND_RETRY_TICKS;
+        }
+
+        // the short rest is under way: the cover may be asked again within half a second
+        public boolean soon(long now) {
+            return !on && blocked(now) && now < soonUntil;
         }
 
         private void leave(long now, String why, long retry) {
