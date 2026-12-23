@@ -1500,7 +1500,8 @@ public class MobDefenseChain extends SingleTaskChain {
         for (Direction d : supportOrder) {
             BlockPos n = cell.relative(d);
             Direction face = d.getOpposite();
-            if (level.getFluidState(n).isEmpty() && level.getBlockState(n).isFaceSturdy(level, n, face)) {
+            if (level.getFluidState(n).isEmpty()
+                    && adris.altoclef.tasks.speedrun.gamer.tasks.CornerWallTask.takesBlock(level, n, face)) {
                 support = n;
                 clickFace = face;
                 break;

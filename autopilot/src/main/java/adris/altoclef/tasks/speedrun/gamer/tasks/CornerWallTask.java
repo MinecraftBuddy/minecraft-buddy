@@ -354,7 +354,7 @@ public final class CornerWallTask extends Task {
         boolean against = false;
         for (Direction d : TOP_SUPPORT) {
             BlockPos n = top.relative(d);
-            against |= level.getFluidState(n).isEmpty() && level.getBlockState(n).isFaceSturdy(level, n, d.getOpposite());
+            against |= level.getFluidState(n).isEmpty() && takesBlock(level, n, d.getOpposite());
         }
         if (!against) {
             BlockPos feet = player.blockPosition();
@@ -454,13 +454,21 @@ public final class CornerWallTask extends Task {
         return support(level, player, cell, order, new Direction[1]);
     }
 
+    // a face a block goes against. leaves are no sturdy face (nothing hangs on them), but a full block to click: a pillbox on a tree
+    // had 'no face in sight' on all four sides and never began (wall_on_leaves, hekseten8-proef run 16)
+    public static boolean takesBlock(net.minecraft.world.level.BlockGetter level, BlockPos n, Direction face) {
+        BlockState s = level.getBlockState(n);
+        return s.isFaceSturdy(level, n, face)
+                || adris.altoclef.util.helpers.Tuning.get("wall_on_leaves", 1) > 0 && s.isCollisionShapeFullBlock(level, n);
+    }
+
     // the first neighbour of the cell, in this order, with a sturdy dry face toward it in reach and in sight of the eye
     private static BlockPos support(Level level, LocalPlayer player, BlockPos cell, Direction[] order, Direction[] faceOut) {
         Vec3 eye = player.getEyePosition();
         for (Direction d : order) {
             BlockPos n = cell.relative(d);
             Direction face = d.getOpposite();
-            if (!level.getFluidState(n).isEmpty() || !level.getBlockState(n).isFaceSturdy(level, n, face)) continue;
+            if (!level.getFluidState(n).isEmpty() || !takesBlock(level, n, face)) continue;
             Vec3 at = facePoint(n, face);
             if (eye.distanceTo(at) > REACH) continue;
             BlockHitResult hit = level.clip(new ClipContext(eye, at.add(Vec3.atLowerCornerOf(d.getUnitVec3i()).scale(0.02)),

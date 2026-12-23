@@ -2269,6 +2269,8 @@ public final class Tuning {
             java.util.Map.entry("pillbox_feet_too", 1.0),
             // (23 Dec 2026, a fault fix) a wall's block goes into a cell with grass in it: the click stops on the grass (CornerWallTask)
             java.util.Map.entry("wall_through_grass", 1.0),
+            // (23 Dec 2026, a fault fix) a wall's block goes against leaves too, no sturdy face but a full block (CornerWallTask.takesBlock)
+            java.util.Map.entry("wall_on_leaves", 1.0),
             // (23 Dec 2026, a fault fix) the camp walk's give-ups wait while a whole path leads round to the camp (CampWholeWay)
             java.util.Map.entry("camp_whole_way", 1.0),
             // (23 Dec 2026, a fault fix) no hunt from the surface for an enderman in a cave under the sea (SeaRoof)

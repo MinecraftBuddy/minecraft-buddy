@@ -62,4 +62,12 @@ public class CommittedRunTaskTest {
         assertEquals("run shape: ticks 40 arrows 1 clear 0 break yes line 0",
                 CommittedRunTask.shapeLine(40, 1, 0, true, false));
     }
+
+    // a blow that lifts a swimmer clear of the water does not end the swim to the shore
+    @Test
+    public void ashoreIsStandingAndNotOutOfTheWater() {
+        assertTrue(CommittedRunTask.ashore(true, true));
+        assertFalse(CommittedRunTask.ashore(true, false));
+        assertFalse(CommittedRunTask.ashore(false, true));
+    }
 }

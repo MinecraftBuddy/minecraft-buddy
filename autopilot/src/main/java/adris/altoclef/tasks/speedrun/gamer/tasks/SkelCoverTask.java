@@ -837,7 +837,7 @@ public final class SkelCoverTask extends Task {
     private static int drop(Level level, BlockPos cell) {
         for (int down = 0; down < 9; down++) {
             BlockPos under = cell.below(down + 1);
-            if (level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) return down;
+            if (CornerWallTask.takesBlock(level, under, Direction.UP)) return down;
         }
         return 9;
     }

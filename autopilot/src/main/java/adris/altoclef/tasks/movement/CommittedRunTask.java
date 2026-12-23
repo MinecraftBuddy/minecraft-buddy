@@ -165,6 +165,12 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         return inWater && !onGround;
     }
 
+    // the swim to the shore is over once the feet stand on something: a blow that lifts a swimmer out of the water is not ashore (a
+    // drowned's, 23 Dec 2026: the shore was given up for a goal inland for a second, two searches at 1 hp)
+    static boolean ashore(boolean toShore, boolean onGround) {
+        return toShore && onGround;
+    }
+
     // standing on something, swimming or on a ladder: nothing to fall out of
     static boolean mayCancelHard(boolean onGround, boolean inWater, boolean onClimbable) {
         return onGround || inWater || onClimbable;
@@ -287,7 +293,7 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
                 _cachedGoal = new GoalBlock(shore.get());
                 _toShore = true;
             }
-        } else if (_toShore) {
+        } else if (ashore(_toShore, player.onGround())) {
             _awayFrom = NONE;
             _toShore = false;
             Goal run = runGoal(mod);
