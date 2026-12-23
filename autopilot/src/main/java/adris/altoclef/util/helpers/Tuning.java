@@ -2276,6 +2276,8 @@ public final class Tuning {
             java.util.Map.entry("creeper_fuse_first", 1.0),
             // (23 Dec 2026, a fault fix) a run afloat goes to a shore clear of the witch, creeper or trident (RunShore, CommittedRunTask)
             java.util.Map.entry("run_shore_clear", 1.0),
+            // (23 Dec 2026, a fault fix) a shore to flee or heal on is no cliff top: 6 above the feet at most (RunShore.low)
+            java.util.Map.entry("shore_low", 1.0),
             // (23 Dec 2026, a fault fix) out of the boat when every path ends on the water at one place for 10 s (BoatTrip.Stays)
             java.util.Map.entry("boat_stay_limit", 1.0),
             // no brewing stand and fewer than its 3 stone in the bag: no brew (the route's fallback, as without the cream), never

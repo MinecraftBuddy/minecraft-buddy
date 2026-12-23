@@ -42,6 +42,18 @@ public final class RunShore {
         return Tuning.get("run_shore_clear", 0) > 0;
     }
 
+    // (Tuning shore_low, a fault fix of 23 Dec 2026, on) land this far above the feet at most is a shore: the look takes a column's
+    // top, and a cliff's 33 up was picked from the river under it; six seconds of climbing in the witch's line (hekseten7 run 16)
+    public static final int RISE = 6;
+
+    public static boolean low(boolean key, int landY, int feetY) {
+        return !key || landY - feetY <= RISE;
+    }
+
+    public static boolean low(int landY, int feetY) {
+        return low(Tuning.get("shore_low", 0) > 0, landY, feetY);
+    }
+
     // land at (x, z) for a buddy at (px, pz): clear of each foe by its own distance; a new one no nearer to a witch than the buddy
     // is, and with no foe on the way
     public static boolean landOk(double x, double z, double px, double pz, List<Foe> foes, boolean picked) {

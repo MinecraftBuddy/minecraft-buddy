@@ -77,4 +77,14 @@ public class RunShoreTest {
         assertNull(RunShore.last(900));
         RunShore.picked(null, 0);
     }
+
+    // (shore_low) hekseten7 run 16: the cliff top at y 94 over the river at y 61
+    @Test
+    public void aCliffTopIsNoShore() {
+        assertFalse(RunShore.low(true, 94, 61));
+        assertTrue(RunShore.low(true, 67, 61));
+        assertFalse(RunShore.low(true, 68, 61));
+        assertTrue(RunShore.low(true, 55, 61));
+        assertTrue(RunShore.low(false, 94, 61));
+    }
 }

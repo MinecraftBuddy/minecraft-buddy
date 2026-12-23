@@ -528,7 +528,7 @@ final class CombatBrain {
         if (_witchShore == null && now - _witchLookAt >= HEAL_LAND_LOOK) {
             _witchLookAt = now;
             _witchShore = adris.altoclef.util.helpers.LandFinder.nearestLand(mod, p.blockPosition(), HEAL_LAND_REACH, false,
-                    land -> WitchShore.landOk(land.getX() + 0.5, land.getZ() + 0.5, px, pz, witches, false),
+                    land -> adris.altoclef.util.helpers.RunShore.low(land.getY(), p.getBlockY()) && WitchShore.landOk(land.getX() + 0.5, land.getZ() + 0.5, px, pz, witches, false),
                     land -> !witchSees(p, witches, land));
             if (_witchShore != null) Debug.logInternal("combat: heal_ashore_witch: ashore at " + _witchShore.toShortString() + ", "
                     + witches.size() + " witch(es) about");

@@ -316,7 +316,8 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
             RunShore.picked(last, now);
             return new GoalBlock(last.x(), last.y(), last.z());
         }
-        java.util.function.Predicate<BlockPos> ok = c -> RunShore.landOk(c.getX() + 0.5, c.getZ() + 0.5, px, pz, foes, false);
+        java.util.function.Predicate<BlockPos> ok = c -> RunShore.low(c.getY(), player.getBlockY())
+                && RunShore.landOk(c.getX() + 0.5, c.getZ() + 0.5, px, pz, foes, false);
         java.util.Optional<BlockPos> shore = PlaceStationTask.shoreNear(mod, c -> ok.test(c) && !seen(player, foes, c));
         if (shore.isEmpty()) shore = PlaceStationTask.shoreNear(mod, ok);
         if (shore.isEmpty()) shore = java.util.Optional.ofNullable(adris.altoclef.util.helpers.LandFinder.nearestLand(mod,
