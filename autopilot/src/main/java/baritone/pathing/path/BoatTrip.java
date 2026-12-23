@@ -1211,13 +1211,44 @@ public final class BoatTrip implements Helper {
         return Math.sqrt(best); // 72 of these a tick, one root each instead of twenty
     }
 
+    // arrivals on the water at one place, across the trips (each path makes its own)
+    static final class Stays {
+        static final double SAME = 3;
+        static final long GAP = 60, LIMIT = 200;
+        private double x, z;
+        private long from = Long.MIN_VALUE / 2, last = Long.MIN_VALUE / 2;
+
+        // one more arrival at x, z: true once they go on for LIMIT ticks within SAME of the first, none GAP after the last
+        boolean over(double x, double z, long now) {
+            if (now < last || now - last > GAP || Math.hypot(x - this.x, z - this.z) > SAME) {
+                this.x = x;
+                this.z = z;
+                from = now;
+            }
+            last = now;
+            if (now - from < LIMIT) return false;
+            from = now;
+            return true;
+        }
+    }
+
+    private static final Stays STAYS = new Stays();
+
     private Result arrive() {
         report("arrived");
         if (end == path.length() - 1) {
             // the path ends on the water, not the shore. either the goal's out here or the next segment
             // hasn't been spliced on yet. stay in the boat, the next executor will find us in it and row on
-            logDebug("segment ends on the water, staying aboard");
-            return Result.DONE;
+            // (Tuning boat_stay_limit, a fault fix of 23 Dec 2026, on) but not for ever: a goal two cells off that only feet get to
+            // (sand to dig under water) ended every path so, and the buddy sat in its boat for eight minutes, a new path several
+            // times a second. arriving on over and over at one place, it gets out
+            Vec3 at = ctx.player().position();
+            if (!STAYS.over(at.x, at.z, ctx.world().getGameTime())
+                    || adris.altoclef.util.helpers.Tuning.get("boat_stay_limit", 0) <= 0) {
+                logDebug("segment ends on the water, staying aboard");
+                return Result.DONE;
+            }
+            adris.altoclef.Debug.logInternal("boat: every path ends on the water here for " + Stays.LIMIT / 20 + " s, getting out");
         }
         // creative just poofs the boat on the first hit, no drop, which is fine: there's more where that came from
         if (Baritone.settings().boatPickup.value) {

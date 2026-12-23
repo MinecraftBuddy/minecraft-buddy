@@ -168,4 +168,22 @@ public class BanPolicyTest {
         bans.lift("couldn't reach it (1 try)", key -> true);
         assertFalse(bans.banned(Key.block(Dimension.OVERWORLD, 10, 70, 0)));
     }
+
+    // (creeper_way_fight) the witch the buddy fights is reachable again, the spider beside her stays out for the hunt
+    @Test
+    public void aFightEndsTheCreepersBanForThatMobAlone() {
+        bans.tick(0);
+        BanPolicy.creeperWayMobs(bans, List.of(Key.entity(7), Key.entity(8)), 10, 20);
+        BanPolicy.creeperWay(bans, List.of(Key.block(Dimension.OVERWORLD, 1, 70, 3)), 10, 20);
+        assertTrue(bans.entityBanned(7));
+        assertEquals(1, BanPolicy.creeperWayFight(bans, 7, "witch"));
+        assertFalse(bans.entityBanned(7));
+        assertTrue(bans.entityBanned(8));
+        assertTrue(bans.blockBanned(Dimension.OVERWORLD, 1, 70, 3));
+        // a ban for its own reason stays
+        BanPolicy.noPath(bans, 8, "spider");
+        BanPolicy.creeperWayFight(bans, 8, "spider");
+        assertTrue(bans.entityBanned(8));
+        assertEquals(0, BanPolicy.creeperWayFight(bans, 7, "witch"));
+    }
 }

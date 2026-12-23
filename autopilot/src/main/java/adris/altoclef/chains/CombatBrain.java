@@ -511,7 +511,10 @@ final class CombatBrain {
     // the swim ashore with a witch about, or null: none left to make (no such shore, and the swim away had its time)
     private adris.altoclef.tasksystem.Task witchShore(AltoClef mod, LocalPlayer p, List<double[]> witches, long now) {
         if (now < _witchSwimAt || now - _witchSwimAt > WitchShore.AGAIN) {
-            _witchShore = _witchAway = null;
+            // (run_shore_clear) the run before it had a shore already: the same one, while it is still clear
+            adris.altoclef.util.helpers.RunShore.Pick run = adris.altoclef.util.helpers.RunShore.on() ? adris.altoclef.util.helpers.RunShore.last(now) : null;
+            _witchShore = run == null ? null : new BlockPos(run.x(), run.y(), run.z());
+            _witchAway = null;
             _witchSwimFrom = now;
             _witchLookAt = Long.MIN_VALUE / 2;
         }
@@ -527,7 +530,11 @@ final class CombatBrain {
             if (_witchShore != null) Debug.logInternal("combat: heal_ashore_witch: ashore at " + _witchShore.toShortString() + ", "
                     + witches.size() + " witch(es) about");
         }
-        if (_witchShore != null) return new adris.altoclef.tasks.movement.GetToBlockTask(_witchShore);
+        if (_witchShore != null) {
+            adris.altoclef.util.helpers.RunShore.picked(new adris.altoclef.util.helpers.RunShore.Pick(_witchShore.getX(), _witchShore.getY(),
+                    _witchShore.getZ()), now);
+            return new adris.altoclef.tasks.movement.GetToBlockTask(_witchShore);
+        }
         if (now - _witchSwimFrom >= WitchShore.AWAY_TICKS) return null;
         if (_witchAway == null || Math.hypot(_witchAway.getX() + 0.5 - px, _witchAway.getZ() + 0.5 - pz) < WitchShore.AWAY_NEAR) {
             double[] to = WitchShore.away(px, pz, witches);
@@ -948,6 +955,8 @@ final class CombatBrain {
                     _fight.useToolsWhenUnarmed();
                     _fightId = target.getId();
                 }
+                if (adris.altoclef.util.helpers.Tuning.get("creeper_way_fight", 0) > 0 && mod.getBans().entityBanned(target.getId()))
+                    adris.altoclef.trackers.BanPolicy.creeperWayFight(mod.getBans(), target.getId(), adris.altoclef.trackers.EntityTracker.describe(target));
                 return _fight;
             }
             case RUN: {

@@ -458,6 +458,12 @@ public class PlaceStationTask extends Task {
                 .map(stand -> new BlockPos(stand.x(), stand.y(), stand.z()));
     }
 
+    // (run_shore_clear) the same, of the stands `ok` likes
+    public static java.util.Optional<BlockPos> shoreNear(AltoClef mod, java.util.function.Predicate<BlockPos> ok) {
+        return StationSpots.nearestShore(new World(mod), stance(mod), StationSpots.SHORE_RADIUS, s -> ok.test(new BlockPos(s.x(), s.y(), s.z())))
+                .map(stand -> new BlockPos(stand.x(), stand.y(), stand.z()));
+    }
+
     private static StationSpots.Stance stance(AltoClef mod) {
         LocalPlayer p = mod.getPlayer();
         BlockPos feet = p.blockPosition();

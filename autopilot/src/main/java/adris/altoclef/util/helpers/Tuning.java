@@ -2173,6 +2173,8 @@ public final class Tuning {
             // (21 Dec 2026, a fix, on) and the mobs by that creeper or past it, so a hunt picks another (CombatBrain.creeperWayBan;
             // nooit2 r51: the spider pursuit walked back to the creeper it had just run from)
             java.util.Map.entry("creeper_way_mobs", 1.0),
+            // (23 Dec 2026, a fault fix) ...but not for the buddy's own fight with one of them (BanPolicy.creeperWayFight)
+            java.util.Map.entry("creeper_way_fight", 1.0),
             // the nether pickaxe's craft aims at one more than the bag holds of that tool: a worn one in the bag made the craft
             // "done" before it began, and the gold step ended on the pickaxes kept in 6 of 13 nether runs, NetherPickTask (20 Nov 2026)
             java.util.Map.entry("pick_count_held", 1.0),
@@ -2253,6 +2255,12 @@ public final class Tuning {
             java.util.Map.entry("pillbox_corner_face", 1.0),
             // (23 Dec 2026, a fault fix) a side of the pillbox over a step down is filled from one lower (SkelCoverTask.nextBoxCell)
             java.util.Map.entry("pillbox_ledge_fill", 1.0),
+            // (23 Dec 2026, a fault fix) a torch that keeps a side of the pillbox open is broken (SkelCoverTask.torchCell)
+            java.util.Map.entry("pillbox_break_torch", 1.0),
+            // (23 Dec 2026, a fault fix) a run afloat goes to a shore clear of the witch, creeper or trident (RunShore, CommittedRunTask)
+            java.util.Map.entry("run_shore_clear", 1.0),
+            // (23 Dec 2026, a fault fix) out of the boat when every path ends on the water at one place for 10 s (BoatTrip.Stays)
+            java.util.Map.entry("boat_stay_limit", 1.0),
             // no brewing stand and fewer than its 3 stone in the bag: no brew (the route's fallback, as without the cream), never
             // the stand's craft out of the shut box: 3 of 3 such brews died in the open, CollectBlazeRodsTask (20 Nov 2026)
             java.util.Map.entry("brew_stand_stone_gate", 1.0),

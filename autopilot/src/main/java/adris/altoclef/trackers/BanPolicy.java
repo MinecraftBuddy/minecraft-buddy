@@ -281,15 +281,24 @@ public final class BanPolicy {
         return bans.banAll(blocks, OUTPOST_REASON, Bans.RUN, "logs/wool near the pillager outpost at " + (int) x + " " + (int) z);
     }
 
+    private static final String CREEPER_WAY_REASON = "by a creeper we ran from, or past it";
+
     // CombatBrain (creeper_way_ban): a run from a creeper that kept coming back ended clear, the logs and ores by it or past it
     // from here are out a while, one line for the lot
     public static int creeperWay(Bans bans, Iterable<Key> blocks, int x, int z) {
-        return bans.banAll(blocks, "by a creeper we ran from, or past it", CREEPER_WAY, "logs/ores by or past the creeper near " + x + " " + z);
+        return bans.banAll(blocks, CREEPER_WAY_REASON, CREEPER_WAY, "logs/ores by or past the creeper near " + x + " " + z);
     }
 
     // (creeper_way_mobs) the mobs by that creeper or past it, for the same time: the hunt's next pick is another one
     public static int creeperWayMobs(Bans bans, Iterable<Key> mobs, int x, int z) {
-        return bans.banAll(mobs, "by a creeper we ran from, or past it", CREEPER_WAY, "mobs by or past the creeper near " + x + " " + z);
+        return bans.banAll(mobs, CREEPER_WAY_REASON, CREEPER_WAY, "mobs by or past the creeper near " + x + " " + z);
+    }
+
+    // (Tuning creeper_way_fight, a fault fix of 23 Dec 2026, on) that ban is for the hunt alone: a mob the buddy fights off is back
+    // in, or the walk to it says "No way to get to the target" and the buddy stands still before it. two were killed so by a witch
+    // on 23 Dec, and 17 of 59 witch fights within 90 s of such a ban began so, against 1 of 199 others
+    public static int creeperWayFight(Bans bans, int id, String what) {
+        return bans.liftAll(CREEPER_WAY_REASON, key -> key.equals(Key.entity(id)), what + " by the creeper, it is fought");
     }
 
     // WorldSurvivalChain (drown_ore_ban): the drown escape began while a block was being broken under water; it and the same

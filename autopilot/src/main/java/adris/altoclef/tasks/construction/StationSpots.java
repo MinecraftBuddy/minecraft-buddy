@@ -555,6 +555,11 @@ final class StationSpots {
     // the flood only steps on floors). one with floor beside it wins over a lone stand, since the pick after the swim needs
     // somewhere to put the table. empty if the water goes on past radius
     static Optional<Stand> nearestShore(Cells w, Stance me, int radius) {
+        return nearestShore(w, me, radius, null);
+    }
+
+    // the same, of the stands `ok` likes (null: any)
+    static Optional<Stand> nearestShore(Cells w, Stance me, int radius, java.util.function.Predicate<Stand> ok) {
         Stand best = null;
         Stand bestLone = null;
         double bestD = Double.MAX_VALUE;
@@ -574,7 +579,7 @@ final class StationSpots {
                     if (d >= bestD && d >= bestLoneD) {
                         continue;
                     }
-                    if (!w.standable(x, y, z)) {
+                    if (!w.standable(x, y, z) || ok != null && !ok.test(new Stand(x, y, z))) {
                         continue;
                     }
                     if (floorBeside(w, x, y, z)) {

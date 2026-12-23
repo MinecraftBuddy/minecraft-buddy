@@ -7,6 +7,7 @@ import adris.altoclef.util.baritone.SnapshotGoal;
 import adris.altoclef.util.helpers.CombatCommit;
 import adris.altoclef.util.helpers.CombatRules;
 import adris.altoclef.util.helpers.RunKeepAhead;
+import adris.altoclef.util.helpers.RunShore;
 import adris.altoclef.util.helpers.WorldHelper;
 import adris.altoclef.tasks.construction.PlaceStationTask;
 import adris.altoclef.tasks.speedrun.gamer.tasks.SkelCoverTask;
@@ -275,17 +276,96 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
     private void pickGoal(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
         if (afloat(player.isInWater(), player.onGround())) {
+            Goal clear = RunShore.on() ? clearShore(mod, player) : null;
+            if (clear != null) {
+                _cachedGoal = clear;
+                _toShore = true;
+                return;
+            }
             java.util.Optional<BlockPos> shore = PlaceStationTask.shoreNear(mod);
             if (shore.isPresent()) {
                 _cachedGoal = new GoalBlock(shore.get());
                 _toShore = true;
             }
         } else if (_toShore) {
+            _awayFrom = NONE;
             _toShore = false;
             Goal run = runGoal(mod);
             if (run instanceof SnapshotGoal snapshot) snapshot.refresh();
             _cachedGoal = run;
         }
+    }
+
+    // (run_shore_clear) when the swim away from a witch began, NONE with none under way
+    private long _awayFrom = NONE;
+    private static final int LAND_REACH = 64;
+
+    // (run_shore_clear) the way out of the water with a witch, a creeper or a drowned with a trident about: a shore clear of them
+    // (RunShore), out of the throwers' line if there is one; without, straight away from a witch for a while. null: the nearest
+    // shore, as with none of them about
+    private Goal clearShore(AltoClef mod, LocalPlayer player) {
+        List<RunShore.Foe> foes = foesAbout(player);
+        if (foes.isEmpty()) {
+            _awayFrom = NONE;
+            return null;
+        }
+        long now = mod.getWorld().getGameTime();
+        double px = player.getX(), pz = player.getZ();
+        RunShore.Pick last = RunShore.last(now);
+        if (last != null && RunShore.landOk(last.x() + 0.5, last.z() + 0.5, px, pz, foes, true)) {
+            RunShore.picked(last, now);
+            return new GoalBlock(last.x(), last.y(), last.z());
+        }
+        java.util.function.Predicate<BlockPos> ok = c -> RunShore.landOk(c.getX() + 0.5, c.getZ() + 0.5, px, pz, foes, false);
+        java.util.Optional<BlockPos> shore = PlaceStationTask.shoreNear(mod, c -> ok.test(c) && !seen(player, foes, c));
+        if (shore.isEmpty()) shore = PlaceStationTask.shoreNear(mod, ok);
+        if (shore.isEmpty()) shore = java.util.Optional.ofNullable(adris.altoclef.util.helpers.LandFinder.nearestLand(mod,
+                player.blockPosition(), LAND_REACH, false, ok, null));
+        StringBuilder about = new StringBuilder();
+        for (RunShore.Foe f : foes) {
+            about.append(about.isEmpty() ? "" : ", ").append(f.kind().name().toLowerCase(java.util.Locale.ROOT)).append(' ')
+                    .append(Math.round(Math.hypot(f.x() - px, f.z() - pz))).append(" off");
+            shore.ifPresent(s -> about.append(" and ").append(Math.round(Math.hypot(f.x() - s.getX() - 0.5, f.z() - s.getZ() - 0.5))).append(" from it"));
+        }
+        if (shore.isPresent()) {
+            BlockPos s = shore.get();
+            RunShore.picked(new RunShore.Pick(s.getX(), s.getY(), s.getZ()), now);
+            adris.altoclef.Debug.logInternal("combat: run_shore_clear: ashore at " + s.toShortString() + ", "
+                    + Math.round(Math.hypot(s.getX() + 0.5 - px, s.getZ() + 0.5 - pz)) + " off (" + about + ")");
+            return new GoalBlock(s);
+        }
+        if (_awayFrom == NONE) _awayFrom = now;
+        if (!RunShore.swimsAway(foes, now - _awayFrom)) {
+            adris.altoclef.Debug.logInternal("combat: run_shore_clear: no shore clear of them, the nearest (" + about + ")");
+            return null;
+        }
+        double[] to = adris.altoclef.util.helpers.WitchShore.away(px, pz, foes.stream().filter(f -> f.kind() == RunShore.Kind.WITCH)
+                .map(f -> new double[] {f.x(), f.eyeY(), f.z()}).toList());
+        adris.altoclef.Debug.logInternal("combat: run_shore_clear: no shore clear of them, swimming away (" + about + ")");
+        return new baritone.api.pathing.goals.GoalXZ((int) Math.floor(to[0]), (int) Math.floor(to[1]));
+    }
+
+    // from the world and not from the crowd: that one holds who the run is from, and a creeper beside the shore counts too
+    private static List<RunShore.Foe> foesAbout(LocalPlayer player) {
+        List<RunShore.Foe> foes = new java.util.ArrayList<>();
+        for (Entity e : ((net.minecraft.client.multiplayer.ClientLevel) player.level()).entitiesForRendering()) {
+            RunShore.Kind kind = !e.isAlive() ? null : e instanceof net.minecraft.world.entity.monster.Witch ? RunShore.Kind.WITCH
+                    : e instanceof net.minecraft.world.entity.monster.Creeper ? RunShore.Kind.CREEPER
+                    : tridentIn(List.of(e)) ? RunShore.Kind.TRIDENT : null;
+            if (kind != null && e.distanceTo(player) <= kind.about) foes.add(new RunShore.Foe(kind, e.getX(), e.getEyeY(), e.getZ()));
+        }
+        return foes;
+    }
+
+    // a thrower among them has a line to a head over this cell
+    private static boolean seen(LocalPlayer player, List<RunShore.Foe> foes, BlockPos land) {
+        net.minecraft.world.phys.Vec3 head = new net.minecraft.world.phys.Vec3(land.getX() + 0.5, land.getY() + 1.5, land.getZ() + 0.5);
+        for (RunShore.Foe f : foes) {
+            if (RunShore.shoots(f) && player.level().clip(new net.minecraft.world.level.ClipContext(
+                    new net.minecraft.world.phys.Vec3(f.x(), f.eyeY(), f.z()), head, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, player)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+        }
+        return false;
     }
 
     // the very first issue goes through (nothing was handed over yet), after that one per gap. a clock that went backwards

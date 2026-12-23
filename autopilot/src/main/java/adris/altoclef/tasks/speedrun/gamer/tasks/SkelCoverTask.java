@@ -206,6 +206,11 @@ public final class SkelCoverTask extends Task {
     private BlockPos jumpFor;
     private long jumpAt;
     private int topJumps;
+    // (pillbox_break_torch) the break under way of what stands in a side's lower cell, and the ticks this box spent on such breaks
+    private Task torchBreak;
+    private BlockPos torchAt;
+    private int torchTicks;
+    private static final int TORCH_TICKS = 40;
     private int centreTicks;
     // a jump leaves the ground within this long of the press; back on the ground after it, the try is over
     private static final long JUMP_START_TICKS = 2;
@@ -540,6 +545,9 @@ public final class SkelCoverTask extends Task {
         current = null;
         jumpFor = null;
         topJumps = 0;
+        torchBreak = null;
+        torchAt = null;
+        torchTicks = 0;
         centreTicks = 0;
         // (witch_cover: the witch's side first in a witch's cover)
         List<Mob> first = witch && !s.witchLines().isEmpty() ? s.witchLines() : s.lines();
@@ -651,6 +659,24 @@ public final class SkelCoverTask extends Task {
             return null;
         }
         BlockPos next = blocks && boxClicks < BOX_MAX_CLICKS ? nextBoxCell(level, player) : null;
+        // (Tuning pillbox_break_torch, a fault fix of 23 Dec 2026, on) a side still open over a torch: nothing can be clicked against a
+        // torch and no block goes into its cell, so the side stayed open through every round, three boxes of the last four that did.
+        // the other sides first, then the torch is broken (one hit) and the side is built from its cell
+        if (next == null && blocks && boxClicks < BOX_MAX_CLICKS && breakTorchOn() && torchTicks < TORCH_TICKS) {
+            BlockPos torch = torchCell(mod, level);
+            if (torch != null) {
+                torchTicks++;
+                if (!torch.equals(torchAt)) {
+                    torchAt = torch;
+                    torchBreak = new adris.altoclef.tasks.construction.DestroyBlockTask(torch);
+                    Debug.logInternal("combat: " + boxLead + "pillbox_break_torch: "
+                            + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(torch).getBlock()).getPath()
+                            + " at " + torch.toShortString() + " keeps a side open, breaking it");
+                }
+                mod.getInputControls().releaseOwnedBy(keys);
+                return torchBreak;
+            }
+        }
         // (pillbox_top_support) the sides done as far as they go and the top with nothing to go against: a block on a wall's top
         if (next == null && topKey && blocks && topJumps < SkelCover.TOP_JUMPS && !CornerWallTask.solid(level, boxFeet.above(2))) {
             BlockPos support = topSupportCell(level, player);
@@ -750,6 +776,35 @@ public final class SkelCoverTask extends Task {
 
     static boolean ledgeFillOn() {
         return adris.altoclef.util.helpers.Tuning.get("pillbox_ledge_fill", 0) > 0;
+    }
+
+    static boolean breakTorchOn() {
+        return adris.altoclef.util.helpers.Tuning.get("pillbox_break_torch", 0) > 0;
+    }
+
+    // (pillbox_break_torch) the cell of a side still open, at the eye's height or under it, with a torch or the like in it that may
+    // be broken; null for none
+    private BlockPos torchCell(AltoClef mod, Level level) {
+        for (int i = 0; i < 4 && i < boxCells.size(); i++) {
+            BlockPos cell = boxCells.get(i);
+            if (CornerWallTask.solid(level, cell)) continue;
+            for (BlockPos c : new BlockPos[] {cell, cell.below()}) {
+                if (inTheWay(level, c) && !mod.getExtraBaritoneSettings().shouldAvoidBreaking(c)) return c;
+            }
+        }
+        return null;
+    }
+
+    // one hit breaks it, nothing stands on it and no block can be placed into it: a torch, a flower, a sapling. no crop of a
+    // farm and nothing that gives a signal
+    static boolean inTheWay(Level level, BlockPos c) {
+        return inTheWay(level.getBlockState(c), level.getBlockState(c).getCollisionShape(level, c).isEmpty(),
+                level.getBlockState(c).getDestroySpeed(level, c));
+    }
+
+    static boolean inTheWay(net.minecraft.world.level.block.state.BlockState state, boolean noBody, float hardness) {
+        return !state.isAir() && !state.canBeReplaced() && state.getFluidState().isEmpty() && noBody && hardness == 0
+                && !state.isSignalSource() && !(state.getBlock() instanceof net.minecraft.world.level.block.CropBlock);
     }
 
     static boolean cornerFaceOn() {
