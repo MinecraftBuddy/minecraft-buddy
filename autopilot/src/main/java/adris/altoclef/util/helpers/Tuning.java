@@ -2251,6 +2251,8 @@ public final class Tuning {
             // the skeleton pillbox's side over a drop gets a corner block beside it first, against the side wall already up, so it
             // has a face: the side toward a lower skeleton stayed open through both retry rounds, SkelCoverTask (20 Nov 2026)
             java.util.Map.entry("pillbox_corner_face", 1.0),
+            // (23 Dec 2026, a fault fix) a side of the pillbox over a step down is filled from one lower (SkelCoverTask.nextBoxCell)
+            java.util.Map.entry("pillbox_ledge_fill", 1.0),
             // no brewing stand and fewer than its 3 stone in the bag: no brew (the route's fallback, as without the cream), never
             // the stand's craft out of the shut box: 3 of 3 such brews died in the open, CollectBlazeRodsTask (20 Nov 2026)
             java.util.Map.entry("brew_stand_stone_gate", 1.0),

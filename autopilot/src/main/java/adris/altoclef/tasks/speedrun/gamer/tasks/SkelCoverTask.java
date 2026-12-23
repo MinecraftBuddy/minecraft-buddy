@@ -154,7 +154,7 @@ public final class SkelCoverTask extends Task {
     // an arrow in the finished pillbox sends it round its cells again this many times, then the dig, then no cover
     private static final int BOX_ROUNDS = 2;
     // cells one pillbox clicks at most (the four sides, their feet's cells for a face, the top)
-    private static final int BOX_MAX_CLICKS = 12;
+    private static final int BOX_MAX_CLICKS = 16;
 
     private final Supplier<Seen> seen;
     // (skel_cover_dig_first) dig first and build the pillbox: the key, or the over-runs cover with a melee mob near (the brain's)
@@ -696,6 +696,11 @@ public final class SkelCoverTask extends Task {
             if (boxUsable(level, player, cell)) return cell;
             BlockPos below = cell.below();
             if (cell.getY() == boxFeet.getY() + 1 && boxUsable(level, player, below)) return below;
+            // (Tuning pillbox_ledge_fill, a fault fix of 23 Dec 2026, on) a side over a step down has no face there either: the cell one
+            // lower first, on the ground of the step, which the eye over the cell's middle still sees past the edge. four of the first
+            // six boxes that said why stood open over such a side (openWhy: 'no face in sight; under it no face in sight')
+            if (ledgeFillOn() && cell.getY() == boxFeet.getY() + 1 && !CornerWallTask.solid(level, below)
+                    && boxUsable(level, player, below.below())) return below.below();
             // (Tuning pillbox_corner_face, a fix of 20 Nov 2026, on) a side over a drop has no face under it either: a corner beside
             // it, against the side wall already up, gives it one. the box stood '4 of 5 cells shut' with its side toward a
             // skeleton a block lower open through both retry rounds (heel-101, heel-110-mc2)
@@ -743,6 +748,10 @@ public final class SkelCoverTask extends Task {
         return best;
     }
 
+    static boolean ledgeFillOn() {
+        return adris.altoclef.util.helpers.Tuning.get("pillbox_ledge_fill", 0) > 0;
+    }
+
     static boolean cornerFaceOn() {
         return adris.altoclef.util.helpers.Tuning.get("pillbox_corner_face", 0) > 0;
     }
@@ -756,11 +765,20 @@ public final class SkelCoverTask extends Task {
             if (CornerWallTask.solid(level, cell)) continue;
             why.append(why.isEmpty() ? "; open: " : ", ").append("side ").append(i + 1).append(' ')
                     .append(Direction.getApproximateNearest(cell.getX() - boxFeet.getX(), 0, cell.getZ() - boxFeet.getZ()).getName())
-                    .append(" (").append(cellWhy(level, player, cell)).append("; under it ").append(cellWhy(level, player, cell.below())).append(')');
+                    .append(" (").append(cellWhy(level, player, cell)).append("; under it ").append(cellWhy(level, player, cell.below())).append(", ground ").append(drop(level, cell.below())).append(" down)");
         }
         if (why.isEmpty()) return "";
         return why + String.format(Locale.ROOT, "; the body at %.2f %.2f in the cell, %d ticks to its middle, %d clicks, round %d",
                 player.getX() - boxFeet.getX(), player.getZ() - boxFeet.getZ(), centreTicks, boxClicks, boxRounds);
+    }
+
+    // how far under this cell the first block with a top to stand on is, 0 right under it; 9 for none within that
+    private static int drop(Level level, BlockPos cell) {
+        for (int down = 0; down < 9; down++) {
+            BlockPos under = cell.below(down + 1);
+            if (level.getBlockState(under).isFaceSturdy(level, under, Direction.UP)) return down;
+        }
+        return 9;
     }
 
     private String cellWhy(Level level, LocalPlayer player, BlockPos cell) {
