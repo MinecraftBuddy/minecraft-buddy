@@ -206,4 +206,5 @@ adris.altoclef.util.helpers.SurfaceWant#endedAt,givenUpAt,hold the wander's surf
 adris.altoclef.util.helpers.HangingWater#_last,_since game ticks of the spell under a ceiling's water; a gap of a second begins them anew
 adris.altoclef.tasks.resources.MineAndCollectTask#_targetAt,_targetNow the block being mined now, good for 40 game ticks after its tick
 adris.altoclef.util.helpers.BiomeWant#ordered the animal of the order under way, set or emptied at each order's start
+adris.altoclef.util.helpers.RunWet#_at the game tick of the last run through water, good for 3 ticks
 adris.altoclef.util.helpers.RunShore#_pick,_pickAt the shore a swim goes to now, good for 5 s after it was last asked for

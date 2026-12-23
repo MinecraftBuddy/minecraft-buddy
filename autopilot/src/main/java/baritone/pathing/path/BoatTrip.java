@@ -218,6 +218,10 @@ public final class BoatTrip implements Helper {
         if (pos <= refusedUntil || pos + 1 >= path.length()) {
             return null;
         }
+        // (run_wet_clean) no boat got out in a run through water: a trident breaks it at once, and the launch stands still
+        if (ctx.world() != null && adris.altoclef.util.helpers.RunWet.under(ctx.world().getGameTime())) {
+            return null;
+        }
         if (!ctx.playerFeet().equals(path.positions().get(pos))) {
             return null; // not on this node yet, the movement before us is still going
         }

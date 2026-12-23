@@ -52,6 +52,8 @@ public class InventoryPauserProcess extends BaritoneProcessHelper {
     }
 
     public boolean stationaryForInventoryMove() {
+        // (run_wet_clean) a run through water waits for no swap
+        if (ctx.world() != null && adris.altoclef.util.helpers.RunWet.under(ctx.world().getGameTime())) return false;
         pauseRequestedLastTick = true;
         return safeToCancelLastTick && ticksOfStationary > 1;
     }

@@ -793,6 +793,31 @@ final class CombatBrain {
         }
     }
 
+    private final adris.altoclef.util.helpers.TridentAshore _tridentAshore = new adris.altoclef.util.helpers.TridentAshore();
+
+    // (trident_ashore) afloat with a drowned's trident just in us: that drowned is one to run from, at any armour (TridentAshore)
+    private void noteTridentAshore(AltoClef mod, LocalPlayer player, List<Mob> mobs, List<Foe> foes, long now) {
+        if (!adris.altoclef.util.helpers.TridentAshore.on()) return;
+        boolean afloat = player.isInWater() && !player.onGround() && !player.isPassenger();
+        int at = -1;
+        if (afloat) {
+            double melee = Double.POSITIVE_INFINITY;
+            for (Foe foe : foes) if (foe.melee()) melee = Math.min(melee, foe.distance());
+            for (int i = 0; i < foes.size(); i++) {
+                Foe foe = foes.get(i);
+                if (foe.kind() != Kind.NORMAL || !(mobs.get(i) instanceof net.minecraft.world.entity.monster.zombie.Drowned d) || !d.isHolding(Items.TRIDENT)) continue;
+                // the one run from already goes on without the line: a wave's edge between two throws ends nothing
+                boolean running = _tridentAshore.from() == foe.id();
+                if (!adris.altoclef.util.helpers.TridentAshore.asks(true, foe.sinceHit(), foe.distance(), running || player.hasLineOfSight(d), melee)) continue;
+                if (at < 0 || running) at = i;
+            }
+        }
+        boolean run = _tridentAshore.tick(now, afloat, at < 0 ? null : (Integer) foes.get(at).id(),
+                () -> adris.altoclef.tasks.movement.CommittedRunTask.clearShoreOff(mod, player));
+        if (_tridentAshore.said() != null) Debug.logInternal("combat: trident_ashore: " + _tridentAshore.said());
+        if (run) foes.set(at, runFrom(foes.get(at)));
+    }
+
     // (Tuning cell_mob_swing, a fault fix of 19 Dec 2026, on) the foes standing in the buddy's own cell, walls at the eye's height on
     // all four sides: the pillbox went up with a witch, a zombie and a skeleton in the hole, the witch counted as outside its walls,
     // and the buddy stood 14 s beside it without a swing (realfort-mobs17 r20). not a creeper: its own step answers it.
@@ -878,6 +903,7 @@ final class CombatBrain {
         _crowdBlazes = List.of();
         _swingAt.clear();
         _cellMobs.clear();
+        _tridentAshore.reset();
         _stance = CombatRules.Stance.CALM;
         _meleeNear = 0;
         _meleeAround = 0;
@@ -1321,6 +1347,7 @@ final class CombatBrain {
         boolean inFight = _commit.mode() == Mode.FIGHT && !_commit.perching() && !_commit.gapping();
         boolean shotByExcluded = gatherFoes(mod, dimension, book, now, player, mobs, foes, inFight);
         noteCellMobs(mod, player, mobs, foes, book, now);
+        noteTridentAshore(mod, player, mobs, foes, now);
         leaveSharedBoat(mod, player);
         if (inFight) addBlazesThatHitUs(mod, dimension, book, now, player, mobs, foes);
         // a swelling creeper stops being angry at us (the fuse goal pushes the chase aside), so the hostile list drops it right when
@@ -1374,6 +1401,7 @@ final class CombatBrain {
             Entity entity = mod.getWorld().getEntity(_commit.targetId());
             if (entity instanceof Mob mob && mob.isAlive()) {
                 target = tridentRun(foe(dimension, mob, mob.distanceTo(player), book, now, player).withPatrol(patrol(mod, mob, player)), mob, player);
+                if (_tridentAshore.from() == mob.getId()) target = runFrom(target);
             }
             noteEnderGone(dimension, entity, entity instanceof Mob m && m.isAlive(), player);
         }
@@ -2842,6 +2870,11 @@ final class CombatBrain {
                 || !mob.isHolding(Items.TRIDENT) || player.getArmorValue() >= TRIDENT_ARMOUR)) {
             return foe;
         }
+        return runFrom(foe);
+    }
+
+    // the same foe as one to run from at any hp
+    private static Foe runFrom(Foe foe) {
         return new Foe(foe.id(), foe.distance(), foe.ranged(), foe.creeper(), foe.sinceHit(), Kind.UNTOUCHABLE, foe.reachGap(), foe.sight(),
                 foe.sinceHitBefore(), foe.fast(), foe.splitType(), foe.splits(), foe.x(), foe.y(), foe.z(), foe.knocker(), foe.brute(), foe.wet(),
                 foe.wither());

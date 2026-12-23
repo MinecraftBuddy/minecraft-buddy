@@ -972,6 +972,10 @@ public final class Tuning {
             java.util.Map.entry("corner_bite", 1.0),
             // a run through water: one charged blow at the mob in reach that bit, the path paused for it (WetSwing, 23 Dec 2026)
             java.util.Map.entry("wet_run_swing", 1.0),
+            // (23 Dec 2026, a fault fix) no pause for an inventory move and no boat got out in a run through water (RunWet)
+            java.util.Map.entry("run_wet_clean", 1.0),
+            // (23 Dec 2026, a fault fix) afloat, a drowned whose trident hit is run from at any armour, to a shore within 16 (TridentAshore)
+            java.util.Map.entry("trident_ashore", 1.0),
             // (15 Dec 2026; on since 19 Dec, after the same day) a spot to land on from the air has the sky open over the five by
             // five round it, not over its own column alone (the buddy's Glide.openOverhead): no landing into a gap between crowns
             java.util.Map.entry("land_open_sky", 1.0),

@@ -191,6 +191,8 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
     @Override
     protected Task onTick(AltoClef mod) {
         shapeTick(mod);
+        LocalPlayer self = mod.getPlayer();
+        if (self != null && self.isInWater() && mod.getWorld() != null) adris.altoclef.util.helpers.RunWet.mark(mod.getWorld().getGameTime());
         return super.onTick(mod);
     }
 
@@ -324,7 +326,9 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         }
         java.util.function.Predicate<BlockPos> ok = c -> RunShore.low(c.getY(), player.getBlockY())
                 && RunShore.landOk(c.getX() + 0.5, c.getZ() + 0.5, px, pz, foes, false);
-        java.util.Optional<BlockPos> shore = PlaceStationTask.shoreNear(mod, c -> ok.test(c) && !seen(player, foes, c));
+        // (trident_ashore) tridents alone: the nearest, in their line or not; the few throws on land weigh less than a longer swim
+        java.util.Optional<BlockPos> shore = tridentsAlone(foes) ? java.util.Optional.empty()
+                : PlaceStationTask.shoreNear(mod, c -> ok.test(c) && !seen(player, foes, c));
         if (shore.isEmpty()) shore = PlaceStationTask.shoreNear(mod, ok);
         if (shore.isEmpty()) shore = java.util.Optional.ofNullable(adris.altoclef.util.helpers.LandFinder.nearestLand(mod,
                 player.blockPosition(), LAND_REACH, false, ok, null));
@@ -350,6 +354,19 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
                 .map(f -> new double[] {f.x(), f.eyeY(), f.z()}).toList());
         adris.altoclef.Debug.logInternal("combat: run_shore_clear: no shore clear of them, swimming away (" + about + ")");
         return new baritone.api.pathing.goals.GoalXZ((int) Math.floor(to[0]), (int) Math.floor(to[1]));
+    }
+
+    private static boolean tridentsAlone(List<RunShore.Foe> foes) {
+        return adris.altoclef.util.helpers.TridentAshore.on() && foes.stream().allMatch(f -> f.kind() == RunShore.Kind.TRIDENT);
+    }
+
+    // (trident_ashore) how far across the nearest shore clear of the foes about is, infinite for none near: the one a run would take
+    public static double clearShoreOff(AltoClef mod, LocalPlayer player) {
+        List<RunShore.Foe> foes = foesAbout(player);
+        double px = player.getX(), pz = player.getZ();
+        return PlaceStationTask.shoreNear(mod, c -> RunShore.low(c.getY(), player.getBlockY())
+                        && RunShore.landOk(c.getX() + 0.5, c.getZ() + 0.5, px, pz, foes, false))
+                .map(s -> Math.hypot(s.getX() + 0.5 - px, s.getZ() + 0.5 - pz)).orElse(Double.POSITIVE_INFINITY);
     }
 
     // from the world and not from the crowd: that one holds who the run is from, and a creeper beside the shore counts too
