@@ -73,7 +73,12 @@ public final class CreeperStep {
     // one creeper as the world sees it this tick. lit = swelling up or flint-and-steeled, pathNear = the path walks into it
     // fusing = the fuse still has charge in it, lit or deflating (a creeper that lost its line to us goes unlit with the swell
     // still up and relights the moment we walk back in). inView = about our height with a clear line, only an unlit one needs it
-    public record Seen(int id, boolean lit, double distance, boolean pathNear, boolean fusing, boolean inView) {
+    // fuse = how far along the swell is, in ticks of the 28 to 30 it takes (one first tracked mid fuse reads low)
+    public record Seen(int id, boolean lit, double distance, boolean pathNear, boolean fusing, boolean inView, double fuse) {
+        public Seen(int id, boolean lit, double distance, boolean pathNear, boolean fusing, boolean inView) {
+            this(id, lit, distance, pathNear, fusing, inView, 0);
+        }
+
         public Seen(int id, boolean lit, double distance, boolean pathNear, boolean fusing) {
             this(id, lit, distance, pathNear, fusing, true);
         }
@@ -81,6 +86,37 @@ public final class CreeperStep {
         public Seen(int id, boolean lit, double distance, boolean pathNear) {
             this(id, lit, distance, pathNear, lit);
         }
+    }
+
+    // (Tuning creeper_fuse_first, a fault fix of 23 Dec 2026, on) two lit at once: the shield on the one whose blast comes first,
+    // then on the next. the hold went to whichever was nearer by a hair: three lit at 2.8, the shield turned to the second and the
+    // first blew behind it half a second later, 7 hp through full diamond. a raised shield turned round blocks at once, its five
+    // ticks count from raising it alone, and it takes both blasts. fuses less than FUSE_LEAD ticks apart leave the hold alone
+    public static final double FUSE_LEAD = 4;
+
+    private static boolean fuseFirst() {
+        return Tuning.get("creeper_fuse_first", 0) > 0;
+    }
+
+    private String _turned;
+
+    // the hold went from one lit creeper to another this tick, once, for the log
+    public String takeTurned() {
+        String turned = _turned;
+        _turned = null;
+        return turned;
+    }
+
+    // the lit one within the blast's reach whose fuse is furthest along, the nearer of two equal ones. in a run only one the step
+    // would take there
+    private Seen nextBlast(List<Seen> creepers, int held, CombatCommit.Mode mode) {
+        Seen best = null;
+        for (Seen s : creepers) {
+            if (s.id() == held || !s.lit() || s.distance() > SHIELD_REACH || _capped.contains(s.id())) continue;
+            if (mode == CombatCommit.Mode.RUN && !s.pathNear() && s.distance() > TRIGGER) continue;
+            if (best == null || s.fuse() > best.fuse() || s.fuse() == best.fuse() && s.distance() < best.distance()) best = s;
+        }
+        return best;
     }
 
     private int _id = -1;
@@ -151,6 +187,8 @@ public final class CreeperStep {
         _log = false;
         _escalate = false;
         boolean idle = mode == CombatCommit.Mode.NONE;
+        Seen turnTo = null;
+        boolean shieldKept = false;
         if (_id >= 0) {
             Seen held = find(creepers, _id);
             if (held != null && !held.lit()) _litSince = -1;
@@ -169,6 +207,21 @@ public final class CreeperStep {
             // for the blast, 24 through full iron, the runner, 3 Nov 2026, attempt 179)
             Seen other = end == Event.NONE ? closestLitOther(creepers, _id) : null;
             boolean moveOn = other != null && other.distance() <= SHIELD_REACH && (!held.lit() || other.distance() < held.distance());
+            // (creeper_fuse_first) by the fuse and not the distance; and when the held one has blown, straight on to the next
+            // with the shield still up, a shield let go has its five ticks to wait again
+            if (fuseFirst() && (end == Event.NONE || end == Event.END_GONE)) {
+                Seen next = nextBlast(creepers, _id, mode);
+                moveOn = next != null && (held == null || !held.lit() || held.distance() > SHIELD_REACH || next.fuse() >= held.fuse() + FUSE_LEAD);
+                if (moveOn) {
+                    turnTo = next;
+                    shieldKept = _cornered;
+                    if (held == null || held.lit()) {
+                        _turned = String.format(java.util.Locale.ROOT, "creeper_fuse_first: from creeper #%d (%s) to #%d, fuse %.0f at %.1f, shield %s",
+                                _id, held == null ? "gone" : String.format(java.util.Locale.ROOT, "fuse %.0f at %.1f", held.fuse(), held.distance()),
+                                next.id(), next.fuse(), next.distance(), _cornered ? "kept up" : "not up yet");
+                    }
+                }
+            }
             if (end == Event.NONE && !moveOn) {
                 // the one we hold, lit again within SHIELD_CLOSE: the shield, as at the start. one stepped from to 5 blocks
                 // deflated, the run it handed to took over, and it lit again behind and blew at 3.3, 14.7 of its 20 hp, a
@@ -201,8 +254,9 @@ public final class CreeperStep {
             _cornered = false;
             if (!moveOn) return end;
         }
-        Seen pick = null;
+        Seen pick = turnTo;
         for (Seen s : creepers) {
+            if (turnTo != null) break;
             if (!triggers(s) || _capped.contains(s.id())) continue;
             // a run is already taking us away from everything, creepers included. stopping it to step is the step and the run
             // trading the wheel, so only when the run's own path is about to walk into a lit one, or one is already hissing
@@ -227,7 +281,7 @@ public final class CreeperStep {
         // staircase a block and a half below it and took it from 20 to 2 in the second it was seen, a shield in its hand (the
         // runner, 2 Nov 2026)
         // (within SHIELD_CLOSE a deflating one with charge left counts as lit: it lights again with that charge)
-        boolean boxed = shieldReady && (pick.lit() && pick.distance() <= SHIELD_REACH
+        boolean boxed = shieldKept || shieldReady && (pick.lit() && pick.distance() <= SHIELD_REACH
                 || pick.distance() <= TRIGGER && ((noHeading || back) && pick.lit() || pick.distance() <= SHIELD_CLOSE && pick.fusing()));
         _escalate = back && !boxed && (idle || mode == CombatCommit.Mode.FIGHT) && commitOn;
         // nowhere to go beats every plan that walks

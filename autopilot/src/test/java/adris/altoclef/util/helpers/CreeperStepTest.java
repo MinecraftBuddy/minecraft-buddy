@@ -2,6 +2,8 @@ package adris.altoclef.util.helpers;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import adris.altoclef.util.helpers.CombatCommit.Mode;
@@ -53,6 +55,52 @@ public class CreeperStepTest {
         CreeperStep step = new CreeperStep();
         assertEquals(Event.START, step.step(0, lit(7, 3.5), false));
         assertEquals(Event.NONE, step.step(1, List.of(new Seen(7, true, 3.5, false), new Seen(8, true, 5, false)), false));
+        assertEquals(7, step.creeperId());
+    }
+
+    private static Seen fuse(int id, double distance, double fuse) {
+        return new Seen(id, true, distance, false, true, true, fuse);
+    }
+
+    // (creeper_fuse_first)
+    @Test
+    public void theShieldStaysOnTheOneThatBlowsFirst() {
+        CreeperStep step = new CreeperStep();
+        assertEquals(Event.CORNERED, step.step(0, List.of(fuse(7, 2.9, 10)), true));
+        // the second lit is nearer by a hair, its fuse behind: the hold stays
+        assertEquals(Event.NONE, step.step(1, List.of(fuse(7, 2.9, 11), fuse(8, 2.8, 1)), true));
+        assertEquals(7, step.creeperId());
+        // the first has blown: on to the second in the same tick, the shield kept up though a potion is in the air
+        assertEquals(Event.CORNERED, step.step(2, List.of(fuse(8, 2.8, 18)), false));
+        assertEquals(8, step.creeperId());
+        assertTrue(step.cornered());
+        assertNotNull(step.takeTurned());
+        assertNull(step.takeTurned());
+    }
+
+    @Test
+    public void theHoldGoesToAFuseFurtherAlongAndNotBack() {
+        CreeperStep step = new CreeperStep();
+        assertEquals(Event.CORNERED, step.step(0, List.of(fuse(7, 2.5, 2)), true));
+        assertEquals(Event.CORNERED, step.step(1, List.of(fuse(7, 2.5, 3), fuse(8, 3.5, 20)), true));
+        assertEquals(8, step.creeperId());
+        assertEquals(Event.NONE, step.step(2, List.of(fuse(7, 2.4, 4), fuse(8, 3.5, 21)), true));
+        assertEquals(8, step.creeperId());
+    }
+
+    @Test
+    public void theFurthestFuseOfThreeAndNoneBeyondTheBlast() {
+        CreeperStep step = new CreeperStep();
+        assertEquals(Event.CORNERED, step.step(0, List.of(fuse(7, 2.5, 2)), true));
+        assertEquals(Event.CORNERED, step.step(1, List.of(fuse(7, 2.5, 3), fuse(8, 2.6, 9), fuse(9, 5, 15), fuse(10, 6.5, 25)), true));
+        assertEquals(9, step.creeperId());
+    }
+
+    @Test
+    public void nearlyEqualFusesLeaveTheHoldAlone() {
+        CreeperStep step = new CreeperStep();
+        assertEquals(Event.CORNERED, step.step(0, List.of(fuse(7, 3, 5)), true));
+        assertEquals(Event.NONE, step.step(1, List.of(fuse(7, 3, 6), fuse(8, 2, 9)), true));
         assertEquals(7, step.creeperId());
     }
 

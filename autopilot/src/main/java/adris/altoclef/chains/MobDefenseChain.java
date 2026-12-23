@@ -1592,7 +1592,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 }
                 // swell progress above zero = the fuse still has charge, even when it is deflating (swell dir -1)
                 seen.add(new CreeperStep.Seen(creeper.getId(), lit, distance, pathNear, lit || creeper.getSwelling(1) > 0.001f,
-                        CreeperStep.inView(creeper.getY() - player.getY(), creeper.hasLineOfSight(player))));
+                        CreeperStep.inView(creeper.getY() - player.getY(), creeper.hasLineOfSight(player)), creeper.getSwelling(1) * 28));
             }
         } catch (ConcurrentModificationException | ArrayIndexOutOfBoundsException | NullPointerException e) {
             // same weirdness as getClosestFusingCreeper. a tick with no creepers ends a step, the next tick starts it again
@@ -1604,6 +1604,8 @@ public class MobDefenseChain extends SingleTaskChain {
         boolean shieldReady = hasShield && !potions && !cooldown;
         boolean noHeading = noWayOut(mod, seen);
         CreeperStep.Event event = _creeperStep.step(now, seen, shieldReady, mode, enabled, noHeading);
+        String turned = _creeperStep.takeTurned();
+        if (turned != null) Debug.logInternal("combat: " + turned);
         // (a step that starts boxed in comes back as CORNERED, it is still the start of the step)
         // (the buddy's fork: with what the shield did, a shield that was never once raised in seventy game minutes of creepers
         // and skeletons, its durability still 336 at the death, said nothing of why, the runner, 2 Nov 2026)

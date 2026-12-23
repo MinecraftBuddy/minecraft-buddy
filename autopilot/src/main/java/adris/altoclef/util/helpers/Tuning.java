@@ -2265,6 +2265,8 @@ public final class Tuning {
             java.util.Map.entry("camp_whole_way", 1.0),
             // (23 Dec 2026, a fault fix) no hunt from the surface for an enderman in a cave under the sea (SeaRoof)
             java.util.Map.entry("sea_roof_skip", 1.0),
+            // (23 Dec 2026, a fault fix) of two lit creepers the shield faces the one that blows first (CreeperStep)
+            java.util.Map.entry("creeper_fuse_first", 1.0),
             // (23 Dec 2026, a fault fix) a run afloat goes to a shore clear of the witch, creeper or trident (RunShore, CommittedRunTask)
             java.util.Map.entry("run_shore_clear", 1.0),
             // (23 Dec 2026, a fault fix) out of the boat when every path ends on the water at one place for 10 s (BoatTrip.Stays)
