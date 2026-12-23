@@ -186,4 +186,12 @@ public class BanPolicyTest {
         assertTrue(bans.entityBanned(8));
         assertEquals(0, BanPolicy.creeperWayFight(bans, 7, "witch"));
     }
+
+    // (rod_ban_short) a rod on the ground lives five minutes: left for 30 s only
+    @Test
+    public void aRodIsLeftForLessLong() {
+        assertEquals(600, BanPolicy.noPathTicks("blaze_rod", true));
+        assertEquals(BanPolicy.NO_PATH, BanPolicy.noPathTicks("blaze_rod", false));
+        assertEquals(BanPolicy.NO_PATH, BanPolicy.noPathTicks("cow", true));
+    }
 }

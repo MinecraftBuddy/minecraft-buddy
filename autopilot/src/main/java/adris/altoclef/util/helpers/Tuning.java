@@ -2278,6 +2278,11 @@ public final class Tuning {
             java.util.Map.entry("run_shore_clear", 1.0),
             // (23 Dec 2026, a fault fix) a shore to flee or heal on is no cliff top: 6 above the feet at most (RunShore.low)
             java.util.Map.entry("shore_low", 1.0),
+            // (23 Dec 2026, a fault fix) a blaze rod on the ground with no path to it is left for 30 s, not 2 minutes (BanPolicy.noPath)
+            java.util.Map.entry("rod_ban_short", 1.0),
+            // (23 Dec 2026, a fault fix, the critic's narrow form) with rods in hand and every spawner dropped for the run, the one whose
+            // camp was reached is taken back before the sweep walks off (CampStallRules.lastBack)
+            java.util.Map.entry("last_camp_back", 1.0),
             // (23 Dec 2026, a fault fix) out of the boat when every path ends on the water at one place for 10 s (BoatTrip.Stays)
             java.util.Map.entry("boat_stay_limit", 1.0),
             // no brewing stand and fewer than its 3 stone in the bag: no brew (the route's fallback, as without the cream), never

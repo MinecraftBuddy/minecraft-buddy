@@ -142,4 +142,41 @@ public final class CampStallRules {
     public static boolean takeBackBag(int bag, double d, int takenBefore) {
         return bag >= REFILLED_BAG && d <= BAG_REACH && takenBefore < TAKEBACK_MAX;
     }
+
+    // (Tuning last_camp_back, a fault fix of 23 Dec 2026, on; minecraft-critic's narrow form) every spawner found was dropped for the run
+    // with rods in hand, and no rule above takes one back: 8 rods, both camps reached minutes before, the clock run out under the
+    // ghast shelter, then 14 minutes of sweep and a stall (omwegkamp r5; 3 of the 6 stalls with rods of 20 to 23 Dec). The one whose
+    // camp the run reached is taken back, once a spawner, LAST_AGAIN between two; the walk must begin within LAST_WALK
+    public static final long LAST_QUIET = 100;
+    public static final int LAST_GAP = 20;
+    public static final double LAST_REACH = 128;
+    public static final float LAST_HP = 16;
+    public static final long LAST_AGAIN = 6000;
+    public static final long LAST_WALK = 2400;
+
+    public static boolean lastBackOn() {
+        return takeBackOn() && Tuning.get("last_camp_back", 0) > 0;
+    }
+
+    // left: no spawner picked or kept. quiet: ticks of the rods task in a row since the last drop. sinceLast: ticks since the rule's
+    // last use, negative for never. fire: the effect or a potion for it
+    public static boolean lastBackNow(boolean left, int rods, int wanted, long quiet, long sinceLast, int bag, boolean fire, float hp, boolean shield) {
+        return left && rods >= 1 && rods < wanted && quiet >= LAST_QUIET && (sinceLast < 0 || sinceLast >= LAST_AGAIN)
+                && bag >= SHORT_BAG && (fire || hp >= LAST_HP && shield);
+    }
+
+    // one dropped spawner: how far, its take-backs, whether its camp was reached, this rule had it, or its way was judged itself
+    public static boolean lastBackOf(double d, int takenBefore, boolean reached, boolean hadIt, boolean wayJudged) {
+        return reached && !hadIt && !wayJudged && d <= LAST_REACH && takenBefore < TAKEBACK_MAX;
+    }
+
+    // the most rods first, then the nearest
+    public static boolean lastBackBetter(int rods, double d, int bestRods, double bestD) {
+        return rods != bestRods ? rods > bestRods : d < bestD;
+    }
+
+    // the walk back never began: the spawner goes again. walked: a tick of the camp walk since, or a rod
+    public static boolean lastBackOver(long since, boolean walked) {
+        return !walked && since >= LAST_WALK;
+    }
 }

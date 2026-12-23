@@ -100,7 +100,9 @@ final class RunMemoryFork {
         RunMemory.register("camp_run_dropped", () -> CollectBlazeRodsTask.campRunDropped(), () -> CollectBlazeRodsTask.forgetCampRunDropped(),
                 P + "tasks.resources.CollectBlazeRodsTask#_campRunDropped", P + "tasks.resources.CollectBlazeRodsTask#_campTakenBack",
                 P + "tasks.resources.CollectBlazeRodsTask#_campShortDropped", P + "tasks.resources.CollectBlazeRodsTask#_campDroppedWalked",
-                P + "tasks.resources.CollectBlazeRodsTask#_campOldTip", P + "tasks.resources.CollectBlazeRodsTask#_campSideTaken");
+                P + "tasks.resources.CollectBlazeRodsTask#_campOldTip", P + "tasks.resources.CollectBlazeRodsTask#_campSideTaken",
+                P + "tasks.resources.CollectBlazeRodsTask#_campReached", P + "tasks.resources.CollectBlazeRodsTask#_campRodsAt",
+                P + "tasks.resources.CollectBlazeRodsTask#_campLastTaken", P + "tasks.resources.CollectBlazeRodsTask#_campWayJudged");
         // (sea_stuck_drop_chunk) the chunks a repeated sea-stuck walk back dropped from the chunk searches
         RunMemory.register("chunk_unreachable", () -> ChunkUnreachable.size(), () -> ChunkUnreachable.forget(),
                 P + "util.helpers.ChunkUnreachable#_chunks");

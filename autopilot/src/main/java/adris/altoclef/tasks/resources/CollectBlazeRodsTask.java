@@ -3032,9 +3032,15 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private static final List<adris.altoclef.util.helpers.CampSide.Spot> _campDroppedWalked = new java.util.ArrayList<>();
     private static final java.util.Map<BlockPos, BlockPos> _campOldTip = new java.util.HashMap<>();
     private static final java.util.Set<BlockPos> _campSideTaken = new java.util.HashSet<>();
+    // (last_camp_back) the spawners whose camp the run reached, the rods that came in by each, those the rule took back, and those
+    // dropped by a rule that judged the way itself
+    private static final java.util.Set<BlockPos> _campReached = new java.util.HashSet<>();
+    private static final java.util.Map<BlockPos, Integer> _campRodsAt = new java.util.HashMap<>();
+    private static final java.util.Set<BlockPos> _campLastTaken = new java.util.HashSet<>();
+    private static final java.util.Set<BlockPos> _campWayJudged = new java.util.HashSet<>();
 
     public static int campRunDropped() {
-        return _campRunDropped.size() + _campTakenBack.size();
+        return _campRunDropped.size() + _campTakenBack.size() + _campReached.size() + _campRodsAt.size();
     }
 
     public static void forgetCampRunDropped() {
@@ -3044,6 +3050,10 @@ public class CollectBlazeRodsTask extends ResourceTask {
         _campDroppedWalked.clear();
         _campOldTip.clear();
         _campSideTaken.clear();
+        _campReached.clear();
+        _campRodsAt.clear();
+        _campLastTaken.clear();
+        _campWayJudged.clear();
     }
 
     // (camp_takeback) the blazes within CampStallRules.PROGRESS_REACH of a spawner dropped for the run, watched by reference as
@@ -3056,14 +3066,71 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private final List<adris.altoclef.util.helpers.CampSide.Spot> _campWalked = new java.util.ArrayList<>();
     private BlockPos _campNearestAt;
 
+    // (last_camp_back) the task's ticks in a row since the last drop for the run, its last tick, the rule's last use, and the
+    // spawner it took back whose walk has not begun, with the rods then
+    private long _lastQuiet, _lastTick = -1, _lastBackAt = -1;
+    private BlockPos _lastBackFor;
+    private int _lastBackRods;
+
+    private void campLastBackTick(AltoClef mod) {
+        if (mod.getWorld() == null || mod.getPlayer() == null) return;
+        long now = mod.getWorld().getGameTime();
+        long gap = _lastTick < 0 ? 0 : now - _lastTick;
+        _lastTick = now;
+        _lastQuiet = gap < 0 || gap > adris.altoclef.util.helpers.CampStallRules.LAST_GAP ? 0 : _lastQuiet + gap;
+        if (_lastBackFor == null) return;
+        BlockPos s = _lastBackFor;
+        boolean walked = _campWalkTick > _lastBackAt || mod.getItemStorage().getItemCount(Items.BLAZE_ROD) > _lastBackRods;
+        if (walked || now < _lastBackAt || _campRunDropped.contains(s) || !s.equals(_foundBlazeSpawner) && !s.equals(_rodSpawner)) {
+            _lastBackFor = null;
+        } else if (adris.altoclef.util.helpers.CampStallRules.lastBackOver(now - _lastBackAt, false)) {
+            _lastBackFor = null;
+            Debug.logInternal("blaze camp: no walk to the camp of the spawner at " + s.toShortString() + " in "
+                    + adris.altoclef.util.helpers.CampStallRules.LAST_WALK / 20 + " s since it was taken back, dropped for the run again (last_camp_back)");
+            campDrop(mod, s, true, "last_camp_back");
+        }
+    }
+
+    // (last_camp_back) nothing left to go to: the best spawner whose camp was reached is taken back. true when one was
+    private boolean campTakeBackLast(AltoClef mod) {
+        if (!adris.altoclef.util.helpers.CampStallRules.lastBackOn() || _foundBlazeSpawner != null || _rodSpawner != null) return false;
+        long now = mod.getWorld().getGameTime();
+        int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD), bag = BlazePillboxTask.blocksInBag(mod);
+        boolean on = adris.altoclef.util.helpers.FireRes.has(mod.getPlayer());
+        boolean shield = mod.getItemStorage().hasItem(Items.SHIELD) || mod.getItemStorage().hasItemInOffhand(Items.SHIELD);
+        if (!adris.altoclef.util.helpers.CampStallRules.lastBackNow(true, rods, _count, _lastQuiet, _lastBackAt < 0 ? -1 : now - _lastBackAt, bag,
+                on || FireResTrade.fireTicks(mod) > 0, mod.getPlayer().getHealth(), shield)) return false;
+        BlockPos best = null;
+        double bestD = 0;
+        for (BlockPos s : _campRunDropped) {
+            double d = mod.getPlayer().position().distanceTo(Vec3.atCenterOf(s));
+            if (!adris.altoclef.util.helpers.CampStallRules.lastBackOf(d, _campTakenBack.getOrDefault(s, 0), _campReached.contains(s),
+                    _campLastTaken.contains(s), _campWayJudged.contains(s))) continue;
+            if (best == null || adris.altoclef.util.helpers.CampStallRules.lastBackBetter(_campRodsAt.getOrDefault(s, 0), d,
+                    _campRodsAt.getOrDefault(best, 0), bestD)) {
+                best = s;
+                bestD = d;
+            }
+        }
+        if (best == null) return false;
+        _campLastTaken.add(best);
+        _lastBackAt = now;
+        _lastBackFor = best;
+        _lastBackRods = rods;
+        campTakeBack(mod, best, "last_camp_back: no spawner left, " + rods + " rods, its camp reached before, " + bag + " blocks, fire resistance "
+                + (on ? mod.getPlayer().getEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE).getDuration() / 20 : 0) + " s,", bestD);
+        return true;
+    }
+
     private void campTakeBackWatch(AltoClef mod) {
+        campLastBackTick(mod);
         if (!adris.altoclef.util.helpers.CampStallRules.takeBackOn() || _campRunDropped.isEmpty() || mod.getWorld() == null
                 || mod.getPlayer() == null || WorldHelper.getCurrentDimension() != Dimension.NETHER) {
             _droppedWatched.clear();
             _droppedRods = -1;
             return;
         }
-        if (campTakeBackBag(mod) || campTakeBackSide(mod)) return;
+        if (campTakeBackBag(mod) || campTakeBackSide(mod) || campTakeBackLast(mod)) return;
         double reach = adris.altoclef.util.helpers.CampStallRules.PROGRESS_REACH;
         int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
         boolean rodIn = _droppedRods >= 0 && rods > _droppedRods;
@@ -3248,6 +3315,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkStallAll = rodGained ? 0 : _campWalkStallAll + stepAll;
             _campWalkStallRods = rodGained ? 0 : adris.altoclef.util.helpers.CampStallRules.rodsClock(_campWalkStallRods, stepAll, campProgressAt(), now);
         }
+        if (_foundBlazeSpawner != null && _campWalkBest != null && _campWalkBest <= adris.altoclef.util.helpers.CampStallRules.NEAR) {
+            _campReached.add(_foundBlazeSpawner.immutable());
+        }
     }
 
     // (camp_stall) the give-up: no closer for STALL_S while beyond NEAR, the spawner dropped (for the run when near enough or
@@ -3297,6 +3367,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
                     "no way to its blaze camp", adris.altoclef.trackers.Bans.RUN);
             // (camp_takeback) watched from here: a rod or a blaze kill near it takes it back
             _campRunDropped.add(spawner);
+            _lastQuiet = 0;
+            if (why.equals("camp_walk_hold") || why.equals("camp_takeback_side")) _campWayJudged.add(spawner.immutable());
             int bag = BlazePillboxTask.blocksInBag(mod);
             if (adris.altoclef.util.helpers.CampStallRules.shortDrop(bag)) {
                 _campShortDropped.add(spawner.immutable());
@@ -4657,6 +4729,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
         BlockPos s = _foundBlazeSpawner;
         double from = s == null ? Double.MAX_VALUE : Math.sqrt(s.distSqr(mod.getPlayer().blockPosition()));
+        if (s != null && _rodsSeen >= 0 && rods > _rodsSeen) _campRodsAt.merge(s.immutable(), rods - _rodsSeen, Integer::sum);
         if (adris.altoclef.util.helpers.SpawnerKeepRules.rodFrom(adris.altoclef.util.helpers.SpawnerKeepRules.on(), _rodsSeen, rods, s != null, from)
                 && !s.equals(_rodSpawner)) {
             _rodSpawner = s.immutable();

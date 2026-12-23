@@ -135,4 +135,38 @@ public class CampStallRulesTest {
         assertFalse(CampStallRules.takeBackBag(150, 257, 0));
         assertFalse(CampStallRules.takeBackBag(150, 20, CampStallRules.TAKEBACK_MAX));
     }
+
+    // (last_camp_back) omwegkamp r5: 8 of 9 rods, both spawners dropped, both camps reached, 213 blocks, one potion
+    @Test
+    public void theLastReachedCampIsTakenBack() {
+        assertTrue(CampStallRules.lastBackNow(true, 8, 9, 100, -1, 213, true, 12, false));
+        assertFalse(CampStallRules.lastBackNow(false, 8, 9, 100, -1, 213, true, 12, false));
+        assertFalse(CampStallRules.lastBackNow(true, 0, 9, 100, -1, 213, true, 12, false));
+        assertFalse(CampStallRules.lastBackNow(true, 9, 9, 100, -1, 213, true, 12, false));
+        assertFalse(CampStallRules.lastBackNow(true, 8, 9, 99, -1, 213, true, 12, false));
+        assertFalse(CampStallRules.lastBackNow(true, 8, 9, 100, 5999, 213, true, 12, false));
+        assertTrue(CampStallRules.lastBackNow(true, 8, 9, 100, 6000, 213, true, 12, false));
+        assertFalse(CampStallRules.lastBackNow(true, 8, 9, 100, -1, 47, true, 12, false));
+        // with no fire resistance only healthy and behind a shield
+        assertTrue(CampStallRules.lastBackNow(true, 8, 9, 100, -1, 213, false, 16, true));
+        assertFalse(CampStallRules.lastBackNow(true, 8, 9, 100, -1, 213, false, 15, true));
+        assertFalse(CampStallRules.lastBackNow(true, 8, 9, 100, -1, 213, false, 20, false));
+    }
+
+    @Test
+    public void whichCampAndHowLong() {
+        assertTrue(CampStallRules.lastBackOf(31, 0, true, false, false));
+        assertTrue(CampStallRules.lastBackOf(128, 1, true, false, false));
+        assertFalse(CampStallRules.lastBackOf(129, 0, true, false, false));
+        assertFalse(CampStallRules.lastBackOf(31, 2, true, false, false));
+        assertFalse(CampStallRules.lastBackOf(31, 0, false, false, false));
+        assertFalse(CampStallRules.lastBackOf(31, 0, true, true, false));
+        assertFalse(CampStallRules.lastBackOf(31, 0, true, false, true));
+        assertTrue(CampStallRules.lastBackBetter(5, 100, 3, 10));
+        assertFalse(CampStallRules.lastBackBetter(3, 10, 5, 100));
+        assertTrue(CampStallRules.lastBackBetter(3, 10, 3, 20));
+        assertFalse(CampStallRules.lastBackOver(2399, false));
+        assertTrue(CampStallRules.lastBackOver(2400, false));
+        assertFalse(CampStallRules.lastBackOver(5000, true));
+    }
 }

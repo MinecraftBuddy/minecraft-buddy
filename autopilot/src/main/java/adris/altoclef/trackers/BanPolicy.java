@@ -33,6 +33,9 @@ public final class BanPolicy {
     public static final long NO_ROOM = 1200;
     // two path searches for a mob came back empty (CalcFailureWatch). it ends early when the mob hits us
     public static final long NO_PATH = 2400;
+    // (Tuning rod_ban_short, a fault fix of 23 Dec 2026, on) the same for a blaze rod on the ground: it is gone after 5 minutes, and
+    // the blazes about that priced the way out of reach move. two lay 2 to 3 blocks off till they went, the order one rod short
+    public static final long ROD_NO_PATH = 600;
     // a foe we stopped waiting on because of lava by it (LavaShore). a minute: it wanders off the shore, the pool does not move
     public static final long LAVA_SHORE = 1200;
     // the neighbours of a block a search proved unreachable (MineAndCollectTask)
@@ -133,9 +136,14 @@ public final class BanPolicy {
         return bans.ban(Key.entity(id), "chase got nowhere: " + what, TASK_GAVE_UP);
     }
 
+    static long noPathTicks(String what, boolean rodShort) {
+        return rodShort && "blaze_rod".equals(what) ? ROD_NO_PATH : NO_PATH;
+    }
+
     // CalcFailureWatch: the second empty search. a hit from it proves there is a way
     public static boolean noPath(Bans bans, int id, String what) {
-        long keep = "blaze".equals(what) ? blazeKeepTicks() : 0;
+        long keep = "blaze".equals(what) ? blazeKeepTicks()
+                : noPathTicks(what, adris.altoclef.util.helpers.Tuning.get("rod_ban_short", 0) > 0);
         // (Tuning blaze_stand_ban: the stand it was banned from counts too, StandBan)
         if ("blaze".equals(what) && adris.altoclef.util.helpers.StandBan.on()) {
             var mc = net.minecraft.client.Minecraft.getInstance();
