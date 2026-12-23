@@ -188,6 +188,12 @@ public class FishHuntTask extends Task {
         return _shunned.stream().anyMatch(s -> now - s[2] <= FishSwim.SHUN_TICKS && Math.hypot(s[0] - x, s[1] - z) < FishSwim.SHUN);
     }
 
+    // (fish_shun_walk) a fish in water left for its drowned: the walk after the fish leaves it alone as well
+    public boolean shuns(Entity fish) {
+        return adris.altoclef.util.helpers.Tuning.get("fish_shun_walk", 0) > 0 && fish.level() != null
+                && shunned(fish.getX(), fish.getZ(), fish.level().getGameTime());
+    }
+
     private void pick(AltoClef mod, LocalPlayer player, ClientLevel world, long now, boolean stop) {
         if (_swungAt != null && (_swungAt.isRemoved() || !_swungAt.isAlive())) {
             if (now - _swungTick <= 20) {

@@ -70,7 +70,8 @@ public class KillAndLootTask extends ResourceTask {
         super(itemTargets.clone());
         _toKill = toKill;
         _onlyId = -1;
-        _killTask = new KillEntitiesTask(_toKill);
+        _killTask = adris.altoclef.tasks.entity.FishHuntTask.hunts(_toKill) ? new KillEntitiesTask(this::fishAllowed, this::fishAllowed, _toKill)
+                : new KillEntitiesTask(_toKill);
     }
 
     // the id of the one the kill walk is after right now, -1 for none. a dead or unloaded one is none: the kill walk only lets
@@ -91,6 +92,13 @@ public class KillAndLootTask extends ResourceTask {
 
     // (Tuning fish_swim, off) the swim after salmon and cod of this hunt, made at its first use
     private adris.altoclef.tasks.entity.FishHuntTask _fishHunt;
+
+    // (fish_shun_walk, a fault fix of 23 Dec 2026, on) the walk goes to no fish the swim left for a drowned's trident: from the bank,
+    // the drowned 14 off, it went back to the same salmon every few seconds, twelve tridents in three minutes (realfort-drietand.B
+    // run 1)
+    private boolean fishAllowed(Entity fish) {
+        return _fishHunt == null || !_fishHunt.shuns(fish);
+    }
 
     @Override
     protected void onResourceStart(AltoClef mod) {
@@ -157,6 +165,7 @@ public class KillAndLootTask extends ResourceTask {
                 return _fishHunt;
             }
         }
+        if (chase && _fishHunt != null && !mod.getEntityTracker().entityFound(this::fishAllowed, _toKill)) chase = false;
         if (!chase) {
             if (isInWrongDimension(mod)) {
                 setDebugState("Going to correct dimension.");
