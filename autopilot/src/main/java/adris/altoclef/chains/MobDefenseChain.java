@@ -493,6 +493,8 @@ public class MobDefenseChain extends SingleTaskChain {
         // (lava_dig_keep_tool: nor while the lava escape's path mines its way out, LavaDig)
         boolean mayShield = !creeperShield && !_creeperStep.active() && Baritone.settings().altoDodgeProjectiles.value && hasShield(mod)
                 && !lavaDigging(mod)
+                // (run_sprint_swim) nor in the swim to the shore under water
+                && !adris.altoclef.util.helpers.RunWet.dashing(mod.getWorld().getGameTime())
                 && !adris.altoclef.util.helpers.SkelCover.coverKeepsShieldDown(_brain.coverPlacing(), _brain.coverDigging(),
                 adris.altoclef.util.helpers.SkelCover.digNoShieldOn());
         // (never for a ghast's ball, whatever the behaviour's noFireballShield says: the shield takes its damage and none of its
@@ -817,7 +819,7 @@ public class MobDefenseChain extends SingleTaskChain {
         LocalPlayer self = mod.getPlayer();
         long now = mod.getWorld().getGameTime();
         Mob at = null;
-        if (adris.altoclef.util.helpers.WetSwing.on() && _brain.mode() == CombatCommit.Mode.RUN && self.isInWater() && !self.onGround()
+        if (adris.altoclef.util.helpers.WetSwing.on() && !adris.altoclef.util.helpers.RunWet.dashing(now) && _brain.mode() == CombatCommit.Mode.RUN && self.isInWater() && !self.onGround()
                 && !self.isUsingItem() && !mod.getFoodChain().needsToEat() && _brain.auraRimGuard() < 0 && !_creeperStep.active()) {
             if (now - _bitAt <= adris.altoclef.util.helpers.WetSwing.BITE_TICKS && mod.getWorld().getEntity(_biterId) instanceof Mob biter
                     && wetTarget(mod, self, biter)) {

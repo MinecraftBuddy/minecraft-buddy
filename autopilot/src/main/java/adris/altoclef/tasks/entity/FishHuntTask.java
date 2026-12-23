@@ -6,14 +6,10 @@ import adris.altoclef.tasks.movement.GetToXZTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.CreeperBowHunt;
-import adris.altoclef.util.helpers.CreeperTurn;
 import adris.altoclef.util.helpers.FishSwim;
-import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.WorldHelper;
 import baritone.api.utils.Dimension;
-import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
-import baritone.behavior.look.CombatAimMath;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,7 +33,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 
 // (Tuning fish_swim, off; FishSwim has the numbers and why) the hunt for salmon and cod as a player does it: under water with the
 // sprint key, the head on the fish, one hit, through the drop, up for air, and along to other water when this one is empty. by
@@ -68,7 +63,7 @@ public class FishHuntTask extends Task {
     // the walk off the shore, made anew each 3 s as the fish moves
     private Task _shoreWalk;
     private long _shoreAt;
-    private boolean _keysHeld;
+    private final HandSwim _hands = new HandSwim();
     // last seated in a boat: from the boat's top it goes straight at the fish, with no walk made for it
     private long _seatedAt = Long.MIN_VALUE / 2;
     // the land gone to from the drowned, picked anew each LEAVE_TICKS, and the places they were at: x, z, the tick
@@ -337,12 +332,12 @@ public class FishHuntTask extends Task {
         if (_rising || _target == null && player.isUnderWater()) {
             setDebugState("Up for air");
             stopWalk(mod);
-            keys(mod, false, false);
-            key(mod, Input.JUMP, true);
+            _hands.keys(mod, false, false);
+            _hands.key(mod, Input.JUMP, true);
             return null;
         }
         if (_away != null) {
-            release(mod);
+            _hands.release(mod);
             setDebugState("Away from the drowned");
             return _awayWalk;
         }
@@ -351,18 +346,18 @@ public class FishHuntTask extends Task {
         if (player.isPassenger() && (_target != null || _hop == null || there(player))) {
             setDebugState("Out of the boat");
             stopWalk(mod);
-            keys(mod, false, false);
-            key(mod, Input.SNEAK, true);
+            _hands.keys(mod, false, false);
+            _hands.key(mod, Input.SNEAK, true);
             _seatedAt = now;
             return null;
         }
         if (_target == null) {
-            release(mod);
+            _hands.release(mod);
             if (_hop == null) {
                 setDebugState("Looking for a fish in this water");
                 stopWalk(mod);
                 // (afloat while it looks)
-                if (player.isInWater()) key(mod, Input.JUMP, true);
+                if (player.isInWater()) _hands.key(mod, Input.JUMP, true);
                 return null;
             }
             boolean there = there(player);
@@ -380,7 +375,7 @@ public class FishHuntTask extends Task {
         boolean drop = _target instanceof ItemEntity;
         if (!player.isInWater() && now - _seatedAt > 60) {
             // the shore: the walk goes into the water by itself, over the fish
-            release(mod);
+            _hands.release(mod);
             setDebugState("Into the water for a " + name());
             BlockPos at = _target.blockPosition();
             if (_shoreWalk == null || now - _shoreAt > 60) {
@@ -391,7 +386,7 @@ public class FishHuntTask extends Task {
         }
         stopWalk(mod);
         if (!drop && player.distanceTo(_target) <= 8) AbstractKillEntityTask.equipWeapon(mod);
-        swim(mod, player, _target.getBoundingBox().getCenter());
+        _hands.swim(mod, player, _target.getBoundingBox().getCenter());
         setDebugState(drop ? "Swimming through a drop" : "Swimming at a " + name());
         // (the sword at CHARGE: a full one also ends the sprint, and with it the swim)
         if (!drop && player.getAttackStrengthScale(0.5f) >= FishSwim.CHARGE && mod.getControllerExtras().attack(_target)) {
@@ -403,49 +398,6 @@ public class FishHuntTask extends Task {
 
     private boolean there(LocalPlayer player) {
         return _hop != null && Math.hypot(player.getX() - _hop[0], player.getZ() - _hop[1]) <= 6;
-    }
-
-    // the head toward the point like a hand on a mouse, the sprint key once the eyes are under (no sprint begins in water with
-    // them out): the swim then goes where the head points, down and up too
-    private void swim(AltoClef mod, LocalPlayer player, Vec3 to) {
-        Vec3 eye = player.getEyePosition();
-        double dx = to.x - eye.x, dy = to.y - eye.y, dz = to.z - eye.z, flat = Math.hypot(dx, dz);
-        float heading = flat < 0.2 ? player.getYRot() : (float) Math.toDegrees(Math.atan2(-dx, dz));
-        float down = (float) Math.max(-85, Math.min(85, -Math.toDegrees(Math.atan2(dy, flat))));
-        float quantum = CombatAimMath.mouseQuantum(Minecraft.getInstance().options.sensitivity().get());
-        float cap = CreeperTurn.cap(mod.getWorld().getGameTime() - mod.getControllerExtras().lastSwingTick());
-        float yaw = CreeperTurn.step(player.getYRot(), heading, cap, quantum);
-        float pitch = CreeperTurn.step(player.getXRot(), down, cap, quantum);
-        LookHelper.lookAt(mod, new Rotation(yaw, pitch));
-        boolean facing = Math.abs(CombatAimMath.wrap(heading - yaw)) < 60;
-        boolean under = player.isUnderWater();
-        // at the surface with the target lower: sink till the eyes are under
-        boolean sink = !under && dy < -0.5;
-        key(mod, Input.SNEAK, sink);
-        key(mod, Input.JUMP, !under && dy > 0.3);
-        keys(mod, facing, facing && !sink);
-    }
-
-    private void keys(AltoClef mod, boolean forward, boolean sprint) {
-        key(mod, Input.MOVE_FORWARD, forward);
-        key(mod, Input.SPRINT, sprint);
-        if (!forward) key(mod, Input.SNEAK, false);
-    }
-
-    private void key(AltoClef mod, Input input, boolean down) {
-        if (down) {
-            _keysHeld = true;
-            mod.getInputControls().hold(input);
-        } else {
-            mod.getInputControls().release(input);
-        }
-    }
-
-    // (once: the walk's own keys are Baritone's)
-    private void release(AltoClef mod) {
-        if (!_keysHeld) return;
-        _keysHeld = false;
-        for (Input input : new Input[]{Input.MOVE_FORWARD, Input.SPRINT, Input.SNEAK, Input.JUMP}) mod.getInputControls().release(input);
     }
 
     private static void stopWalk(AltoClef mod) {
@@ -462,7 +414,7 @@ public class FishHuntTask extends Task {
 
     @Override
     protected void onStop(AltoClef mod, Task interruptTask) {
-        release(mod);
+        _hands.release(mod);
     }
 
     @Override

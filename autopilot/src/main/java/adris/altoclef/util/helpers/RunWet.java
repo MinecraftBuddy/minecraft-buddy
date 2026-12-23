@@ -18,6 +18,17 @@ public final class RunWet {
         _at = now;
     }
 
+    private static volatile long _dashAt = Long.MIN_VALUE / 2;
+
+    // (run_sprint_swim) the run swims by hand under water this tick: a shield up ends the sprint, and with it the swim
+    public static void dash(long now) {
+        _dashAt = now;
+    }
+
+    public static boolean dashing(long now) {
+        return now >= _dashAt && now - _dashAt <= HOLD;
+    }
+
     public static boolean under(long now) {
         return Tuning.get("run_wet_clean", 0) > 0 && now >= _at && now - _at <= HOLD;
     }
