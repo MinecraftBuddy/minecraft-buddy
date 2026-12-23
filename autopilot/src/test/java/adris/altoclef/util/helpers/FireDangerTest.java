@@ -66,4 +66,20 @@ public class FireDangerTest {
         // a new world whose clock is behind the old one's (the next run of a rig lane)
         assertTrue(FireDanger.stepStale(nether, body, 500000, nether, body, 12000));
     }
+
+    // (fire_loop_punch) a path that comes back to its burning cell every 15 s is a loop at the third step out; one a minute is none
+    @Test
+    public void aFireMetEvery15SecondsIsALoop() {
+        FireDanger.Loop loop = new FireDanger.Loop();
+        loop.note(1000, 5142, 36, 236);
+        assertFalse(loop.repeat(1300, 5142, 36, 236));
+        loop.note(1300, 5142, 36, 236);
+        assertTrue(loop.repeat(1600, 5142, 36, 236));
+
+        FireDanger.Loop slow = new FireDanger.Loop();
+        for (int i = 0; i < 5; i++) {
+            assertFalse(slow.repeat(1000 + i * 1201, 5142, 36, 236));
+            slow.note(1000 + i * 1201, 5142, 36, 236);
+        }
+    }
 }

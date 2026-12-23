@@ -29,4 +29,17 @@ public class TrailBackTaskTest {
         assertTrue(TrailBackTask.missed(s + stuck + 1, s, s, true));
         assertTrue(TrailBackTask.missed(s - 1, s, s, true));
     }
+
+    // (way_out_bridge) a point of the own bridge not reached: on to the far bank, one miss for the hole; on firm ground the next cell
+    @Test
+    public void aHoleInTheBridgeIsOneMiss() {
+        java.util.List<int[]> way = java.util.List.of(new int[]{0, 64, 0, 0}, new int[]{0, 64, 6, 1}, new int[]{0, 64, 12, 1}, new int[]{0, 64, 18, 0},
+                new int[]{0, 64, 24, 0});
+        org.junit.Assert.assertEquals(3, TrailBackTask.after(way, 1));
+        org.junit.Assert.assertEquals(1, TrailBackTask.after(way, 0));
+        org.junit.Assert.assertEquals(4, TrailBackTask.after(way, 3));
+        org.junit.Assert.assertEquals(5, TrailBackTask.after(way, 4));
+        // (a trail without the mark, a dig's)
+        org.junit.Assert.assertEquals(1, TrailBackTask.after(java.util.List.of(new int[]{0, 0, 0}, new int[]{0, 1, 0}), 0));
+    }
 }

@@ -90,6 +90,17 @@ public class CombatCommitCreeperGoneTest {
         assertEquals(Mode.RUN, c.mode());
     }
 
+    // (creeper_alive_run) the reach check ignores the creeper, the list has none, and it is 11 blocks back
+    @Test
+    public void aCreeperOnlyIgnoredIsNotGone() {
+        CombatCommit c = running();
+        c.creeperAlive(true);
+        c.step(tick(NOW + 1, false, witch(9)));
+        assertEquals(Mode.RUN, c.mode());
+        c.creeperAlive(false);
+        assertEquals(Event.RUN_CLEAR, c.step(tick(NOW + 2, false, witch(9))));
+    }
+
     // ended in the water it would lead to a cover that cannot be dug there
     @Test
     public void afloatTheRunGoesOnUntilThereIsGround() {

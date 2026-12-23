@@ -1614,6 +1614,22 @@ public final class CombatCommit {
         return best;
     }
 
+    // (Tuning cover_owed) until when the cover refused at a fight's bail is still taken on landing: a knock lifts the buddy for
+    // about half a second
+    static final long COVER_OWED_TICKS = 20;
+    private long coverOwedUntil = Long.MIN_VALUE;
+
+    // the witch the owed cover is from, null with none owed, off the ground, a melee mob near enough to drop into the open hole,
+    // or no cover to be had
+    private Foe coverOwed(Tick t) {
+        if (t.now() > coverOwedUntil || !fleeGround || walling) return null;
+        if (skel == null || !skel.shut()) {
+            for (Foe foe : t.foes()) if (foe.melee() && foe.distance() <= CONTACT) return null;
+        }
+        Foe witch = witchHitLately(t);
+        return witch != null && witchCoverInstead(t, witch) ? witch : null;
+    }
+
     // the dug-in cover takes the buddy and holds against what is about: every shooter with a line a kind the cover acts on, no
     // lava near, no enderman, no creeper within SkelCover.CREEPER_RANGE, and with a plain melee mob about only where the ground
     // digs (the rest: a witch with the key off, a heavy hitter, a wither skeleton, is the run's)
@@ -2380,6 +2396,8 @@ public final class CombatCommit {
         meleeHeldId = -1;
         arrowDugAt = Long.MIN_VALUE / 2;
         arrowDugNow = false;
+        coverOwedUntil = Long.MIN_VALUE;
+        creeperAlive = false;
         fleeGround = false;
         fleeBlade = false;
         coverHeld = false;
@@ -3831,7 +3849,12 @@ public final class CombatCommit {
         // boxed in a run goes nowhere, so there the fight stays
         // (not when the run from it got nowhere: then this fight is the one with the creeper, see idle)
         boolean creeperFight = creeperRunNowhereAt >= 0 && t.now() - creeperRunNowhereAt < CREEPER_FIGHT_AFTER;
-        if (t.creeperRepeat() && !t.boxed() && !creeperFight) return startRun(t, Why.REPEAT_CREEPER, Event.FIGHT_TO_RUN);
+        if (t.creeperRepeat() && !t.boxed() && !creeperFight) {
+            String again = strikeByCreeper(t, target);
+            Event event = startRun(t, Why.REPEAT_CREEPER, Event.FIGHT_TO_RUN);
+            if (again != null) idleNote = again;
+            return event;
+        }
         // the bail-outs, and the only ones: the danger rules. a wobble above 8 is a fight, and so is hp 8 with nothing
         // within 8 (the last thing we were hitting died, that is a won fight, not a reason to run 24 blocks). boxed in
         // there is nowhere to bail to, so a cornered fight never asks
@@ -3935,6 +3958,7 @@ public final class CombatCommit {
                     skelNote(t, "witch_cover_bail: witch #" + witch.id() + " hit us, the cover in place of the fight's run [" + bail + "]");
                     return end(t, Event.FIGHT_TO_COVER);
                 }
+                if (witch != null && !fleeGround && Tuning.get("cover_owed", 0) > 0) coverOwedUntil = t.now() + COVER_OWED_TICKS;
                 // (Tuning skel_cover_bail, off) a skeleton's arrows behind the bail: into the cover where it holds, as idle()
                 // does before the same run. with the key off only its note, so the would-be covers can be counted in A
                 Foe shooter = skelBailShooter(t, bail);
@@ -4151,12 +4175,28 @@ public final class CombatCommit {
     private String strikeBitten(Tick t, Foe target, Foe swap) {
         if (target.id() != strikeId || Tuning.get("strike_rearm_bite", 0) <= 0) return null;
         if (!swap.melee() || swap.kind() != Kind.NORMAL || swap.wither() || swap.creeper() || swap.standsAndFights()) return null;
-        strikeRearmed.values().removeIf(at -> t.now() - at > WitchRules.STRIKE_AGAIN_TICKS || at > t.now());
-        if (strikeRearmed.putIfAbsent(target.id(), t.now()) != null) return null;
-        strikeSpent.remove(target.id());
-        strikeMissed.remove(target.id());
+        if (!strikeRearm(t, target)) return null;
         return String.format(java.util.Locale.ROOT, "strike_rearm_bite: #%d bit into the strike at a witch %.1f blocks off (hp %.1f), "
                 + "the strike may start again", swap.id(), target.distance(), t.health());
+    }
+
+    // the witch off the books, once in STRIKE_AGAIN_TICKS a witch; false when that was spent
+    private boolean strikeRearm(Tick t, Foe target) {
+        strikeRearmed.values().removeIf(at -> t.now() - at > WitchRules.STRIKE_AGAIN_TICKS || at > t.now());
+        if (strikeRearmed.putIfAbsent(target.id(), t.now()) != null) return false;
+        strikeSpent.remove(target.id());
+        strikeMissed.remove(target.id());
+        return true;
+    }
+
+    // (Tuning strike_rearm_creeper; E1223-1503.2) the same for a creeper: the run from one two seconds into the strike left the witch
+    // booked as struck and missed for a minute, and 50 s on it stood 8 off with a line at 20 hp and was not struck: 20 to 0.4
+    // (realfort-hekseten9b-proef r12). strikeCreeper still keeps a strike off while a creeper is close
+    private String strikeByCreeper(Tick t, Foe target) {
+        if (target == null || target.id() != strikeId || target.kind() != Kind.LOBBER || Tuning.get("strike_rearm_creeper", 0) <= 0) return null;
+        if (!strikeRearm(t, target)) return null;
+        return String.format(java.util.Locale.ROOT, "strike_rearm_creeper: a creeper ended the strike at a witch %.1f blocks off (hp %.1f), "
+                + "the strike may start again", target.distance(), t.health());
     }
 
     // the one we are swinging at is not the one hitting us. a shooter target with a melee foe that hit us in reach: that foe,
@@ -4609,6 +4649,14 @@ public final class CombatCommit {
         }
         // (mounted_no_run) a mounted melee mob about the run: it ends in the cover where the buddy stands
         if (!walling && mountInstead(t, why)) return end(t, Event.RUN_TO_COVER);
+        // (cover_owed) the witch's cover the fight's bail could not take for being off the ground: taken on landing
+        Foe owed = coverOwed(t);
+        if (owed != null) {
+            coverOwedUntil = Long.MIN_VALUE;
+            skelNote(t, String.format(java.util.Locale.ROOT, "cover_owed: on the ground again %d ticks into the run [%s], the cover from witch #%d "
+                    + "%.1f blocks off, hp %.1f", t.now() - startTick, why, owed.id(), owed.distance(), t.health()));
+            return end(t, Event.RUN_TO_COVER);
+        }
         // (witch_run_cover) what kept the buddy from the strike or the cover when a witch's run began is gone: the run ends in it
         if (why == Why.LOBBER && !walling && Tuning.get("witch_run_cover", 0) > 0) {
             Event turned = witchRunTurns(t);
@@ -4626,7 +4674,7 @@ public final class CombatCommit {
         // (creeper_gone_run_end) the run for a creeper that keeps coming back is over once no creeper is listed (it blew, died or
         // went) while a witch is: running on in the witch's line, slower than the witch with a bite on the move, gave it harming
         // on the back until dead (mobs18 r44, 20 Dec 2026). not off the ground: afloat there is no cover to dig. idle then hands the witch's next hit to the cover again
-        if (why == Why.REPEAT_CREEPER && fleeGround && Tuning.get("creeper_gone_run_end", 0) > 0 && creeperGoneWitchStays(t.foes())) {
+        if (why == Why.REPEAT_CREEPER && fleeGround && Tuning.get("creeper_gone_run_end", 0) > 0 && !creeperAlive && creeperGoneWitchStays(t.foes())) {
             long nowhere = creeperRunNowhereAt;
             idleNote = "creeper_gone_run_end: the creeper is gone and a witch is not: the run for it ends";
             Event over = end(t, Event.RUN_CLEAR);
@@ -4795,6 +4843,16 @@ public final class CombatCommit {
         // (unarmed_no_chase_fight) unarmed: a wall instead, the fight only with nothing to wall with
         if (wallInstead(t, chaser, true)) return Event.NONE;
         return startFight(t, chaser, Why.CHASED, Event.RUN_CHASED_FIGHT, true);
+    }
+
+    // (creeper_alive_run; E1223-1503.1) a living creeper within CREEPER_ALIVE_RANGE, in the foe list or not: one the reach check calls
+    // stalled, as a run leaves it behind, drops out of the list, and the run ended with it 11 blocks back; it was at the buddy's
+    // side 4 s later, in the middle of the strike at the witch (realfort-hekseten9b-proef r3, 20 to 0.0 hp)
+    public static final double CREEPER_ALIVE_RANGE = 12;
+    private boolean creeperAlive;
+
+    public void creeperAlive(boolean alive) {
+        creeperAlive = alive;
     }
 
     // (creeper_gone_run_end) no creeper in the foe list (angry and within 16) and a witch in it

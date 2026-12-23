@@ -143,6 +143,16 @@ public class CombatCommitWitchStrikeTest {
         for (int i = 0; i < 10; i++) assertFalse(strikes(c, now + 60 + i, 19.2f, witch(3)));
     }
 
+    // (strike_rearm_creeper) the run from a creeper two seconds into the strike does not spend it
+    @Test
+    public void aCreeperThatEndsTheStrikeDoesNotSpendIt() {
+        CombatCommit c = onSight(false);
+        assertTrue(strikes(c, NOW, 20, witch(8)));
+        Foe creeper = new Foe(9, 4, false, true, NEVER);
+        assertEquals(Event.FIGHT_TO_RUN, c.step(new Tick(NOW + 5, 20, 0, 0, List.of(witch(8), creeper), witch(8), Way.NONE, true, false, true)));
+        assertTrue(c.takeNote().startsWith("strike_rearm_creeper:"));
+    }
+
     // one a minute a witch, another witch at once; after a cover again sooner, unless the last one never got within reach
     @Test
     public void onceAMinuteAWitch() {

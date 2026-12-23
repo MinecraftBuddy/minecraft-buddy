@@ -847,7 +847,7 @@ public final class Tuning {
             java.util.Map.entry("run_next_fresh", 1.0),
             // (13 Dec 2026) the cube blow pauses a run only with lava or a rim near; a wither skeleton in reach goes before a small cube
             java.util.Map.entry("cube_blow_run_hazard", 1.0),
-            // (13 Dec 2026, a fault fix) the third step out of a fire from the same cell in 20 s stands still for 1.5 s at most and
+            // (13 Dec 2026, a fault fix) the third step out of a fire from the same cell in a minute (20 s till 23 Dec) stands still for 1.5 s at most and
             // punches the fire out: the way home walked back into one burning cell 279 times in ten minutes with all nine rods and
             // stalled (FireDanger.Loop, WorldSurvivalChain.fireStep)
             java.util.Map.entry("fire_loop_punch", 1.0),
@@ -1385,6 +1385,9 @@ public final class Tuning {
             // 2.71) the way back to the portal stuck over the lava sea walks back the way the buddy came in the nether (WayOut, the
             // critic's change of 16:55)
             java.util.Map.entry("way_out_trail", 1.0),
+            // (23 Dec 2026, a fault fix, on) the way out keeps the points over the lava sea too, the buddy's own bridge, and a miss on
+            // it goes on to its far bank (WayOut, TrailBackTask.after)
+            java.util.Map.entry("way_out_bridge", 1.0),
             // (steering 68; on since 1 Dec 2026, confirmed by test fortzoek: home with 9 blaze rods from a base A 40, B 52 of 60
             // pairs, z 2.83, deaths A 9, B 6) the fortress search sweeps the nether in regions round the portal, the nearest
             // first, with a memory per server (CollectBlazeRodsTask), in place of the old wander
@@ -2518,9 +2521,14 @@ public final class Tuning {
             // (23 Dec 2026, a fault fix, on) a strike at a witch that a bite of a plain melee mob took over counts as not struck, once a
             // minute a witch: it may start again once that mob is dead (CombatCommit.strikeBitten)
             java.util.Map.entry("strike_rearm_bite", 1.0),
+            // (23 Dec 2026, a fault fix, on) the same for a strike that the run from a creeper ended (CombatCommit.strikeByCreeper)
+            java.util.Map.entry("strike_rearm_creeper", 1.0),
             // (23 Dec 2026, a fault fix, on) a cover that failed only for being off the ground is asked again after half a second, twice
             // in 10 s, in place of 10 s; the strike at a witch with poison to come waits for it (SkelCover.failRetry)
             java.util.Map.entry("cover_ground_retry", 1.0),
+            // (23 Dec 2026, a fault fix, on) a fight left with a witch's hit just taken, off the ground so that no cover could be dug, asks
+            // for the cover once more within a second, on landing (CombatCommit.coverOwed): the run went on for its whole length
+            java.util.Map.entry("cover_owed", 1.0),
             // (23 Dec 2026, a fault fix, on) the cover from a witch where the ground will not dig is not refused for a zombie over 8
             // blocks off or another plain melee mob over 12: the box is shut before it is here (CombatCommit.coverFarMelee)
             java.util.Map.entry("cover_zombie_far", 1.0),
@@ -2532,6 +2540,9 @@ public final class Tuning {
             // idle gives the witch's next hit to the cover again (CombatCommit.run). The critic's change of 20 Dec 23:30: not the
             // cover refusing the run, the run ending with its creeper
             java.util.Map.entry("creeper_gone_run_end", 1.0),
+            // (23 Dec 2026, a fault fix, on) a creeper alive within 12 is not gone for it, also one the reach check calls stalled
+            // because the run leaves it behind (CombatCommit.creeperAlive)
+            java.util.Map.entry("creeper_alive_run", 1.0),
             // (22 Dec 2026, off until its smoke) a run from a witch asks again for the strike, then for the dug-in cover, once what refused
             // them at its start is gone (CombatCommit.witchRunTurns)
             java.util.Map.entry("witch_run_cover", 0.0),

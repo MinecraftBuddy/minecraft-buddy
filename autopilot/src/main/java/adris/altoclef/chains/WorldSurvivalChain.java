@@ -397,10 +397,10 @@ public class WorldSurvivalChain extends SingleTaskChain {
     // null when none is due
     private Task seaStuckBack(AltoClef mod) {
         var player = mod.getPlayer();
-        // (way_out_trail) the way walked since the portal, on firm ground; one walk back over it a nether visit
+        // (way_out_trail) the way walked since the portal, on firm ground and (way_out_bridge) over the own bridges; one walk back over it a nether visit
         boolean nether = WorldHelper.getCurrentDimension() == Dimension.NETHER;
         if (player != null && adris.altoclef.util.helpers.WayOut.on()) {
-            adris.altoclef.util.helpers.WayOut.tick(nether, player.onGround() && !player.isInLava() && !_overSea,
+            adris.altoclef.util.helpers.WayOut.tick(nether, player.onGround() && !player.isInLava(), _overSea,
                     player.blockPosition().getX(), player.blockPosition().getY(), player.blockPosition().getZ());
         }
         if (!nether) {
@@ -1496,14 +1496,14 @@ public class WorldSurvivalChain extends SingleTaskChain {
         // (only for a fire block in or beside the body: burning from a blaze's fireball, "on_fire", leaves no cell to keep out,
         // and it marked cells in every blaze fight)
         if (adris.altoclef.util.helpers.Tuning.get("fire_avoid_cells", 0) > 0 && (body || "in_fire".equals(type))) burnt(mod, player);
-        // (fire_loop_punch) the third step out from the same cell in 20 s: the path keeps walking back into this fire, so stand
+        // (fire_loop_punch) the third step out from the same cell in a minute: the path keeps walking back into this fire, so stand
         // and punch it out (only a fire block the buddy's box touches, which the client sees)
         int bx = player.getBlockX(), by = player.getBlockY(), bz = player.getBlockZ();
         if (FireDanger.loopPunchOn() && now >= _firePunchNextAt && _fireLoop.repeat(now, bx, by, bz) && fireTouching(mod)) {
             _firePunch = new IdleTask();
             _firePunchSince = now;
             _firePunchUntil = now + FireDanger.PUNCH_TICKS;
-            _firePunchNextAt = now + FireDanger.LOOP_TICKS;
+            _firePunchNextAt = now + FireDanger.PUNCH_AGAIN;
             Debug.logInternal("fire: in fire at " + bx + " " + by + " " + bz + " after " + _fireLoop.near(now, bx, by, bz)
                     + " step outs from there in " + FireDanger.LOOP_TICKS / 20 + " s: stands and punches the fire out (fire_loop_punch)");
             return _firePunch;

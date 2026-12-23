@@ -9,10 +9,13 @@ import java.util.List;
 // way back). Cleared on leaving the nether. Walked back (TrailBackTask) when the way to the portal gets stuck over the sea:
 // wartb6 runs 1 and 2 (box 1, 30 Nov) went round a lava sea to the fortress, and the way back bridged straight over it until
 // the blocks ran out, then 87 rounds of sea_stuck_retreat in 40 minutes. A player retraces the way survived once
+// (Tuning way_out_bridge, 23 Dec 2026, on) the points over the sea are kept too, marked as such (a fourth number, 1): that is the
+// buddy's own bridge of the way in. Without them the trail jumped 83 blocks where the bridge lay, the walk back gave up beside its
+// end and a second portal was built (realfort-dek-proef r2). A tip walked out to and back leaves nothing: loops are cut
 public final class WayOut {
     static final double STEP = 6;
     static final double LOOP = 6;
-    static final int MAX = 300;
+    static final int MAX = 600;
 
     private static final List<int[]> POINTS = new ArrayList<>();
     private static boolean inNether;
@@ -24,9 +27,13 @@ public final class WayOut {
         return Tuning.get("way_out_trail", 0) > 0;
     }
 
-    // every tick: nether, whether the buddy is in the nether now; firm, whether the feet stand on firm ground there. The first
-    // firm point after coming through is the portal's end of the way
-    public static synchronized void tick(boolean nether, boolean firm, int x, int y, int z) {
+    public static boolean bridgeOn() {
+        return Tuning.get("way_out_bridge", 0) > 0;
+    }
+
+    // every tick: nether, whether the buddy is in the nether now; firm, whether the feet stand on ground there; sea, whether that
+    // ground is over the lava sea or a deep drop. The first firm point after coming through is the portal's end of the way
+    public static synchronized void tick(boolean nether, boolean firm, boolean sea, int x, int y, int z) {
         if (!nether) {
             if (inNether) POINTS.clear();
             inNether = false;
@@ -36,11 +43,11 @@ public final class WayOut {
             POINTS.clear();
             inNether = true;
         }
-        if (firm) note(POINTS, x, y, z);
+        if (firm && (!sea || bridgeOn())) note(POINTS, x, y, z, sea);
     }
 
     // pure, for the test: the point x y z onto the way pts (oldest first)
-    static void note(List<int[]> pts, int x, int y, int z) {
+    static void note(List<int[]> pts, int x, int y, int z, boolean sea) {
         if (!pts.isEmpty()) {
             if (dist(pts.get(pts.size() - 1), x, y, z) < STEP) return;
             for (int i = 0; i < pts.size() - 1; i++) {
@@ -50,8 +57,14 @@ public final class WayOut {
                 }
             }
         }
-        pts.add(new int[]{x, y, z});
-        while (pts.size() > MAX) pts.remove(0);
+        pts.add(new int[]{x, y, z, sea ? 1 : 0});
+        // (the first point stays: it is the portal's end)
+        while (pts.size() > MAX) pts.remove(1);
+    }
+
+    // whether a point of a way is over the sea
+    public static boolean sea(int[] point) {
+        return point.length > 3 && point[3] != 0;
     }
 
     // the way back for TrailBackTask, newest point first and the portal's end last; null with fewer than two points

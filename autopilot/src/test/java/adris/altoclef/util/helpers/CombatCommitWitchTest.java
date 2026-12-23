@@ -181,4 +181,38 @@ public class CombatCommitWitchTest {
         assertTrue(unarmed.witchMelee(w, List.of(w), true));
         assertFalse(machine(null, false, true).witchMelee(w, List.of(w), true));
     }
+
+    // a fight on a zombie left at low hp with a witch's hit just taken, the buddy off the ground: a run, as no cover can be dug there
+    private static CombatCommit bailedOffTheGround() {
+        CombatCommit c = machine(facts(false, true, false, Set.of(WITCH)), true, true);
+        c.fleeFacts(true, true, false, SkelCover.HP_LINE);
+        Foe biter = new Foe(ZOMBIE, 2, false, false, 1, Kind.NORMAL, 1.4);
+        assertEquals(Event.FIGHT_START, c.step(tick(NOW, 18, true, biter)));
+        c.fleeFacts(false, true, false, SkelCover.HP_LINE);
+        c.step(tick(NOW + 1, 6, true, witch(9, 8.5, 1), zombie(4), new Foe(11, 5, false, false, NEVER, Kind.NORMAL, 4.4)));
+        assertEquals(Mode.RUN, c.mode());
+        c.takeNote();
+        return c;
+    }
+
+    private static Event landed(CombatCommit c, int after, Foe... foes) {
+        c.skelFacts(facts(true, true, false, Set.of(WITCH)));
+        c.fleeFacts(true, true, false, SkelCover.HP_LINE);
+        return c.step(tick(NOW + 1 + after, 6, true, foes));
+    }
+
+    // (cover_owed) hekseten9b r2: an arrow's knock had the buddy off the ground at the bail and the run went on in the witch's line
+    @Test
+    public void theCoverRefusedOffTheGroundIsTakenOnLanding() {
+        CombatCommit c = bailedOffTheGround();
+        assertEquals(Event.RUN_TO_COVER, landed(c, 8, witch(9, 8.5, 9), zombie(4)));
+        String note = c.takeNote();
+        assertTrue(note, note.contains("cover_owed"));
+    }
+
+    @Test
+    public void noOwedCoverLateOrWithAMobAtTheOpenHole() {
+        assertNotEquals(Event.RUN_TO_COVER, landed(bailedOffTheGround(), (int) CombatCommit.COVER_OWED_TICKS + 1, witch(9, 8.5, 22), zombie(4)));
+        assertNotEquals(Event.RUN_TO_COVER, landed(bailedOffTheGround(), 8, witch(9, 8.5, 9), zombie(1.5)));
+    }
 }

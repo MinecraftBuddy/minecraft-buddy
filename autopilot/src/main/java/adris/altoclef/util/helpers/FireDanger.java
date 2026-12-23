@@ -50,8 +50,11 @@ public final class FireDanger {
     // fire was punched out once, by chance, when no path ran (cascade t2c r152; look 246 saw 16 in 90 s). a step out from a cell
     // within one block of LOOP_STEPS earlier ones in the last LOOP_TICKS is a loop: the survival chain stands still for
     // PUNCH_TICKS at most and the fire under the buddy is punched out (breakFireWeTouch turns to it only while no path runs),
-    // a player's answer; the next hold no sooner than LOOP_TICKS after
-    public static final long LOOP_TICKS = 400;
+    // a player's answer; the next hold no sooner than PUNCH_AGAIN after. (23 Dec 2026) the window was 20 s: a way home whose longer
+    // path came back to its burning cell every 15 s stepped out 14 times in four minutes without a third step in the window, the
+    // portal 50 blocks on was passed over and a second one built (realfort-vuurpad.A r20)
+    public static final long LOOP_TICKS = 1200;
+    public static final long PUNCH_AGAIN = 400;
     public static final int LOOP_STEPS = 2;
     public static final long PUNCH_TICKS = 30;
 

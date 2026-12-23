@@ -95,13 +95,21 @@ public class TrailBackTask extends Task {
             Debug.logInternal("way back: the cell " + cell.toShortString() + " not reached in " + Math.max(0, now - _since) / 20 + " s, "
                     + Math.round(off) + " blocks off, "
                     + (_misses >= MISSES ? MISSES + " in a row, the way back given up" : "the one before it") + " (" + _tag + ")");
-            _next++;
+            _next = after(_way, _next);
             _target = null;
             if (_misses >= MISSES) _failed = true;
             return null;
         }
         setDebugState("Back the way came, " + left() + " cells to go");
         return _walk;
+    }
+
+    // the cell to try once cell i was not reached: the one before it, and for one over the sea (WayOut, way_out_bridge) the next on
+    // firm ground: a hole in the own bridge took all the misses there were and the far bank was never tried
+    static int after(List<int[]> way, int i) {
+        int n = i + 1;
+        if (adris.altoclef.util.helpers.WayOut.sea(way.get(i))) while (n < way.size() && adris.altoclef.util.helpers.WayOut.sea(way.get(n))) n++;
+        return n;
     }
 
     // whether the walk to a cell, begun at since and last nearer it at nearAt, is given up at now (a clock gone back: yes)

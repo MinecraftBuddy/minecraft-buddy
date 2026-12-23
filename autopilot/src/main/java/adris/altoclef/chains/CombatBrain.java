@@ -1495,6 +1495,8 @@ final class CombatBrain {
             _commit.fleeFacts(overworld && player.onGround(),
                     overworld && CombatCommit.oneMeleeFightOn() && meleeWithinRange(foes, CombatCommit.LOW_HP_RANGE) && hasBlade(mod),
                     _cover.on(), SkelCover.hpLine());
+            _commit.creeperAlive(_commit.why() == CombatCommit.Why.REPEAT_CREEPER
+                    && adris.altoclef.util.helpers.Tuning.get("creeper_alive_run", 0) > 0 && creeperAliveNear(mod, player));
             // (Tuning witch_melee_reach, a fix of 14 Nov 2026, on: a witch within reach is a melee foe with a sword or an axe at hand
             // and no other shooter's line; the bag is asked only with a witch in reach)
             boolean witchReach = WitchRules.meleeReachOn();
@@ -3010,5 +3012,18 @@ final class CombatBrain {
             out.append(e.getValue()).append(' ').append(e.getKey()).append(e.getValue() == 1 ? "" : "s");
         }
         return out.toString();
+    }
+
+    // (creeper_alive_run) a living creeper near, one that the reach check ignores included
+    private static boolean creeperAliveNear(AltoClef mod, LocalPlayer player) {
+        try {
+            for (Creeper creeper : mod.getEntityTracker().getTrackedEntities(Creeper.class)) {
+                if (creeper.isAlive() && creeper.distanceTo(player) <= CombatCommit.CREEPER_ALIVE_RANGE) return true;
+            }
+        } catch (java.util.ConcurrentModificationException ignored) {
+            // the tracker rebuilds on another thread sometimes: not known to be gone, asked again next tick
+            return true;
+        }
+        return false;
     }
 }
