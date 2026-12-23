@@ -419,10 +419,31 @@ public final class CornerWallTask extends Task {
         LookHelper.lookAt(mod, at);
         // our own ray along the look we just set, the crosshair is a frame behind it
         HitResult hit = RayTraceUtils.rayTraceTowards(player, LookHelper.getLookRotation(player), REACH);
-        if (!(hit instanceof BlockHitResult bhit) || !bhit.getBlockPos().equals(support) || bhit.getDirection() != face[0]) return true;
+        if (!(hit instanceof BlockHitResult bhit)) return true;
+        // (Tuning wall_through_grass, a fault fix of 23 Dec 2026, on) the look for a face sees through grass, the click does not: it
+        // stops on the grass in the cell, and the wall waited a second for the ground behind it and gave the side up. a block
+        // clicked on grass goes into the grass's own cell, which is the one wanted (or the one over it, a wall's next)
+        if (!throughGrass(player, level, cell, bhit.getBlockPos()) && (!bhit.getBlockPos().equals(support) || bhit.getDirection() != face[0])) return true;
         InteractionResult result = Minecraft.getInstance().gameMode.useItemOn(player, InteractionHand.MAIN_HAND, bhit);
         if (result.consumesAction()) player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         return true;
+    }
+
+    // (wall_through_grass) the click landed on a plant in the cell, and the block goes in there
+    public static boolean throughGrass(LocalPlayer player, Level level, BlockPos cell, BlockPos clicked) {
+        return adris.altoclef.util.helpers.Tuning.get("wall_through_grass", 0) > 0
+                && plantOf(cell, clicked) && soft(level, clicked) && open(level, clicked, player);
+    }
+
+    // (wall_through_grass) the click's block is in the cell to fill or right over it (tall grass is two high)
+    static boolean plantOf(BlockPos cell, BlockPos clicked) {
+        return clicked.equals(cell) || clicked.equals(cell.above());
+    }
+
+    // (wall_through_grass) a plant a block goes into: replaceable, nothing to bump into, and not empty
+    private static boolean soft(Level level, BlockPos c) {
+        BlockState s = level.getBlockState(c);
+        return !s.isAir() && s.canBeReplaced() && s.getFluidState().isEmpty() && s.getCollisionShape(level, c).isEmpty();
     }
 
     private static Vec3 facePoint(BlockPos support, Direction face) {

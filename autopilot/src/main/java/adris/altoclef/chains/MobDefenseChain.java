@@ -1522,7 +1522,9 @@ public class MobDefenseChain extends SingleTaskChain {
         LookHelper.lookAt(mod, face);
         // our own ray along the look we just set, the crosshair is a frame behind it
         HitResult hit = RayTraceUtils.rayTraceTowards(player, LookHelper.getLookRotation(player), 4.5);
-        if (!(hit instanceof BlockHitResult bhit) || !bhit.getBlockPos().equals(support) || bhit.getDirection() != clickFace) {
+        // (wall_through_grass) or on the grass in the cell, where the block goes just the same
+        if (!(hit instanceof BlockHitResult bhit) || (!bhit.getBlockPos().equals(support) || bhit.getDirection() != clickFace)
+                && !adris.altoclef.tasks.speedrun.gamer.tasks.CornerWallTask.throughGrass(player, level, cell, bhit.getBlockPos())) {
             return true;
         }
         InteractionResult result = Minecraft.getInstance().gameMode.useItemOn(player, InteractionHand.MAIN_HAND, bhit);
