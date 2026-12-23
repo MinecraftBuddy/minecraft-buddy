@@ -15,7 +15,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * the hunt went back down into the same cave for the next enderman: a boom, a creeper and a blow killed it in 1.4 s
  * (realfort-mobs20 r47). The place and not the biome: nothing spawns in the deep dark, the caves beside it are where the hunt
  * goes. For the whole order and not some minutes: the shriek that called the warden leaves the warning level at its top, and it
- * drops one per 10 minutes (WardenSpawnTracker), so till then one more shriek calls the next.
+ * drops one per 10 minutes (WardenSpawnTracker), so till then one more shriek calls the next. Since 23 Dec 2026 a drop there is
+ * left lying too: two walks back for one bone 22 blocks off, a warden beside it, ended in a blow and a boom (realfort-mobs20 r77).
  */
 public final class WardenSpot {
     public static final String SWITCH = "warden_spot";
@@ -25,6 +26,8 @@ public final class WardenSpot {
     public static final double KEEP_OFF = 48;
     // a run from other mobs steers clear of a warden this near too (the foe list takes one from 16)
     public static final double CROWD = 32;
+    // a drop this near is picked up all the same
+    static final double DROP_NEAR = 4;
     static final int MAX = 8;
 
     private record Spot(int id, String dimension, double x, double z) {
@@ -83,6 +86,16 @@ public final class WardenSpot {
         Level level = e.level();
         int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, e.getBlockX(), e.getBlockZ());
         return refuses(dimension(level), e.getX(), e.getBlockY(), e.getZ(), surface);
+    }
+
+    /** Whether a refused drop so far off is left lying: one at the feet is taken, that is no walk back (pure). */
+    static boolean leavesDrop(boolean refused, double distance) {
+        return refused && distance > DROP_NEAR;
+    }
+
+    /** This drop is not walked to: under the ground near where a warden was seen, and not at the buddy's feet. */
+    public static boolean refusesDrop(net.minecraft.world.entity.item.ItemEntity drop, Player player) {
+        return leavesDrop(refuses(drop), drop.distanceTo(player));
     }
 
     /** A tick of a search for a mob near a warden's place: the search is for the surface, so the wander climbs out first. */

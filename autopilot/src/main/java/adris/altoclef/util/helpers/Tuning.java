@@ -830,10 +830,11 @@ public final class Tuning {
             // blaze in a bite for 60 s, those above and past a bite are let go for up to 5 minutes and the sweep goes on
             // (BlazeAboveHold): the potions went on blazes above with no path at a3 and a5, nothing handed the wheel back
             java.util.Map.entry("blaze_above_hold", 1.0),
-            // (off: a test of 20 Dec 2026, CampWalkHold) on the way to a spawner's camp, under fire resistance, after 4 no-path bans on
+            // (20 Dec 2026, on since 23 Dec, a fault fix, CampWalkHold) on the way to a spawner's camp, under fire resistance, after 4 no-path bans on
             // blazes and 60 s with no rod and none in a bite, every blaze past a bite is let go till the camp is reached; with no step
-            // closer in 90 s the spawner is dropped
-            java.util.Map.entry("camp_walk_hold", 0.0),
+            // closer in 90 s the spawner is dropped. also for a spawner held whose walk has not begun; there without the potion too,
+            // by the drop alone: 4 bans and 120 s of chasing in vain
+            java.util.Map.entry("camp_walk_hold", 1.0),
             // (13 Dec 2026, a fix) with no fire resistance, a corner a blaze past a bite sees now is no heal wait: cover out of
             // sight or the plain run instead (BlazeFight.cornerSeen); two anchor deaths burned in one such corner at a5
             java.util.Map.entry("corner_seen_skip", 1.0),
@@ -2517,11 +2518,11 @@ public final class Tuning {
             // (22 Dec 2026, a fault fix, on) no strike at a witch further than 4.5 that the walk to a mob refuses (banned for want of a
             // path): of 91 strikes in 6 days 8 began at one, stood in its line for up to 6 s, 6.1 hp lost against 2.0, none dead
             java.util.Map.entry("strike_no_way", 1.0),
-            // (20 Dec 2026, off, a fault fix under its smoke) the run for a creeper that keeps coming back ends once no creeper is listed
+            // (20 Dec 2026, on since 23 Dec, a fault fix: 4 firings in its smoke, none dead after) the run for a creeper that keeps coming back ends once no creeper is listed
             // and a witch is: mobs18 r44 ran on 22 s in a witch's line after the creeper had blown, harming on the back until dead;
             // idle gives the witch's next hit to the cover again (CombatCommit.run). The critic's change of 20 Dec 23:30: not the
             // cover refusing the run, the run ending with its creeper
-            java.util.Map.entry("creeper_gone_run_end", 0.0),
+            java.util.Map.entry("creeper_gone_run_end", 1.0),
             // (22 Dec 2026, off until its smoke) a run from a witch asks again for the strike, then for the dug-in cover, once what refused
             // them at its start is gone (CombatCommit.witchRunTurns)
             java.util.Map.entry("witch_run_cover", 0.0),

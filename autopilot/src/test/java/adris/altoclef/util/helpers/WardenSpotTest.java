@@ -47,4 +47,11 @@ public class WardenSpotTest {
         assertEquals(WardenSpot.MAX, WardenSpot.size());
         assertTrue(WardenSpot.near("o", 19000, 0));
     }
+
+    @Test
+    public void aDropThereIsLeftUnlessAtTheFeet() {
+        assertTrue(WardenSpot.leavesDrop(true, 22));
+        assertFalse(WardenSpot.leavesDrop(true, 3));
+        assertFalse(WardenSpot.leavesDrop(false, 22));
+    }
 }

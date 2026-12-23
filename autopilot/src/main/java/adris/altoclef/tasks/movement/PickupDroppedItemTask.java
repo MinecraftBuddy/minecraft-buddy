@@ -294,6 +294,7 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
     protected Optional<ItemEntity> getClosestTo(AltoClef mod, Vec3 pos) {
         return mod.getEntityTracker().getClosestItemDrop(
                 pos,
+                drop -> !adris.altoclef.util.helpers.WardenSpot.refusesDrop(drop, mod.getPlayer()),
                 _itemTargets);
     }
 
@@ -343,6 +344,7 @@ public class PickupDroppedItemTask extends AbstractDoToClosestObjectTask<ItemEnt
     @Override
     protected boolean isValid(AltoClef mod, ItemEntity obj) {
         if (!obj.isAlive() || !mod.getEntityTracker().isEntityReachable(obj)) return false;
+        if (adris.altoclef.util.helpers.WardenSpot.refusesDrop(obj, mod.getPlayer())) return false;
         // a drop we were already walking to can slide next to lava after the tracker picked it, and the tracker's own
         // skip only keeps new targets out. no setting for this one
         if (ItemPickupRules.lavaBlocksPickup(obj)) return false;

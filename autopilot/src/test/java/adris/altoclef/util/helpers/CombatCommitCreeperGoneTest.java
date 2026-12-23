@@ -19,7 +19,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-// Tuning creeper_gone_run_end (off by default): the run for a creeper that keeps coming back ends once that creeper is gone
+// Tuning creeper_gone_run_end (on by default): the run for a creeper that keeps coming back ends once that creeper is gone
 // and a witch is still about, instead of running on in the witch's line (mobs18 r44, 20 Dec 2026)
 public class CombatCommitCreeperGoneTest {
 

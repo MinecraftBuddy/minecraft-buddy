@@ -914,8 +914,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
             adris.altoclef.util.helpers.BlazeAboveHold.tick(mod.getWorld().getGameTime(), mod.getItemStorage().getItemCount(Items.BLAZE_ROD),
                     _foundBlazeSpawner != null, blazeInBite(mod));
         }
-        // (Tuning camp_walk_hold, off) blaze after blaze with no path on the way to the spawner's camp: let go till the camp, CampWalkHold
-        if (adris.altoclef.util.helpers.CampWalkHold.on()) campWalkHold(mod);
+        // (Tuning camp_walk_hold) blaze after blaze with no path while the spawner's camp is not reached: let go till the camp, CampWalkHold
+        if (adris.altoclef.util.helpers.CampWalkHold.on() && campWalkHold(mod, building || brewBuilding)) return null;
         Task fight = _fight.tick(mod);
         if (_fight.mode() != BlazeFightRules.Mode.CAMP) {
             // the fight moves us, the next camp spot is a new question
@@ -3393,30 +3393,56 @@ public class CollectBlazeRodsTask extends ResourceTask {
         dropSpawner(mod);
     }
 
-    // (Tuning camp_walk_hold) the hold's tick: a walk to the spawner's camp under way and not there yet, the potion's ticks left, a blaze
-    // in a bite. as it begins the walk's clocks start again, so the minutes of the chase are not booked on the walk (camp_stall_gaps)
-    private void campWalkHold(AltoClef mod) {
-        BlockPos camp = _campWalkFor;
-        boolean walks = camp != null && _foundBlazeSpawner != null && camp.equals(_campSpot != null ? _campSpot : _foundBlazeSpawner.above())
+    // (Tuning camp_walk_hold) the spawner the hold's clocks run for, and since when it is held
+    private BlockPos _holdFor;
+    private long _holdForAt;
+
+    // (Tuning camp_walk_hold) the hold's tick: a spawner held and its camp not reached yet, the potion's ticks left, a blaze in a
+    // bite. as it begins the walk's clocks start again, so the minutes of the chase are not booked on the walk (camp_stall_gaps).
+    // the walk need not have begun: a spawner taken back in a chase had none, and no clock ran (23 Dec 2026). busy: a box or a brew
+    // is going up. true: the spawner dropped
+    private boolean campWalkHold(AltoClef mod, boolean busy) {
+        long now = mod.getWorld().getGameTime();
+        if (_foundBlazeSpawner == null) {
+            _holdFor = null;
+        } else if (!_foundBlazeSpawner.equals(_holdFor)) {
+            _holdFor = _foundBlazeSpawner.immutable();
+            _holdForAt = now;
+            adris.altoclef.util.helpers.CampWalkHold.restart(now);
+        }
+        BlockPos camp = _foundBlazeSpawner == null ? null : _campSpot != null ? _campSpot : _foundBlazeSpawner.above();
+        boolean walks = camp != null
                 && !campHere(mod, camp, _campSpot != null ? (_pillbox != null && _pillboxCornered ? PILLBOX_RADIUS : CAMP_SPOT_RADIUS) : CAMP_RADIUS);
+        boolean begun = _campWalkTick >= _holdForAt;
         net.minecraft.world.effect.MobEffectInstance potion = adris.altoclef.util.helpers.FireRes.has(mod.getPlayer())
                 ? mod.getPlayer().getEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) : null;
         int left = potion == null ? 0 : potion.isInfiniteDuration() ? Integer.MAX_VALUE : potion.getDuration();
         boolean held = adris.altoclef.util.helpers.CampWalkHold.holds(), bite = blazeInBite(mod);
-        if (adris.altoclef.util.helpers.CampWalkHold.tick(mod.getWorld().getGameTime(), mod.getItemStorage().getItemCount(Items.BLAZE_ROD),
-                walks, left, bite)) {
+        if (!held && _blazeKillNearAt >= 0 && now - _blazeKillNearAt <= 1) adris.altoclef.util.helpers.CampWalkHold.restart(now);
+        if (adris.altoclef.util.helpers.CampWalkHold.tick(now, mod.getItemStorage().getItemCount(Items.BLAZE_ROD), walks, left, bite)) {
             Debug.logInternal(String.format(java.util.Locale.ROOT, "rods: hold starts: no path to blaze after blaze and no rod for 60 s, the camp at %s"
-                    + " %.1f off: the blazes past a bite are let go, the walk goes on (camp_walk_hold)", camp.toShortString(),
-                    mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp))));
+                    + " %.1f off, %s: the blazes past a bite are let go, the walk goes on (camp_walk_hold)", camp.toShortString(),
+                    mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp)), begun ? "its walk under way" : "its walk not begun"));
             _campWalkBest = null;
             _campWalkStall = 0;
             _campWalkStallAll = 0;
             _campWalkStallRods = 0;
             _campWalkAt = -1;
         } else if (held && !adris.altoclef.util.helpers.CampWalkHold.holds()) {
-            Debug.logInternal("rods: hold over: " + (!walks ? "at the camp, or no walk to it any more" : bite ? "a blaze in a bite"
+            Debug.logInternal("rods: hold over: " + (!walks ? "at the camp, or no spawner held any more" : bite ? "a blaze in a bite"
                     : left < 200 ? "the potion runs out" : "a rod") + " (camp_walk_hold)");
         }
+        if (!walks) return false;
+        boolean inHold = adris.altoclef.util.helpers.CampWalkHold.holds();
+        if (adris.altoclef.util.helpers.CampWalkHold.noWalk(now, begun, _campWalkTick >= 0 && now - _campWalkTick <= 20, busy)) {
+            BlockPos spawner = _foundBlazeSpawner.immutable();
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "rods: %s: no walk to the camp at %s in 120 s, %.1f off: the spawner at %s"
+                    + " dropped for the run (camp_walk_hold)", inHold ? "hold over" : "a chase in vain with no hold", camp.toShortString(),
+                    mod.getPlayer().position().distanceTo(Vec3.atCenterOf(camp)), spawner.toShortString()));
+            campDrop(mod, spawner, true, "camp_walk_hold");
+            return true;
+        }
+        return false;
     }
 
     // (blaze_above_hold) a live blaze within a bite of the buddy: the fight is reaching blazes, no hand-back

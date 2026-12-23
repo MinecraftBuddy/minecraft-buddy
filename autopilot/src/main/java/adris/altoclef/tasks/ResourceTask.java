@@ -246,6 +246,7 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
                 // one at our feet goes in the bag by itself, a path search for it is a waste (same skip as MineAndCollectTask's nearestDrop)
                 Optional<ItemEntity> closest = mod.getEntityTracker().getClosestItemDrop(me,
                         drop -> !contains(owned, drop.getItem().getItem()) && !landsByItself(mod, me, drop)
+                                && !adris.altoclef.util.helpers.WardenSpot.refusesDrop(drop, mod.getPlayer())
                                 && WalkCost.dropWorthWalking(drop.getX() - me.x, drop.getY() - me.y, drop.getZ() - me.z, craftable), _itemTargets);
                 if (closest.isPresent() && (range < 0 || closest.get().closerThan(mod.getPlayer(), range) || (_pickupTask.isActive() && !_pickupTask.isFinished(mod)))) {
                     setDebugState("Picking up");

@@ -1,7 +1,7 @@
 package adris.altoclef.util.helpers;
 
 /**
- * Tuning camp_walk_hold (off; 20 Dec 2026, row E1220-2002.1): blazes with no path to them are let go while the walk to the spawner's
+ * Tuning camp_walk_hold (on since 23 Dec 2026; 20 Dec 2026, row E1220-2002.1): blazes with no path to them are let go while the walk to the spawner's
  * camp is not done. On a bridge over the lava sea, 9 blocks short of the camp, its whole path found and 50 blocks in the bag, the fight
  * chose blaze after blaze out of reach: 101 times "no path to a blaze" in 15 minutes, no rod, a stall. The walk's own give-up clock
  * stood still meanwhile, as a chase counts for it only beyond CampStallRules.LEFT of the camp. In four days 56 of 2957 runs had a
@@ -12,11 +12,20 @@ package adris.altoclef.util.helpers;
  * the camp itself and not near it (one step closer and the chase would be back), at a rod, at a blaze in a bite, as the potion runs out,
  * and after STALL of the walk's own ticks with no step closer; then the spawner is dropped, as camp_stall drops one, however near it was.
  * BlazeAboveHold is its sister for when no spawner is held.
+ *
+ * Since 23 Dec 2026 (row E1223-0630.1) also while a spawner is held whose walk has not begun: one taken back in the middle of a chase
+ * left no walk and so no clock, and the buddy stood under the fortress floor for 20 minutes, blaze after blaze overhead with no path.
+ * The hold then gives the walk its turn; IDLE of the task's own ticks in a hold with no walk drops the spawner. Without the potion there
+ * is no hold, only the drop: BANS bans and VAIN with no walk begun, no rod, no blaze killed near the spawner and none in a bite.
  */
 public final class CampWalkHold {
     static final int BANS = 4;
     static final long QUIET = 60 * 20;
     static final long STALL = 90 * 20;
+    /** In a hold, this long with no tick of the walk: it never got its turn. */
+    static final long IDLE = 120 * 20;
+    /** With no hold and no walk begun, this long of chasing in vain. */
+    static final long VAIN = 120 * 20;
     /** The potion's ticks left for a hold to begin, and to go on. */
     static final int POTION_BEGIN = 30 * 20;
     static final int POTION_ON = 5 * 20;
@@ -31,12 +40,15 @@ public final class CampWalkHold {
     private static double best = -1;
     private static long stall;
     private static int rods = -1;
+    private static long lastTurn = -1;
+    private static long idle;
+    private static long vain;
 
     private CampWalkHold() {
     }
 
     public static boolean on() {
-        return Tuning.get("camp_walk_hold", 0) > 0;
+        return Tuning.get("camp_walk_hold", 1) > 0;
     }
 
     /** A blaze banned for no path. */
@@ -79,6 +91,31 @@ public final class CampWalkHold {
         return true;
     }
 
+    /**
+     * The clocks of a walk that does not come, after tick() on a tick still on the way: whether the walk to this spawner has begun,
+     * whether it had the wheel just now, whether a box or a brew has it (its time counts for neither clock). True: the spawner is given up.
+     */
+    public static synchronized boolean noWalk(long now, boolean begun, boolean walkedNow, boolean busy) {
+        long step = lastTurn < 0 || now < lastTurn ? 0 : Math.min(now - lastTurn, STEP);
+        lastTurn = now;
+        if (busy) return false;
+        boolean gives;
+        if (holding) {
+            idle = walkedNow ? 0 : idle + step;
+            gives = idle >= IDLE;
+        } else {
+            vain = begun ? 0 : vain + step;
+            gives = bans >= BANS && vain >= VAIN;
+        }
+        if (gives) reset(now);
+        return gives;
+    }
+
+    /** Another spawner held, or a blaze killed near this one with no hold on: the count starts again. */
+    public static synchronized void restart(long now) {
+        reset(now);
+    }
+
     /** Whether the bans, the quiet and the potion start a hold (pure). */
     static boolean begins(int bansSince, long quietTicks, int potion) {
         return bansSince >= BANS && quietTicks >= QUIET && potion >= POTION_BEGIN;
@@ -98,6 +135,8 @@ public final class CampWalkHold {
         quietSince = now;
         holding = false;
         stall = 0;
+        idle = 0;
+        vain = 0;
     }
 
     /** (RunMemory) bans counted, a hold under way, rods counted. */
@@ -114,5 +153,8 @@ public final class CampWalkHold {
         best = -1;
         stall = 0;
         rods = -1;
+        lastTurn = -1;
+        idle = 0;
+        vain = 0;
     }
 }

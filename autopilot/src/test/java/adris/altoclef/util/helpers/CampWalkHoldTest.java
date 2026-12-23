@@ -101,4 +101,49 @@ public class CampWalkHoldTest {
         assertFalse("the bans before the walk do not count", CampWalkHold.tick(4400, 0, true, POTION, false));
         assertFalse("no hold, no clock", CampWalkHold.walked(9000, 9));
     }
+
+    // t2m run 80: a spawner taken back in a chase, no walk to it, 20 minutes under the floor
+    private static long noWalk(long from, long to, int potion, boolean begun, boolean busy) {
+        for (long t = from; t <= to; t += 20) {
+            if (t > from && t % 200 == 0) CampWalkHold.banned();
+            CampWalkHold.tick(t, 0, true, potion, false);
+            if (CampWalkHold.noWalk(t, begun, false, busy)) return t;
+        }
+        return -1;
+    }
+
+    @Test
+    public void withoutThePotionAVainChaseWithNoWalkDropsTheSpawner() {
+        assertTrue(noWalk(0, 6000, 0, false, false) == CampWalkHold.VAIN);
+        CampWalkHold.clear();
+        assertTrue("a walk begun has clocks of its own", noWalk(0, 6000, 0, true, false) < 0);
+        CampWalkHold.clear();
+        assertTrue("a box going up is no chase", noWalk(0, 6000, 0, false, true) < 0);
+    }
+
+    @Test
+    public void aHoldWhoseWalkNeverComesEndsToo() {
+        long at = noWalk(0, 9000, POTION, false, false);
+        assertTrue("" + at, at >= CampWalkHold.QUIET + CampWalkHold.IDLE - 20 && at <= CampWalkHold.QUIET + CampWalkHold.IDLE + 20);
+        assertFalse(CampWalkHold.holds());
+    }
+
+    @Test
+    public void aWalkWithTheWheelIsNoIdleHold() {
+        chase(0, 1200, POTION);
+        for (long t = 1220; t <= 9000; t += 20) {
+            CampWalkHold.tick(t, 0, true, POTION, false);
+            assertFalse(CampWalkHold.noWalk(t, true, true, false));
+        }
+        assertTrue(CampWalkHold.holds());
+    }
+
+    @Test
+    public void aRodABiteOrAKillStartsTheVainClockAgain() {
+        noWalk(0, 2200, 0, false, false);
+        CampWalkHold.tick(2220, 0, true, 0, true);
+        assertTrue(noWalk(2240, 2240 + CampWalkHold.VAIN - 40, 0, false, false) < 0);
+        CampWalkHold.restart(4600);
+        assertTrue(noWalk(4620, 4620 + CampWalkHold.VAIN - 40, 0, false, false) < 0);
+    }
 }

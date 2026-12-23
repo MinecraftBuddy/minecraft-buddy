@@ -82,7 +82,8 @@ final class RunMemoryFork {
         RunMemory.register("camp_walk_hold", () -> CampWalkHold.kept(), () -> CampWalkHold.clear(),
                 P + "util.helpers.CampWalkHold#bans", P + "util.helpers.CampWalkHold#quietSince", P + "util.helpers.CampWalkHold#lastWalk",
                 P + "util.helpers.CampWalkHold#holding", P + "util.helpers.CampWalkHold#best", P + "util.helpers.CampWalkHold#stall",
-                P + "util.helpers.CampWalkHold#rods");
+                P + "util.helpers.CampWalkHold#rods", P + "util.helpers.CampWalkHold#lastTurn",
+                P + "util.helpers.CampWalkHold#idle", P + "util.helpers.CampWalkHold#vain");
         // (slime_post) where slimes were seen below y 40
         RunMemory.register("slime_posts", () -> SlimePost.size(), () -> SlimePost.forget(), P + "util.helpers.SlimePost#SEEN");
         // (nap_once) the night lain down in, no bed again that night
