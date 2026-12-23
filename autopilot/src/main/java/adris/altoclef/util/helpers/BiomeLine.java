@@ -145,8 +145,8 @@ public final class BiomeLine {
         };
     }
 
-    /** What a line looks for: the warm side, the mountains away from the sea, the sea, or no side (straight outward). */
-    enum Aim { WARM, MOUNTAIN, OUTWARD, SEA }
+    /** What a line looks for: the warm side, the cold side, the mountains away from the sea, the sea, or no side (straight outward). */
+    enum Aim { WARM, COLD, MOUNTAIN, OUTWARD, SEA }
 
     static Aim aim(Set<String> biomes) {
         if (biomes.contains("beach")) return Aim.SEA;
@@ -155,6 +155,9 @@ public final class BiomeLine {
         // the dark forest follows humidity, which changes every thousand blocks or so: no side to read from the rings
         if (biomes.contains("dark_forest")) return Aim.OUTWARD;
         for (String b : biomes) if (in(Band.WARM, b)) return Aim.WARM;
+        // spruce (BiomeWant.SPRUCE). Offline on the rig's seed (BiomeTemperateDryCheck.spruces): of 218 bases with hardly any of its
+        // woods round them, a line this way passes one from 73 in 100, straight outward from 59
+        if (biomes.contains("taiga")) return Aim.COLD;
         return Aim.OUTWARD;
     }
 
@@ -211,7 +214,8 @@ public final class BiomeLine {
 
     /**
      * The line's heading (pure): straight outward from the base through the buddy, unless the bands say a side. Warm targets:
-     * toward the warm columns' middle if warm was seen, else away from the cold ones' if cold was seen. Cherry and pale oak:
+     * toward the warm columns' middle if warm was seen, else away from the cold ones' if cold was seen. Spruce: the other way
+     * round. Cherry and pale oak:
      * toward the mountains' middle and away from the ocean's. The middles are taken from the base: which side of it they lie.
      */
     static Heading heading(Aim aim, double baseX, double baseZ, double meX, double meZ, Sums seen) {
@@ -232,6 +236,12 @@ public final class BiomeLine {
                 if (w != null) return new Heading(w[0], w[1], "warm");
                 double[] c = seen.toward(Band.COLD, baseX, baseZ);
                 if (c != null) return new Heading(-c[0], -c[1], "cold");
+            }
+            case COLD -> {
+                double[] c = seen.toward(Band.COLD, baseX, baseZ);
+                if (c != null) return new Heading(c[0], c[1], "cold");
+                double[] w = seen.toward(Band.WARM_LAND, baseX, baseZ);
+                if (w != null) return new Heading(-w[0], -w[1], "warm");
             }
             case MOUNTAIN -> {
                 double[] m = seen.toward(Band.MOUNTAIN, baseX, baseZ), o = seen.toward(Band.OCEAN, baseX, baseZ);
@@ -500,8 +510,9 @@ public final class BiomeLine {
     }
 
     /** (fly_second_line) A column's score for the aim: its land minus its opposite (mountain minus ocean for a mountain aim,
-     * warm land minus cold for the rest), as the offline check's side choice. */
+     * cold minus warm land for a cold aim, warm land minus cold for the rest), as the offline check's side choice. */
     static int score(Aim aim, String id) {
+        if (aim == Aim.COLD) return -score(Aim.WARM, id);
         return aim == Aim.MOUNTAIN ? (in(Band.MOUNTAIN, id) ? 1 : 0) - (in(Band.OCEAN, id) ? 1 : 0)
                 : (in(Band.WARM_LAND, id) ? 1 : 0) - (in(Band.COLD, id) ? 1 : 0);
     }

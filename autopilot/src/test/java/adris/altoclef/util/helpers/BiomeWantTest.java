@@ -26,11 +26,25 @@ public class BiomeWantTest {
 
     @Test
     public void madeOrWidespreadBlocksWalk() {
-        // terracotta, mud and packed ice are made; dead bushes, huge mushrooms, tulips and spruce grow in many biomes
-        for (String id : new String[]{"terracotta", "mud", "packed_ice", "dead_bush", "red_mushroom_block", "red_tulip", "spruce_log",
+        // terracotta, mud and packed ice are made; dead bushes, huge mushrooms, tulips and oak grow in many biomes
+        for (String id : new String[]{"terracotta", "mud", "packed_ice", "dead_bush", "red_mushroom_block", "red_tulip", "birch_log",
                 "sand", "oak_log", "stone"}) {
             assertNull(id, BiomeWant.of(id));
         }
+    }
+
+    // spruce has its line, to the woods full of it alone, and an empty line leaves the order walking; the search for any log does not
+    @Test
+    public void spruceFliesAndWalksOn() {
+        BiomeWant.Where w = BiomeWant.of("minecraft:spruce_log");
+        assertEquals(w, BiomeWant.of("spruce_leaves"));
+        assertTrue(w.biomes().contains("old_growth_spruce_taiga"));
+        assertFalse(w.biomes().contains("snowy_plains"));
+        assertFalse(w.biomes().contains("windswept_hills"));
+        assertTrue(SurfaceWant.surfaceOnly("stripped_spruce_log"));
+        assertTrue(BiomeWant.walksOn(w));
+        assertFalse(BiomeWant.walksOn(BiomeWant.of("oak_log", "spruce_log", "acacia_log")));
+        assertFalse(BiomeWant.walksOn(BiomeWant.of("cherry_log")));
     }
 
     @Test

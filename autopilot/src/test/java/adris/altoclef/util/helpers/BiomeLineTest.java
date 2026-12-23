@@ -84,6 +84,26 @@ public class BiomeLineTest {
         assertEquals(BiomeLine.Aim.MOUNTAIN, BiomeLine.aim(BiomeWant.of("cherry_log").biomes()));
         assertEquals(BiomeLine.Aim.MOUNTAIN, BiomeLine.aim(BiomeWant.of("pale_oak_log").biomes()));
         assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.of("dark_oak_log").biomes()));
+        assertEquals(BiomeLine.Aim.COLD, BiomeLine.aim(BiomeWant.of("spruce_log")));
+        // any log: as before spruce had its line
+        assertEquals(BiomeLine.Aim.MOUNTAIN, BiomeLine.aim(BiomeWant.of("oak_log", "spruce_log", "cherry_log", "dark_oak_log")));
+        assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.ANIMALS.get("rabbit")));
+    }
+
+    @Test
+    public void spruceHeadsForTheColdSideElseAwayFromTheWarm() {
+        BiomeLine.Sums s = seen("savanna", 600, 0, 40);
+        BiomeLine.Heading h = BiomeLine.heading(BiomeLine.Aim.COLD, 0, 0, 0, 1000, s);
+        assertEquals(-1, h.dx(), EPS);
+        assertEquals("warm", h.bent());
+        s = seen("snowy_plains", 0, -600, 40);
+        s.add("savanna", 500, 0);
+        h = BiomeLine.heading(BiomeLine.Aim.COLD, 0, 0, 0, 1000, s, true);
+        assertEquals(-1, h.dz(), EPS);
+        assertEquals("cold", h.bent());
+        assertEquals("none", BiomeLine.heading(BiomeLine.Aim.COLD, 0, 0, 0, 1000, new BiomeLine.Sums()).bent());
+        assertEquals(1, BiomeLine.score(BiomeLine.Aim.COLD, "taiga"));
+        assertEquals(-1, BiomeLine.score(BiomeLine.Aim.COLD, "savanna"));
     }
 
     // ---------- the heading ----------

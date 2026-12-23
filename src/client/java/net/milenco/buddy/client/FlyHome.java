@@ -115,7 +115,7 @@ final class FlyHome {
 	 * of the line for the cocoa, 19 Dec 2026).
 	 */
 	private static final String[] SCOUT_ITEMS = { "red_sand", "cactus", "acacia", "cherry", "jungle", "cocoa", "cookie", "bamboo",
-		"melon", "mangrove", "dark_oak", "pale_oak", "poplar", "lily_pad", "green_", "lime_", "cyan_", "cod" };
+		"melon", "mangrove", "dark_oak", "pale_oak", "poplar", "spruce", "lily_pad", "green_", "lime_", "cyan_", "cod" };
 
 	private static Mission mission = Mission.HOME;
 	private static adris.altoclef.util.helpers.BiomeWant.Where scoutWhere;

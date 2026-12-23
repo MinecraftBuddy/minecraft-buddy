@@ -50,6 +50,12 @@ public final class BiomeWant {
     // 26.3 grows poplars in the dappled forest alone (trees_dappled_forest, its only user). Left out of this table until 21 Dec
     // 2026: all fifteen orders for poplar since 8 Dec wandered on foot, none came home with it
     private static final Where POPLAR = where(List.of("dappled_forest"), "orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves", "poplar_log");
+    // (23 Dec 2026, as minecraft-critic changed it) the woods full of spruce (26.3's VegetationPlacements: 10 tries a chunk, 3 in the
+    // windswept forest). Not the windswept hills nor the snowy plains, a tree in ten chunks or more: a flight would land on their
+    // bare biome. Left out until then as widespread: an order from a base in the jungle walked its 40 minutes with none in sight
+    // (realfort-herkans2 r5), four others the same
+    static final Where SPRUCE = where(List.of("taiga", "snowy_taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga", "grove", "windswept_forest"),
+            "spruce_leaves", "spruce_log");
     private static final Where PALE_OAK = where(List.of("pale_garden"), "pale_oak_leaves", "pale_oak_log");
 
     /** Block id (no namespace) to where it grows. */
@@ -76,6 +82,8 @@ public final class BiomeWant {
             Map.entry("mangrove_roots", MANGROVE),
             Map.entry("dark_oak_log", DARK_OAK),
             Map.entry("dark_oak_leaves", DARK_OAK),
+            Map.entry("spruce_log", SPRUCE),
+            Map.entry("spruce_leaves", SPRUCE),
             Map.entry("poplar_log", POPLAR),
             Map.entry("orange_poplar_leaves", POPLAR),
             Map.entry("red_poplar_leaves", POPLAR),
@@ -141,9 +149,12 @@ public final class BiomeWant {
         return HAY.equals(w);
     }
 
-    /** A line for hay or an animal that saw none does not give the order up: on foot it may still turn up. */
+    /**
+     * A line for hay, an animal or spruce that saw none does not give the order up: on foot it may still turn up (three of nine spruce
+     * orders came home after half an hour's walk). Spruce by the whole want: the search for any log or sapling holds it too.
+     */
     public static boolean walksOn(Where w) {
-        return forHay(w) || animalIn(w) != null;
+        return forHay(w) || animalIn(w) != null || SPRUCE.equals(w);
     }
 
     /**

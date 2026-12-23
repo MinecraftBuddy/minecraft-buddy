@@ -394,7 +394,8 @@ public class BiomeTemperateDryCheck {
         ANIMAL.put("lily pad", id -> id.equals("swamp") || id.equals("mangrove_swamp"));
     }
 
-    static final String[] ANIMAL_RULES = {"outward (mean of 8)", "away from the sea", "away from ice and peaks", "away from both", "toward its land seen"};
+    static final String[] ANIMAL_RULES = {"outward (mean of 8)", "away from the sea", "away from ice and peaks", "away from both", "toward its land seen",
+            "toward the cold land seen, else away from the warm"};
 
     /**
      * For the bases whose ring (RING_IN to RING_OUT) is under a tenth the wanted land: how often a line passes such land within 128,
@@ -411,6 +412,16 @@ public class BiomeTemperateDryCheck {
         lines(Map.of("dappled forest", id -> id.equals("dappled_forest")), "poplars.md");
     }
 
+    /** The same for spruce wood: the woods alone, and with the biomes that hold scattered spruces. */
+    @Test
+    public void spruces() throws Exception {
+        java.util.Set<String> woods = java.util.Set.of("taiga", "snowy_taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga", "grove");
+        Map<String, Predicate<String>> g = new LinkedHashMap<>();
+        g.put("spruce woods", woods::contains);
+        g.put("spruce woods and windswept forest", id -> woods.contains(id) || id.equals("windswept_forest"));
+        lines(g, "spruces.md");
+    }
+
     private void lines(Map<String, Predicate<String>> groups, String file) throws Exception {
         String named = System.getenv("TEMPERATE_DRYCHECK");
         Path input = Path.of(named != null ? named : "build/temperate-drycheck/input.txt");
@@ -425,7 +436,7 @@ public class BiomeTemperateDryCheck {
             StringBuilder areas = new StringBuilder();
             for (int n = 0; n < bases.size(); n++) {
                 int[] b = bases.get(n);
-                double[][] sum = new double[3][3];
+                double[][] sum = new double[5][3];
                 int all = 0;
                 for (int x = b[0] - RING_OUT; x <= b[0] + RING_OUT; x += RING_STEP) {
                     for (int z = b[1] - RING_OUT; z <= b[1] + RING_OUT; z += RING_STEP) {
@@ -435,8 +446,9 @@ public class BiomeTemperateDryCheck {
                         all++;
                         boolean ice = id.startsWith("snowy_") && !id.equals("snowy_taiga") || id.startsWith("frozen_") || id.equals("deep_frozen_ocean")
                                 || id.equals("ice_spikes") || id.equals("grove") || id.endsWith("_peaks");
-                        boolean[] in = {id.contains("ocean"), ice, g.getValue().test(id)};
-                        for (int k = 0; k < 3; k++) {
+                        boolean[] in = {id.contains("ocean"), ice, g.getValue().test(id),
+                                BiomeLine.in(BiomeLine.Band.COLD, id), BiomeLine.in(BiomeLine.Band.WARM_LAND, id)};
+                        for (int k = 0; k < sum.length; k++) {
                             if (!in[k]) continue;
                             sum[k][0]++;
                             sum[k][1] += x - b[0];
@@ -451,7 +463,7 @@ public class BiomeTemperateDryCheck {
                 }
                 need++;
                 double[] sea = side(sum[0], -1), cold = side(sum[1], -1), both = sea == null ? cold : cold == null ? sea : unit(sea[0] + cold[0], sea[1] + cold[1]);
-                double[][] h = {null, sea, cold, both, side(sum[2], 1)};
+                double[][] h = {null, sea, cold, both, side(sum[2], 1), side(sum[3], 1) != null ? side(sum[3], 1) : side(sum[4], -1)};
                 double even = 0;
                 for (int k = 0; k < EVEN; k++) {
                     double f = first(b, Math.cos(2 * Math.PI * k / EVEN), Math.sin(2 * Math.PI * k / EVEN), g.getValue());

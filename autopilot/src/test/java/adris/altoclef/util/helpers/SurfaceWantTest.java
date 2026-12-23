@@ -41,12 +41,12 @@ public class SurfaceWantTest {
         }
     }
 
-    // lush caves have grass, ferns and azalea; oak, birch and spruce are every run's first wood, which the log climbs see to;
+    // lush caves have grass, ferns and azalea; oak and birch are every run's first wood, which the log climbs see to;
     // the rest also generates under the ground, or is no plant
     @Test
     public void whatCavesHaveTooAndTheCommonTreesAreNot() {
         for (String id : new String[]{"short_grass", "tall_grass", "fern", "large_fern", "azalea", "flowering_azalea", "azalea_leaves",
-                "oak_log", "oak_leaves", "oak_sapling", "birch_log", "birch_sapling", "spruce_log", "spruce_sapling", "minecraft:oak_log",
+                "oak_log", "oak_leaves", "oak_sapling", "birch_log", "birch_sapling", "minecraft:oak_log",
                 "glow_berries", "cave_vines", "moss_block", "moss_carpet", "pointed_dripstone", "dripstone_block", "red_mushroom",
                 "brown_mushroom", "spore_blossom", "big_dripleaf", "small_dripleaf", "iron_ore", "stone", "rotten_flesh", "crimson_stem",
                 "warped_stem", "red_sand", "wheat_seeds", "nether_wart"}) {
