@@ -59,6 +59,12 @@ public final class NeutralMobs {
         return hostile(true, aggressive, provoked, targetsUs, distance);
     }
 
+    // half of that memory gone: a mob shut in the buddy's own hole gets its mark anew by now, or it drops off the foe list between
+    // two bites (CombatBrain.noteCellMobs). NEVER counts as gone
+    public static boolean angerLapses(long sinceHit) {
+        return sinceHit < 0 || sinceHit >= ANGRY_AFTER_HIT / 2;
+    }
+
     // sinceHit straight from Provocations, NEVER included
     public static boolean hitRecently(long sinceHit) {
         return sinceHit >= 0 && sinceHit <= ANGRY_AFTER_HIT;

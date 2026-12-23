@@ -797,7 +797,9 @@ final class CombatBrain {
     // all four sides: the pillbox went up with a witch, a zombie and a skeleton in the hole, the witch counted as outside its walls,
     // and the buddy stood 14 s beside it without a swing (realfort-mobs17 r20). not a creeper: its own step answers it.
     // it goes into the book as one that has hit us, or no fight begins before it does: the hands may swing at it, but the order
-    // kept the wheel and dug on for 12 s with a witch in the hole (realfort-heksgat3-proef r2)
+    // kept the wheel and dug on for 12 s with a witch in the hole (realfort-heksgat3-proef r2). and the mark is made fresh while it stays
+    // in there: a zombie shut in with the buddy fell off the foe list two seconds after its bite (its flag down), so nothing hit it
+    // and no meal began for 16 s under a witch's poison, 16.6 to 2.1 hp (realfort-herkans2 r22, 23 Dec 2026)
     private void noteCellMobs(AltoClef mod, LocalPlayer player, List<Mob> mobs, List<Foe> foes, Provocations book, long now) {
         Set<Integer> before = Set.copyOf(_cellMobs);
         _cellMobs.clear();
@@ -813,7 +815,7 @@ final class CombatBrain {
             var box = mobs.get(i).getBoundingBox();
             if (!FoeRules.inCell(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, feet.getX(), feet.getY(), feet.getZ())) continue;
             _cellMobs.add(foe.id());
-            if (!foe.hitUs()) book.markHit(foe.id(), now);
+            if (!foe.hitUs() || adris.altoclef.util.helpers.NeutralMobs.angerLapses(foe.sinceHit())) book.markHit(foe.id(), now);
             if (!before.contains(foe.id())) {
                 Debug.logInternal("combat: " + mobs.get(i).getType().toShortString() + " #" + foe.id() + " in the hole with the buddy at "
                         + feet.toShortString() + ": hit (cell_mob_swing)");

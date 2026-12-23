@@ -126,4 +126,14 @@ public class NeutralMobsTest {
         assertTrue(NeutralMobs.neutralNow("sulfur_cube", false, false));
         assertFalse(NeutralMobs.hostile(true, false, false, false, 2, false));
     }
+
+    // a mob in the buddy's own hole never falls off the list between two marks
+    @Test
+    public void theMarkIsMadeAnewBeforeTheAngerIsOver() {
+        assertFalse(NeutralMobs.angerLapses(0));
+        assertFalse(NeutralMobs.angerLapses(19));
+        assertTrue(NeutralMobs.angerLapses(20));
+        assertTrue(NeutralMobs.hitRecently(21));
+        assertTrue(NeutralMobs.angerLapses(Provocations.NEVER));
+    }
 }
