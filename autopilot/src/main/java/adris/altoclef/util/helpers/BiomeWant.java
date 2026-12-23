@@ -221,7 +221,7 @@ public final class BiomeWant {
      * The nearest animal of this kind the hunt would take, minDist or more across: grown, a sheep with its wool, none a player keeps
      * (PreyScan), under the open sky, off the base's ground. The block it stands on; null with none.
      */
-    static BlockPos animalNear(Level level, String animal, double fromX, double fromZ, double minDist) {
+    public static BlockPos animalNear(Level level, String animal, double fromX, double fromZ, double minDist) {
         if (!(level instanceof net.minecraft.client.multiplayer.ClientLevel client)) return null;
         BaseGuard.Box base = BaseGuard.box();
         BlockPos best = null;

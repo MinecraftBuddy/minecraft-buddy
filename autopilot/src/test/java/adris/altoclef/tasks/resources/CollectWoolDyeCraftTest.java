@@ -58,4 +58,20 @@ public class CollectWoolDyeCraftTest {
         assertEquals(15, CollectWoolTask.dyeFrom(held, own, 1));
         assertTrue(adris.altoclef.util.helpers.Tuning.get("wool_dye_any", 0) > 0);
     }
+
+    // (wool_cactus_first) one cactus a green dye, one for two of lime or cyan, less the dyes held; no other colour asks for one
+    @Test
+    public void theCactusComesBeforeTheWool() {
+        net.minecraft.world.item.DyeColor lime = net.minecraft.world.item.DyeColor.LIME, green = net.minecraft.world.item.DyeColor.GREEN;
+        assertEquals(3, CollectWoolTask.cactusFirst(true, green, 3, 0, 0));
+        assertEquals(1, CollectWoolTask.cactusFirst(true, green, 3, 2, 2));
+        assertEquals(2, CollectWoolTask.cactusFirst(true, lime, 3, 0, 0));
+        assertEquals(1, CollectWoolTask.cactusFirst(true, lime, 3, 0, 1));
+        assertEquals(1, CollectWoolTask.cactusFirst(true, lime, 3, 1, 0));
+        assertEquals(0, CollectWoolTask.cactusFirst(true, lime, 3, 3, 0));
+        assertEquals(2, CollectWoolTask.cactusFirst(true, net.minecraft.world.item.DyeColor.CYAN, 4, 0, 0));
+        assertEquals(0, CollectWoolTask.cactusFirst(true, net.minecraft.world.item.DyeColor.BLUE, 3, 0, 0));
+        assertEquals(0, CollectWoolTask.cactusFirst(false, lime, 3, 0, 0));
+        assertTrue(adris.altoclef.util.helpers.Tuning.get("wool_cactus_first", 0) > 0);
+    }
 }

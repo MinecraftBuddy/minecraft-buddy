@@ -1352,6 +1352,9 @@ public final class Tuning {
             java.util.Map.entry("wool_dye_craft", 1.0),
             // (21 Dec 2026, a fix) that wool is dyed from any other colour, not from white alone (CollectWoolTask.dyeAny)
             java.util.Map.entry("wool_dye_any", 1.0),
+            // (23 Dec 2026, a fix) green, lime and cyan wool: the dye's raw cactus is looked for before the wool while no sheep is in
+            // sight, so the order's one flight leaves in time (CollectWoolTask.cactusFirst)
+            java.util.Map.entry("wool_cactus_first", 1.0),
             // (7 Dec 2026, fixes, row E1207-1505.1) a dyed bed: the world's beds taken are the order's colour only (CollectBedTask), and
             // a bed's endless wool count is dyed three at a time (CollectWoolTask.dyeTarget): 9 of 9 dyed bed orders of the final
             // sweep stood 40 minutes between the base's red bed in a chest and white sheep for 999999 white wool

@@ -188,6 +188,13 @@ public class CollectWoolTask extends ResourceTask {
         int need = dyeTarget(adris.altoclef.util.helpers.Tuning.get("wool_dye_step", 0) > 0, _count, held[own]) - held[own];
         int from = dyeFrom(held, own, need);
         if (from < 0) {
+            int cactus = cactusFirst(adris.altoclef.util.helpers.Tuning.get("wool_cactus_first", 0) > 0, colour, need,
+                    mod.getItemStorage().getItemCount(ItemHelper.getColorfulItems(colour).dye),
+                    mod.getItemStorage().getItemCount(ItemHelper.getColorfulItems(DyeColor.GREEN).dye));
+            if (cactus > mod.getItemStorage().getItemCount(net.minecraft.world.item.Items.CACTUS) && !otherSheepSeen(mod, colour)) {
+                setDebugState("Getting " + cactus + " cactus for the dye before the wool: no sheep in sight");
+                return adris.altoclef.TaskCatalogue.getItemTask("cactus", cactus);
+            }
             setDebugState("Getting wool of any colour to dye " + colour.getName());
             return new CollectWoolTask(Arrays.stream(all).filter(c -> c != colour).toArray(DyeColor[]::new), need);
         }
@@ -195,6 +202,34 @@ public class CollectWoolTask extends ResourceTask {
         return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(_wools[0], held[own] + Math.min(held[from], need),
                 adris.altoclef.util.CraftingRecipe.newShapedRecipe(all[from].getName() + "_wool_dyed_" + colour.getName(), new ItemTarget[]{
                         new ItemTarget(ItemHelper.getColorfulItems(all[from]).wool, 1), new ItemTarget(dye, 1), null, null}, 1)));
+    }
+
+    // (Tuning wool_cactus_first) how many cactus a colour whose dye needs one takes before the wool, 0 for the other colours: one
+    // for a green dye, and a green dye makes two of lime or cyan. only the cactus: its smelting, the bone meal and the lapis come
+    // after the wool. the order's one flight is kept for the cactus (BiomeWant.animalOf) and its rings start with the search for
+    // it: with the wool first a lime bed walked 27 minutes to its first sheep, looked for a cactus for 7 and never flew
+    // (realfort-herkans2 r2). pure
+    static int cactusFirst(boolean on, DyeColor colour, int need, int dyeHeld, int greenHeld) {
+        if (!on) return 0;
+        if (colour == DyeColor.GREEN) return Math.max(0, need - dyeHeld);
+        if (colour != DyeColor.LIME && colour != DyeColor.CYAN) return 0;
+        return Math.max(0, (Math.max(0, need - dyeHeld) + 1) / 2 - greenHeld);
+    }
+
+    // a sheep to go to for wool: one the hunt would take (BiomeWant.animalNear: none a player keeps, off the base's ground, under
+    // the open sky) while one of another colour can be reached, and for ten seconds after the last sight, so that one at the
+    // edge of the tracked land does not turn the walk back and forth
+    private static final long SHEEP_HOLD = 200;
+    private long _sheepSeenAt = Long.MIN_VALUE / 2;
+
+    private boolean otherSheepSeen(AltoClef mod, DyeColor colour) {
+        long now = mod.getWorld().getGameTime();
+        if (mod.getEntityTracker().entityFound(e -> e instanceof Sheep sheep && sheep.getColor() != colour && !sheep.isSheared()
+                && !sheep.isBaby() && mod.getEntityTracker().isEntityReachable(sheep), Sheep.class)
+                && adris.altoclef.util.helpers.BiomeWant.animalNear(mod.getWorld(), "sheep", mod.getPlayer().getX(), mod.getPlayer().getZ(), 0) != null) {
+            _sheepSeenAt = now;
+        }
+        return now - _sheepSeenAt <= SHEEP_HOLD;
     }
 
     // (wool_dye_any) the colour of wool (its ordinal) to dye next: the first held one that is not the colour asked for, so a
