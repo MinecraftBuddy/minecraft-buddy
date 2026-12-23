@@ -1890,7 +1890,13 @@ final class CombatBrain {
         CombatCommit.Bite bite = new CombatCommit.Bite(biteShot, nearestFast, mod.getFoodChain().isBiting(),
                 nearestMelee, CombatRules.fightHungry(mod.getPlayer().getFoodData().getFoodLevel(), burning,
                 mod.getPlayer().hasEffect(MobEffects.POISON), CombatRules.poisonHungryOn()), biteWither(player), poisonRun, witchShut, afterPoison, keep);
+        boolean wasCalm = _stance == CombatRules.Stance.CALM;
         _stance = stance(mod, nearest, creeperClose, bite);
+        // what shut the meal on a bite in the case: the stance's line names the nearest mob whatever it was (hekseten9b-proef run 2)
+        if (latched && wasCalm && _stance != CombatRules.Stance.CALM) {
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "food: bite_finish: a bite cut at hp %.1f, %d ticks left: kept %s, creeper %s, witch %s, poison %s, nearest melee %.1f",
+                    player.getHealth(), player.getUseItemRemainingTicks(), keep, creeperClose, witchShut, poison != null, nearestMelee));
+        }
         logStance(mod, dimension, now, nearest, creeperClose, bite);
         logHurt(mod, dimension, foes);
     }
@@ -1922,7 +1928,12 @@ final class CombatBrain {
                 if (mob.hasLineOfSight(player)) shooters++;
                 continue;
             }
-            boolean walker = SkelCoverTask.adultZombie(mob);
+            // (bite_baby) a baby on foot with nobody on its back counts as well. a spear reaches farther than the sum knows
+            boolean babyKey = adris.altoclef.util.helpers.Tuning.get("bite_baby", 0) > 0;
+            boolean baby = babyKey && mob.isBaby() && mob instanceof net.minecraft.world.entity.monster.zombie.Zombie && !calmKind
+                    && !mob.isPassenger() && !mob.isVehicle();
+            boolean spear = babyKey && mob.getMainHandItem().has(net.minecraft.core.component.DataComponents.ATTACK_RANGE);
+            boolean walker = (SkelCoverTask.adultZombie(mob) || baby) && !spear;
             boolean spider = mob instanceof net.minecraft.world.entity.monster.spider.Spider && !(mob instanceof net.minecraft.world.entity.monster.spider.CaveSpider);
             double blow = 0;
             if (walker || spider) {
@@ -1932,7 +1943,7 @@ final class CombatBrain {
             }
             biters.add(new adris.altoclef.util.helpers.BiteFinish.Biter(walker || spider, mob.distanceTo(player),
                     Math.hypot(mob.getX() - player.getX(), mob.getZ() - player.getZ()),
-                    spider ? adris.altoclef.util.helpers.BiteFinish.SPIDER_GAIN : adris.altoclef.util.helpers.BiteFinish.WALKER_GAIN, blow));
+                    spider ? adris.altoclef.util.helpers.BiteFinish.SPIDER_GAIN : baby ? adris.altoclef.util.helpers.BiteFinish.BABY_GAIN : adris.altoclef.util.helpers.BiteFinish.WALKER_GAIN, blow));
         }
         int left = player.getUseItemRemainingTicks();
         double arrows = shooters * (difficulty >= 3 ? 1.6 : 1.0);

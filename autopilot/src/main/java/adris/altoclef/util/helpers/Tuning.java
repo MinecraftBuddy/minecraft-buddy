@@ -985,6 +985,9 @@ public final class Tuning {
             // (23 Dec 2026, a fault fix, as the critic changed it) a bite of those begun goes on past a plain zombie or spider that comes
             // close, when the blows it can still bring leave a hp over; and a cut one starts the 5 s again, twice at most (BiteFinish)
             java.util.Map.entry("bite_finish", 1.0),
+            // (23 Dec 2026, a fault fix, by the critic's number) a baby zombie counts there too: two bites dropped at 7.7 and 6.7 hp for one
+            // whose blow takes 0.7, dead in the poison ten seconds later (hekseten9b-proef run 2)
+            java.util.Map.entry("bite_baby", 1.0),
             // (the same day) no pillar begun while such a bite ends before the nearest melee mob is there (CombatCommit.perchAt)
             java.util.Map.entry("perch_waits_bite", 1.0),
             java.util.Map.entry("wither_before_cube", 1.0),

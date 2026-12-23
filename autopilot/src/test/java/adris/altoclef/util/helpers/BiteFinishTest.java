@@ -56,6 +56,16 @@ public class BiteFinishTest {
         assertFalse(keep(2.2, 3, zombie(1, sword)));
     }
 
+    // (bite_baby) hekseten9b run 2: a baby 2.8 off with 13 ticks to go
+    @Test
+    public void aBabyInArmourEndsNoBite() {
+        assertTrue(keep(7.7, 13, new Biter(true, 2.8, 2.8, BiteFinish.BABY_GAIN, N)));
+        assertTrue(keep(6.7, 11, new Biter(true, 2.7, 2.7, BiteFinish.BABY_GAIN, N)));
+        // in a bare kit its blow is the end
+        assertFalse(keep(3.5, 13, new Biter(true, 2.8, 2.8, BiteFinish.BABY_GAIN, 3)));
+        assertEquals(6.2, BiteFinish.arrival(2.8, BiteFinish.BABY_GAIN), 0.1);
+    }
+
     @Test
     public void hard() {
         assertTrue(keep(2.2, 18, zombie(1, H)));

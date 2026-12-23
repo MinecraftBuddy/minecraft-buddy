@@ -24,6 +24,9 @@ public final class BiteFinish {
     public static final double REACH = 1.43;
     public static final double WALKER_GAIN = 0.075;
     public static final double SPIDER_GAIN = 0.16;
+    // (bite_baby) the pace goes with the square of the speed (Mob.setSpeed, LivingEntity.moveRelative): 0.345 gives 0.257 a tick, less
+    // the buddy's 0.043
+    public static final double BABY_GAIN = 0.22;
     // one mob's blows are 20 ticks apart, and within 10 ticks of a blow another as hard does nothing
     static final int MOB_COOLDOWN = 20;
     static final int HURT_COOLDOWN = 10;
