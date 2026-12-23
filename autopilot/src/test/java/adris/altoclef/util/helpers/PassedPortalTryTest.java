@@ -141,4 +141,20 @@ public class PassedPortalTryTest {
         assertTrue(PassedPortalTry.goesOn(0, max - 40, max - 20));
         assertFalse(PassedPortalTry.goesOn(0, max - 20, max));
     }
+
+    // (way_out_passed) under way from its first tick until it is given up, and not a long time after its last tick
+    @Test
+    public void underWayWhileItGoesOn() {
+        PassedPortalTry.forget();
+        long t = 1000;
+        long stall = Math.round(PassedPortalTry.STALL_S * 20);
+        assertFalse(PassedPortalTry.underWay(t));
+        assertTrue(PassedPortalTry.walk(PORTAL, 57, t, s -> { }));
+        assertTrue(PassedPortalTry.underWay(t + 10));
+        assertFalse("another walk took over", PassedPortalTry.underWay(t + PassedPortalTry.GAP_TICKS + 1));
+        for (long now = t + 20; now <= t + stall; now += 20) PassedPortalTry.walk(PORTAL, 57, now, s -> { });
+        assertFalse("given up", PassedPortalTry.underWay(t + stall));
+        PassedPortalTry.forget();
+        assertFalse(PassedPortalTry.underWay(t + 10));
+    }
 }

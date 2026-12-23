@@ -497,6 +497,13 @@ public class WorldSurvivalChain extends SingleTaskChain {
         BlockPos feet = mod.getPlayer().blockPosition();
         double d = Math.sqrt(feet.distSqr(new BlockPos(end[0], end[1], end[2])));
         int fails = mod.getClientBaritone().getPathingBehavior().calcFailures();
+        // (Tuning way_out_passed) the exit passed the portal over, so the next thing after its last walk is a second portal: the way
+        // came in first, whatever the searches say. a way home that looped through a burning cell failed no search in 7 minutes, so
+        // the trigger below never fired; from the same fortress the trail had another run at the portal in 56 s
+        if (d > 8 && adris.altoclef.util.helpers.Tuning.get("way_out_passed", 0) > 0
+                && adris.altoclef.util.helpers.PassedPortalTry.underWay(now)) {
+            return wayOutStart(mod, now, "the portal passed over by the exit");
+        }
         if (d < _wayBest - WAY_OUT_GAIN || now < _wayBestAt) {
             _wayBest = d;
             _wayBestAt = now;

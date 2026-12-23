@@ -1388,6 +1388,9 @@ public final class Tuning {
             // (23 Dec 2026, a fault fix, on) the way out keeps the points over the lava sea too, the buddy's own bridge, and a miss on
             // it goes on to its far bank (WayOut, TrailBackTask.after)
             java.util.Map.entry("way_out_bridge", 1.0),
+            // (23 Dec 2026, a fault fix, on) the walk back over the way came in, where not tried yet, begins as soon as the exit has passed
+            // the portal over: 2 of 7 second portals in six days were built without it (WorldSurvivalChain.wayOutStill)
+            java.util.Map.entry("way_out_passed", 1.0),
             // (steering 68; on since 1 Dec 2026, confirmed by test fortzoek: home with 9 blaze rods from a base A 40, B 52 of 60
             // pairs, z 2.83, deaths A 9, B 6) the fortress search sweeps the nether in regions round the portal, the nearest
             // first, with a memory per server (CollectBlazeRodsTask), in place of the old wander

@@ -103,6 +103,11 @@ public final class PassedPortalTry {
         return false;
     }
 
+    // the try under way at game tick now: its last tick within GAP_TICKS, not given up
+    public static synchronized boolean underWay(long now) {
+        return _for != null && _startedAt >= 0 && !_givenUp.contains(_for) && now >= _lastTick && now - _lastTick <= GAP_TICKS;
+    }
+
     public static synchronized int size() {
         return _givenUp.size() + (_for != null ? 1 : 0);
     }
