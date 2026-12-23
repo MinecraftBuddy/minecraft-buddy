@@ -2259,6 +2259,8 @@ public final class Tuning {
             java.util.Map.entry("pillbox_ledge_fill", 1.0),
             // (23 Dec 2026, a fault fix) a torch that keeps a side of the pillbox open is broken (SkelCoverTask.torchCell)
             java.util.Map.entry("pillbox_break_torch", 1.0),
+            // (23 Dec 2026, a fault fix) a witch's pillbox is shut at the feet's height too (SkelCoverTask.nextBoxCell, sideOpen)
+            java.util.Map.entry("pillbox_feet_too", 1.0),
             // (23 Dec 2026, a fault fix) a wall's block goes into a cell with grass in it: the click stops on the grass (CornerWallTask)
             java.util.Map.entry("wall_through_grass", 1.0),
             // (23 Dec 2026, a fault fix) the camp walk's give-ups wait while a whole path leads round to the camp (CampWholeWay)

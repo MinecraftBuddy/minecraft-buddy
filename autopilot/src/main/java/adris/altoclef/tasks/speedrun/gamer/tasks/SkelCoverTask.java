@@ -690,7 +690,7 @@ public final class SkelCoverTask extends Task {
             Debug.logInternal("combat: " + boxLead + "pillbox up at " + boxFeet.toShortString() + ": " + up + " of " + boxCells.size()
                     + " cells shut" + (CornerWallTask.solid(level, boxFeet.above(2)) ? ""
                     : ", no top (nothing to put it against" + (topJumps > 0 ? ", " + topJumps + (topJumps == 1 ? " jump" : " jumps") + " for a support" : "") + ")")
-                    + openWhy(level, player));
+                    + openWhy(level, player) + feetWhy(level, player));
             if (up == 0) return failOrDig(mod, "no block of the pillbox went in at " + boxFeet.toShortString());
             return stand(mod);
         }
@@ -718,6 +718,12 @@ public final class SkelCoverTask extends Task {
         BlockPos toward = CombatCommit.coverMeleeHoldOn() ? zombieSideCell(level, player) : null;
         if (toward != null) return toward;
         for (BlockPos cell : boxCells) {
+            if (feetTooOn() && witch && cell.getY() == boxFeet.getY() + 1 && feetOpen(level, cell.below())) {
+                BlockPos feet = cell.below();
+                int at = feetFirst(boxUsable(level, player, feet), ledgeFillOn() && !CornerWallTask.solid(level, feet.below())
+                        && boxUsable(level, player, feet.below()));
+                if (at > 0) return at == 1 ? feet : feet.below();
+            }
             if (CornerWallTask.solid(level, cell)) continue;
             if (boxUsable(level, player, cell)) return cell;
             BlockPos below = cell.below();
@@ -787,7 +793,7 @@ public final class SkelCoverTask extends Task {
     private BlockPos torchCell(AltoClef mod, Level level) {
         for (int i = 0; i < 4 && i < boxCells.size(); i++) {
             BlockPos cell = boxCells.get(i);
-            if (CornerWallTask.solid(level, cell)) continue;
+            if (CornerWallTask.solid(level, cell) && !(witch && feetTooOn())) continue;
             for (BlockPos c : new BlockPos[] {cell, cell.below()}) {
                 if (inTheWay(level, c) && !mod.getExtraBaritoneSettings().shouldAvoidBreaking(c)) return c;
             }
@@ -906,9 +912,41 @@ public final class SkelCoverTask extends Task {
         return adris.altoclef.util.helpers.Tuning.get("pillbox_open_retry", 0) > 0;
     }
 
+    // (Tuning pillbox_feet_too, a fault fix of 23 Dec 2026, on) in a witch's cover the side at the feet's height goes in before the one
+    // at the eye's, and an open one counts as an open side. with a face for the upper block beside it the lower cell was never
+    // asked for: the box stood on a pillar, '5 of 5 cells shut', and a witch two blocks lower threw three bottles in at the feet
+    // (hekseten6 r24). afterwards the wall over it hides its face from the eye, so it goes first
+    static boolean feetTooOn() {
+        return adris.altoclef.util.helpers.Tuning.get("pillbox_feet_too", 0) > 0;
+    }
+
+    // which cell a side open at the feet gets first: 1 the feet's own, 2 the one under it (a step down), 0 neither can be had
+    static int feetFirst(boolean feetUsable, boolean underUsable) {
+        return feetUsable ? 1 : underUsable ? 2 : 0;
+    }
+
+    // a bottle flies through this cell: nothing in it to stop one (a slab, a fence or a stair does well enough)
+    private static boolean feetOpen(Level level, BlockPos cell) {
+        return level.getBlockState(cell).getCollisionShape(level, cell).isEmpty();
+    }
+
+    private String feetWhy(Level level, LocalPlayer player) {
+        if (!witch || !feetTooOn()) return "";
+        StringBuilder why = new StringBuilder();
+        for (int i = 0; i < 4 && i < boxCells.size(); i++) {
+            BlockPos feet = boxCells.get(i).below();
+            if (!feetOpen(level, feet)) continue;
+            why.append(why.isEmpty() ? "; open at the feet: " : ", ")
+                    .append(Direction.getApproximateNearest(feet.getX() - boxFeet.getX(), 0, feet.getZ() - boxFeet.getZ()).getName())
+                    .append(" (").append(cellWhy(level, player, feet)).append(')');
+        }
+        return why.toString();
+    }
+
     private boolean sideOpen(Level level) {
         for (int i = 0; i < 4 && i < boxCells.size(); i++) {
             if (!CornerWallTask.solid(level, boxCells.get(i))) return true;
+            if (witch && feetTooOn() && feetOpen(level, boxCells.get(i).below())) return true;
         }
         return false;
     }
