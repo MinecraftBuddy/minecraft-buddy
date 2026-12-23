@@ -125,6 +125,29 @@ public class CombatCommitMeleeHoldTest {
         assertEquals(Event.RUN_START, bare.step(tick(skeleton(10), melee(ZOMBIE, 1.5))));
     }
 
+    // (witch_box_zombie) the top of a witch's box on its way: zombies outside hold nothing up, a baby or a spider does, and once the
+    // box is done without a top the old rule is back
+    @Test
+    public void theWitchBoxGetsItsTopWithZombiesOutside() throws Exception {
+        set(false);
+        CombatCommit c = machine(true, 4);
+        c.witchBoxTop(true);
+        assertEquals(Event.NONE, c.step(tick(skeleton(10), melee(ZOMBIE, 1.5), melee(SECOND, 2))));
+        assertEquals("witch_box_zombie: the witch box's top goes on first, 2 zombies outside", c.takeHoldNote());
+
+        CombatCommit baby = machine(true, 4);
+        baby.witchBoxTop(true);
+        assertEquals(Event.RUN_START, baby.step(tick(skeleton(10), melee(BABY, 1.5))));
+
+        CombatCommit spider = machine(true, 4);
+        spider.witchBoxTop(true);
+        assertEquals(Event.RUN_START, spider.step(tick(skeleton(10), melee(ZOMBIE, 1.5), melee(SPIDER, 1.5))));
+
+        CombatCommit done = machine(true, 4);
+        done.witchBoxTop(false);
+        assertEquals(Event.RUN_START, done.step(tick(skeleton(10), melee(ZOMBIE, 1.5))));
+    }
+
     // walled, a spider among the zombies, or a creeper close, is still the run
     @Test
     public void walledASpiderOrACreeperCloseIsStillTheRun() {

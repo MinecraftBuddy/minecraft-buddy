@@ -16,12 +16,15 @@ public final class TridentAshore {
     // two such runs per drowned in this long, then the old rules: the order may walk back into the same water
     public static final int RUNS = 2;
     public static final long WINDOW = 6000;
+    // begun again this soon after it ended for the same drowned it is the same run: the feet touched the bottom on the way
+    // (realfort-drietand.B run 3: both runs gone within a second)
+    public static final long SAME = 60;
     // the shore is looked for at most this often while there is none
     public static final long LOOK = 20;
 
     private static final int NONE = Integer.MIN_VALUE;
 
-    private int from = NONE;
+    private int from = NONE, was = NONE;
     private long lookAt = Long.MIN_VALUE / 2, endedAt = Long.MIN_VALUE / 2;
     private final Map<Integer, long[]> runs = new HashMap<>();
     private String said;
@@ -43,12 +46,17 @@ public final class TridentAshore {
         if (from != NONE) {
             // over on the ground, or once it has not hit for a while
             if (afloat && id != null) return true;
+            was = from;
             from = NONE;
             endedAt = now;
             return false;
         }
         if (!afloat || id == null || now - lookAt < LOOK) return false;
         lookAt = now;
+        if (was == id && now - endedAt <= SAME && shore.getAsDouble() <= SHORE) {
+            from = id;
+            return true;
+        }
         long[] last = runs.get(id);
         if (last != null && now - last[0] <= WINDOW && now >= last[0] && last[1] >= RUNS) return false;
         double off = shore.getAsDouble();
@@ -70,7 +78,7 @@ public final class TridentAshore {
     }
 
     public void reset() {
-        from = NONE;
+        from = was = NONE;
         lookAt = endedAt = Long.MIN_VALUE / 2;
         runs.clear();
     }

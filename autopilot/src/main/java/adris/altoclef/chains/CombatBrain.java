@@ -1519,6 +1519,9 @@ final class CombatBrain {
                     closeOn && lines > 0 && hasSword(mod), closeOn && lines > 0 ? armourPieces(player) : 0, coverTakes,
                     SkelCover.closeHp(), SkelCover.range(), digHere, lavaNear, overRuns, witchCover ? _seen.witchIds() : Set.of(), _shutIn,
                     wallsUp == 4, building ? wallsUp : 0, holdAsk ? adultZombieIds(mobs, foes) : Set.of()) : null);
+            _commit.witchBoxTop(adris.altoclef.util.helpers.Tuning.get("witch_box_zombie", 0) > 0 && building
+                    && foes.stream().anyMatch(f -> f.kind() == Kind.LOBBER && _seen.witchIds().contains(f.id()))
+                    && _coverTask.wallsUpTopToCome(mod.getWorld()));
             // (the flee fixes of 17 Nov 2026, test vlucht: one_melee_fight, cover_keep, flee_arrow_dig, all off) on the ground (the
             // overworld only: the other dimensions keep their own fights), a sword or an axe in the bag (asked only with
             // one_melee_fight on and a melee mob within the low hp range), the cover under way on the last step, its hp line
@@ -2036,12 +2039,14 @@ final class CombatBrain {
         return out;
     }
 
-    // (cover_melee_hold) the ids of the melee foes that are adult zombie kinds (SkelCoverTask.adultZombie)
+    // (cover_melee_hold) the ids of the melee foes that are adult zombie kinds (SkelCoverTask.adultZombie), none with a spear: it
+    // reaches farther than a wall is wide
     private static Set<Integer> adultZombieIds(List<Mob> mobs, List<Foe> foes) {
         Set<Integer> out = new HashSet<>();
         for (int i = 0; i < mobs.size() && i < foes.size(); i++) {
             Mob mob = mobs.get(i);
-            if (foes.get(i).id() == mob.getId() && foes.get(i).melee() && SkelCoverTask.adultZombie(mob)) out.add(mob.getId());
+            if (foes.get(i).id() == mob.getId() && foes.get(i).melee() && SkelCoverTask.adultZombie(mob)
+                    && !mob.getMainHandItem().has(net.minecraft.core.component.DataComponents.ATTACK_RANGE)) out.add(mob.getId());
         }
         return out;
     }

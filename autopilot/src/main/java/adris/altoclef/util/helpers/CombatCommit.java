@@ -1709,8 +1709,24 @@ public final class CombatCommit {
     // next cell goes toward it, SkelCoverTask). a baby, a spider or any other melee kind, or two zombies at an open side, break it
     // as before. one plain zombie at a pillbox not shut sent the buddy on the 24-block run into the skeletons' lines: 9 of 18
     // deaths in the cave drill, 7 with arrows in the back. with the key off only the note that it would have held
+    // (Tuning witch_box_zombie, a fault fix of 23 Dec 2026, on) a pillbox from a witch with its four walls up and the top on its way,
+    // about a second, holds against them too: at 10.7 hp the box was left for a zombie outside it, and the harming two seconds later
+    // came in from above (realfort-spar-proef run 5). a side still open, a hole without a top or a box done without one is as it was
+    private boolean witchBoxTop;
+
+    public void witchBoxTop(boolean toCome) {
+        witchBoxTop = toCome;
+    }
+
     private boolean zombieHold(int zombies, boolean others) {
         if (others || zombies == 0) return false;
+        if (witchBoxTop) {
+            if (!holdSaid) {
+                holdSaid = true;
+                holdNote = "witch_box_zombie: the witch box's top goes on first, " + zombies + (zombies == 1 ? " zombie" : " zombies") + " outside";
+            }
+            return true;
+        }
         String where = skel.walled() ? "walled" : zombies == 1 && skel.wallsUp() >= 2 ? "open side" : null;
         if (where == null) return false;
         boolean on = coverMeleeHoldOn();

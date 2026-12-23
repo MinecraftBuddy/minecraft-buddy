@@ -56,6 +56,21 @@ public class TridentAshoreTest {
         assertTrue(t.tick(1001 + TridentAshore.WINDOW, true, 7, () -> 8));
     }
 
+    // the feet on the bottom for a tick in the shallows: the same run, not the second
+    @Test
+    public void aTouchOfTheBottomIsNoSecondRun() {
+        TridentAshore t = new TridentAshore();
+        assertTrue(t.tick(1000, true, 7, () -> 8));
+        for (int i = 1; i <= 3; i++) {
+            assertFalse(t.tick(1000 + 30 * i, false, null, () -> 8));
+            assertTrue(t.tick(1001 + 30 * i, true, 7, () -> 2));
+            assertNull(t.said());
+        }
+        assertFalse(t.tick(1100, false, null, () -> 8));
+        assertTrue(t.tick(1300, true, 7, () -> 8));
+        assertNotNull(t.said());
+    }
+
     @Test
     public void aRunThroughWaterHoldsForThreeTicks() {
         RunWet.mark(500);

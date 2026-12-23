@@ -974,6 +974,8 @@ public final class Tuning {
             java.util.Map.entry("wet_run_swing", 1.0),
             // (23 Dec 2026, a fault fix) no pause for an inventory move and no boat got out in a run through water (RunWet)
             java.util.Map.entry("run_wet_clean", 1.0),
+            // (23 Dec 2026, a fault fix) a zombie outside does not end a pillbox from a witch whose top is on its way (CombatCommit.zombieHold)
+            java.util.Map.entry("witch_box_zombie", 1.0),
             // (23 Dec 2026, a fault fix) afloat, a drowned whose trident hit is run from at any armour, to a shore within 16 (TridentAshore)
             java.util.Map.entry("trident_ashore", 1.0),
             // (15 Dec 2026; on since 19 Dec, after the same day) a spot to land on from the air has the sky open over the five by
