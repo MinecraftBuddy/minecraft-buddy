@@ -41,6 +41,16 @@ public final class WitchRules {
         return key && shut;
     }
 
+    // (Tuning witch_reach_building, a fault fix of 23 Dec 2026, on) the same while the pillbox goes up: its four walls stand and
+    // the top is still to come. shut asks for the top, so a witch that came within reach in that half second took the buddy into a
+    // fight from inside its own walls: no way out, no swing through them, and her bottles came in over the top for 24 s, 20 hp to 0
+    // (realfort-hekseten2-proef r9). a box that ends without a top is no longer building: the fight as before
+    public static final String REACH_BUILDING = "witch_reach_building";
+
+    public static boolean reachWaits(boolean key, boolean shut, boolean buildingKey, boolean wallsUpTopToCome) {
+        return key && (shut || (buildingKey && wallsUpTopToCome));
+    }
+
     // (witch_close_fight, off: the draw run of 29 Nov 2026) a witch close with a line is fought before any cover, dig or run. at hp
     // 6.8 with a witch 1.2 to 1.9 blocks off with a line, idle() took "witch cover instead of a run [LOW_HP]" ahead of
     // witch_melee_reach's fight; the hands were off while the pillbox went in and the dig ran, the hole stayed open on top, then a

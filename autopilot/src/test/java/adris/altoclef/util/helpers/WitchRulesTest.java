@@ -88,4 +88,15 @@ public class WitchRulesTest {
         assertEquals(0, DangerMeter.damage3(blind, us, 6), 1e-9);
         assertTrue(DangerMeter.read(us, List.of(seeing), List.of()).t() > 0);
     }
+
+    // (witch_reach_building) realfort-hekseten2-proef r9: four walls up, the jump for the top, and a fight took over
+    @Test
+    public void noFightFromAPillboxStillWithoutItsTop() {
+        assertTrue(Tuning.get(WitchRules.REACH_BUILDING, 0) > 0);
+        assertTrue(WitchRules.reachWaits(true, false, true, true));
+        assertTrue(WitchRules.reachWaits(true, true, false, false));
+        assertFalse(WitchRules.reachWaits(true, false, false, true));
+        assertFalse(WitchRules.reachWaits(true, false, true, false));
+        assertFalse(WitchRules.reachWaits(false, true, true, true));
+    }
 }

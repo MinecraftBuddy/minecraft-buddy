@@ -1486,8 +1486,11 @@ final class CombatBrain {
             // (cell_mob_swing) a witch in the hole with the buddy is not outside its walls
             _commit.witchMeleeFacts(witchReach, witchReach && witchInReach(foes) && hasBlade(mod),
                     witchReach && WitchRules.reachWaits(WitchRules.reachShutOn(), player.onGround()
-                            && SkelCoverTask.shutIn(mod.getWorld(), player.blockPosition())
-                            && foes.stream().noneMatch(f -> f.kind() == Kind.LOBBER && _cellMobs.contains(f.id()))));
+                            && SkelCoverTask.shutIn(mod.getWorld(), player.blockPosition()),
+                            // (witch_reach_building) nor out of a pillbox with its walls up and the top on its way
+                            adris.altoclef.util.helpers.Tuning.get(WitchRules.REACH_BUILDING, 0) > 0,
+                            _cover.on() && _coverTask != null && _coverTask.wallsUpTopToCome(mod.getWorld()))
+                            && foes.stream().noneMatch(f -> f.kind() == Kind.LOBBER && _cellMobs.contains(f.id())));
             // (Tuning witch_close_fight, off: a witch within 4 with a line is fought before any cover or run) the bag and the
             // weakness are asked only with a witch within the fight's keep range
             boolean witchClose = WitchRules.closeFightOn();

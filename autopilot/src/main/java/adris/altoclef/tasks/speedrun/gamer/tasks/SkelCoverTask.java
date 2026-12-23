@@ -261,6 +261,12 @@ public final class SkelCoverTask extends Task {
         return walled(level, feet) && CornerWallTask.solid(level, feet.above(2));
     }
 
+    // (witch_reach_building) the pillbox's four walls stand and its top is still being put on, the jump for it included
+    public boolean wallsUpTopToCome(Level level) {
+        return failed == null && boxing && !boxDone && boxCells.size() == 5 && !sideOpen(level)
+                && !CornerWallTask.solid(level, boxFeet.above(2));
+    }
+
     // why the cover could not be had, null while it has not given up (SkelCover.Hold's failed)
     public String failed() {
         return failed;
