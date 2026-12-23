@@ -2040,6 +2040,8 @@ public final class Tuning {
             java.util.Map.entry("nether_scaffold_netherrack", 1.0),
             // (23 Dec 2026, a fault fix) every block the pather builds with counts as scaffold (PlaceBlockTask.getMaterialCount)
             java.util.Map.entry("scaffold_count_all", 1.0),
+            // (23 Dec 2026, a fault fix) a far blaze in line starts no run while fire resistance lasts (BlazeFightRules.harmlessWatch)
+            java.util.Map.entry("watch_fireproof", 1.0),
             // in the nether a block placed over or beside lava or a drop of 10 or more is cobblestone, blackstone or cobbled deepslate before
             // netherrack while the bag keeps more than 6 of them: a ghast's ball breaks netherrack, never those, and blew a bridge
             // over the lava sea from under the buddy's feet, a fall of 37 blocks, ThrowawayPicks.stoneFirst (10 Dec 2026). the stones

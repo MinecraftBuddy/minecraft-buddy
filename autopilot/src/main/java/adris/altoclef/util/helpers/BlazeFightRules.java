@@ -146,6 +146,20 @@ public final class BlazeFightRules {
         return lineOfSight && distance <= SIGHT_RANGE;
     }
 
+    // (Tuning watch_fireproof, a fault fix of 23 Dec 2026, on) under fire resistance a blaze's shots do nothing, only its body does
+    // (no fire): one past a run's range with a line starts no run out of the heal-up hold. With 9 rods and 21 s of the effect left
+    // such a run went 73 blocks back through the wither skeletons, 17 hp to 0.9 (realfort-dek-proef run 2). A hold with less than
+    // FIREPROOF_LEFT ticks of it runs as before
+    public static final int FIREPROOF_LEFT = 200;
+
+    static boolean harmlessWatch(boolean on, double distance, int fireResLeft) {
+        return on && fireResLeft >= FIREPROOF_LEFT && distance > RecoverHold.RERUN_RANGE;
+    }
+
+    public static boolean harmlessWatch(double distance, int fireResLeft) {
+        return harmlessWatch(Tuning.get("watch_fireproof", 0) > 0, distance, fireResLeft);
+    }
+
     // a drop is not worth a walk while a blaze is this close or we are running: the rod of the blaze we just killed lies among
     // the rest of them, and the walk to it went in with nothing swinging and no run check (the buddy's fork, 3 Nov 2026:
     // four blazes within two blocks, three melee hits in a second, 20 hp to 8 and dead). a drop at our feet still lands

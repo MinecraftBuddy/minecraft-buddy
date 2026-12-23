@@ -424,4 +424,16 @@ public class BlazeFightRulesTest {
         assertFalse(BlazeFightRules.oneWitherHolds(true, false, 20, 3.5, 1, 1));
         assertFalse(BlazeFightRules.oneWitherHolds(true, true, 8, 3.5, 0, 0));
     }
+
+    @Test
+    public void aFarBlazeInLineIsHarmlessWhileFireResistanceLasts() {
+        assertTrue(BlazeFightRules.harmlessWatch(true, 15, 420));
+        assertTrue(BlazeFightRules.harmlessWatch(true, 15, Integer.MAX_VALUE));
+        // close enough for its body
+        assertFalse(BlazeFightRules.harmlessWatch(true, 9, 420));
+        // nearly over, or none
+        assertFalse(BlazeFightRules.harmlessWatch(true, 15, BlazeFightRules.FIREPROOF_LEFT - 1));
+        assertFalse(BlazeFightRules.harmlessWatch(true, 15, 0));
+        assertFalse(BlazeFightRules.harmlessWatch(false, 15, 420));
+    }
 }

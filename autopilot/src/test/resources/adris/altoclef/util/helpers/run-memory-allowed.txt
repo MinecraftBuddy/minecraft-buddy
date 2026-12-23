@@ -13,6 +13,7 @@ adris.altoclef.TaskCatalogue$BillBook#EDGES,GATHER tables worked out once from t
 adris.altoclef.butler.ButlerConfig#_instance settings loaded from the config files
 adris.altoclef.butler.WhisperChecker#_lastMessage,_repeatTimer the last whisper, against repeats
 adris.altoclef.chains.CombatBrain#SIDES a constant table (the scan sees an array store beside a read of it)
+adris.altoclef.chains.CombatBrain#watchLetSaid a log throttle by game time, compared by age and let go when the clock went back; no decision reads it
 adris.altoclef.chains.FoodChain#_config settings loaded from the config files
 adris.altoclef.chains.FoodChain#_hasFood unreviewed at 33b6aca: a time stamp or a mark of the work under way, as it was
 adris.altoclef.chains.GhastShelterChain#_lastSaid diagnostics: log lines, traces, snapshots, their throttles; no decision reads them

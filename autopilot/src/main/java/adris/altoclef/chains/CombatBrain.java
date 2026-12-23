@@ -27,6 +27,7 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.trackers.EntityTracker;
 import adris.altoclef.tasks.resources.CollectBlazeRodsTask;
 import adris.altoclef.util.helpers.BlazeFightRules;
+import adris.altoclef.util.helpers.FireRes;
 import adris.altoclef.util.helpers.BoxRules;
 import adris.altoclef.util.helpers.CombatCommit;
 import adris.altoclef.util.helpers.CombatCommit.Event;
@@ -2775,17 +2776,31 @@ final class CombatBrain {
     // a blaze with a line on us that the hostile list does not carry (it only lists the charged ones and the ones in melee). asked
     // only while the heal-up hold is on: the hold re-runs on it, so the meal is not eaten in front of a blaze that has not hit us yet
     private static boolean blazeWatching(AltoClef mod, LocalPlayer player) {
+        double let = Double.POSITIVE_INFINITY;
+        int fireRes = FireRes.left(player);
         try {
             for (Blaze blaze : mod.getEntityTracker().getTrackedEntities(Blaze.class)) {
                 double distance = player.distanceTo(blaze);
                 // the ray only for the ones close enough to matter
-                if (blaze.isAlive() && distance <= BlazeFightRules.SIGHT_RANGE && BlazeFightRules.watching(distance, blaze.hasLineOfSight(player))) return true;
+                if (blaze.isAlive() && distance <= BlazeFightRules.SIGHT_RANGE && BlazeFightRules.watching(distance, blaze.hasLineOfSight(player))) {
+                    if (!BlazeFightRules.harmlessWatch(distance, fireRes)) return true;
+                    let = Math.min(let, distance);
+                }
             }
         } catch (ConcurrentModificationException ignored) {
             // one tick of stale blazes is fine
         }
+        long now = player.level().getGameTime();
+        if (let < Double.POSITIVE_INFINITY && (now < watchLetSaid || now - watchLetSaid > WATCH_LET_SAY)) {
+            watchLetSaid = now;
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "combat: heal hold kept with a blaze in line at %.1f, fire resistance for %d more ticks (watch_fireproof)", let, fireRes));
+        }
         return false;
     }
+
+    // (watch_fireproof) its line at most once in this many ticks
+    private static final long WATCH_LET_SAY = 200;
+    private static long watchLetSaid = Long.MIN_VALUE / 2;
 
     // the fight target looked up on its own: it can have stopped being angry (or being a candidate at all) and still be the
     // one we are fighting

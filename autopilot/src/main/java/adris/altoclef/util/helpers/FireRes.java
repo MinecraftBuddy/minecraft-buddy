@@ -30,6 +30,12 @@ public final class FireRes {
         return fx != null && !fx.isInfiniteDuration() && fx.getDuration() <= LAVA_MARGIN_TICKS;
     }
 
+    // the ticks fire resistance has left: 0 without it (or ignored), Integer.MAX_VALUE for one without an end
+    public static int left(LivingEntity e) {
+        var fx = has(e) ? e.getEffect(MobEffects.FIRE_RESISTANCE) : null;
+        return fx == null ? 0 : fx.isInfiniteDuration() ? Integer.MAX_VALUE : fx.getDuration();
+    }
+
     // a drink asked for by a task, the last game tick it was (the brew box drinks its potion inside before it opens, with no
     // blaze near or fire on the buddy, BrewBoxTask): the food chain drinks as if on fire while it is fresh
     static final long ASK_FRESH = 5;
