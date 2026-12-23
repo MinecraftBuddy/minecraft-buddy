@@ -3184,6 +3184,24 @@ public class CollectBlazeRodsTask extends ResourceTask {
         return adris.altoclef.util.helpers.Tuning.get("fireproof_door_giveup", 0) > 0;
     }
 
+    private final adris.altoclef.util.helpers.CampWholeWay _campWholeWay = new adris.altoclef.util.helpers.CampWholeWay();
+
+    // (camp_whole_way) the walk gets on along a path that ends at the camp: a way round, whose clocks stand still a while
+    private boolean campWholeWay(AltoClef mod, BlockPos camp, long now, long gap) {
+        if (!adris.altoclef.util.helpers.CampWholeWay.on()) return false;
+        var current = mod.getClientBaritone().getPathingBehavior().getCurrent();
+        if (current == null) return _campWholeWay.hold(camp, null, false, 0, now, gap);
+        var dest = current.getPath().getDest();
+        var goal = current.getPath().getGoal();
+        boolean whole = goal != null && goal.isInGoal(dest.x, dest.y, dest.z) && goal.isInGoal(camp.getX(), camp.getY(), camp.getZ());
+        boolean held = _campWholeWay.hold(camp, current.getPath(), whole, current.getPosition(), now, gap);
+        if (held && _campWholeWay.say()) {
+            Debug.logInternal("blaze camp: a whole way round to the camp at " + camp.toShortString() + ", cell " + current.getPosition() + " of "
+                    + current.getPath().length() + ": the walk's give-ups wait (camp_whole_way)");
+        }
+        return held;
+    }
+
     // the walk's clocks and best distance at this tick. walk: a tick of the walk itself, whose own clock (the corner give-up,
     // the near walk) moves too; else a chase's tick (camp_left), which moves only the give-up's clock. a camp reached and LEFT
     // behind starts its best again from here (CampStallRules.leftAgain)
@@ -3191,6 +3209,10 @@ public class CollectBlazeRodsTask extends ResourceTask {
         long now = mod.getWorld().getGameTime();
         long step = walk ? adris.altoclef.util.helpers.RouteRules.exitTicks(_campWalkAt, now) : 0;
         long stepAll = adris.altoclef.util.helpers.CampStallRules.clockTicks(adris.altoclef.util.helpers.CampStallRules.gapsOn(), _campWalkAt, now);
+        if (walk && campWholeWay(mod, camp, now, _campWalkAt < 0 ? 0 : now - _campWalkAt)) {
+            step = 0;
+            stepAll = 0;
+        }
         _campWalkAt = now;
         int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
         boolean rodGained = _campWalkRods >= 0 && rods > _campWalkRods;
@@ -3217,6 +3239,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
             _campWalkStallRods = 0;
         } else if (adris.altoclef.util.helpers.RouteRules.campCloser(_campWalkBest, d)) {
             _campWalkBest = d;
+            _campWholeWay.closer();
             _campWalkStall = 0;
             _campWalkStallAll = 0;
             _campWalkStallRods = 0;
