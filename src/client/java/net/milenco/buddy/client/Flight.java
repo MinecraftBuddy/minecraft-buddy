@@ -390,20 +390,24 @@ final class Flight {
 	 * A climb steeper than the first of {@link #CLIMBS} was chosen because something stands ahead: that one is held over a safe
 	 * plan too, as long as it hits nothing. The fan's safe way past the rock turned the look flat within a few ticks and passed
 	 * it by a quarter block, while the rocket's pull began a tick off the reckoning (0.8 blocks): 6 of 14 still hit.
+	 * With the first rocket still in the backpack its shot is lost to the move into the hotbar. A steep climb then asks for one
+	 * itself: reckoned without a pull it lands within 6 ticks, so it was let go (5 of 15 such take-offs fell back, 1 hit). Only
+	 * while a rocket shot at the take-off would still pull, so no second one follows the first.
 	 */
 	static Plan holdClimb(World w, State s, Plan plan, double yaw, double climbPitch, int ticksUp, int rocketTicks) {
 		boolean steep = climbPitch < CLIMBS[0];
 		int left = climbTicks(rocketTicks) - ticksUp;
 		if (left <= 0 || plan.safe() && !steep) return plan;
-		Result own = climbOn(w, s, plan.rocket, yaw, climbPitch, left, rocketTicks);
-		if (own.event == Event.NONE) return new Plan(yaw, climbPitch, plan.rocket, plan.score, own);
+		boolean rocket = plan.rocket || steep && s.rocket == 0 && ticksUp < rocketTicks;
+		Result own = climbOn(w, s, rocket, yaw, climbPitch, left, rocketTicks);
+		if (own.event == Event.NONE) return new Plan(yaw, climbPitch, rocket, plan.score, own);
 		// a little lower or nearer than reckoned, the climb picked may no longer clear the rock: a steeper one that does
 		if (steep) for (double pitch : CLIMBS) {
 			if (pitch >= climbPitch) continue;
-			Result r = climbOn(w, s, plan.rocket, yaw, pitch, left, rocketTicks);
-			if (r.event == Event.NONE) return new Plan(yaw, pitch, plan.rocket, plan.score, r);
+			Result r = climbOn(w, s, rocket, yaw, pitch, left, rocketTicks);
+			if (r.event == Event.NONE) return new Plan(yaw, pitch, rocket, plan.score, r);
 		}
-		return plan.safe() || own.tick <= plan.result.tick ? plan : new Plan(yaw, climbPitch, plan.rocket, plan.score, own);
+		return plan.safe() || own.tick <= plan.result.tick ? plan : new Plan(yaw, climbPitch, rocket, plan.score, own);
 	}
 
 	/** The rest of the take-off's climb, {@code left} ticks along one look: NONE when it meets nothing. */

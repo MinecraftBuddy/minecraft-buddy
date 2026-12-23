@@ -363,6 +363,22 @@ class FlightTest {
 	}
 
 	@Test
+	void theSteepClimbAsksForTheRocketThatWasLost() {
+		// the first shot went into the move out of the backpack: no pull yet, and the fan asks for none
+		Flight.World rock = (x, y, z) -> y <= 63 || x >= 6 && y <= 78;
+		Flight.State s = new Flight.State(0.5, 65.2, 0.5, 0, 0, 0, EAST, -80, 0);
+		Flight.Plan safe = new Flight.Plan(EAST, -40, false, 0, new Flight.Result());
+		Flight.Plan p = Flight.holdClimb(rock, s, safe, EAST, -80, 1, 15);
+		assertEquals(-80, p.pitch, 1e-9);
+		assertTrue(p.rocket);
+		// one under way, or one that has burnt out: no second
+		assertFalse(Flight.holdClimb(rock, new Flight.State(0.5, 65.2, 0.5, 0, 0, 0, EAST, -80, 15), safe, EAST, -80, 1, 15).rocket);
+		assertFalse(Flight.holdClimb(rock, s, safe, EAST, -80, 16, 15).rocket);
+		// the plain climb is left to the fan
+		assertEquals(safe, Flight.holdClimb(rock, s, safe, EAST, Flight.CLIMBS[0], 1, 15));
+	}
+
+	@Test
 	void noTakeOffUnderARoof() {
 		// leaves eight blocks up over the whole stand: no climb clears them, so the buddy walks out first
 		Flight.World roof = (x, y, z) -> y <= 63 || (y == 72 && Math.abs(x) <= 12 && Math.abs(z) <= 12);

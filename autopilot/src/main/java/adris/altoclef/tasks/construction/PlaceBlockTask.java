@@ -60,8 +60,18 @@ public class PlaceBlockTask extends Task implements ITaskRequiresGrounded {
         this(target, toPlace, false, false);
     }
 
+    // (Tuning scaffold_count_all, a fault fix of 23 Dec 2026, on) every block the pather builds with counts as scaffold: a frame home
+    // stood at 8 of 10 for minutes, the buddy off for netherrack with 9 basalt and 3 blackstone in the bag (realfort-dek-proef run 2)
     public static int getMaterialCount(AltoClef mod) {
-        return mod.getItemStorage().getItemCount(Items.DIRT, Items.COBBLESTONE, Items.NETHERRACK, Items.COBBLED_DEEPSLATE);
+        return mod.getItemStorage().getItemCount(scaffold(adris.altoclef.util.helpers.Tuning.get("scaffold_count_all", 1) > 0,
+                mod.getClientBaritoneSettings().acceptableThrowawayItems.value));
+    }
+
+    static Item[] scaffold(boolean all, List<Item> throwaways) {
+        java.util.Set<Item> items = new java.util.LinkedHashSet<>(
+                List.of(Items.DIRT, Items.COBBLESTONE, Items.NETHERRACK, Items.COBBLED_DEEPSLATE));
+        if (all) items.addAll(throwaways);
+        return items.toArray(new Item[0]);
     }
 
     public static Task getMaterialTask(int count) {
