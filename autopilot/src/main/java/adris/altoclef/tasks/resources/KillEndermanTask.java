@@ -81,9 +81,10 @@ public class KillEndermanTask extends ResourceTask {
         // (pearl_order_lava_leave) an enderman inside the lava spot is not there for this order while the spot lasts
         // (the game time read in the test: an equal KillEntitiesTask is kept, and with it the first predicate)
         // (warden_spot) nor is one under the ground near where a warden was seen
-        boolean pick = leave || adris.altoclef.util.helpers.WardenSpot.on();
+        // (sea_roof_skip) nor is one in a cave under the sea, from up here
+        boolean pick = leave || adris.altoclef.util.helpers.WardenSpot.on() || adris.altoclef.util.helpers.SeaRoof.on();
         Predicate<Entity> fair = e -> (!leave || !_lavaSpot.covers(e.getX(), e.getY(), e.getZ(), e.level().getGameTime()))
-                && !adris.altoclef.util.helpers.WardenSpot.refuses(e);
+                && !adris.altoclef.util.helpers.WardenSpot.refuses(e) && !adris.altoclef.util.helpers.SeaRoof.refuses(mod.getPlayer(), e);
         // Dimension
         if (pick ? mod.getEntityTracker().getClosestEntity(fair, Enderman.class).isEmpty() : !mod.getEntityTracker().entityFound(Enderman.class)) {
             // the target dimension is null unless somebody forced one, and a null dimension is an NPE in the switch

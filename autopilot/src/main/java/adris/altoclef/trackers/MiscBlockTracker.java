@@ -32,7 +32,8 @@ public class MiscBlockTracker {
     }
 
     public void tick() {
-        if (AltoClef.inGame() && isDryLand(_mod.getPlayer().onGround(), _mod.getPlayer().isInWater(), _mod.getPlayer().isPassenger())) {
+        if (AltoClef.inGame() && isDryLand(_mod.getPlayer().onGround(), _mod.getPlayer().isInWater(), _mod.getPlayer().isPassenger())
+                && !onDeck(_mod.getPlayer())) {
             _lastDryLand.put(WorldHelper.getCurrentDimension(), _mod.getPlayer().blockPosition());
         }
         if (WorldHelper.getCurrentDimension() != _lastDimension) {
@@ -77,6 +78,12 @@ public class MiscBlockTracker {
     // reads onGround too, the water check is what keeps that one out
     public static boolean isDryLand(boolean onGround, boolean inWater, boolean passenger) {
         return onGround && !inWater && !passenger;
+    }
+
+    // standing on a boat and not in it: the deck of one left at sea was the dry land the wander turned back to for 30 minutes
+    private static boolean onDeck(net.minecraft.world.entity.player.Player player) {
+        return !player.level().getEntitiesOfClass(net.minecraft.world.entity.vehicle.boat.AbstractBoat.class,
+                player.getBoundingBox().move(0, -0.1, 0)).isEmpty();
     }
 
     public Optional<BlockPos> getLastDryLand(Dimension dimension) {
