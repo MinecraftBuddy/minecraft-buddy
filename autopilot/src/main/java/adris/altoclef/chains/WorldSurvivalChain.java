@@ -482,6 +482,10 @@ public class WorldSurvivalChain extends SingleTaskChain {
     static final long WAY_OUT_STILL = 1200;
     static final double WAY_OUT_GAIN = 4;
     static final int WAY_OUT_FAILS = 5;
+    // this near the portal the exit's own next steps go first (a walk to within a few blocks of it): the trail begins with the
+    // way the exit itself came, so 14 blocks short of the portal it led back to the fortress and round, 6 minutes, and the exit was
+    // through 45 s after (realfort-eigenbrug-proef r2). a portal passed over still gets the trail walk (way_out_passed)
+    static final double WAY_OUT_NEAR = 24;
     private double _wayBest = Double.MAX_VALUE;
     private long _wayBestAt;
     private int _wayFailsAt;
@@ -510,7 +514,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             _wayFailsAt = fails;
             return null;
         }
-        if (d <= 8 || now - _wayBestAt < WAY_OUT_STILL || fails - _wayFailsAt < WAY_OUT_FAILS) return null;
+        if (d <= WAY_OUT_NEAR || now - _wayBestAt < WAY_OUT_STILL || fails - _wayFailsAt < WAY_OUT_FAILS) return null;
         return wayOutStart(mod, now, "no step nearer the portal in " + (now - _wayBestAt) / 20 + " s, " + (fails - _wayFailsAt)
                 + " failed searches");
     }
