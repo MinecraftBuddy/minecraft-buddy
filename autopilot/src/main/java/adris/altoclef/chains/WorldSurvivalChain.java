@@ -185,6 +185,12 @@ public class WorldSurvivalChain extends SingleTaskChain {
             return 100;
         }
 
+        Task breathe = breathe(mod);
+        if (breathe != null) {
+            setTask(breathe);
+            return 100;
+        }
+
         // magma only burns what is not sneaking, so a bot stuck standing on it keeps its shift down
         handleMagmaSneak(mod);
 
@@ -1105,6 +1111,44 @@ public class WorldSurvivalChain extends SingleTaskChain {
         return _lidBoatHold;
     }
 
+    // ---- (Tuning drown_breathe, a fault fix of 24 Dec 2026, on) the escape let go the tick the air was back at LOW_AIR: the task
+    // took the body down again at once and the way back to that breath was not found (realfort-dag06mobs-proef r6). once low, the
+    // body stays where the head came out until the air is nearly full: two seconds, at four a tick
+    static final int BREATHED = 280;
+    static final long BREATHE_MAX = 100;
+    private boolean _lowSpell;
+    private Task _breathe;
+    private long _breatheSince;
+
+    private Task breathe(AltoClef mod) {
+        var player = mod.getPlayer();
+        if (drowningLow(player)) {
+            _lowSpell = adris.altoclef.util.helpers.Tuning.get("drown_breathe", 0) > 0;
+            _breathe = null;
+            return null;
+        }
+        if (!_lowSpell) return null;
+        long now = mod.getWorld().getGameTime();
+        if (breathed(player.isInWater(), player.getAirSupply(), player.hurtTime > 0, _breathe == null ? 0 : now - _breatheSince)) {
+            _lowSpell = false;
+            _breathe = null;
+            return null;
+        }
+        if (_breathe == null) {
+            if (player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) return null;
+            BlockPos at = player.blockPosition();
+            Debug.logInternal("to air: the head is out at " + at.toShortString() + ", breathes first (drown_breathe)");
+            _breathe = new adris.altoclef.tasks.movement.SwimToAirTask(at);
+            _breatheSince = now;
+        }
+        return _breathe;
+    }
+
+    // over: on land, full enough, hit by something, or a clock that went on too long or back
+    static boolean breathed(boolean inWater, int air, boolean hurt, long ticks) {
+        return !inWater || air >= BREATHED || hurt || ticks > BREATHE_MAX || ticks < 0;
+    }
+
     static boolean drownEscapeKeepOn() {
         return adris.altoclef.util.helpers.Tuning.get("drown_escape_keep", 0) > 0;
     }
@@ -1264,7 +1308,10 @@ public class WorldSurvivalChain extends SingleTaskChain {
             boolean floor = !mod.getWorld().getBlockState(under).getCollisionShape(mod.getWorld(), under).isEmpty();
             boolean lidStand = lidStands(drownLidOn(), lidWas, floor);
             if ((!mod.getClientBaritone().getPathingBehavior().isPathing() || lowAir) && !lidStand
-                    && adris.altoclef.util.helpers.HangingWater.stand(mod.getPlayer()) == null) {
+                    && adris.altoclef.util.helpers.HangingWater.stand(mod.getPlayer()) == null
+                    // (drown_low_door) the swim to a low doorway holds its own height
+                    && !(_toAir instanceof adris.altoclef.tasks.movement.SwimToAirTask s
+                    && adris.altoclef.util.helpers.LowDoor.toward(mod.getPlayer(), s.cell()) != null)) {
                 if (mod.getPlayer().isInWater() && mod.getPlayer().getAirSupply() < mod.getPlayer().getMaxAirSupply()) {
                     // Swim up!
                     mod.getInputControls().hold(Input.JUMP);

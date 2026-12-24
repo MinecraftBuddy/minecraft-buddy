@@ -911,6 +911,10 @@ public final class Tuning {
             // buddy sinks to the air under it. the held jump drowned it there, dry air under its chin (realfort-mobs16 r33),
             // HangingWater
             java.util.Map.entry("drown_hanging_water", 1.0),
+            // the swim to air goes to a low doorway's height instead of holding the jump against the roof beside it (LowDoor)
+            java.util.Map.entry("drown_low_door", 1.0),
+            // once low on air, the head stays out until the air is nearly full (WorldSurvivalChain.breathe)
+            java.util.Map.entry("drown_breathe", 1.0),
             // (14 Dec 2026, a fault fix) a block's cell is also tested against where the server last put a mob, a slime or cube
             // off the ground 0.6 higher: a cube hopping into the next bridge cell was drawn 0.7 lower, the click went out, the
             // server refused the block and the buddy slid off the bridge's end (realfort-t2d r93), MovementHelper.obstruction

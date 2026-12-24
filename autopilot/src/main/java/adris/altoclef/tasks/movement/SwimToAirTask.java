@@ -18,10 +18,12 @@
 package adris.altoclef.tasks.movement;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.helpers.CreeperTurn;
 import adris.altoclef.util.helpers.HangingWater;
 import adris.altoclef.util.helpers.LookHelper;
+import adris.altoclef.util.helpers.LowDoor;
 import baritone.api.utils.Rotation;
 import baritone.api.utils.input.Input;
 import baritone.behavior.look.CombatAimMath;
@@ -37,6 +39,7 @@ import net.minecraft.core.BlockPos;
 public class SwimToAirTask extends Task {
 
     private final BlockPos _cell;
+    private boolean _doorSaid;
 
     public SwimToAirTask(BlockPos cell) {
         _cell = cell;
@@ -53,12 +56,20 @@ public class SwimToAirTask extends Task {
     @Override
     protected Task onTick(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
-        double dx = _cell.getX() + 0.5 - player.getX();
-        double dz = _cell.getZ() + 0.5 - player.getZ();
+        // (drown_low_door) under a roof with the way out lower beside it: to that doorway first, at its height
+        LowDoor.Door door = LowDoor.toward(player, _cell);
+        if (door != null && !_doorSaid) {
+            _doorSaid = true;
+            Debug.logInternal("to air: the way out is a low doorway at " + door.cell().toShortString() + ", "
+                    + door.move() + " to it from y " + String.format("%.2f", player.getY()) + " (drown_low_door)");
+        }
+        BlockPos to = door == null ? _cell : door.cell();
+        double dx = to.getX() + 0.5 - player.getX();
+        double dz = to.getZ() + 0.5 - player.getZ();
         // (straight over or under the cell: no heading to turn to, the jump alone)
         if (dx * dx + dz * dz < 0.09) {
             keys(mod, new CreeperTurn.Keys(false, false, false, false, false));
-            rise(mod, player);
+            rise(mod, player, door);
             return null;
         }
         float heading = (float) Math.toDegrees(Math.atan2(-dx, dz));
@@ -68,13 +79,14 @@ public class SwimToAirTask extends Task {
         CreeperTurn.Keys k = CreeperTurn.keys(yaw, heading);
         // (no sprint: a sprint under water is the swim pose, which goes where the head pitches, not up with the jump)
         keys(mod, new CreeperTurn.Keys(k.forward(), k.back(), k.left(), k.right(), false));
-        rise(mod, player);
+        rise(mod, player, door);
         return null;
     }
 
     // up with the jump, except under water that hangs over air: there the way to air is down (HangingWater)
-    private static void rise(AltoClef mod, LocalPlayer player) {
-        key(mod, Input.JUMP, HangingWater.stand(player) == null);
+    private static void rise(AltoClef mod, LocalPlayer player, LowDoor.Door door) {
+        key(mod, Input.JUMP, door == null ? HangingWater.stand(player) == null : door.move() == LowDoor.Move.RISE);
+        key(mod, Input.SNEAK, door != null && door.move() == LowDoor.Move.SINK);
     }
 
     private static void keys(AltoClef mod, CreeperTurn.Keys k) {
@@ -101,6 +113,7 @@ public class SwimToAirTask extends Task {
         mod.getInputControls().release(Input.MOVE_RIGHT);
         mod.getInputControls().release(Input.SPRINT);
         mod.getInputControls().release(Input.JUMP);
+        mod.getInputControls().release(Input.SNEAK);
     }
 
     @Override
