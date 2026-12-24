@@ -432,4 +432,39 @@ public class CombatCommitRimTest {
         }
         assertEquals(CombatRules.RIM_HOLD_TICKS, up);
     }
+
+    // ---- cube_low_lava: lava more than three below the feet is a drop, not lava beside the stand
+
+    @Test
+    public void lavaFarBelowARimKeepsTheRimFight() {
+        for (int d : new int[] {4, 7}) {
+            CombatCommit c = new CombatCommit();
+            assertEquals("lava " + d + " down", Event.FIGHT_START, c.step(tick(0, 20, List.of(realCube(1, 4, 3.5, NEVER)), null, RIM_LAVA.withLavaDepth(d))));
+            assertEquals(Why.RIM, c.why());
+        }
+        for (int d : new int[] {-1, 0, 3}) {
+            CombatCommit c = new CombatCommit();
+            assertEquals("lava " + d + " down", Event.NONE, c.step(tick(0, 20, List.of(realCube(1, 4, 3.5, NEVER)), null, RIM_LAVA.withLavaDepth(d))));
+        }
+    }
+
+    @Test
+    public void onlyTheCubesRulesReadTheDepth() {
+        assertTrue(RIM_LAVA.withLavaDepth(7).lavaClose());
+        assertFalse(RIM_LAVA.withLavaDepth(7).cubeLava());
+        assertTrue(RIM_LAVA.withLavaDepth(3).cubeLava());
+        assertTrue(RIM_LAVA.cubeLava());
+        assertFalse(RIM.withLavaDepth(1).cubeLava());
+        assertEquals(7, RIM_LAVA.withLavaDepth(7).withRim(false).lavaDepth());
+    }
+
+    @Test
+    public void aCubeOutOfReachWithTheLavaFarBelowIsNotLetGo() {
+        CombatCommit c = new CombatCommit();
+        Foe cube = realCube(1, 4, 3.5, NEVER);
+        c.step(tick(0, 20, List.of(cube), null, RIM));
+        c.step(tick(1, 20, List.of(cube), cube, RIM_LAVA.withLavaDepth(7)));
+        assertEquals(Mode.FIGHT, c.mode());
+        assertEquals(Event.FIGHT_CLEARED, c.step(tick(2, 20, List.of(cube), cube, RIM_LAVA.withLavaDepth(1))));
+    }
 }

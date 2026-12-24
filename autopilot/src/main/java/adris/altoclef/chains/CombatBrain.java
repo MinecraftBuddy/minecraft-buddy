@@ -1409,6 +1409,8 @@ final class CombatBrain {
         }
         boolean lavaClose = lavaClose(mod, player, foes, target);
         _cubeHazard = rim || lavaClose;
+        int lavaDepth = lavaClose ? LavaShore.lavaDepthNear(CliffAvoidance.of(mod.getClientBaritone().bsi), player.getX(), player.getY(), player.getZ(),
+                LavaShore.GROUND_CLEAR) : -1;
 
         // the name is written down while the target is alive, a dead mob is already gone from the world by the time we say so.
         // by id: "the last name we saw" said zombie for a skeleton whose fight ended before anyone looked at it
@@ -1583,7 +1585,7 @@ final class CombatBrain {
             _commit.lineFacts(cornerLine, cornerLine ? CombatCommit.noLineInReach(foes, target,
                     id -> !(mod.getWorld().getEntity(id) instanceof Mob m) || m.hasLineOfSight(player)) : Set.of());
             CombatCommit.Tick tick = new CombatCommit.Tick(now, player.getHealth(), player.getX(), player.getZ(), foes, target,
-                    way(mod, mobs, foes).withRim(rim).withLavaClose(lavaClose), armed(mod, foes), tryingToMove(mod, player), creeperRepeat, body(mod, dimension),
+                    way(mod, mobs, foes).withRim(rim).withLavaClose(lavaClose).withLavaDepth(lavaDepth), armed(mod, foes), tryingToMove(mod, player), creeperRepeat, body(mod, dimension),
                     boxedIn(mod, player, mobs, foes), 0, _commit.recovering() && (freshShot || blazeWatching(mod, player)), lingering(player));
             Event event = _commit.step(tick);
             String note = _commit.takeNote();
@@ -1852,7 +1854,7 @@ final class CombatBrain {
         // in it: knocked into a pool by a cube, the run's guard raised the shield five times a second and the feet stood still for
         // 3 s while forward, sprint and jump were held, burned to death (heel-107-mc2)
         boolean lavaIn = adris.altoclef.util.helpers.Tuning.get("rim_guard_lava_off", 0) > 0 && mod.getPlayer().isInLava();
-        _rim = rim && !lavaIn && !_commit.perching() && CombatRules.rimShield(true, blazeContact, foes, lavaClose) && mod.getClientBaritone().getPathingBehavior().getInProgress().isEmpty();
+        _rim = rim && !lavaIn && !_commit.perching() && CombatRules.rimShield(true, blazeContact, foes, CombatCommit.cubeLava(lavaClose, lavaDepth)) && mod.getClientBaritone().getPathingBehavior().getInProgress().isEmpty();
         // a run on a rim with a cube on us has no walk to wait for: the next hit is the knock into the lava, so the shield is up
         // for it, for a leash's worth of ticks (RimHold)
         boolean witherGoes = adris.altoclef.util.helpers.RimWither.on();

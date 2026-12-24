@@ -913,6 +913,12 @@ public final class Tuning {
             java.util.Map.entry("drown_hanging_water", 1.0),
             // the swim to air goes to a low doorway's height instead of holding the jump against the roof beside it (LowDoor)
             java.util.Map.entry("drown_low_door", 1.0),
+            // a bite in a boat: the oars rest till it has begun, and the wait for it is a second (BiteRules.oarsRest)
+            java.util.Map.entry("boat_bite", 1.0),
+            // a flight for cod lands by a beach with cod's water within 96 blocks only (BiomeWant.signNear)
+            java.util.Map.entry("cod_beach_sea", 1.0),
+            // a cube on a rim: lava more than three below the feet is a drop, no reason to let it be (CombatCommit.cubeLava)
+            java.util.Map.entry("cube_low_lava", 1.0),
             // once low on air, the head stays out until the air is nearly full (WorldSurvivalChain.breathe)
             java.util.Map.entry("drown_breathe", 1.0),
             // (14 Dec 2026, a fault fix) a block's cell is also tested against where the server last put a mob, a slime or cube

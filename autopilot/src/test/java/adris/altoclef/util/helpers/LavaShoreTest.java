@@ -81,6 +81,14 @@ public class LavaShoreTest {
     }
 
     @Test
+    public void theDepthOfTheHighestLavaBeside() {
+        assertEquals(3, LavaShore.lavaDepthNear(new World().pit(0, 1).lava(0, -3, 1), 0.5, 0, 0.5, LavaShore.GROUND_CLEAR));
+        assertEquals(3, LavaShore.lavaDepthNear(new World().pit(0, 1).lava(0, -7, 1).pit(0, 2).lava(0, -3, 2), 0.5, 0, 0.5, LavaShore.GROUND_CLEAR));
+        assertEquals(-1, LavaShore.lavaDepthNear(new World().pit(0, 1), 0.5, 0, 0.5, LavaShore.GROUND_CLEAR));
+        assertEquals(-1, LavaShore.lavaDepthNear(new World().pit(0, 1).solid(0, -3, 1).lava(0, -4, 1), 0.5, 0, 0.5, LavaShore.GROUND_CLEAR));
+    }
+
+    @Test
     public void aDropThatLandsOnStoneIsNoDeepLava() {
         World w = new World().pit(0, 1).solid(0, -3, 1).lava(0, -4, 1);
         assertFalse(LavaShore.lavaDeepNear(w, 0.5, 0, 0.5, LavaShore.NEAR));

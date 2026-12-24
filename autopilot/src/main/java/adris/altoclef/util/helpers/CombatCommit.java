@@ -519,7 +519,8 @@ public final class CombatCommit {
     // true when nobody asked
     // rim: we stand on a lava rim or a ledge over a drop (LavaShore.edgeNear) with a melee foe close, path or no path
     // lavaClose: lava within LavaShore.GROUND_CLEAR of us. only a cube ever asks, so the brain only looks with one about
-    public record Way(Set<Integer> inWay, boolean pathing, double y, boolean weapon, boolean rim, boolean lavaClose) {
+    // lavaDepth: how far below the feet that lava lies, -1 when nobody looked
+    public record Way(Set<Integer> inWay, boolean pathing, double y, boolean weapon, boolean rim, boolean lavaClose, int lavaDepth) {
         public static final Way NONE = new Way(Set.of(), false, 0);
 
         public Way(Set<Integer> inWay, boolean pathing, double y) {
@@ -527,16 +528,35 @@ public final class CombatCommit {
         }
 
         public Way(Set<Integer> inWay, boolean pathing, double y, boolean weapon) {
-            this(inWay, pathing, y, weapon, false, false);
+            this(inWay, pathing, y, weapon, false, false, -1);
         }
 
         public Way withRim(boolean rim) {
-            return new Way(inWay, pathing, y, weapon, rim, lavaClose);
+            return new Way(inWay, pathing, y, weapon, rim, lavaClose, lavaDepth);
         }
 
         public Way withLavaClose(boolean lavaClose) {
-            return new Way(inWay, pathing, y, weapon, rim, lavaClose);
+            return new Way(inWay, pathing, y, weapon, rim, lavaClose, lavaDepth);
         }
+
+        public Way withLavaDepth(int lavaDepth) {
+            return new Way(inWay, pathing, y, weapon, rim, lavaClose, lavaDepth);
+        }
+
+        // the lava as the cube's rules read it (cubeLava below)
+        public boolean cubeLava() {
+            return CombatCommit.cubeLava(lavaClose, lavaDepth);
+        }
+    }
+
+    // (Tuning cube_low_lava, a fault fix of 24 Dec 2026, on) a cube is left alone by lava, with no rim fight, no shield past arm's
+    // reach and a let-go, since the wait for it would be a stand beside that lava. lava further below the feet than CUBE_LAVA_DEPTH is
+    // a drop like any other: a pool seven down and on the other side switched all three off, and a cube on the route threw the
+    // buddy off the rim at 20 hp (realfort-t2o run 6). a one wide bridge with lava two under its floor keeps the old rule
+    static final int CUBE_LAVA_DEPTH = 3;
+
+    public static boolean cubeLava(boolean lavaClose, int lavaDepth) {
+        return lavaClose && !(lavaDepth > CUBE_LAVA_DEPTH && Tuning.get("cube_low_lava", 1) > 0);
     }
 
     // what started a commitment: the mob, and the reason (HEAVY and LOW_HP are runs, the foe is just who to name)
@@ -3393,7 +3413,7 @@ public final class CombatCommit {
         Foe best = null;
         for (Foe foe : candidates(t)) {
             if (!CombatRules.rimKnocker(foe) || foe.distance() > CombatRules.RIM_ENGAGE_RANGE) continue;
-            if (t.way().lavaClose() && foe.splitType() != null) continue;
+            if (t.way().cubeLava() && foe.splitType() != null) continue;
             if (foe.mustRun(t.guardHealth()) || gaveUpOn(foe, t.now())) continue;
             if (best == null || foe.distance() < best.distance()) best = foe;
         }
@@ -4048,11 +4068,11 @@ public final class CombatCommit {
         // task still won't swing and StandCap doesn't count it. boxed in there is no route to go back to. a stuck run's fight stays too:
         // the walk already failed, letting go is the same stuck run and this same pick ten ticks later
         boolean stuckRunFight = cornered && !boxCorner && !fastCorner;
-        if (target.splitType() != null && t.way().lavaClose() && !target.inTaskReach() && !t.boxed() && !stuckRunFight
+        if (target.splitType() != null && t.way().cubeLava() && !target.inTaskReach() && !t.boxed() && !stuckRunFight
                 && !cubeBackAfterLetGo(target, t.now())) {
             ignored.put(target.id(), t.now());
             lavaLetGo.put(target.id(), t.now());
-            idleNote = String.format(java.util.Locale.ROOT, "let go of #%d, out of reach by lava (gap %.1f, hp %.1f)", target.id(), target.reachGap(), t.health());
+            idleNote = String.format(java.util.Locale.ROOT, "let go of #%d, out of reach by lava (gap %.1f, hp %.1f, lava %d down)", target.id(), target.reachGap(), t.health(), t.way().lavaDepth());
             Event cleared = end(t, Event.FIGHT_CLEARED);
             // (end just offered us a heal hold, which is the same stand beside the same lava under a nicer name, and rerun won't
             // hear about this cube now. RecoverHold gets its chance after a run or a fight somewhere better)

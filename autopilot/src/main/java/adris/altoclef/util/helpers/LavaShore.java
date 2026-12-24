@@ -83,6 +83,24 @@ public final class LavaShore {
         return false;
     }
 
+    // how far below the feet cell the highest lava lies that lavaDeepNear sees, -1 with none
+    public static int lavaDepthNear(Cells cells, double x, double y, double z, int r) {
+        int cx = (int) Math.floor(x);
+        int cy = (int) Math.floor(y);
+        int cz = (int) Math.floor(z);
+        int least = -1;
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                for (int d = 0; d <= CliffAvoidance.DEPTH && (least < 0 || d < least); d++) {
+                    Cell c = cells.at(cx + dx, cy - d, cz + dz);
+                    if (c == Cell.LAVA) least = d;
+                    if (c != Cell.OPEN && c != Cell.WATER) break;
+                }
+            }
+        }
+        return least;
+    }
+
     // the straight walk from a to b crosses a lava cell (feet level or the one under it, the y slides from one end to the other)
     public static boolean lineHitsLava(Cells cells, double ax, double ay, double az, double bx, double by, double bz) {
         double dx = bx - ax;
