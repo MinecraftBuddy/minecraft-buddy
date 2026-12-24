@@ -45,6 +45,9 @@ public final class FishSwim {
     // ashore or on the way to other water only within this: a trident is thrown from 10. with 24 there too the buddy stood on the
     // bank 22 blocks from the drowned for 75 s, still going away from it (realfort-vis4-proef run 1)
     public static final double DROWNED_ASHORE = 14;
+    // (fish_leave_land) a leaving ends only this far off: with one about DROWNED off it began and ended each two seconds, eighteen
+    // new picks and eleven dashes on one way ashore (realfort-zeeland-proef run 5)
+    public static final double LEFT = 30;
     public static final int DROWNED_PACK = 3;
     public static final double SHUN = 40;
     public static final long SHUN_TICKS = 4800;
@@ -77,6 +80,7 @@ public final class FishSwim {
     // (Tuning fish_leave_far, a fault fix of 24 Dec 2026, on) leaving ends at DROWNED on land too: it ended at DROWNED_ASHORE, and
     // there the walk on to other water and the leaving took turns each second, in its line for 13 s (drietand2.B run 4)
     public static double drownedRange(boolean swimming, boolean leaving) {
+        if (leaving && leaveLand()) return LEFT;
         return leaving && leaveFar() ? DROWNED : drownedRange(swimming);
     }
 

@@ -112,7 +112,9 @@ public class FishSwimTest {
     // (fish_leave_far) drietand2.B run 4: gone from the drowned means DROWNED off, on land too
     @Test
     public void leavingEndsFartherThanItBegins() {
-        assertEquals(FishSwim.DROWNED, FishSwim.drownedRange(false, true), 0);
+        assertEquals(FishSwim.LEFT, FishSwim.drownedRange(false, true), 0);
+        assertEquals(FishSwim.LEFT, FishSwim.drownedRange(true, true), 0);
+        assertTrue(FishSwim.LEFT > FishSwim.drownedRange(true, false) + 4);
         assertEquals(FishSwim.DROWNED_ASHORE, FishSwim.drownedRange(false, false), 0);
     }
 
