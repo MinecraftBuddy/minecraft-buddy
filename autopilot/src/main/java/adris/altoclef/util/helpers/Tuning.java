@@ -428,7 +428,7 @@ public final class Tuning {
             // 16 and 5 s after; a run under way ends there, and a fight's bail goes into the cover; with no cover to be had the
             // run as before (MountRules, CombatCommit, CombatBrain, SkelCover)
             java.util.Map.entry("mounted_no_run", 1.0),
-            // (24 Dec 2026, fault fixes) that cover at any hp and dug in sand too; no pillar against a rider that reaches up it (MountRules)
+            // (24 Dec 2026, fault fixes) that cover at any hp, a box of blocks first, else a hole, in sand too; no pillar against a rider that reaches up it (MountRules)
             java.util.Map.entry("mount_hole", 1.0),
             java.util.Map.entry("mount_no_perch", 1.0),
             // the skeleton cover's pillbox on flat bare ground gets its top: the top cell over the head has no face to go against

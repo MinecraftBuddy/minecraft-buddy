@@ -1673,7 +1673,7 @@ public final class CombatCommit {
             if (skel.adultZombies().contains(foe.id())) zombies++;
             else others = true;
         }
-        if (!melee || skel.dig() || skel.shut() || mountBoxTop) return true;
+        if (!melee || skel.dig() || skel.shut() || mountBox) return true;
         return zombieHold(zombies, others);
     }
 
@@ -1722,7 +1722,7 @@ public final class CombatCommit {
             if (coverFarMelee(t, foe)) continue;
             melee = true;
         }
-        if (!melee || skel.dig() || skel.shut() || mountBoxTop) return "none (it holds)";
+        if (!melee || skel.dig() || skel.shut() || mountBox) return "none (it holds)";
         return "a melee mob where the ground will not dig";
     }
 
@@ -2175,18 +2175,18 @@ public final class CombatCommit {
     }
 
     // (Tuning mount_hole; MountRules.holeOn) ready: the cover would take the buddy if a run from a mounted mob asked for it, whatever the
-    // hp; boxTop: the pillbox's four walls stand and its top is on its way, about a second: it holds against the rider too. took: a
+    // hp; box: a pillbox is to be had from the bag or is going up, shut within a second or two: it holds against the rider too. took: a
     // run was turned into the cover this step, which the brain takes on hearing it
     private boolean mountReady;
-    private boolean mountBoxTop;
+    private boolean mountBox;
     private boolean mountAsks;
     private boolean mountTook;
     // (Tuning mount_no_perch) the mounted foes whose eye is high enough to reach a buddy up a pillar (MountRules.tall)
     private Set<Integer> tallMounts = Set.of();
 
-    public void mountCover(boolean ready, boolean boxTop, Set<Integer> tall) {
+    public void mountCover(boolean ready, boolean box, Set<Integer> tall) {
         mountReady = ready;
-        mountBoxTop = boxTop;
+        mountBox = box;
         tallMounts = tall;
     }
 

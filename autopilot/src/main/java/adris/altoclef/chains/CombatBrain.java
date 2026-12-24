@@ -1532,7 +1532,8 @@ final class CombatBrain {
             _commit.witchBoxTop(adris.altoclef.util.helpers.Tuning.get("witch_box_zombie", 0) > 0 && building
                     && foes.stream().anyMatch(f -> f.kind() == Kind.LOBBER && _seen.witchIds().contains(f.id()))
                     && _coverTask.wallsUpTopToCome(mod.getWorld()));
-            _commit.mountCover(mountReady, _mountHole && building && _coverTask.wallsUpTopToCome(mod.getWorld()),
+            _commit.mountCover(mountReady, _mountHole && (building ? _coverTask.boxUnderWay()
+                            : player.onGround() && SkelCoverTask.blocksForBox(mod)),
                     mountOn && MountRules.noPerchOn() ? tallMounts(player, mobs, mountedIds) : Set.of());
             // (the flee fixes of 17 Nov 2026, test vlucht: one_melee_fight, cover_keep, flee_arrow_dig, all off) on the ground (the
             // overworld only: the other dimensions keep their own fights), a sword or an axe in the bag (asked only with

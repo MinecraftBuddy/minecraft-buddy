@@ -280,6 +280,20 @@ public final class SkelCoverTask extends Task {
         return this;
     }
 
+    // the four walls, one or two lower cells for a face, and the top with its support
+    static final int BOX_BLOCKS = 8;
+
+    public static boolean blocksForBox(AltoClef mod) {
+        int n = 0;
+        for (Item item : CornerWallTask.wallItems(mod)) n += mod.getItemStorage().getItemCount(item);
+        return n >= BOX_BLOCKS;
+    }
+
+    // the pillbox is going up here, not done and not given up
+    public boolean boxUnderWay() {
+        return failed == null && boxing && !boxDone;
+    }
+
     private boolean digs(AltoClef mod, Level level, BlockPos feet) {
         return CornerWallTask.diggable(mod, level, feet)
                 || sand.getAsBoolean() && CornerWallTask.diggable(mod, level, feet, adris.altoclef.util.helpers.CornerWall.DEPTH, true);
@@ -494,6 +508,12 @@ public final class SkelCoverTask extends Task {
         boolean walled = walled(level, feet);
         SkelCover.Way way = SkelCover.way(CornerWallTask.shut(level, feet), walled, digs(mod, level, feet), blocks);
         shotHandled = Math.max(shotHandled, shot);
+        // (mount_hole) from a rider the box of blocks before the hole: with the spear on it the dig was knocked out of its column or not
+        // down in 6 s each time it was tried, and the box stood shut within a second or two (the drill camel)
+        if (sand.getAsBoolean() && way == SkelCover.Way.DIG && blocksForBox(mod)) {
+            startBox(player, s);
+            return null;
+        }
         // (cave_notch_cover) the floor will not dig and no nook stands to top off: a notch in the nearest cave wall, not the
         // pillbox; with none, the way as before
         if (CaveNotch.on() && (way == SkelCover.Way.NONE || way == SkelCover.Way.BOX && !walled)

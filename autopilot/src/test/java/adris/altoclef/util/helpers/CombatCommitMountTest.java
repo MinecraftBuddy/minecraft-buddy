@@ -178,9 +178,9 @@ public class CombatCommitMountTest {
         assertEquals(false, c.takeMountTook());
     }
 
-    // ground that will not dig, the box's four walls up and its top on the way: it is finished, not left for the run
+    // ground that will not dig, a box to be had from the bag or going up: it is built, not left for the run
     @Test
-    public void aBoxWithItsTopOnTheWayHoldsAgainstTheRider() {
+    public void aBoxFromTheBagHoldsAgainstTheRider() {
         CombatCommit c = machine(true, false, facts(true, false));
         c.mountCover(true, true, Set.of());
         assertEquals(Event.NONE, c.step(tick(NOW, 7, false, rider(3.3, 20))));

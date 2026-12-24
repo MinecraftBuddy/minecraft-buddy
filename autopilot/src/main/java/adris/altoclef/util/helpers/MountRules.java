@@ -22,7 +22,7 @@ public final class MountRules {
     }
 
     // (Tuning mount_hole, a fault fix of 24 Dec 2026, on, as minecraft-critic changed it) the cover from a mounted mob takes the place of
-    // its run at any hp, and digs in sand too, the ground camel husks spawn on: in 12 days of logs 27 encounters ran on foot from a
+    // its run at any hp: a box of blocks from the bag, on any ground, and with too few of them a hole, in sand too, where camel husks spawn: in 12 days of logs 27 encounters ran on foot from a
     // mounted mob, the cover took the buddy in none, 6 died. sand comes out like dirt and a shaft in it stands (it falls only with
     // nothing under it); the lid is a block from the bag that stays put
     public static boolean holeOn() {
