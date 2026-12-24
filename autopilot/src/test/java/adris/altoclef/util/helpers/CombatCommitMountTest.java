@@ -193,4 +193,21 @@ public class CombatCommitMountTest {
         assertEquals(true, MountRules.tall(3.04));
         assertEquals(false, MountRules.tall(1.3));
     }
+
+    // in the hole from a rider the skeleton that rides along is no fight, though it hits and the hp and the sword would do
+    @Test
+    public void theHoleIsNotLeftForTheSkeletonOnTheSameMount() {
+        int parched = 20;
+        Foe shooter = new Foe(parched, 2.5, false, true, 2, Kind.NORMAL, 1.9);
+        CombatCommit.Skel facts = new CombatCommit.Skel(Set.of(parched), Set.of(parched), true, true, 4, true, SkelCover.CLOSE_HP,
+                SkelCover.RANGE, true, false, true, Set.of());
+        CombatCommit c = machine(true, true, facts);
+        c.fleeFacts(true, true, true, SkelCover.HP_LINE);
+        assertEquals(Event.NONE, c.step(tick(NOW, 19, true, shooter, rider(2.5, NEVER))));
+        assertEquals(Mode.NONE, c.mode());
+        // out of the cover, the fight as before
+        CombatCommit out = machine(true, true, facts);
+        out.fleeFacts(true, true, false, SkelCover.HP_LINE);
+        assertEquals(Event.FIGHT_START, out.step(tick(NOW, 19, true, shooter, rider(2.5, NEVER))));
+    }
 }

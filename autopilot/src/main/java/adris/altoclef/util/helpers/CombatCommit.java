@@ -1794,6 +1794,9 @@ public final class CombatCommit {
     // (skel_close_rule) why a walk up to this skeleton is off, null when it may go or the rule has no say (not the overworld, the
     // key off, not a skeleton kind)
     private String closeRefusal(Tick t, Foe foe) {
+        // (mount_hole) the hole from a rider is not left for the skeleton that rides along: the buddy climbed out of it for a fight with
+        // the parched three seconds after it began, and the spear went on (the drill camel's first run)
+        if (MountRules.holeOn() && coverHeld && skel != null && mountAbout(t) != null) return "a rider about, the cover holds";
         if (skel == null || !skel.close() || !skel.kinds().contains(foe.id())) return null;
         int others = 0;
         for (int id : skel.lines()) {
