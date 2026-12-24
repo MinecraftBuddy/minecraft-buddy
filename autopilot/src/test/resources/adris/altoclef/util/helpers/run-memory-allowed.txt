@@ -16,6 +16,7 @@ adris.altoclef.chains.CombatBrain#SIDES a constant table (the scan sees an array
 adris.altoclef.chains.CombatBrain#watchLetSaid a log throttle by game time, compared by age and let go when the clock went back; no decision reads it
 adris.altoclef.chains.FoodChain#_config settings loaded from the config files
 adris.altoclef.chains.FoodChain#_hasFood unreviewed at 33b6aca: a time stamp or a mark of the work under way, as it was
+adris.altoclef.chains.FoodChain#_oarsRestAt the player's tick at which a bite last asked the oars to rest (boat_bite), read for that tick and the next only; no memory of the world
 adris.altoclef.chains.GhastShelterChain#_lastSaid diagnostics: log lines, traces, snapshots, their throttles; no decision reads them
 adris.altoclef.chains.LavaKnockGuard#KEYS a constant table (the scan sees an array store beside a read of it)
 adris.altoclef.chains.MobDefenseChain#SHIELD_HAND a constant table (the scan sees an array store beside a read of it)
