@@ -4111,6 +4111,9 @@ public final class CombatCommit {
                     strikeMissed.remove(target.id());
                     strikeSpent.put(target.id(), t.now() - WitchRules.STRIKE_AGAIN_TICKS + WitchRules.STRIKE_SHOT_REST);
                 }
+                if (blind && near && Tuning.get("strike_rearm_blind", 0) > 0 && strikeRearm(t, target)) {
+                    idleNote += "; strike_rearm_blind: still within reach, the strike may start again";
+                }
                 strikeId = -1;
                 return end(t, Event.FIGHT_CLEARED);
             }
@@ -4214,6 +4217,10 @@ public final class CombatCommit {
         return String.format(java.util.Locale.ROOT, "strike_rearm_creeper: a creeper ended the strike at a witch %.1f blocks off (hp %.1f), "
                 + "the strike may start again", target.distance(), t.health());
     }
+
+    // (Tuning strike_rearm_blind, in the strike's let go; 24 Dec 2026) the same for a witch out of sight within STRIKE_REACH: two
+    // seconds behind a corner or the buddy's own box left it booked for a minute, and a second later it stood 2.1 off with a line at
+    // 20 hp and was not struck: 20 to 2.1 (realfort-mobs21 r69). further off it stays booked: that is a chase
 
     // the one we are swinging at is not the one hitting us. a shooter target with a melee foe that hit us in reach: that foe,
     // once. a melee target that has been out of reach for TAKEOVER_TICKS with such a foe in reach: that foe. anything else stays,

@@ -153,6 +153,33 @@ public class CombatCommitWitchStrikeTest {
         assertTrue(c.takeNote().startsWith("strike_rearm_creeper:"));
     }
 
+    // (strike_rearm_blind) two seconds without a line on a witch within reach do not spend the strike, once a minute; further off they do
+    @Test
+    public void aWitchOutOfSightWithinReachMayBeStruckAgain() {
+        for (double off : new double[]{3, 7}) {
+            CombatCommit c = onSight(false);
+            assertTrue(strikes(c, NOW, 20, witch(3)));
+            long now = blind(c, NOW, off);
+            assertEquals("off " + off, off < WitchRules.STRIKE_REACH, c.takeNote().contains("strike_rearm_blind:"));
+            assertEquals("off " + off, off < WitchRules.STRIKE_REACH, strikes(c, now + 20, 20, witch(3)));
+            if (off > WitchRules.STRIKE_REACH) continue;
+            now = blind(c, now + 20, off);
+            assertFalse(c.takeNote().contains("strike_rearm_blind:"));
+            assertFalse(strikes(c, now + 20, 20, witch(3)));
+        }
+    }
+
+    // the witch stays off blocks away without a line till the strike lets go; the tick that was
+    private static long blind(CombatCommit c, long now, double off) {
+        long end = now + 400;
+        while (c.mode() == Mode.FIGHT && now < end) {
+            now++;
+            c.step(tick(now, 20, witch(off, 0, false), witch(off, 0, false)));
+        }
+        assertNotEquals(Mode.FIGHT, c.mode());
+        return now;
+    }
+
     // one a minute a witch, another witch at once; after a cover again sooner, unless the last one never got within reach
     @Test
     public void onceAMinuteAWitch() {

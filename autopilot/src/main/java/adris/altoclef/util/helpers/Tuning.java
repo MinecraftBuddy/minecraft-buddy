@@ -2542,6 +2542,7 @@ public final class Tuning {
             java.util.Map.entry("strike_rearm_bite", 1.0),
             // (23 Dec 2026, a fault fix, on) the same for a strike that the run from a creeper ended (CombatCommit.strikeByCreeper)
             java.util.Map.entry("strike_rearm_creeper", 1.0),
+            java.util.Map.entry("strike_rearm_blind", 1.0),
             // (23 Dec 2026, a fault fix, on) a cover that failed only for being off the ground is asked again after half a second, twice
             // in 10 s, in place of 10 s; the strike at a witch with poison to come waits for it (SkelCover.failRetry)
             java.util.Map.entry("cover_ground_retry", 1.0),
