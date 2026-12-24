@@ -1998,6 +1998,10 @@ public final class Tuning {
             // fetch keeps to the pool (8 of the cell), a pool of 4 sources the fetch takes, a fetch with no lava in 30 s ruins
             // the cell, and only a fight (not a walk of the buddy's own) gives the cell up for distance
             java.util.Map.entry("pool_cast", 0.0),
+            // hold_blaze_free (on, a fix of 24 Dec 2026): the blazes left out of the avoidance during camp_walk_hold's walk only. 12 of
+            // its 52 walks in four days ended with no step closer, each after 18 to 35 searches of 2 s that found nothing: from ten
+            // blocks straight under the camp the search went through 60000 cells and not up (dag12anker r8)
+            java.util.Map.entry("hold_blaze_free", 1.0),
             // fireproof_blaze_avoid (off): while fire resistance holds (more than its last 30 s), Baritone's mob avoidance leaves
             // the blazes out. each blaze within 8 doubled a block's cost, so at the camp 3 below a spawner with 5-6 blazes about a
             // step cost 64-128 walks: the search to a blaze or a stand drained the fortress behind the camp for its full 2 s and

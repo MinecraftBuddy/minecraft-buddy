@@ -40,4 +40,14 @@ public class AvoidanceBlazeTest {
         new Avoidance(new BlockPos(8746, 58, 1403), 2.0D, 16).applySpherical(spawnerOnly);
         assertEquals(2.0D, spawnerOnly.get(BetterBlockPos.longHash(8740, 55, 1403)), 1e-9);
     }
+
+    // (hold_blaze_free) the camp walk's hold frees them without fireproof_blaze_avoid, never without the potion
+    @Test
+    public void theHoldOfTheCampWalkFreesTheBlazes() {
+        assertTrue(Avoidance.blazesFree(Avoidance.holdFree(true, true), true, false));
+        assertFalse(Avoidance.blazesFree(Avoidance.holdFree(true, false), true, false));
+        assertFalse(Avoidance.blazesFree(Avoidance.holdFree(false, true), true, false));
+        assertFalse(Avoidance.blazesFree(Avoidance.holdFree(true, true), false, false));
+        assertTrue(adris.altoclef.util.helpers.Tuning.get("hold_blaze_free", 0) > 0);
+    }
 }

@@ -73,6 +73,12 @@ public class Avoidance {
         return on && fireRes && !endingSoon;
     }
 
+    // (Tuning hold_blaze_free, on) the same for the walk to a spawner's camp that camp_walk_hold gave the wheel, whatever
+    // fireproof_blaze_avoid says: the hold let the blazes go, but their price stayed on the way up
+    static boolean holdFree(boolean on, boolean holds) {
+        return on && holds;
+    }
+
     // a line when the blazes are left out, at most one in 30 s (a search builds the avoidance anew each time)
     private static long blazesFreeNoted = Long.MIN_VALUE;
 
@@ -84,7 +90,7 @@ public class Avoidance {
         blazesFreeNoted = now;
         long n = ctx.entitiesStream().filter(e -> e instanceof net.minecraft.world.entity.monster.Blaze).count();
         adris.altoclef.Debug.logInternal("avoidance: fire resistance holds, the blazes left out of the path's avoidance (" + n
-                + " about) (fireproof_blaze_avoid)");
+                + " about) (" + (adris.altoclef.util.helpers.CampWalkHold.holds() ? "hold_blaze_free" : "fireproof_blaze_avoid") + ")");
     }
 
     public static List<Avoidance> create(IPlayerContext ctx) {
@@ -102,7 +108,8 @@ public class Avoidance {
         }
         if (mobCoeff != 1.0D) {
             // (Tuning fireproof_blaze_avoid, off) under fire resistance the blazes are not avoided: see Tuning
-            boolean blazesFree = blazesFree(adris.altoclef.util.helpers.Tuning.get("fireproof_blaze_avoid", 0) > 0,
+            boolean blazesFree = blazesFree(adris.altoclef.util.helpers.Tuning.get("fireproof_blaze_avoid", 0) > 0
+                            || holdFree(adris.altoclef.util.helpers.Tuning.get("hold_blaze_free", 0) > 0, adris.altoclef.util.helpers.CampWalkHold.holds()),
                     adris.altoclef.util.helpers.FireRes.has(ctx.player()), adris.altoclef.util.helpers.FireRes.endingSoon(ctx.player()));
             if (blazesFree) {
                 noteBlazesFree(ctx);
