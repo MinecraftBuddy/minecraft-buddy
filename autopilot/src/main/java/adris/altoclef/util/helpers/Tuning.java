@@ -1698,6 +1698,12 @@ public final class Tuning {
             // Four deaths to wither skeletons: at the run's 24 blocks the path dug down, pillared, dropped or doubled back past
             // them and a gap of 9 to 10 was 2 within 2.5 s. Off: the run's goal and search as before
             java.util.Map.entry("run_keep_ahead", 1.0),
+            // run_melee_hp (off, 25 Dec 2026, row E1224-2236.1): a committed run in the nether with a melee chaser close pays for the blows
+            // the search forecasts itself (RiskField, the melee mobs alone), which it printed and did not charge. run_keep_ahead prices
+            // the cells round a chaser as it stands when the search begins; one 4 off walked onto the way meanwhile (dag13anker
+            // r3). over 136 runs from two wither skeletons or more those with a forecast of 10 hp or more (42) lost 8.3 hp in 12 s,
+            // the others 3.2 (tools/runhp.py). the value is the weight
+            java.util.Map.entry("run_melee_hp", 0.0),
             java.util.Map.entry("spawner_wait_cap", 90.0),
             // (fixes of 18 Nov 2026, three live looks at the newest build: stalls of 11 to 40 minutes at full health)
             // the fill where the buddy stands only in a source: in a cave stream the click every 3 s filled nothing and cut the

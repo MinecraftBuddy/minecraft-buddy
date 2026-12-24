@@ -240,4 +240,56 @@ public class MobRiskSearchTest {
         RiskField.alert(true);
         assertEquals(0, mostNegativeZ(route(false).path()));
     }
+
+    // two corridors three wide from (0, 64, 0), west and south; a wither skeleton in a niche beside the west one, seven off
+    private static MapWorld corridors() {
+        MapWorld w = new MapWorld();
+        for (int i = -1; i <= 34; i++) {
+            for (int j = -1; j <= 1; j++) {
+                w.set(-i, 63, j, Blocks.STONE.defaultBlockState());
+                w.set(j, 63, i, Blocks.STONE.defaultBlockState());
+            }
+        }
+        for (int x = -7; x <= -5; x++) {
+            for (int z = -6; z <= -2; z++) {
+                w.set(x, 63, z, Blocks.STONE.defaultBlockState());
+            }
+        }
+        return w;
+    }
+
+    private static BetterBlockPos runEnd(double weight) throws Exception {
+        Files.writeString(Path.of(System.getProperty("buddy.tuning")), "risk_mobs=0\nrun_melee_hp=" + weight + "\n");
+        assertEquals(weight, Tuning.now("run_melee_hp", 0), 0);
+        RiskField.clear(0);
+        RiskField.offer(1, null, false, List.of(new RiskField.Source(7, MobThreat.of("wither_skeleton", 1), -5.5, 64, -4.5, 1, 1, true)));
+        var chase = adris.altoclef.util.helpers.RunKeepAhead.chase(new double[]{-5.5}, new double[]{64}, new double[]{-4.5}, 7);
+        // the run began six blocks east: the west end is five blocks nearer, the way it takes with nothing to choose by
+        var goal = new adris.altoclef.util.baritone.GoalCommittedRun(6, 0, 24, 17, List::of, null, false, null, () -> chase);
+        goal.refresh();
+        Ctx ctx = new Ctx(corridors());
+        BetterBlockPos start = new BetterBlockPos(0, 64, 0);
+        AStarPathFinder pf = new AStarPathFinder(start, start.x, start.y, start.z, goal, new Favoring(null, ctx), ctx);
+        Optional<IPath> p;
+        try {
+            ctx.claimSearchCaches();
+            p = pf.calculate0(10000, 10000);
+        } finally {
+            ctx.releaseSearchCaches();
+        }
+        assertTrue(p.isPresent());
+        return p.get().getDest();
+    }
+
+    // (run_melee_hp) the run past a wither skeleton that can be on the way in time goes the other way once its blows are priced
+    @Test
+    public void aRunTakesTheWayTheWitherSkeletonCannotReachInTime() throws Exception {
+        try {
+            assertTrue("west by the shorter way: " + runEnd(0), runEnd(0).x < -10);
+            assertTrue("south, off its reach: " + runEnd(1), runEnd(1).z > 10);
+        } finally {
+            Files.writeString(Path.of(System.getProperty("buddy.tuning")), "");
+            Tuning.now("run_melee_hp", 0);
+        }
+    }
 }

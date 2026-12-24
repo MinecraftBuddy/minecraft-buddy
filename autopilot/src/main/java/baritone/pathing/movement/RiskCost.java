@@ -210,6 +210,16 @@ public final class RiskCost {
         return search.mobLambda * search.mobs.hp(x, y, z, arrival, Math.min(moveCost, EXPOSURE_CAP), search.charged);
     }
 
+    // (Tuning run_melee_hp, off) what the melee mobs' blows add to a move of a committed run with a chaser close: only where a mob
+    // can be by the tick we get there, so a way past one that walks up to it costs and the way off does not. times weight;
+    // nothing when the search prices the mobs already
+    public static double melee(Search search, int x, int y, int z, double moveCost, double arrival, double weight) {
+        if (search.mobs == null || search.mobsPriced || weight <= 0) {
+            return 0;
+        }
+        return weight * search.mobLambda * search.mobs.hp(x, y, z, arrival, Math.min(moveCost, EXPOSURE_CAP), null, false);
+    }
+
     // the same hp, uncounted and priced or not: for the search line and the walk
     public static double mobHp(Search search, int x, int y, int z, double moveCost, double arrival) {
         if (search.mobs == null) {

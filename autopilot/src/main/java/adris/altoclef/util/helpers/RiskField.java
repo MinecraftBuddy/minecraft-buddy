@@ -306,6 +306,11 @@ public final class RiskField {
         // the hp the mobs are expected to take from us while we spend `exposure` ticks with our feet in (x, y, z), arriving
         // `arrival` ticks after the search's start. perMob, when given, gets each mob's share added
         public double hp(int x, int y, int z, double arrival, double exposure, double[] perMob) {
+            return hp(x, y, z, arrival, exposure, perMob, true);
+        }
+
+        // shots: false for the blows alone (run_melee_hp), with no sight line cast
+        public double hp(int x, int y, int z, double arrival, double exposure, double[] perMob, boolean shots) {
             double total = 0;
             double cx = x + 0.5, cz = z + 0.5;
             double when = Math.min(arrival + offset, horizon);
@@ -325,17 +330,17 @@ public final class RiskField {
                         if (row.kind().equals("creeper")) hp = Math.min(hp, row.hit() * s.scale());
                     }
                 }
-                if (row.shot() > 0) {
+                if (shots && row.shot() > 0) {
                     double ey = s.y() + row.eye();
                     double d = length(s.x() - cx, ey - (y + OUR_EYE), s.z() - cz);
                     if (d <= row.range() && (row.follow() <= 0 || d <= row.follow())) {
                         double share = row.aimShare(d);
-                        double shots = fireRes && row.fireShot() ? 0 : row.shot() * s.scale() * share;
+                        double fired = fireRes && row.fireShot() ? 0 : row.shot() * s.scale() * share;
                         double burn = fireRes ? 0 : row.burn() * share;
                         // (a remembered mob by its range alone, no sight lines: its place is a guess, and its rays were
                         // most of the budget, smoke5: 14 searches at the cap)
-                        if (shots + burn > 0 && (s.kept() || seen(i, s, ey, x, y, z))) {
-                            hp += (shots + burn) * exposure / 20;
+                        if (fired + burn > 0 && (s.kept() || seen(i, s, ey, x, y, z))) {
+                            hp += (fired + burn) * exposure / 20;
                         }
                     }
                 }

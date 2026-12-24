@@ -114,6 +114,8 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
         // (the buddy's fork, Tuning run_keep_ahead) a committed run with a melee chaser close: its digs, pillars, drops and
         // cells beside a chaser cost RunKeepAhead.COST each. the chasers as they were when this search started; null for none
         adris.altoclef.util.helpers.RunKeepAhead.Chase chase = goal instanceof adris.altoclef.util.baritone.GoalCommittedRun run ? run.chase() : null;
+        // (run_melee_hp) and the blows forecast for the cell at the tick it is reached, by this weight; 0 for none
+        double meleeHp = chase == null ? 0 : adris.altoclef.util.helpers.Tuning.get("run_melee_hp", 0);
         adris.altoclef.util.helpers.RunKeepAhead.Open open = (x, y, z) -> MovementHelper.canWalkThrough(calcContext, x, y, z);
         while (!openSet.isEmpty() && numEmptyChunk < pathingMaxChunkBorderFetch && !cancelRequested) {
             if ((numNodes & (timeCheckInterval - 1)) == 0) { // only call this once every 64 nodes (about half a millisecond)
@@ -225,6 +227,7 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
                 double arrival = currentNode.ticks + res.cost;
                 actionCost += RiskCost.mobs(risk, res.x, res.y, res.z, res.cost, arrival);
                 if (chase != null) {
+                    actionCost += RiskCost.melee(risk, res.x, res.y, res.z, res.cost, arrival, meleeHp);
                     actionCost += adris.altoclef.util.helpers.RunKeepAhead.price(chase, currentNode.x, currentNode.y, currentNode.z,
                             res.x, res.y, res.z, adris.altoclef.util.helpers.RunKeepAhead.breaks(open, currentNode.x, currentNode.y,
                                     currentNode.z, res.x, res.y, res.z));
