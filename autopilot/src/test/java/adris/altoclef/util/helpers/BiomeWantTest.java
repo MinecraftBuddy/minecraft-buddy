@@ -200,4 +200,17 @@ public class BiomeWantTest {
         assertNull(BiomeWant.animalIn(BiomeWant.of("cactus")));
         assertFalse(BiomeWant.walksOn(BiomeWant.of("cactus")));
     }
+
+    // cod_beach_sea: a beach counts for cod with its water within 96 blocks, for no other want
+    @Test
+    public void aBeachForCodLiesByItsSea() {
+        java.util.List<double[]> sea = java.util.List.of(new double[]{1000, 0}, new double[]{0, 90});
+        assertTrue(BiomeWant.bySea(sea, 0, 0));
+        assertTrue(BiomeWant.bySea(sea, 904, 0));
+        assertFalse(BiomeWant.bySea(sea, 500, 0));
+        assertFalse(BiomeWant.bySea(java.util.List.of(), 0, 0));
+        assertTrue(BiomeWant.forCod(BiomeWant.FISH.get("cod")));
+        assertFalse(BiomeWant.forCod(BiomeWant.TULIPS.get("red_tulip")));
+        assertFalse(BiomeWant.forCod(null));
+    }
 }

@@ -382,11 +382,14 @@ public final class BiomeWant {
         if (animal != null) return animalNear(level, animal, fromX, fromZ, minDist);
         boolean biomeWillDo = !forFlowers(w);
         int step = step(w), first = step > 1 ? 1 : 0;
+        List<double[]> sea = forCod(w) && Tuning.get(COD_BEACH_SWITCH, 1) > 0 ? codSea(level, loaded) : null;
+        if (sea != null && sea.isEmpty()) return null;
         BlockPos best = null, inBiome = null;
         double bestD = Double.POSITIVE_INFINITY, biomeD = Double.POSITIVE_INFINITY;
         for (ChunkPos c : loaded) {
             int cx = c.getMinBlockX() + 8, cz = c.getMinBlockZ() + 8;
             if (!biomeIs(level, cx, cz, w)) continue;
+            if (sea != null && !bySea(sea, cx, cz)) continue;
             double dc = Math.hypot(cx + 0.5 - fromX, cz + 0.5 - fromZ);
             if (biomeWillDo && dc >= minDist && dc < biomeD) {
                 int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, cx, cz) - 1;
@@ -411,6 +414,36 @@ public final class BiomeWant {
             }
         }
         return best != null ? best : inBiome;
+    }
+
+    /**
+     * (Tuning cod_beach_sea, a fault fix, on) A beach is a place to land for cod only with cod's own water within COD_BEACH
+     * blocks of it: a flight came down by a strip of sand with no sea near, spent the order's one flight on it, and the order
+     * walked the land for its last 27 minutes. Off: any beach.
+     */
+    public static final String COD_BEACH_SWITCH = "cod_beach_sea";
+    static final double COD_BEACH = 96;
+
+    static boolean forCod(Where w) {
+        return w != null && w.equals(FISH.get("cod"));
+    }
+
+    /** The middles of the loaded chunks whose centre column is of a sea with cod. */
+    private static List<double[]> codSea(Level level, Iterable<ChunkPos> loaded) {
+        List<double[]> sea = new ArrayList<>();
+        for (ChunkPos c : loaded) {
+            if (!level.getChunkSource().hasChunk(c.x(), c.z())) continue;
+            int x = c.getMinBlockX() + 8, z = c.getMinBlockZ() + 8;
+            String id = level.getBiome(new BlockPos(x, level.getSeaLevel(), z)).unwrapKey().map(k -> k.identifier().getPath()).orElse("");
+            if (BiomeLine.codWater(id)) sea.add(new double[]{x, z});
+        }
+        return sea;
+    }
+
+    /** Whether one of sea's points lies within COD_BEACH blocks of (x, z). */
+    static boolean bySea(List<double[]> sea, double x, double z) {
+        for (double[] s : sea) if (Math.hypot(s[0] - x, s[1] - z) <= COD_BEACH) return true;
+        return false;
     }
 
     /** (village_line) Hay within this many chunks of a pillager outpost's wood is the outpost's (its targets are of hay). */
