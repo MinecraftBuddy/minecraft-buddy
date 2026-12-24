@@ -53,6 +53,7 @@ public class MovementAscend extends Movement {
     private int simWaits = 0;
     // (ascend_beside) the line is said once a movement
     private boolean saidBeside;
+    private boolean saidLean;
     // set by the executor before every update: does the sprint carry on through this hop. a brake is only worth it if it does
     private boolean keepsSprint;
     // this tick's keys are a brake, so nothing downstream gets to "fix" W (the ascend guard would see a run at the face)
@@ -234,11 +235,26 @@ public class MovementAscend extends Movement {
         BlockState jumpingOnto = BlockStateInterface.get(ctx, positionToPlace);
         if (!MovementHelper.canWalkOn(ctx, positionToPlace, jumpingOnto)) {
             ticksWithoutPlacement++;
-            if (MovementHelper.attemptToPlaceABlock(state, baritone, dest.below(), false, true) == PlaceResult.READY_TO_PLACE) {
+            PlaceResult placed = MovementHelper.attemptToPlaceABlock(state, baritone, dest.below(), false, true);
+            if (placed == PlaceResult.READY_TO_PLACE) {
                 state.setInput(Input.SNEAK, true);
                 if (ctx.player().isCrouching()) {
                     state.setInput(Input.CLICK_RIGHT, true);
                 }
+            } else if (placed == PlaceResult.NO_OPTION && state.getStatus() == MovementStatus.RUNNING && PortalLean.on()
+                    && ctx.playerFeet().equals(src) && BlockStateInterface.get(ctx, src.above()).is(Blocks.NETHER_PORTAL)) {
+                Vec3 at = ctx.player().position(), moving = ctx.player().getDeltaMovement();
+                int dx = dest.getX() - src.getX(), dz = dest.getZ() - src.getZ();
+                state.setInput(Input.SNEAK, true);
+                if (PortalLean.push((at.x - src.getX() - 0.5) * dx + (at.z - src.getZ() - 0.5) * dz, moving.x * dx + moving.z * dz)) {
+                    if (!saidLean) {
+                        saidLean = true;
+                        adris.altoclef.Debug.logInternal("ascend: no face in sight out of the portal at " + src.getX() + "," + src.getY() + "," + src.getZ()
+                                + ", a little toward the step (portal_lean)");
+                    }
+                    MovementHelper.moveTowards(ctx, state, dest);
+                }
+                return state;
             }
             // after 10 ticks without placement we might be standing in the way. only back up while that is really true, and
             // never off the back of the source block (see AscendBackUp)

@@ -2020,6 +2020,8 @@ public final class Tuning {
             // (19 Dec 2026, a fault fix, on) the back up before a step's block is placed goes along the step's line whatever the look,
             // and a body beside the step goes back to the source block's middle before it goes up, MovementAscend
             java.util.Map.entry("ascend_beside", 1.0),
+            // (24 Dec 2026, a fault fix, on) a step's block placed from inside a nether portal: the eye out of the portal's plate first, PortalLean
+            java.util.Map.entry("portal_lean", 1.0),
             // the branch mine's way out of water under a roof never picks the feet's own cell, and a dry cell reached while still in
             // the water is passed over: the feet's cell was picked every tick, 7118 times in 14 minutes, BranchMineTask (19 Nov 2026)
             java.util.Map.entry("mine_dry_not_feet", 1.0),
