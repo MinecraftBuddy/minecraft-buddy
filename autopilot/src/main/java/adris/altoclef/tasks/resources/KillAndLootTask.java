@@ -186,8 +186,12 @@ public class KillAndLootTask extends ResourceTask {
             }
             setDebugState("Searching for mob...");
             // (fish_swim) cod with no sea in view: the wander's rings and the flight's line are for the sea's shore (BiomeWant.FISH)
-            if (_toKill == net.minecraft.world.entity.animal.fish.Cod.class && mod.getWorld() != null)
+            // (surface_wander) and on the surface: under a mountain the flight to the shore waited for open sky until the time was up,
+            // four fish orders from one base on a frozen sea without a cod (realfort-oeverdraai-proef run 2)
+            if (_toKill == net.minecraft.world.entity.animal.fish.Cod.class && mod.getWorld() != null) {
                 adris.altoclef.util.helpers.BiomeWant.wander(new String[]{"cod"}, mod.getWorld().getGameTime());
+                adris.altoclef.util.helpers.SurfaceWant.wanderFish("cod", mod.getWorld().getGameTime());
+            }
             if (_onlyId < 0 && mod.getWorld() != null)
                 adris.altoclef.util.helpers.SurfaceWant.wanderAnimal(_toKill, mod.getWorld().getGameTime());
             if (mod.getWorld() != null) adris.altoclef.util.helpers.WardenSpot.wander("mob", mod.getWorld().getGameTime());

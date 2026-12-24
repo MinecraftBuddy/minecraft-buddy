@@ -167,4 +167,16 @@ public class SurfaceWantTest {
         assertTrue(SurfaceWant.surfaceOnly("lily_pad"));
         SurfaceWant.clear();
     }
+
+    // cod lives in the sea alone and its order's flight wants open sky; salmon swims in rivers too and has no line. (fish_swim off:
+    // BiomeWantTest.codIsLookedForByTheBeach)
+    @Test
+    public void codIsAWantOfItsLine() {
+        SurfaceWant.clear();
+        SurfaceWant.wanderFish("salmon", 100);
+        assertNull(SurfaceWant.what(100));
+        SurfaceWant.wanderFish("cod", 100);
+        assertEquals("cod", SurfaceWant.what(100));
+        SurfaceWant.clear();
+    }
 }

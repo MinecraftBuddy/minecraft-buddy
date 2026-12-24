@@ -68,6 +68,7 @@ public class BiomeWantTest {
         assertEquals(0, Tuning.now(FishSwim.SWITCH, 1), 0);
         try {
             assertNull(BiomeWant.of("cod"));
+            assertFalse(BiomeWant.fishLine("cod"));
             assertFalse(BiomeWant.biomesByBlock().containsKey("cod"));
         } finally {
             java.nio.file.Files.writeString(tuning, "");

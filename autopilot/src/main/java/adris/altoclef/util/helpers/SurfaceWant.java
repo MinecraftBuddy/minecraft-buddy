@@ -144,6 +144,14 @@ public final class SurfaceWant {
         BiomeWant.wanderAnimal(what, now);
     }
 
+    /**
+     * (24 Dec 2026) A tick of a wander for a fish that lives in the sea alone, for the order's line to the shore: a want while that line
+     * is on (BiomeWant.FISH, with fish_swim), else nothing.
+     */
+    public static void wanderFish(String fish, long now) {
+        if (BiomeWant.fishLine(fish)) want(fish, now);
+    }
+
     /** A tick of a wander for {@code what} (an id), at game tick now. */
     public static void want(String what, long now) {
         hold = new Hold(what, now);

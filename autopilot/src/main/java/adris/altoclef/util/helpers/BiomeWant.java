@@ -251,6 +251,11 @@ public final class BiomeWant {
         return best;
     }
 
+    /** The order for this fish has a line to its shore: FISH holds it and fish_swim is on. */
+    static boolean fishLine(String fish) {
+        return FishSwim.on() && FISH.containsKey(fish);
+    }
+
     private static Where entry(String id) {
         Where w = MAP.get(id);
         if (w == null && FishSwim.on()) w = FISH.get(id);
