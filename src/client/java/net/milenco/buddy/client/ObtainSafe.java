@@ -2135,12 +2135,23 @@ final class ObtainSafe {
 			int base = siteBase(level, f);
 			for (int dx = -16; dx <= 16; dx++) for (int dz = -16; dz <= 16; dz++) {
 				BlockPos c = ObtainSteps.surface(level, f.getX() + dx, f.getZ() + dz);
-				if (c == null || Math.abs(c.getY() - base) > 4 || !diggable(level, p, c)) continue;
+				if (c == null || Math.abs(c.getY() - base) > 4 || !diggable(level, p, c) || powder(level, c)) continue;
 				if (bad.stream().anyMatch(b -> Math.abs(b.getX() - c.getX()) <= 2 && Math.abs(b.getZ() - c.getZ()) <= 2)) continue;
 				double d = dx * dx + dz * dz + Math.abs(c.getY() - base);
 				if (d < bd) { bd = d; best = c; }
 			}
 			return best;
+		}
+
+		/**
+		 * Powder snow in or beside the hole a site would become: no wall goes up in it, the look ends on it, and the buddy
+		 * sinks in and freezes (a night of eight minutes there, the order never taken up again).
+		 */
+		static boolean powder(Level level, BlockPos c) {
+			for (BlockPos q : BlockPos.betweenClosed(c.offset(-1, -3, -1), c.offset(1, 2, 1))) {
+				if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) return true;
+			}
+			return false;
 		}
 
 		/** (shelter_down_from_tree) the height the sites are measured from (DigIn.siteBase): the ground under the feet, or the feet. */
