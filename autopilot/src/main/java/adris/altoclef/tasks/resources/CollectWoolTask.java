@@ -1,6 +1,7 @@
 package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.entity.ShearSheepTask;
 import adris.altoclef.tasksystem.Task;
@@ -138,6 +139,15 @@ public class CollectWoolTask extends ResourceTask {
             }
         }
 
+        // (Tuning wool_shears) no shears but the iron for a pair in the bag: made here. never without the iron: the catalogue would go
+        // and mine it
+        if (adris.altoclef.util.helpers.Tuning.get("wool_shears", 0) > 0 && !mod.getItemStorage().hasItem(Items.SHEARS)
+                && mod.getItemStorage().getItemCount(Items.IRON_INGOT) >= 2) {
+            setDebugState("Making shears for the wool");
+            return adris.altoclef.TaskCatalogue.getItemTask("shears", 1);
+        }
+        Task stay = shearWait(mod);
+        if (stay != null || _waiting) return stay;
         // If we have shears, right click nearest sheep
         // Otherwise, kill + loot wool.
 
@@ -162,6 +172,63 @@ public class CollectWoolTask extends ResourceTask {
             }
             return false;
         }, new ItemTarget(_wools, _count));
+    }
+
+    // (Tuning wool_shear_wait, a fix of 24 Dec 2026, on) a colour whose dye the catalogue cannot make (brown, black, gray): with shears
+    // in the bag the buddy stays with the shorn sheep of that colour until their wool is back, about 52 s a sheep on grass and 2 wool
+    // a time. an order for 16 brown wool walked 85 minutes from one brown sheep to the next, killed 12 of them for a wool each
+    // and had 9 at the end (realfort-nieuw5 r31)
+    static final double WAIT_NEAR = 32;
+    static final double WAIT_LEASH = 8;
+    static final int WAIT_TICKS = 3 * 60 * 20;
+    private boolean _waiting;
+    private int _waitTicks;
+    private int _waitWool = -1;
+    // the sheep of a flock that gave no wool in WAIT_TICKS: not waited for again
+    private final Set<Integer> _letGo = new HashSet<>();
+
+    // the walk back to the flock, or null; _waiting says whether the wait holds the tick (null with it: stand here)
+    private Task shearWait(AltoClef mod) {
+        _waiting = false;
+        if (adris.altoclef.util.helpers.Tuning.get("wool_shear_wait", 0) <= 0 || _colors.size() != 1
+                || !mod.getItemStorage().hasItem(Items.SHEARS)) return null;
+        DyeColor colour = _colors.iterator().next();
+        if (colour == DyeColor.WHITE || adris.altoclef.TaskCatalogue.taskExists(ItemHelper.getColorfulItems(colour).colorName + "_dye")) return null;
+        int wool = mod.getItemStorage().getItemCount(_wools);
+        if (wool != _waitWool) {
+            if (_waitWool >= 0) Debug.logInternal("wool: " + wool + " of " + _count + " " + colour.getName() + " after " + _waitTicks / 20 + " s with the flock (wool_shear_wait)");
+            _waitWool = wool;
+            _waitTicks = 0;
+        }
+        var me = mod.getPlayer().position();
+        // one with its wool on near: shear it
+        if (mod.getEntityTracker().entityFound(e -> e.position().closerThan(me, WAIT_NEAR) && ShearSheepTask.readyToShear(e, _colors), Sheep.class)) return null;
+        var flock = mod.getEntityTracker().getClosestEntity(me, e -> e instanceof Sheep s && s.isAlive() && s.isSheared() && !s.isBaby()
+                && s.getColor() == colour && !_letGo.contains(s.getId()) && s.position().closerThan(me, WAIT_NEAR)
+                && grassAt(mod.getWorld(), s.blockPosition()) && mod.getEntityTracker().isEntityReachable(s) && !ShearSheepTask.kept(s), Sheep.class);
+        if (flock.isEmpty()) return null;
+        if (_waitTicks == 0) Debug.logInternal("wool: staying with the shorn " + colour.getName() + " sheep at " + flock.get().blockPosition().toShortString()
+                + ", " + wool + " of " + _count + " (wool_shear_wait)");
+        if (++_waitTicks > WAIT_TICKS) {
+            for (net.minecraft.world.entity.Entity e : mod.getWorld().entitiesForRendering()) {
+                if (e instanceof Sheep s && s.getColor() == colour && s.position().closerThan(me, WAIT_NEAR)) _letGo.add(s.getId());
+            }
+            Debug.logInternal("wool: no wool back in " + WAIT_TICKS / 20 + " s, on to other sheep (wool_shear_wait)");
+            _waitTicks = 0;
+            return null;
+        }
+        _waiting = true;
+        setDebugState("Waiting for the wool to grow back");
+        return flock.get().position().closerThan(me, WAIT_LEASH) ? null
+                : new adris.altoclef.tasks.movement.GetToEntityTask(flock.get(), 4);
+    }
+
+    // grass to eat within two blocks of a sheep: without it the wool does not come back
+    private static boolean grassAt(ClientLevel level, BlockPos at) {
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-2, -2, -2), at.offset(2, 0, 2))) {
+            if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)) return true;
+        }
+        return false;
     }
 
     // (Tuning wool_dye_step, a fix of 7 Dec 2026, on) the wool dyed in one go: a bed's matching wool asks for "all of it"

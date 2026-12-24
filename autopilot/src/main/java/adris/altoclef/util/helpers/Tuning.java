@@ -1385,6 +1385,11 @@ public final class Tuning {
             java.util.Map.entry("wool_dye_craft", 1.0),
             // (21 Dec 2026, a fix) that wool is dyed from any other colour, not from white alone (CollectWoolTask.dyeAny)
             java.util.Map.entry("wool_dye_any", 1.0),
+            // (24 Dec 2026, fixes) an order of wool, a bed, carpet or banner takes shears from the base, or the iron for a pair (the mod's
+            // pack, CollectWoolTask); and a colour without a dye to make (brown, black, gray) is shorn again from the same sheep as
+            // the wool grows back (CollectWoolTask.shearWait)
+            java.util.Map.entry("wool_shears", 1.0),
+            java.util.Map.entry("wool_shear_wait", 1.0),
             // (23 Dec 2026, a fix) green, lime and cyan wool: the dye's raw cactus is looked for before the wool while no sheep is in
             // sight, so the order's one flight leaves in time (CollectWoolTask.cactusFirst)
             java.util.Map.entry("wool_cactus_first", 1.0),

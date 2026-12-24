@@ -49,7 +49,17 @@ public class ShearSheepTask extends AbstractDoToEntityTask {
     // shared with CollectWoolTask, so it never picks us for a flock with nothing to shear and the two cannot drift apart
     // (21 Dec 2026, a fix) of the colours asked for alone: an order for one colour sheared any sheep in view
     public static boolean readyToShear(Entity entity, Set<DyeColor> colors) {
-        return entity instanceof Sheep sheep && sheep.readyForShearing() && !sheep.isSheared() && colors.contains(sheep.getColor());
+        return entity instanceof Sheep sheep && sheep.readyForShearing() && !sheep.isSheared() && colors.contains(sheep.getColor())
+                && !kept(sheep);
+    }
+
+    // (24 Dec 2026, a fix, with the shears packed for an order of wool) a sheep somebody keeps, as every hunt leaves it alone
+    // (PreyScan): the way to a penned one goes through its fence; nor one on the base's own ground
+    public static boolean kept(Sheep sheep) {
+        if (adris.altoclef.tasks.resources.PreyScan.keptAnimal(sheep)) return true;
+        adris.altoclef.util.helpers.BaseGuard.Box base = adris.altoclef.util.helpers.BaseGuard.box();
+        net.minecraft.core.BlockPos at = sheep.blockPosition();
+        return base != null && (base.contains(at.getX(), at.getY(), at.getZ()) || base.inGrounds(at.getX(), at.getY(), at.getZ()));
     }
 
     @Override

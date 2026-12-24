@@ -1035,6 +1035,16 @@ final class Alto {
 		}
 	}
 
+	/** (the autopilot's wool_shears) shears in the pack of an order of wool; off without the autopilot (or an older one). */
+	static boolean woolShearsOn() {
+		if (!present()) return false;
+		try {
+			return adris.altoclef.util.helpers.Tuning.get("wool_shears", 0) > 0;
+		} catch (LinkageError e) {
+			return false;
+		}
+	}
+
 	/** (the autopilot's home_spawn_tap) the base's bed tapped after an order that napped elsewhere; off without the autopilot. */
 	static boolean homeSpawnTapOn() {
 		if (!present()) return false;
@@ -1134,6 +1144,12 @@ final class Alto {
 		task.afterLooks(base -> {
 			java.util.List<adris.altoclef.util.helpers.BasePack.Line> after = new java.util.ArrayList<>(fire ? portalLines(base, bed) : java.util.List.of());
 			after.addAll(orderLines(base));
+			// (the autopilot's wool_shears) shears for an order of wool, or the iron for a pair where the base has none
+			if (woolShearsOn() && ObtainKit.shearsOrder(Obtain.item())) {
+				if (base.applyAsInt("shears") > 0) after.add(new adris.altoclef.util.helpers.BasePack.Line("shears", java.util.List.of("shears"), 1));
+				else if (bag.get().applyAsInt("shears") < 1 && base.applyAsInt("iron_ingot") >= 2)
+					after.add(new adris.altoclef.util.helpers.BasePack.Line("iron for shears", java.util.List.of("iron_ingot"), 2));
+			}
 			return after;
 		});
 		packTask = task;

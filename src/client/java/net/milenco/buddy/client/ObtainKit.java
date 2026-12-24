@@ -198,6 +198,16 @@ final class ObtainKit {
 	}
 
 	/**
+	 * (the autopilot's wool_shears) An order whose wool comes off sheep: wool, a carpet, a bed or a banner. Shears go along: one to
+	 * three wool a sheep and the sheep grows it back, a kill gives one.
+	 */
+	static boolean shearsOrder(String item) {
+		if (item == null) return false;
+		String id = item.replace("minecraft:", "");
+		return id.endsWith("_wool") || id.endsWith("_bed") || id.endsWith("_banner") || id.endsWith("_carpet") && !id.endsWith("moss_carpet");
+	}
+
+	/**
 	 * (the autopilot's pack_order_makings) What the order's own plan takes out of the base's chests, item to count, in the
 	 * plan's order: the stocking pass packs it (BasePack.forOrder), so the buddy never walks home for it mid-order. The planner
 	 * uses the bag first and the base before any way of making, so each take is what the recipe tree lacks, at the highest

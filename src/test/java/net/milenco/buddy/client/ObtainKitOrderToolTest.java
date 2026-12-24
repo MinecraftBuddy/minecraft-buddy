@@ -37,4 +37,15 @@ class ObtainKitOrderToolTest {
 		assertNull(ObtainKit.orderTool("blaze_rod"));
 		assertNull(ObtainKit.orderTool(null));
 	}
+
+	@Test
+	void shearsForWhatIsMadeOfWool() {
+		org.junit.jupiter.api.Assertions.assertTrue(ObtainKit.shearsOrder("minecraft:brown_wool"));
+		org.junit.jupiter.api.Assertions.assertTrue(ObtainKit.shearsOrder("black_bed"));
+		org.junit.jupiter.api.Assertions.assertTrue(ObtainKit.shearsOrder("pink_carpet"));
+		org.junit.jupiter.api.Assertions.assertFalse(ObtainKit.shearsOrder("moss_carpet"));
+		org.junit.jupiter.api.Assertions.assertFalse(ObtainKit.shearsOrder("pale_moss_carpet"));
+		org.junit.jupiter.api.Assertions.assertFalse(ObtainKit.shearsOrder("oak_log"));
+		org.junit.jupiter.api.Assertions.assertFalse(ObtainKit.shearsOrder(null));
+	}
 }
