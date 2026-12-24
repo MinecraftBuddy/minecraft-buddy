@@ -924,6 +924,9 @@ public final class BoatTrip implements Helper {
         Vec3 last = laneLine.get(laneLine.size() - 1);
         double endDist = Math.sqrt((last.x - at.x) * (last.x - at.x) + (last.z - at.z) * (last.z - at.z));
 
+        if (adris.altoclef.chains.FoodChain.oarsRest(ctx.player())) {
+            return Result.CONTINUE; // (boat_bite) no key: the game starts no bite while the oars move
+        }
         // ran into something (a bank we clipped, a lily pad, whoever knows): back off the thing for a
         // moment so the bow can swing free, then carry on. only give up after a lot of that
         if (reverseTicks > 0) {

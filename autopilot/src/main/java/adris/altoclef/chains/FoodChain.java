@@ -173,7 +173,7 @@ public class FoodChain extends SingleTaskChain {
         LocalPlayer player = mod.getPlayer();
         String why = BiteRules.why(scene);
         int hunger = player.getFoodData().getFoodLevel();
-        if (!BiteRules.starvingEscape(_waiting.ticks(), hunger, player.getHealth(), why)) {
+        if (!BiteRules.starvingEscape(_waiting.ticks(), hunger, player.getHealth(), why, boatBite())) {
             return BiteRules.Verdict.WAIT;
         }
         _onTheMove = true;
@@ -547,8 +547,29 @@ public class FoodChain extends SingleTaskChain {
         }
     }
 
+    // (Tuning boat_bite, a fault fix, on) the last player tick a bite in a boat waited for the oars to rest (BiteRules.oarsRest)
+    private static int _oarsRestAt = Integer.MIN_VALUE / 2;
+
+    private static boolean boatBite() {
+        return Tuning.get("boat_bite", 1) > 0;
+    }
+
+    /** Whether a boat's crossing keeps its four keys up this tick, so that the bite can begin. */
+    public static boolean oarsRest(LocalPlayer player) {
+        int since = player.tickCount - _oarsRestAt;
+        return since >= 0 && since <= 1;
+    }
+
     private void holdBite(AltoClef mod) {
         _biting = true;
+        LocalPlayer player = mod.getPlayer();
+        if (BiteRules.oarsRest(boatBite(), player.isPassenger(), true, player.isUsingItem(),
+                player.getMainHandItem().getItem() == _bite)) {
+            if (player.tickCount - _oarsRestAt > 20 || player.tickCount < _oarsRestAt) {
+                Debug.logInternal("food: the oars rest for the bite (boat_bite)");
+            }
+            _oarsRestAt = player.tickCount;
+        }
         mod.getInputControls().hold(Input.CLICK_RIGHT);
         // the click muzzle goes on with the key and not before: asking for a stop is not chewing, and the movement that
         // wants to place or break while we wait for the stop has to be able to

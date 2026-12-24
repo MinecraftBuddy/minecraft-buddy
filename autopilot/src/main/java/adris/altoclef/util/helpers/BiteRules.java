@@ -22,6 +22,7 @@ public final class BiteRules {
     // starving and stuck behind a stop that does not come: ticks of wanting one, and the hunger that makes it an emergency
     public static final int ESCAPE_TICKS = 200;
     public static final int STARVING_HUNGER = 6;
+    public static final int BOAT_ESCAPE_TICKS = 20;
 
     // the shield was called for this tick or the one before (the food chain asks before mob defense has run). a stamp from the
     // future is a clock that went backwards, a new world, and nothing there is dodging
@@ -160,7 +161,13 @@ public final class BiteRules {
     // or a ride can be as long as the ocean, while mid-air ends by itself, a ladder is a few blocks and a movement that is
     // not safe to cancel is over in a moment
     public static boolean starvingEscape(int waitedTicks, int hunger, float health, String why) {
-        if (waitedTicks < ESCAPE_TICKS) return false;
+        return starvingEscape(waitedTicks, hunger, health, why, false);
+    }
+
+    // (Tuning boat_bite, a fault fix, on) in a boat the wait is a second, not ten: a bite there costs no more than a stroke
+    // of the oars, and a crossing never offers a stop
+    public static boolean starvingEscape(int waitedTicks, int hunger, float health, String why, boolean boatBite) {
+        if (waitedTicks < (boatBite && "boat".equals(why) ? BOAT_ESCAPE_TICKS : ESCAPE_TICKS)) return false;
         if (hunger > STARVING_HUNGER && !CombatRules.desperateMeal(health, hunger)) return false;
         return "water".equals(why) || "boat".equals(why);
     }
@@ -181,6 +188,12 @@ public final class BiteRules {
         if (s.riding()) return "boat";
         if (s.pathPaused()) return "sliding to a stop";
         return s.safeToCancel() ? "pause not granted" : "movement not safe";
+    }
+
+    // the game starts no use while the oars move (Minecraft.startUseItem asks LocalPlayer.isHandsBusy, which a boat sets from
+    // its four keys), so the oars rest until the bite has begun. a bite under way goes on while rowing
+    public static boolean oarsRest(boolean on, boolean riding, boolean pressing, boolean using, boolean foodInHand) {
+        return on && riding && pressing && !using && foodInHand;
     }
 
     // counts the ticks we have wanted a stop and not had one. a long swim or a fall chain can take a while, and eating on

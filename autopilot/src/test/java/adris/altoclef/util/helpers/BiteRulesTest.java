@@ -487,4 +487,23 @@ public class BiteRulesTest {
         for (int i = 0; i < BiteRules.CUT_BACKOFF; i++) u.tickBackoff();
         assertFalse(u.backingOff());
     }
+
+    // boat_bite: in a boat a hurt or starving buddy bites after a second, in water still after ten
+    @Test
+    public void aBoatWaitsASecondForItsBite() {
+        assertFalse(BiteRules.starvingEscape(19, 17, 2.2f, "boat", true));
+        assertTrue(BiteRules.starvingEscape(20, 17, 2.2f, "boat", true));
+        assertFalse(BiteRules.starvingEscape(20, 17, 2.2f, "boat", false));
+        assertFalse(BiteRules.starvingEscape(20, 17, 2.2f, "water", true));
+        assertFalse(BiteRules.starvingEscape(500, 17, 20f, "boat", true));
+    }
+
+    @Test
+    public void theOarsRestOnlyTillTheBiteBegins() {
+        assertTrue(BiteRules.oarsRest(true, true, true, false, true));
+        assertFalse(BiteRules.oarsRest(true, true, true, true, true));
+        assertFalse(BiteRules.oarsRest(true, true, true, false, false));
+        assertFalse(BiteRules.oarsRest(true, false, true, false, true));
+        assertFalse(BiteRules.oarsRest(false, true, true, false, true));
+    }
 }
