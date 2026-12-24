@@ -171,6 +171,26 @@ public final class BiomeLine {
     /** ...under this share of the columns seen in the animal's biomes. */
     static final double BARREN_SHARE = 0.1;
 
+    /**
+     * (24 Dec 2026, off: 0; as minecraft-critic changed it) The flight for cod may leave after BARREN_TICKS of rings where they
+     * saw no water cod lives in: by a frozen sea or inland no cod came of the first twelve minutes in 21 orders, and every
+     * flight that got away met some. The heading stays the sea's, the frozen one's too: the sea goes on where it is warmer.
+     */
+    public static final String COD_SWITCH = "cod_line_early";
+
+    /** The biomes cod spawns in (26.3: BiomeDefaultFeatures.oceanSpawns): not the frozen, warm sea or a river. */
+    static boolean codWater(String id) {
+        return switch (id) {
+            case "ocean", "deep_ocean", "cold_ocean", "deep_cold_ocean", "lukewarm_ocean", "deep_lukewarm_ocean" -> true;
+            default -> false;
+        };
+    }
+
+    /** Whether the rings are long enough for the cod's flight, none of its water seen (pure). */
+    static boolean codEarly(boolean on, boolean forCod, long ticks, long columns, long codColumns) {
+        return on && forCod && ticks >= BARREN_TICKS && columns >= MIN_COLUMNS && codColumns < MIN_COLUMNS;
+    }
+
     /** The columns seen per band: how many, and the sums of their x and z. */
     static final class Sums {
         private final long[] n = new long[Band.values().length];
@@ -306,6 +326,8 @@ public final class BiomeLine {
         private boolean placed;
         /** The columns seen, and those of them in the want's biomes. */
         private long columns, wanted;
+        /** The columns seen of the sea cod lives in (cod_line_early). */
+        private long codColumns;
 
         /**
          * One tick of a wander for w at game tick now, the buddy at (x, z). base: the order's base (BaseGuard's box), null
@@ -391,6 +413,7 @@ public final class BiomeLine {
             seen.add(biome, x, z);
             columns++;
             if (want != null && want.biomes().contains(biome)) wanted++;
+            if (codWater(biome)) codColumns++;
             int sc = score(aim, biome);
             if (sc != 0) chunkScore.addTo(ChunkPos.pack((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4), sc);
         }
@@ -444,6 +467,9 @@ public final class BiomeLine {
             if (flight != null) return flight;
             // (animal_line) snow, sea or sand all round: no sheep comes of more rings
             if (BiomeWant.animalIn(want) != null && ticks >= BARREN_TICKS && columns >= MIN_COLUMNS && wanted < BARREN_SHARE * columns)
+                return BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true);
+            // (cod_line_early) no water with cod in it seen: none comes of more rings
+            if (codEarly(Tuning.get(COD_SWITCH, 0) > 0, BiomeWant.FISH.get("cod").equals(want), ticks, columns, codColumns))
                 return BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true);
             long floor = floorTicks();
             return floor > 0 && ticks >= floor && !BiomeWant.forHay(want) ? BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true) : null;
@@ -505,7 +531,7 @@ public final class BiomeLine {
             aim = Aim.OUTWARD;
             chunkScore.clear();
             placed = false;
-            columns = wanted = 0;
+            columns = wanted = codColumns = 0;
         }
     }
 

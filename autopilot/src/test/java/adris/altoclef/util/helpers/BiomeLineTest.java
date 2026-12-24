@@ -9,6 +9,7 @@ import java.nio.file.Path;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -497,5 +498,34 @@ public class BiomeLineTest {
             assertEquals(farm, h == null);
             if (h != null) assertTrue(h.dz() > 0.7);
         }
+    }
+
+    // (cod_line_early) five minutes of rings are enough where no water with cod was seen, a frozen sea or no sea at all
+    @Test
+    public void noCodWaterLetsTheFlightForCodGoEarly() {
+        long due = BiomeLine.BARREN_TICKS, few = BiomeLine.MIN_COLUMNS - 1;
+        assertTrue(BiomeLine.codEarly(true, true, due, 500, 0));
+        assertTrue(BiomeLine.codEarly(true, true, due, 500, few));
+        assertFalse("its water is near", BiomeLine.codEarly(true, true, due, 500, few + 1));
+        assertFalse("too soon", BiomeLine.codEarly(true, true, due - 1, 500, 0));
+        assertFalse("nothing seen yet", BiomeLine.codEarly(true, true, due, few, 0));
+        assertFalse("another order", BiomeLine.codEarly(true, false, due, 500, 0));
+        assertFalse("off", BiomeLine.codEarly(false, true, due, 500, 0));
+        for (String id : new String[]{"ocean", "deep_ocean", "cold_ocean", "deep_cold_ocean", "lukewarm_ocean", "deep_lukewarm_ocean"})
+            assertTrue(id, BiomeLine.codWater(id));
+        for (String id : new String[]{"frozen_ocean", "deep_frozen_ocean", "warm_ocean", "river", "frozen_river", "beach"})
+            assertFalse(id, BiomeLine.codWater(id));
+    }
+
+    // (cod_line_early) off, the default, the cod's flight waits for the whole twelve minutes
+    @Test
+    public void theFlightForCodWaitsWithTheSwitchOff() {
+        BiomeWant.Where cod = BiomeWant.FISH.get("cod");
+        BiomeLine.Line line = new BiomeLine.Line();
+        long t = 0;
+        line.tick(cod, t++, 0, 0, null, false);
+        for (int i = 0; i < 90; i++) line.see("frozen_ocean", i, 300);
+        while (line.ticks() < BiomeLine.BARREN_TICKS + 10) line.tick(cod, t++, 0, 500, null, false);
+        assertNull(line.flight(cod));
     }
 }

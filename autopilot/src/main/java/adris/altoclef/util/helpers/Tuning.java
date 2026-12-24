@@ -1343,6 +1343,8 @@ public final class Tuning {
             // Obtain). Offline on the rig's seed a second line so turned reached the biome in 45% of 421 cases against one
             // line's 35% (P7b, BiomeSearchPatternDryCheck); it needs a base with rockets for both lines (192 each)
             java.util.Map.entry("fly_second_line", 0.0),
+            // the flight for cod may leave after five minutes of rings with no water seen that cod lives in (BiomeLine.codEarly)
+            java.util.Map.entry("cod_line_early", 0.0),
             // (on: the places, 15 Dec 2026; a place given with an order brought 29 of 30 far-biome orders home against 14
             // of 30 searched) an order given no place, for a block that grows in some biomes only
             // (BiomeWant), heads for the nearest place of such a biome the buddy has seen (the buddy's Places: the surface biome
