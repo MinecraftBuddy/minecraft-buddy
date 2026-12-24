@@ -68,6 +68,16 @@ public final class FishSwim {
         return swimming ? DROWNED : DROWNED_ASHORE;
     }
 
+    // (Tuning fish_leave_far, a fault fix of 24 Dec 2026, on) leaving ends at DROWNED on land too: it ended at DROWNED_ASHORE, and
+    // there the walk on to other water and the leaving took turns each second, in its line for 13 s (drietand2.B run 4)
+    public static double drownedRange(boolean swimming, boolean leaving) {
+        return leaving && leaveFar() ? DROWNED : drownedRange(swimming);
+    }
+
+    public static boolean leaveFar() {
+        return Tuning.get("fish_leave_far", 0) > 0;
+    }
+
     // too dangerous to swim here: the drowned within drownedRange, and those of them with a trident
     public static boolean unsafe(int drowned, int tridents) {
         return tridents > 0 || drowned >= DROWNED_PACK;
