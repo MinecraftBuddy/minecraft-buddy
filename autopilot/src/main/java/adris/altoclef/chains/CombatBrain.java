@@ -1477,6 +1477,9 @@ final class CombatBrain {
             Foe mount = nearestMounted(foes, mountedIds);
             boolean mountBlade = mount != null && hasBlade(mod);
             _commit.mountFacts(mountOn, mountedIds, mountBlade);
+            // (Tuning mount_hole, a fault fix of 24 Dec 2026, on: MountRules.holeOn) with one about the machine may ask for the cover in
+            // place of a run at any hp, and it digs in sand
+            _mountHole = coverOn && mount != null && MountRules.holeOn();
             boolean mountWanted = coverOn && mount != null && !MountRules.fight(mountBlade, player.getHealth());
             boolean coverWanted = (coverOn && SkelCover.wanted(true, player.getHealth(), lines, SkelCover.hpLine())) || witchWanted || mountWanted;
             // (Tuning skel_cover_wet_fail, a fix of 14 Nov 2026, on: no cover is offered in water, the run's rules have it)
@@ -1486,6 +1489,7 @@ final class CombatBrain {
             boolean coverWet = wetFail && (player.isInWater() || witchSwim(now) && !player.onGround());
             boolean coverOffered = coverAtHand && !coverWet;
             boolean coverTakes = coverOn && _cover.takes(now, coverWanted, coverOffered);
+            boolean mountReady = _mountHole && !(wetFail && player.isInWater()) && _cover.takes(now, true, CornerWallTask.offered(mod));
             // (E1220-2359.1) why the cover does not take the buddy, for the witch run's note: nothing hangs on it
             _commit.coverWhyNot(coverTakes || !coverOn ? null : !coverWanted && !_cover.on() ? "not wanted" : coverWet ? "in water"
                     : !coverAtHand ? "nothing to build or dig with" : "waiting to retry");
@@ -1498,11 +1502,13 @@ final class CombatBrain {
             // sight this tick or not
             boolean arrowAsk = overRuns && CombatCommit.fleeArrowDigOn() && _commit.mode() == Mode.RUN
                     && now - _shotTick <= CombatCommit.ARROW_DIG_TICKS;
-            boolean asked = ((overRuns || witchCover) && (coverWanted || _cover.on())) || arrowAsk;
+            boolean asked = ((overRuns || witchCover) && (coverWanted || _cover.on())) || arrowAsk || _mountHole;
             // (cave_notch_cover: or a notch in a cave wall within reach, where the floor will not dig: the cover then holds against
             // melee mobs as the dug-in hole does, in place of the run that ended cornered in 8 of 11 underground deaths read)
             boolean digHere = asked && ((_coverTask != null && _coverTask.digging())
                     || (player.onGround() && CornerWallTask.diggable(mod, mod.getWorld(), player.blockPosition()))
+                    || (_mountHole && player.onGround() && CornerWallTask.diggable(mod, mod.getWorld(), player.blockPosition(),
+                            adris.altoclef.util.helpers.CornerWall.DEPTH, true))
                     || notchHere(mod, player, now));
             boolean lavaNear = asked && lavaAbout(mod, player);
             // (witch_cover: the witch's cover digs first whatever dig_first says: its line is no line a block on it would keep)
@@ -1526,6 +1532,8 @@ final class CombatBrain {
             _commit.witchBoxTop(adris.altoclef.util.helpers.Tuning.get("witch_box_zombie", 0) > 0 && building
                     && foes.stream().anyMatch(f -> f.kind() == Kind.LOBBER && _seen.witchIds().contains(f.id()))
                     && _coverTask.wallsUpTopToCome(mod.getWorld()));
+            _commit.mountCover(mountReady, _mountHole && building && _coverTask.wallsUpTopToCome(mod.getWorld()),
+                    mountOn && MountRules.noPerchOn() ? tallMounts(player, mobs, mountedIds) : Set.of());
             // (the flee fixes of 17 Nov 2026, test vlucht: one_melee_fight, cover_keep, flee_arrow_dig, all off) on the ground (the
             // overworld only: the other dimensions keep their own fights), a sword or an axe in the bag (asked only with
             // one_melee_fight on and a melee mob within the low hp range), the cover under way on the last step, its hp line
@@ -1588,6 +1596,7 @@ final class CombatBrain {
                     way(mod, mobs, foes).withRim(rim).withLavaClose(lavaClose).withLavaDepth(lavaDepth), armed(mod, foes), tryingToMove(mod, player), creeperRepeat, body(mod, dimension),
                     boxedIn(mod, player, mobs, foes), 0, _commit.recovering() && (freshShot || blazeWatching(mod, player)), lingering(player));
             Event event = _commit.step(tick);
+            boolean mountTook = _commit.takeMountTook();
             String note = _commit.takeNote();
             if (note != null) Debug.logInternal("combat: [" + dimension.name().toLowerCase(java.util.Locale.ROOT) + "] " + note);
             String heldNote = _commit.takeStrikeHeld();
@@ -1621,7 +1630,7 @@ final class CombatBrain {
                 // (witch_cover: the poison and the witches' lines keep the cover, WitchRules)
                 _cover.witchFacts(witchCover, witchWanted, poisoned, _seen.witchLines().size(), _seen.witchLineDist(), _seen.witchNearest());
                 // (mounted_no_run: a mounted mob within 16 keeps the cover, and 5 s after)
-                _cover.mountFacts(coverOn && mountOn, mountWanted, nearestMountedDistance(foes, mountedIds));
+                _cover.mountFacts(coverOn && mountOn, mountWanted || mountTook, nearestMountedDistance(foes, mountedIds));
                 // (cover_night_hold: at night the far exit waits for full hp)
                 _cover.nightFacts(SkelCover.nightHoldOn(), !mod.getWorld().isBrightOutside());
                 // (night_hole_bedless, off: a cover taken on the surface at night is held until dawn; the night by the clock, the
@@ -1632,7 +1641,7 @@ final class CombatBrain {
                         <= adris.altoclef.tasks.speedrun.gamer.NightShelter.SURFACE_DEPTH);
                 // (flee_arrow_dig) the run just ended for an arrow in a dig-in the cover had not taken the buddy for: taken now
                 if (_commit.arrowDug()) _cover.force(now, player.getHealth());
-                _cover.step(now, coverWanted, coverOffered, player.getHealth(), SkelCover.hpLine(), lines, _seen.lineDist(), _seen.nearest(),
+                _cover.step(now, coverWanted || mountTook, coverOffered || mountTook, player.getHealth(), SkelCover.hpLine(), lines, _seen.lineDist(), _seen.nearest(),
                         mod.getFoodChain().isTryingToEat(), _coverTask == null ? null : _coverTask.failed(), mod.getFoodChain().hasFood(),
                         overRuns && meleeWithin(foes, _seen, CombatCommit.LOW_HP_RANGE));
             } else {
@@ -1643,7 +1652,8 @@ final class CombatBrain {
             if (!_cover.on()) {
                 _coverTask = null;
             } else if (_coverTask == null) {
-                _coverTask = new SkelCoverTask(this::seen, () -> _coverDig, () -> _shotTick, _cover.witch(), _cover.mount());
+                _coverTask = new SkelCoverTask(this::seen, () -> _coverDig, () -> _shotTick, _cover.witch(), _cover.mount())
+                        .inSand(() -> _mountHole);
                 mod.getClientBaritone().getPathingBehavior().cancelEverything();
             }
             // (unarmed_no_corner_fight) the wall the machine asked for: a new build for each round, the run's path let go of so it
@@ -2039,6 +2049,19 @@ final class CombatBrain {
         for (int i = 0; i < mobs.size() && i < foes.size(); i++) {
             Mob mob = mobs.get(i);
             if (foes.get(i).id() == mob.getId() && foes.get(i).melee() && mob.isPassenger() && mob.getVehicle() instanceof net.minecraft.world.entity.LivingEntity) out.add(mob.getId());
+        }
+        return out;
+    }
+
+    // (mount_hole) a mounted melee mob is about on this step and the key is on
+    private boolean _mountHole;
+
+    // (mount_no_perch) the mounted foes that look out high enough over the buddy's feet to reach up a pillar
+    private static Set<Integer> tallMounts(LocalPlayer player, List<Mob> mobs, Set<Integer> mounted) {
+        if (mounted.isEmpty()) return Set.of();
+        Set<Integer> out = new HashSet<>();
+        for (Mob mob : mobs) {
+            if (mounted.contains(mob.getId()) && MountRules.tall(mob.getEyeY() - mob.getVehicle().getY())) out.add(mob.getId());
         }
         return out;
     }

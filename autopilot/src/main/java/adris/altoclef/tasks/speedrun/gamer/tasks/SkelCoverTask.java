@@ -272,6 +272,19 @@ public final class SkelCoverTask extends Task {
                 && !CornerWallTask.solid(level, boxFeet.above(2));
     }
 
+    // (mount_hole) the hole may go down in sand: a mounted mob is about (the brain's), asked as each dig begins
+    private BooleanSupplier sand = () -> false;
+
+    public SkelCoverTask inSand(BooleanSupplier sand) {
+        this.sand = sand;
+        return this;
+    }
+
+    private boolean digs(AltoClef mod, Level level, BlockPos feet) {
+        return CornerWallTask.diggable(mod, level, feet)
+                || sand.getAsBoolean() && CornerWallTask.diggable(mod, level, feet, adris.altoclef.util.helpers.CornerWall.DEPTH, true);
+    }
+
     // why the cover could not be had, null while it has not given up (SkelCover.Hold's failed)
     public String failed() {
         return failed;
@@ -415,8 +428,8 @@ public final class SkelCoverTask extends Task {
         BlockPos next = blocks.length > 0 && clicks < MAX_BLOCKS ? nextCell(level, player, s) : null;
         if (next == null) {
             // no block, no cell on the line a block can go into, or the blocks one cover may use spent: two down and the top shut
-            if (CornerWallTask.diggable(mod, level, feet)) {
-                dig = CornerWallTask.digIn(lead(s, player));
+            if (digs(mod, level, feet)) {
+                dig = CornerWallTask.digIn(lead(s, player), sand.getAsBoolean());
                 mod.getClientBaritone().getPathingBehavior().cancelEverything();
                 return dig;
             }
@@ -461,13 +474,13 @@ public final class SkelCoverTask extends Task {
         LocalPlayer player = mod.getPlayer();
         BlockPos feet = player.blockPosition();
         if (SkelCover.lowDig(SkelCover.lowDigOn(), lowDug, player.getHealth(), player.onGround(),
-                SkelCover.lowDigOn() && CornerWallTask.diggable(mod, mod.getWorld(), feet))) {
+                SkelCover.lowDigOn() && digs(mod, mod.getWorld(), feet))) {
             lowDug = true;
             boxing = false;
             builtAt = -1;
             Debug.logInternal(String.format(Locale.ROOT, "combat: %s cover: %s at %.1f hp: two down and the top shut at %s instead of"
                     + " the give-up (cover_low_dig)", witch ? "witch" : mount ? "mount" : "skeleton", why, player.getHealth(), feet.toShortString()));
-            dig = CornerWallTask.digIn(lead(seen.get(), player));
+            dig = CornerWallTask.digIn(lead(seen.get(), player), sand.getAsBoolean());
             mod.getClientBaritone().getPathingBehavior().cancelEverything();
             return dig;
         }
@@ -479,7 +492,7 @@ public final class SkelCoverTask extends Task {
     private Task takeCover(AltoClef mod, LocalPlayer player, Level level, Seen s, BlockPos feet, long shot) {
         boolean blocks = CornerWallTask.wallItems(mod).length > 0;
         boolean walled = walled(level, feet);
-        SkelCover.Way way = SkelCover.way(CornerWallTask.shut(level, feet), walled, CornerWallTask.diggable(mod, level, feet), blocks);
+        SkelCover.Way way = SkelCover.way(CornerWallTask.shut(level, feet), walled, digs(mod, level, feet), blocks);
         shotHandled = Math.max(shotHandled, shot);
         // (cave_notch_cover) the floor will not dig and no nook stands to top off: a notch in the nearest cave wall, not the
         // pillbox; with none, the way as before
@@ -492,7 +505,7 @@ public final class SkelCoverTask extends Task {
                 return stand(mod);
             }
             case DIG -> {
-                dig = CornerWallTask.digIn(lead(s, player));
+                dig = CornerWallTask.digIn(lead(s, player), sand.getAsBoolean());
                 mod.getClientBaritone().getPathingBehavior().cancelEverything();
                 return dig;
             }
@@ -626,11 +639,11 @@ public final class SkelCoverTask extends Task {
             if (boxRounds >= BOX_ROUNDS) {
                 String why = arrow ? "arrows in the pillbox at " : witchIn ? "a witch's line into the open pillbox at "
                         : "a skeleton's line into the open pillbox at ";
-                if (CornerWallTask.diggable(mod, level, boxFeet)) {
+                if (digs(mod, level, boxFeet)) {
                     if (!arrow) Debug.logInternal("combat: " + boxLead + why + boxFeet.toShortString() + ", digging in ("
                             + (witchIn ? "pillbox_open_retry" : "pillbox_line_give_up") + ")");
                     boxing = false;
-                    dig = CornerWallTask.digIn(lead(s, player));
+                    dig = CornerWallTask.digIn(lead(s, player), sand.getAsBoolean());
                     mod.getClientBaritone().getPathingBehavior().cancelEverything();
                     return dig;
                 }

@@ -92,7 +92,8 @@ public class CombatCommitMountTest {
         CombatCommit c = machine(true, false, facts(true, false));
         assertEquals(Event.RUN_START, c.step(tick(NOW, 7, false, rider(3.3, 20))));
         assertEquals(Why.LOW_HP, c.why());
-        assertEquals("mounted_no_run: foe #" + RIDER + " on a mount, no cover to be had here: the run [LOW_HP]", c.takeNote());
+        assertEquals("mounted_no_run: foe #" + RIDER + " on a mount, no cover to be had here: the run [LOW_HP]"
+                + " (a melee mob where the ground will not dig)", c.takeNote());
     }
 
     // a spider's hit began the run, then the rider came: the run ends where the buddy stands, into the cover
@@ -150,5 +151,46 @@ public class CombatCommitMountTest {
         Foe walker = new Foe(12, 3.3, false, false, 20, Kind.NORMAL, 2.7);
         assertEquals(Event.RUN_START, c.step(tick(NOW, 7, false, walker)));
         assertEquals(Why.LOW_HP, c.why());
+    }
+
+    // (mount_hole) at 19 hp with a blade the brain's cover is not wanted, but it is ready: a run already under way ends in it and the
+    // brain hears that it was taken, once
+    @Test
+    public void aRunFromARiderAtFullHealthIsTheCoverWhenItIsReady() {
+        CombatCommit c = machine(true, true, facts(false, true));
+        assertEquals(Event.RUN_START, c.step(walking(NOW, 6, spider(2, 2))));
+        assertEquals(false, c.takeMountTook());
+        c.mountCover(true, false, Set.of());
+        assertEquals(Event.RUN_TO_COVER, c.step(walking(NOW + 4, 19, spider(6, 6), rider(6, NEVER))));
+        assertEquals(Mode.NONE, c.mode());
+        assertEquals(true, c.takeMountTook());
+        assertEquals(false, c.takeMountTook());
+    }
+
+    // not ready (a retry waited for, in water): the run goes on and nothing is taken
+    @Test
+    public void aCoverThatIsNotReadyLeavesTheRun() {
+        CombatCommit c = machine(true, true, facts(false, true));
+        c.mountCover(false, false, Set.of());
+        assertEquals(Event.RUN_START, c.step(walking(NOW, 6, spider(2, 2))));
+        assertEquals(Event.NONE, c.step(walking(NOW + 4, 19, spider(6, 6), rider(6, NEVER))));
+        assertEquals(Mode.RUN, c.mode());
+        assertEquals(false, c.takeMountTook());
+    }
+
+    // ground that will not dig, the box's four walls up and its top on the way: it is finished, not left for the run
+    @Test
+    public void aBoxWithItsTopOnTheWayHoldsAgainstTheRider() {
+        CombatCommit c = machine(true, false, facts(true, false));
+        c.mountCover(true, true, Set.of());
+        assertEquals(Event.NONE, c.step(tick(NOW, 7, false, rider(3.3, 20))));
+        assertEquals(Mode.NONE, c.mode());
+    }
+
+    @Test
+    public void onlyARiderThatLooksOutOverTheBuddyIsTall() {
+        // a husk on a camel husk, a baby zombie on a chicken
+        assertEquals(true, MountRules.tall(3.04));
+        assertEquals(false, MountRules.tall(1.3));
     }
 }

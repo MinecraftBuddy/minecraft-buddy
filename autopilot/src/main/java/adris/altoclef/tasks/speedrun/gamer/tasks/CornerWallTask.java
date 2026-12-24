@@ -73,6 +73,8 @@ public final class CornerWallTask extends Task {
     // (Tuning skel_cover) the dig alone, no block between: the skeleton cover's way down when no cell between takes a block
     // (SkelCoverTask). say starts each line this task writes after "combat: "
     private final boolean digOnly;
+    // (mount_hole) this hole may go down in sand
+    private final boolean sand;
     private final String say;
     // (Tuning creeper_no_heading_block) how deep the dig goes, and whether the top is shut after it: a creeper's wall digs one
     // down and leaves the top open (its fuse is a second and a half; two down and a roof take longer than that)
@@ -95,10 +97,11 @@ public final class CornerWallTask extends Task {
     private final Object keys = new Object();
 
     public CornerWallTask(int foeId) {
-        this(foeId, false, "cornered and unarmed: ", CornerWall.DEPTH, true);
+        this(foeId, false, "cornered and unarmed: ", CornerWall.DEPTH, true, false);
     }
 
-    private CornerWallTask(int foeId, boolean digOnly, String say, int digDepth, boolean roofs) {
+    private CornerWallTask(int foeId, boolean digOnly, String say, int digDepth, boolean roofs, boolean sand) {
+        this.sand = sand;
         this.foeId = foeId;
         this.digOnly = digOnly;
         this.say = say;
@@ -115,14 +118,19 @@ public final class CornerWallTask extends Task {
     // cap is 3 above the feet and never lights (SwellGoal: within 3, feet to feet)
     public static CornerWallTask creeper(int creeperId) {
         return new CornerWallTask(creeperId, false, "creeper with no way out: ", CREEPER_DEPTH,
-                adris.altoclef.util.helpers.Tuning.get("creeper_hole_cap", 0) > 0);
+                adris.altoclef.util.helpers.Tuning.get("creeper_hole_cap", 0) > 0, false);
     }
 
     public static final int CREEPER_DEPTH = 1;
 
     // two down where the buddy stands and the top shut, nothing else (SkelCoverTask)
     static CornerWallTask digIn(String say) {
-        return new CornerWallTask(-1, true, say, CornerWall.DEPTH, true);
+        return digIn(say, false);
+    }
+
+    // sand: (mount_hole) in sand too, where its shaft stands
+    static CornerWallTask digIn(String say, boolean sand) {
+        return new CornerWallTask(-1, true, say, CornerWall.DEPTH, true, sand);
     }
 
     // built with the cell over the head shut (false while building, for a wall of blocks and for a hole left open)
@@ -234,7 +242,7 @@ public final class CornerWallTask extends Task {
                 Debug.logInternal("combat: " + say + "shut in already at " + feet.toShortString());
                 topShut = true;
                 enter(Stage.BUILT, now);
-            } else if (diggable(mod, level, feet, digDepth)) {
+            } else if (diggable(mod, level, feet, digDepth, sand)) {
                 startDig(feet, now);
             } else {
                 fail("no ground to dig at " + feet.toShortString(), now);
@@ -358,7 +366,8 @@ public final class CornerWallTask extends Task {
         }
         if (!against) {
             BlockPos feet = player.blockPosition();
-            if (depth < CornerWall.MAX_DEPTH && digCell(level, feet.below(), havePick(mod)) && floorHolds(level, feet.below(2))) {
+            if (depth < CornerWall.MAX_DEPTH && digCell(level, feet.below(), havePick(mod), sand) && floorHolds(level, feet.below(2))
+                    && (!sand || sandStands(level, feet, 1))) {
                 depth++;
                 floorY--;
                 enter(Stage.DIG, now);
@@ -527,11 +536,32 @@ public final class CornerWallTask extends Task {
 
     // the same for a dig of this depth: that many cells under the feet, the floor under the last
     public static boolean diggable(AltoClef mod, Level level, BlockPos feet, int depth) {
+        return diggable(mod, level, feet, depth, false);
+    }
+
+    // sand: (mount_hole) sand counts as ground, with a block for the lid in the bag and the shaft's sand standing on something
+    public static boolean diggable(AltoClef mod, Level level, BlockPos feet, int depth, boolean sand) {
         boolean pick = havePick(mod);
         for (int i = 1; i <= depth; i++) {
-            if (!digCell(level, feet.below(i), pick)) return false;
+            if (!digCell(level, feet.below(i), pick, sand)) return false;
         }
-        return floorHolds(level, feet.below(depth + 1));
+        if (!floorHolds(level, feet.below(depth + 1))) return false;
+        return !sand || sandStands(level, feet, depth) && wallItems(mod).length > 0;
+    }
+
+    // (mount_hole) the dig touches its floor and the four sides of the shaft: none of them is a falling block over an open cell, which
+    // would drop at the touch and leave the shaft open or without a floor
+    static boolean sandStands(net.minecraft.world.level.BlockGetter level, BlockPos feet, int depth) {
+        if (loose(level, feet.below(depth + 1))) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            for (int i = 1; i <= depth; i++) if (loose(level, feet.below(i).relative(d))) return false;
+        }
+        return true;
+    }
+
+    private static boolean loose(net.minecraft.world.level.BlockGetter level, BlockPos c) {
+        return level.getBlockState(c).getBlock() instanceof Fallable
+                && net.minecraft.world.level.block.FallingBlock.isFree(level.getBlockState(c.below()));
     }
 
     private static boolean floorHolds(Level level, BlockPos floor) {
@@ -570,8 +600,12 @@ public final class CornerWallTask extends Task {
     }
 
     private static boolean digCell(Level level, BlockPos c, boolean pick) {
+        return digCell(level, c, pick, false);
+    }
+
+    private static boolean digCell(Level level, BlockPos c, boolean pick, boolean sand) {
         BlockState s = level.getBlockState(c);
-        if (s.getBlock() instanceof Fallable || level.getBlockEntity(c) != null || !s.isCollisionShapeFullBlock(level, c)) return false;
+        if (s.getBlock() instanceof Fallable && !(sand && s.is(BlockTags.SAND)) || level.getBlockEntity(c) != null || !s.isCollisionShapeFullBlock(level, c)) return false;
         return adris.altoclef.tasks.speedrun.gamer.NightShelter.diggable(s.is(BlockTags.MINEABLE_WITH_SHOVEL), s.is(BlockTags.BASE_STONE_OVERWORLD),
                 s.getDestroySpeed(level, c), pick);
     }

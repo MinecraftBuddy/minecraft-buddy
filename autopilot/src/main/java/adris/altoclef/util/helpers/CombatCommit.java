@@ -1673,7 +1673,7 @@ public final class CombatCommit {
             if (skel.adultZombies().contains(foe.id())) zombies++;
             else others = true;
         }
-        if (!melee || skel.dig() || skel.shut()) return true;
+        if (!melee || skel.dig() || skel.shut() || mountBoxTop) return true;
         return zombieHold(zombies, others);
     }
 
@@ -1696,8 +1696,12 @@ public final class CombatCommit {
     // (zombieHold's note is not touched) and nothing hangs on it. runs from a witch died within a minute in 20 of 90: which
     // clause sends them on the run decides what rule could keep them in the cover
     String coverFailWhy(Tick t, Foe witch) {
+        if (skel != null && !skel.witches().contains(witch.id())) return "a witch the cover does not know";
+        return coverFailWhy(t);
+    }
+
+    private String coverFailWhy(Tick t) {
         if (skel == null) return "no cover facts";
-        if (!skel.witches().contains(witch.id())) return "a witch the cover does not know";
         if (!coverTakes(t)) return "the cover does not take the buddy: " + (coverWhyNot == null ? "?" : coverWhyNot);
         if (skel.lavaNear()) return "lava near";
         if (!coverForShots(t)) return "another shooter with a line";
@@ -1718,7 +1722,7 @@ public final class CombatCommit {
             if (coverFarMelee(t, foe)) continue;
             melee = true;
         }
-        if (!melee || skel.dig() || skel.shut()) return "none (it holds)";
+        if (!melee || skel.dig() || skel.shut() || mountBoxTop) return "none (it holds)";
         return "a melee mob where the ground will not dig";
     }
 
@@ -2167,6 +2171,52 @@ public final class CombatCommit {
         mountBlade = on && blade;
     }
 
+    // (Tuning mount_hole; MountRules.holeOn) ready: the cover would take the buddy if a run from a mounted mob asked for it, whatever the
+    // hp; boxTop: the pillbox's four walls stand and its top is on its way, about a second: it holds against the rider too. took: a
+    // run was turned into the cover this step, which the brain takes on hearing it
+    private boolean mountReady;
+    private boolean mountBoxTop;
+    private boolean mountAsks;
+    private boolean mountTook;
+    // (Tuning mount_no_perch) the mounted foes whose eye is high enough to reach a buddy up a pillar (MountRules.tall)
+    private Set<Integer> tallMounts = Set.of();
+
+    public void mountCover(boolean ready, boolean boxTop, Set<Integer> tall) {
+        mountReady = ready;
+        mountBoxTop = boxTop;
+        tallMounts = tall;
+    }
+
+    public boolean takeMountTook() {
+        boolean took = mountTook;
+        mountTook = false;
+        return took;
+    }
+
+    private boolean tallMountNear(Tick t) {
+        if (tallMounts.isEmpty()) return false;
+        for (Foe foe : t.foes()) {
+            if (tallMounts.contains(foe.id()) && foe.distance() <= SkelCover.RANGE) return true;
+        }
+        return false;
+    }
+
+    // the cover holds against what is about, asked for the run a mounted mob turns: ready counts as taken
+    private boolean mountHolds(Tick t) {
+        mountAsks = mountReady;
+        boolean holds = coverHolds(t);
+        mountAsks = false;
+        if (holds && mountReady) mountTook = true;
+        return holds;
+    }
+
+    private String mountFailWhy(Tick t) {
+        mountAsks = mountReady;
+        String why = coverFailWhy(t);
+        mountAsks = false;
+        return why;
+    }
+
     // the nearest mounted melee foe the runs are about (MountRules.about), null for none
     private Foe mountAbout(Tick t) {
         if (mounted.isEmpty()) return null;
@@ -2191,11 +2241,12 @@ public final class CombatCommit {
         if (!mountTurns(reason)) return false;
         Foe mount = mountAbout(t);
         if (mount == null) return false;
-        if (coverHolds(t)) {
+        if (mountHolds(t)) {
             skelNote(t, "mounted_no_run: foe #" + mount.id() + " on a mount, the cover in place of a run on foot [" + reason + "]");
             return true;
         }
-        skelNote(t, "mounted_no_run: foe #" + mount.id() + " on a mount, no cover to be had here: the run [" + reason + "]");
+        skelNote(t, "mounted_no_run: foe #" + mount.id() + " on a mount, no cover to be had here: the run [" + reason + "]"
+                + (MountRules.holeOn() ? " (" + mountFailWhy(t) + ")" : ""));
         return false;
     }
 
@@ -2857,7 +2908,7 @@ public final class CombatCommit {
     // the cover takes the buddy this tick: the brain says so (SkelCover.Hold.takes), or (flee_arrow_dig) a run ended this step
     // or the last in a dig-in the cover had not taken the buddy for, which the brain takes on hearing it
     private boolean coverTakes(Tick t) {
-        return skel != null && (skel.cover() || (t.now() >= arrowDugAt && t.now() - arrowDugAt <= 1));
+        return skel != null && (skel.cover() || mountAsks || (t.now() >= arrowDugAt && t.now() - arrowDugAt <= 1));
     }
 
     // (flee_arrow_dig) the run that took an arrow ends in the dug-in cover without the cover's own say: under the cover's hp line,
@@ -2910,6 +2961,8 @@ public final class CombatCommit {
     // fast (or a run hit us already), no shooter has hit us lately, and the spot works (PerchRules.perchHeight)
     private int perchAt(Tick t) {
         PerchRules.Facts f = perch;
+        // (mount_no_perch) no pillar of three with a rider about that reaches up it: speared off it a second later twice, both dead
+        if (tallMountNear(t)) return 0;
         if (biteBeforePerch(biteLeft, t.foes())) return 0;
         if (f == null || t.now() - perchFailedAt < PerchRules.REPERCH_TICKS) return 0;
         if (why == Why.REPEAT_CREEPER && mode == Mode.RUN) return 0;
@@ -3982,7 +4035,7 @@ public final class CombatCommit {
             boolean stay = (bail == Why.CROWD || bail == Why.LOW_HP || bail == Why.DANGER) && (t.boxed() || fast != null);
             if (!stay) {
                 // (mounted_no_run) a bail with a mounted melee mob about: into the cover where it holds, no run on foot
-                if (mountTurns(bail) && mountAbout(t) != null && coverHolds(t)) {
+                if (mountTurns(bail) && mountAbout(t) != null && mountHolds(t)) {
                     skelNote(t, "mounted_no_run: foe #" + mountAbout(t).id() + " on a mount, the cover in place of the fight's run [" + bail + "]");
                     return end(t, Event.FIGHT_TO_COVER);
                 }

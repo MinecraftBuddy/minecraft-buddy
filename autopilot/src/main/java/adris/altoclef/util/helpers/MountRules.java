@@ -21,6 +21,26 @@ public final class MountRules {
         return Tuning.get("mounted_no_run", 0) > 0;
     }
 
+    // (Tuning mount_hole, a fault fix of 24 Dec 2026, on, as minecraft-critic changed it) the cover from a mounted mob takes the place of
+    // its run at any hp, and digs in sand too, the ground camel husks spawn on: in 12 days of logs 27 encounters ran on foot from a
+    // mounted mob, the cover took the buddy in none, 6 died. sand comes out like dirt and a shaft in it stands (it falls only with
+    // nothing under it); the lid is a block from the bag that stays put
+    public static boolean holeOn() {
+        return Tuning.get("mount_hole", 0) > 0;
+    }
+
+    // (Tuning mount_no_perch, a fault fix of 24 Dec 2026, on) a rider whose eye is this far over the buddy's feet reaches a buddy on a
+    // pillar of three: a camel husk's rider looks out some 3 blocks up and its spear reaches 2.25 and more in a charge
+    public static final double TALL_EYE = 2.2;
+
+    public static boolean noPerchOn() {
+        return Tuning.get("mount_no_perch", 0) > 0;
+    }
+
+    public static boolean tall(double eyeOverFeet) {
+        return eyeOverFeet >= TALL_EYE;
+    }
+
     // a mounted melee mob this far off, that hit us lately or not, is one the runs are about
     public static boolean about(double distance, boolean hitUs) {
         return distance <= NEAR || (hitUs && distance <= RANGE);
