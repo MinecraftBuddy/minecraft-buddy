@@ -39,5 +39,16 @@ public class ShoreDashTest {
         assertEquals(Do.OUT, afloat(d, 81, 13.5));
         assertEquals(Do.NONE, afloat(d, 82, 13.5));
         assertEquals(Do.NONE, afloat(d, 83, 13.5));
+        // (the fish hunt's next shore)
+        d.fresh();
+        assertEquals(Do.SWIM, afloat(d, 84, 13.5));
+    }
+
+    // (fish_leave_land) a longer one for the fish hunt
+    @Test
+    public void theReachIsTheCallers() {
+        assertEquals(Do.NONE, afloat(new ShoreDash(), 0, 50));
+        assertEquals(Do.SWIM, afloat(new ShoreDash(56), 0, 50));
+        assertEquals(Do.NONE, afloat(new ShoreDash(56), 0, 57));
     }
 }

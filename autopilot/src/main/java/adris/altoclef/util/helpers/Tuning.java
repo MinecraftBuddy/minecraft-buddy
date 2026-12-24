@@ -983,6 +983,7 @@ public final class Tuning {
             // (23 Dec 2026, a fault fix) the walk after salmon and cod leaves the fish in water shunned for a trident drowned (KillAndLootTask)
             java.util.Map.entry("fish_shun_walk", 1.0),
             java.util.Map.entry("fish_leave_far", 1.0),
+            java.util.Map.entry("fish_leave_land", 1.0),
             // (23 Dec 2026, a fault fix) afloat, a drowned whose trident hit is run from at any armour, to a shore within 16 (TridentAshore)
             java.util.Map.entry("trident_ashore", 1.0),
             // (15 Dec 2026; on since 19 Dec, after the same day) a spot to land on from the air has the sky open over the five by

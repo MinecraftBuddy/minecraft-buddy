@@ -53,6 +53,12 @@ public final class FishSwim {
     public static final long LEAVE_TICKS = 60;
     // water further off is taken too, out at sea with no land about, as if this much further
     public static final double LEAVE_WET = 30;
+    // (fish_leave_land) with a trident about: land whose straight way passes each of them at PASS or more, or no nearer than it is
+    // now, is kept for LATCH_TICKS at most, and swum to by hand from as far as the air lasts
+    // (7: at 8 a shore 40 off passed at just under it lost to one 65 off)
+    public static final double PASS = 7;
+    public static final long LATCH_TICKS = 600;
+    public static final double DASH = 56;
     // a fish has 3 hp: a sword charged this far kills it, and waiting for more lets it swim off
     public static final float CHARGE = 0.6f;
 
@@ -76,6 +82,24 @@ public final class FishSwim {
 
     public static boolean leaveFar() {
         return Tuning.get("fish_leave_far", 0) > 0;
+    }
+
+    // (Tuning fish_leave_land, 24 Dec 2026, on) from a trident drowned to the land with a clear way, whatever water is nearer: water 8
+    // off beat the shore 37 off, again each 3 s, out to 59 from land and dead there (realfort-oeverdraai-proef run 6). and in the
+    // water it counts from DROWNED on the way to other water too, which never leads past one
+    public static boolean leaveLand() {
+        return Tuning.get("fish_leave_land", 0) > 0;
+    }
+
+    // the straight way from px, pz to x, z keeps PASS from each of these (x, z pairs), or comes no nearer to it than now
+    public static boolean wayClear(double px, double pz, double x, double z, List<double[]> tridents) {
+        double way = Math.hypot(x - px, z - pz);
+        for (double[] d : tridents) {
+            double along = way < 0.1 ? 0 : Math.max(0, Math.min(1, ((d[0] - px) * (x - px) + (d[1] - pz) * (z - pz)) / (way * way)));
+            double pass = Math.hypot(px + (x - px) * along - d[0], pz + (z - pz) * along - d[1]);
+            if (pass < Math.min(PASS, Math.hypot(px - d[0], pz - d[1]) - 0.5)) return false;
+        }
+        return true;
     }
 
     // too dangerous to swim here: the drowned within drownedRange, and those of them with a trident

@@ -197,66 +197,23 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         return super.onTick(mod);
     }
 
-    private final adris.altoclef.util.helpers.ShoreDash _dash = new adris.altoclef.util.helpers.ShoreDash();
-    private final adris.altoclef.tasks.entity.HandSwim _hands = new adris.altoclef.tasks.entity.HandSwim();
+    private final adris.altoclef.tasks.entity.ShoreSwim _swim = new adris.altoclef.tasks.entity.ShoreSwim(
+            new adris.altoclef.tasks.entity.HandSwim(), adris.altoclef.util.helpers.ShoreDash.FAR, "combat: run_sprint_swim");
 
     // (run_sprint_swim) the way to the shore by the buddy's own hands, see ShoreDash. true while they have the body
     private boolean dash(AltoClef mod, LocalPlayer player) {
         if (!adris.altoclef.util.helpers.ShoreDash.on()) return false;
         BlockPos shore = _toShore && _cachedGoal instanceof GoalBlock g ? new BlockPos(g.x, g.y, g.z) : null;
-        double dx = shore == null ? 0 : shore.getX() + 0.5 - player.getX(), dz = shore == null ? 0 : shore.getZ() + 0.5 - player.getZ();
-        double off = Math.hypot(dx, dz);
-        long now = mod.getWorld().getGameTime();
-        // the water's top face over the buddy, the level the lane is looked at
-        int top = shore == null ? 0 : waterTop(player);
-        var was = _dash.doing();
-        var to = _dash.tick(now, shore != null && !player.isPassenger(), player.isInWater(), player.onGround(), off,
-                player.getFoodData().getFoodLevel(), player.getAirSupply(), () -> openLane(player, dx, dz, off, top));
-        if (to != was) {
-            adris.altoclef.Debug.logInternal("combat: run_sprint_swim: " + (to == adris.altoclef.util.helpers.ShoreDash.Do.NONE ? "over"
-                    : to == adris.altoclef.util.helpers.ShoreDash.Do.SWIM ? "to the shore under water" : "up and out") + ", " + Math.round(off) + " off");
-        }
+        var was = _swim.doing();
+        var to = _swim.decide(mod, player, shore);
         if (to == adris.altoclef.util.helpers.ShoreDash.Do.NONE) {
-            if (was != to) {
-                _hands.release(mod);
-                _lastIssue = Long.MIN_VALUE / 2;
-            }
+            if (was != to) _lastIssue = Long.MIN_VALUE / 2;
             return false;
         }
         if (was == adris.altoclef.util.helpers.ShoreDash.Do.NONE) cancelPath(mod);
-        adris.altoclef.util.helpers.RunWet.dash(now);
+        adris.altoclef.util.helpers.RunWet.dash(mod.getWorld().getGameTime());
         setDebugState("Swimming to the shore");
-        double ahead = Math.min(1, 6 / Math.max(off, 0.1));
-        if (to == adris.altoclef.util.helpers.ShoreDash.Do.SWIM) {
-            _hands.swim(mod, player, new net.minecraft.world.phys.Vec3(player.getX() + dx * ahead, top - 1.1, player.getZ() + dz * ahead));
-        } else {
-            _hands.swim(mod, player, new net.minecraft.world.phys.Vec3(player.getX() + dx * ahead, player.getEyeY() + 1, player.getZ() + dz * ahead));
-            _hands.key(mod, baritone.api.utils.input.Input.SNEAK, false);
-            _hands.key(mod, baritone.api.utils.input.Input.JUMP, true);
-        }
-        return true;
-    }
-
-    private static int waterTop(LocalPlayer player) {
-        BlockPos.MutableBlockPos p = player.blockPosition().mutable();
-        for (int i = 0; i < 6 && player.level().getFluidState(p.above()).is(net.minecraft.tags.FluidTags.WATER); i++) p.move(0, 1, 0);
-        return player.level().getFluidState(p).is(net.minecraft.tags.FluidTags.WATER) ? p.getY() + 1 : p.getY();
-    }
-
-    // open water two deep in the lane, half a block to either side as well, but for the last blocks before the shore
-    private static boolean openLane(LocalPlayer player, double dx, double dz, double off, int top) {
-        if (off < 0.1) return false;
-        double ux = dx / off, uz = dz / off;
-        for (double d = 0; d <= off - adris.altoclef.util.helpers.ShoreDash.SHORE; d += 0.7) {
-            for (double side = -0.5; side <= 0.5; side += 0.5) {
-                for (int y = top - 2; y < top; y++) {
-                    BlockPos at = BlockPos.containing(player.getX() + ux * d - uz * side, y, player.getZ() + uz * d + ux * side);
-                    var state = player.level().getBlockState(at);
-                    if (!state.getFluidState().is(net.minecraft.tags.FluidTags.WATER) || !state.getCollisionShape(player.level(), at).isEmpty()
-                            || state.is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN)) return false;
-                }
-            }
-        }
+        _swim.steer(mod, player);
         return true;
     }
 
@@ -264,8 +221,7 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
     @Override
     protected void onStop(AltoClef mod, Task interruptTask) {
         super.onStop(mod, interruptTask);
-        _dash.stop();
-        _hands.release(mod);
+        _swim.stop(mod);
         if (!isInterrupting()) shapeEnds(mod);
     }
 

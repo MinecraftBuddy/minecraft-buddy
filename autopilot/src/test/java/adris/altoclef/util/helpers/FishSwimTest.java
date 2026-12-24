@@ -115,4 +115,21 @@ public class FishSwimTest {
         assertEquals(FishSwim.DROWNED, FishSwim.drownedRange(false, true), 0);
         assertEquals(FishSwim.DROWNED_ASHORE, FishSwim.drownedRange(false, false), 0);
     }
+
+    // (fish_leave_land) the way to the land goes past no trident drowned: not through it, not close by, and from one already near
+    // only away from it
+    @Test
+    public void theWayToTheLandKeepsOffTheTridents() {
+        List<double[]> north = List.of(new double[]{0, -14});
+        assertFalse(FishSwim.wayClear(0, 0, 0, -37, north));
+        assertFalse(FishSwim.wayClear(0, 0, 10, -36, north));
+        assertTrue(FishSwim.wayClear(0, 0, 37, 0, north));
+        assertTrue(FishSwim.wayClear(0, 0, 0, 37, north));
+        assertTrue(FishSwim.wayClear(0, 0, 0, -5, north));
+        List<double[]> near = List.of(new double[]{0, -4});
+        assertTrue(FishSwim.wayClear(0, 0, 0, 20, near));
+        assertFalse(FishSwim.wayClear(0, 0, 14, -14, near));
+        assertFalse(FishSwim.wayClear(0, 0, 0, 37, List.of(new double[]{0, -14}, new double[]{3, 20})));
+        assertTrue(FishSwim.wayClear(0, 0, 37, 0, List.of()));
+    }
 }

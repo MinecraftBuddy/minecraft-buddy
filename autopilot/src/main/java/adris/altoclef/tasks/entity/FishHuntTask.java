@@ -7,6 +7,7 @@ import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.CreeperBowHunt;
 import adris.altoclef.util.helpers.FishSwim;
+import adris.altoclef.util.helpers.ShoreDash;
 import adris.altoclef.util.helpers.WorldHelper;
 import baritone.api.utils.Dimension;
 import baritone.api.utils.input.Input;
@@ -70,6 +71,9 @@ public class FishHuntTask extends Task {
     private BlockPos _away;
     private Task _awayWalk;
     private long _awayAt;
+    // (fish_leave_land) that is land with a clear way, kept till it is reached; the swim there by hand
+    private boolean _awayLand;
+    private final ShoreSwim _dash = new ShoreSwim(_hands, FishSwim.DASH, "fish_leave_land");
     private final List<long[]> _shunned = new ArrayList<>();
     private long _tookAt = Long.MIN_VALUE / 2;
     private long _soughtAt = Long.MIN_VALUE / 2;
@@ -90,7 +94,7 @@ public class FishHuntTask extends Task {
         if (player == null || world == null || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD
                 || player.isPassenger() && !(player.getVehicle() instanceof AbstractBoat)) return false;
         long now = world.getGameTime();
-        double range = FishSwim.drownedRange(player.isInWater() && _hop == null, _away != null);
+        double range = FishSwim.drownedRange(player.isInWater() && (_hop == null || FishSwim.leaveLand()), _away != null);
         List<Drowned> drowned = world.getEntitiesOfClass(Drowned.class, player.getBoundingBox().inflate(range), Entity::isAlive);
         int tridents = (int) drowned.stream().filter(d -> d.getMainHandItem().is(Items.TRIDENT)).count();
         _rising = player.isInWater() && FishSwim.rising(_rising, player.getAirSupply());
@@ -104,6 +108,8 @@ public class FishHuntTask extends Task {
         if (_away != null) {
             _away = null;
             _awayWalk = null;
+            _awayLand = false;
+            _dash.stop(mod);
             _tally.left();
         }
         boolean stop = CreeperBowHunt.dark(world.getOverworldClockTime());
@@ -151,9 +157,29 @@ public class FishHuntTask extends Task {
                 _shunned.add(new long[]{d.getBlockX(), d.getBlockZ(), now});
             }
         }
-        if (_away != null && now - _awayAt < FishSwim.LEAVE_TICKS) return;
+        List<double[]> tridents = FishSwim.leaveLand() ? tridents(drowned) : List.of();
+        if (_awayLand && now - _awayAt < FishSwim.LATCH_TICKS && Math.hypot(player.getX() - _away.getX(), player.getZ() - _away.getZ()) > 2
+                && FishSwim.wayClear(player.getX(), player.getZ(), _away.getX(), _away.getZ(), tridents)) return;
+        if (_away != null && !_awayLand && now - _awayAt < FishSwim.LEAVE_TICKS) return;
         _awayAt = now;
         List<double[]> at = drowned.stream().map(d -> new double[]{d.getX(), d.getZ()}).toList();
+        BlockPos shore = tridents.isEmpty() ? null : clearLand(player, world, at, tridents);
+        if (shore != null) {
+            if (!_awayLand || _away.distSqr(shore) >= 36) {
+                Debug.logInternal(String.format(Locale.ROOT, "fish_leave_land: to land at %d %d, %.0f blocks off (hp %.1f)", shore.getX(), shore.getZ(),
+                        Math.hypot(shore.getX() - player.getX(), shore.getZ() - player.getZ()), player.getHealth()));
+                _dash.fresh();
+            }
+            _away = shore;
+            _awayLand = true;
+            _awayWalk = new GetToXZTask(shore.getX(), shore.getZ());
+            return;
+        }
+        if (_awayLand) {
+            Debug.logInternal("fish_leave_land: no land with a clear way any more");
+            _awayLand = false;
+            _away = null;
+        }
         BlockPos best = null;
         double bestCost = Double.MAX_VALUE;
         for (int far = 0; far <= FishSwim.LEAVE_FAR; far += 4) {
@@ -172,6 +198,42 @@ public class FishHuntTask extends Task {
         if (best == null || _away != null && _away.distSqr(best) < 36) return;
         _away = best;
         _awayWalk = new GetToXZTask(best.getX(), best.getZ());
+    }
+
+    private static List<double[]> tridents(List<Drowned> drowned) {
+        return drowned.stream().filter(d -> d.getMainHandItem().is(Items.TRIDENT)).map(d -> new double[]{d.getX(), d.getZ()}).toList();
+    }
+
+    // the best land in the rings with a clear way past the tridents, no islet of a block or two; null for none
+    private static BlockPos clearLand(LocalPlayer player, ClientLevel world, List<double[]> drowned, List<double[]> tridents) {
+        BlockPos best = null;
+        double bestCost = Double.MAX_VALUE;
+        for (int far = 4; far <= FishSwim.LEAVE_FAR; far += 4) {
+            for (int i = 0; i < 24; i++) {
+                double a = Math.PI * 2 * i / 24;
+                int x = player.getBlockX() + (int) Math.round(Math.cos(a) * far), z = player.getBlockZ() + (int) Math.round(Math.sin(a) * far);
+                double cost = FishSwim.leaveCost(player.getX(), player.getZ(), x, z, drowned);
+                if (cost >= bestCost || !world.hasChunk(x >> 4, z >> 4) || !land(world, x, z)
+                        || !FishSwim.wayClear(player.getX(), player.getZ(), x, z, tridents) || !wide(world, x, z)) continue;
+                bestCost = cost;
+                best = new BlockPos(x, 0, z);
+            }
+        }
+        return best;
+    }
+
+    // three of the four columns three blocks off are land too
+    private static boolean wide(ClientLevel world, int x, int z) {
+        int n = 0;
+        for (int[] d : new int[][]{{3, 0}, {-3, 0}, {0, 3}, {0, -3}}) if (world.hasChunk(x + d[0] >> 4, z + d[1] >> 4) && land(world, x + d[0], z + d[1])) n++;
+        return n >= 3;
+    }
+
+    // (fish_leave_land) no way to other water leads past a trident drowned
+    private static boolean wayClear(LocalPlayer player, ClientLevel world, int x, int z) {
+        if (!FishSwim.leaveLand()) return true;
+        return FishSwim.wayClear(player.getX(), player.getZ(), x, z,
+                tridents(world.getEntitiesOfClass(Drowned.class, player.getBoundingBox().inflate(FishSwim.HOP_FAR), Entity::isAlive)));
     }
 
     private static boolean land(ClientLevel world, int x, int z) {
@@ -254,6 +316,7 @@ public class FishHuntTask extends Task {
         for (Entity fish : world.getEntities(player, player.getBoundingBox().inflate(FishSwim.APPROACH), e -> e.getClass() == _kind && e.isAlive())) {
             if (fish.isInWater() && !_tally.skips(fish.getId(), now) && player.distanceTo(fish) > FishSwim.RANGE
                     && !shunned(fish.getX(), fish.getZ(), now) && open(world, fish.blockPosition())
+                    && wayClear(player, world, fish.getBlockX(), fish.getBlockZ())
                     && (best == null || player.distanceTo(fish) < player.distanceTo(best))) best = fish;
         }
         if (best == null) return false;
@@ -307,7 +370,7 @@ public class FishHuntTask extends Task {
             for (int i = 0; i < 24; i++) {
                 double a = Math.PI * 2 * i / 24;
                 int x = here[0] + (int) Math.round(Math.cos(a) * far), z = here[1] + (int) Math.round(Math.sin(a) * far);
-                if (!shunned(x, z, now) && water(world, x, z)) waters.add(new int[]{x, z});
+                if (!shunned(x, z, now) && water(world, x, z) && wayClear(player, world, x, z)) waters.add(new int[]{x, z});
             }
         }
         int[] next = FishSwim.next(waters, _hunted);
@@ -329,6 +392,17 @@ public class FishHuntTask extends Task {
     protected Task onTick(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
         long now = mod.getWorld().getGameTime();
+        // (the dash minds the air itself, ShoreDash.AIR)
+        ShoreDash.Do was = _dash.doing();
+        ShoreDash.Do dash = _dash.decide(mod, player, _awayLand ? _away : null);
+        if (dash != ShoreDash.Do.NONE) {
+            setDebugState("Away from the drowned, under water");
+            if (was == ShoreDash.Do.NONE) stopWalk(mod);
+            // (a shield up ends the sprint, and with it the swim)
+            adris.altoclef.util.helpers.RunWet.dash(now);
+            _dash.steer(mod, player);
+            return null;
+        }
         if (_rising || _target == null && player.isUnderWater()) {
             setDebugState("Up for air");
             stopWalk(mod);
@@ -414,7 +488,7 @@ public class FishHuntTask extends Task {
 
     @Override
     protected void onStop(AltoClef mod, Task interruptTask) {
-        _hands.release(mod);
+        _dash.stop(mod);
     }
 
     @Override
