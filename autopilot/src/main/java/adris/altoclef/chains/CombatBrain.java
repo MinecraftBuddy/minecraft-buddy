@@ -816,6 +816,8 @@ final class CombatBrain {
                 () -> adris.altoclef.tasks.movement.CommittedRunTask.clearShoreOff(mod, player));
         if (_tridentAshore.said() != null) Debug.logInternal("combat: trident_ashore: " + _tridentAshore.said());
         if (run) foes.set(at, runFrom(foes.get(at)));
+        // (run_turn_ashore) a run already under way keeps its own goal, whoever joins the crowd: tell it
+        if (run && _run != null && !_run.stopped() && _commit.mode() == Mode.RUN) _run.turnAshore(mod);
     }
 
     // (Tuning cell_mob_swing, a fault fix of 19 Dec 2026, on) the foes standing in the buddy's own cell, walls at the eye's height on

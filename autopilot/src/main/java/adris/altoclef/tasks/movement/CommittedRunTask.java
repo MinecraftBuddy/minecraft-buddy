@@ -370,6 +370,46 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         }
     }
 
+    // (Tuning run_turn_ashore, a fault fix of 24 Dec 2026, on) a trident hit the run afloat (CombatBrain.noteTridentAshore): for a shore
+    // now. pickGoal takes one only when a path is asked for, and a run that began on the bottom of shallow water kept its goal over
+    // 26 blocks of open water, straight at a drowned: four tridents in six seconds (realfort-drietand2.B run 1). only a shore
+    // clear of the crowd it runs from as well; without one the goal in hand stays
+    private static final long TURN_GAP = 60;
+    private long _turnAt = Long.MIN_VALUE / 2;
+
+    public void turnAshore(AltoClef mod) {
+        LocalPlayer player = mod.getPlayer();
+        if (adris.altoclef.util.helpers.Tuning.get("run_turn_ashore", 0) <= 0 || !RunShore.on() || player == null || _toShore || _cachedGoal == null) return;
+        long now = mod.getWorld().getGameTime();
+        if (!afloat(player.isInWater(), player.onGround()) || !mayReissue(now, _turnAt, TURN_GAP)) return;
+        _turnAt = now;
+        Goal clear = clearShore(mod, player, c -> crowdOk(player, c), (int) RunShore.TURN_REACH);
+        if (!(clear instanceof GoalBlock)) {
+            adris.altoclef.Debug.logInternal("combat: run_turn_ashore: no shore clear of the crowd within " + (int) RunShore.TURN_REACH + ", the run goes on");
+            return;
+        }
+        adris.altoclef.Debug.logInternal("combat: run_turn_ashore: hit afloat, the run turns for the shore");
+        _cachedGoal = clear;
+        _toShore = true;
+        _lastIssue = Long.MIN_VALUE / 2;
+        cancelPath(mod);
+    }
+
+    private boolean crowdOk(LocalPlayer player, BlockPos land) {
+        double x = land.getX() + 0.5, z = land.getZ() + 0.5;
+        if (Math.hypot(x - player.getX(), z - player.getZ()) > RunShore.TURN_REACH) return false;
+        List<Entity> crowd = _crowd.get();
+        if (crowd == null) return true;
+        for (Entity e : crowd) {
+            // (a drowned with a trident is the shore's own test, landOk)
+            if (!e.isAlive() || tridentIn(List.of(e))) continue;
+            RunShore.Foe foe = new RunShore.Foe(RunShore.Kind.TRIDENT, e.getX(), e.getEyeY(), e.getZ());
+            if (!RunShore.crowdOk(Math.hypot(x - e.getX(), z - e.getZ()), e instanceof net.minecraft.world.entity.monster.skeleton.AbstractSkeleton,
+                    () -> seen(player, List.of(foe), land))) return false;
+        }
+        return true;
+    }
+
     // (run_shore_clear) when the swim away from a witch began, NONE with none under way
     private long _awayFrom = NONE;
     private static final int LAND_REACH = 64;
@@ -378,6 +418,11 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
     // (RunShore), out of the throwers' line if there is one; without, straight away from a witch for a while. null: the nearest
     // shore, as with none of them about
     private Goal clearShore(AltoClef mod, LocalPlayer player) {
+        return clearShore(mod, player, c -> true, LAND_REACH);
+    }
+
+    // also: what else the shore has to be; reach: how far the wide look for land goes
+    private Goal clearShore(AltoClef mod, LocalPlayer player, java.util.function.Predicate<BlockPos> also, int reach) {
         List<RunShore.Foe> foes = foesAbout(player);
         if (foes.isEmpty()) {
             _awayFrom = NONE;
@@ -386,18 +431,18 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         long now = mod.getWorld().getGameTime();
         double px = player.getX(), pz = player.getZ();
         RunShore.Pick last = RunShore.last(now);
-        if (last != null && RunShore.landOk(last.x() + 0.5, last.z() + 0.5, px, pz, foes, true)) {
+        if (last != null && RunShore.landOk(last.x() + 0.5, last.z() + 0.5, px, pz, foes, true) && also.test(new BlockPos(last.x(), last.y(), last.z()))) {
             RunShore.picked(last, now);
             return new GoalBlock(last.x(), last.y(), last.z());
         }
         java.util.function.Predicate<BlockPos> ok = c -> RunShore.low(c.getY(), player.getBlockY())
-                && RunShore.landOk(c.getX() + 0.5, c.getZ() + 0.5, px, pz, foes, false);
+                && RunShore.landOk(c.getX() + 0.5, c.getZ() + 0.5, px, pz, foes, false) && also.test(c);
         // (trident_ashore) tridents alone: the nearest, in their line or not; the few throws on land weigh less than a longer swim
         java.util.Optional<BlockPos> shore = tridentsAlone(foes) ? java.util.Optional.empty()
                 : PlaceStationTask.shoreNear(mod, c -> ok.test(c) && !seen(player, foes, c));
         if (shore.isEmpty()) shore = PlaceStationTask.shoreNear(mod, ok);
         if (shore.isEmpty()) shore = java.util.Optional.ofNullable(adris.altoclef.util.helpers.LandFinder.nearestLand(mod,
-                player.blockPosition(), LAND_REACH, false, ok, null));
+                player.blockPosition(), reach, false, ok, null));
         StringBuilder about = new StringBuilder();
         for (RunShore.Foe f : foes) {
             about.append(about.isEmpty() ? "" : ", ").append(f.kind().name().toLowerCase(java.util.Locale.ROOT)).append(' ')

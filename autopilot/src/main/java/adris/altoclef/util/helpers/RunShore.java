@@ -68,6 +68,14 @@ public final class RunShore {
         return true;
     }
 
+    // (run_turn_ashore) a shore for a run that turns: not among those it runs from. zombies, spiders and skeletons are no Foe here (a
+    // run off the land has them behind it), so a turn back asks this as well. off: how far the shore is from one of them
+    public static final double CROWD_CLEAR = 8, ARCHER_CLEAR = 16, TURN_REACH = 24;
+
+    public static boolean crowdOk(double off, boolean archer, java.util.function.BooleanSupplier line) {
+        return off >= CROWD_CLEAR && !(archer && off < ARCHER_CLEAR && line.getAsBoolean());
+    }
+
     // how near the straight way from (px, pz) to (x, z) comes to the foe
     static double passes(double x, double z, double px, double pz, Foe f) {
         double dx = x - px, dz = z - pz, way = dx * dx + dz * dz;

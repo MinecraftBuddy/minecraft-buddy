@@ -87,4 +87,14 @@ public class RunShoreTest {
         assertTrue(RunShore.low(true, 55, 61));
         assertTrue(RunShore.low(false, 94, 61));
     }
+
+    // (run_turn_ashore) a turn back is not to the bank the crowd stands on, nor into an archer's line
+    @Test
+    public void aTurnBackKeepsOffTheCrowd() {
+        assertFalse(RunShore.crowdOk(7.9, false, () -> false));
+        assertTrue(RunShore.crowdOk(8, false, () -> true));
+        assertFalse(RunShore.crowdOk(12, true, () -> true));
+        assertTrue(RunShore.crowdOk(12, true, () -> false));
+        assertTrue(RunShore.crowdOk(16, true, () -> true));
+    }
 }
