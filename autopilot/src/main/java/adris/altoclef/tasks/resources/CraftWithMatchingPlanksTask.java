@@ -13,6 +13,7 @@ import adris.altoclef.util.helpers.StorageHelper;
 import java.util.Arrays;
 import java.util.function.Function;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 
 public class CraftWithMatchingPlanksTask extends CraftWithMatchingMaterialsTask {
 
@@ -50,12 +51,31 @@ public class CraftWithMatchingPlanksTask extends CraftWithMatchingMaterialsTask 
 
     @Override
     protected Item getSpecificItemCorrespondingToMajorityResource(Item majority) {
-        for (ItemHelper.WoodItems woodItems : ItemHelper.getWoodItems()) {
-            if (woodItems.planks == majority) {
-                return _getTargetItem.apply(woodItems);
-            }
+        ItemHelper.WoodItems wood = woodOf(majority);
+        return wood == null ? null : _getTargetItem.apply(wood);
+    }
+
+    // the wood these planks belong to. bamboo's row has no planks field (bamboo_planks is in the catalogue by hand), so it goes by name
+    static ItemHelper.WoodItems woodOf(Item planks) {
+        for (ItemHelper.WoodItems wood : ItemHelper.getWoodItems()) {
+            if (planks != null && wood.planks == planks) return wood;
+            if (planks == Items.BAMBOO_PLANKS && wood.strippedLog == Items.STRIPPED_BAMBOO_BLOCK) return wood;
         }
         return null;
+    }
+
+    // planks with no log to count (bamboo's: nine stalks a block, a block two planks) get the count the crafts owe. "until told
+    // to stop" is told by the logs in the bag, so without one it never came: a run cut 1,440 bamboo for the 4,500,000 of 999,999
+    // planks and made no sign in 40 minutes (24 Dec 2026)
+    @Override
+    protected Task getAllSameResourcesTask(AltoClef mod) {
+        Item[] same = sameResourceMatches();
+        if (countedWhole(same)) return TaskCatalogue.getItemTask(same[0], sameOwed(mod));
+        return super.getAllSameResourcesTask(mod);
+    }
+
+    static boolean countedWhole(Item[] same) {
+        return same.length == 1 && ItemHelper.planksToLog(same[0]) == null;
     }
 
 
