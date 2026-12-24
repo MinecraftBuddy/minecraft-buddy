@@ -1176,12 +1176,22 @@ final class Stash {
 		return best;
 	}
 
+	/** When the buddy last was hurt (wearBest looks every tick). */
+	private static long hurtAt;
+
+	/** A hostile within WearPace.NEAR that is no neutral one (a phantom and a hoglin too, which are no Monster), or a hit just now. */
+	private static boolean danger(LocalPlayer p, long now) {
+		return now - hurtAt < WearPace.HURT_MS || !p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(WearPace.NEAR),
+			m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy && !(m instanceof net.minecraft.world.entity.NeutralMob)).isEmpty();
+	}
+
 	/**
-	 * Better armour than is worn, in the inventory: on, one click a second, without a screen (the inventory's own menu
+	 * Better armour than is worn, in the inventory: on, one click a second (faster in danger, WearPace), without a screen (the inventory's own menu
 	 * takes clicks without one). A worse piece that is worn comes off first, into the inventory.
 	 */
 	static void wearBest(Minecraft mc, LocalPlayer p) {
 		long now = System.currentTimeMillis();
+		if (p.hurtTime > 0) hurtAt = now;
 		// not in bed, nor just after: the server drops a sleeper's clicks while the client shows the piece worn (ArmourSync)
 		boolean awake = SYNC.mayWear(p.isSleeping(), now);
 		boolean resync = SYNC.resyncDue(shownArmour(p), p.getArmorValue(), awake, now);
@@ -1202,7 +1212,8 @@ final class Stash {
 		// a chest or a crafting table clicked a moment ago may open any tick: a click on the armour now would be lost
 		if (now - Recorder.lastUseAt < 1500) return;
 		// a person takes a moment between two pieces, never the same moment (21 Oct 2026, after SoulFire's random min-max delays)
-		nextWear = now + java.util.concurrent.ThreadLocalRandom.current().nextLong(700, 1600);
+		boolean danger = danger(p, now);
+		nextWear = now + WearPace.between(danger, java.util.concurrent.ThreadLocalRandom.current().nextDouble());
 		var inv = p.getInventory();
 		if (totem(mc, p)) return;
 		int best = -1;
@@ -1220,13 +1231,18 @@ final class Stash {
 			if (Work.lowWear(st)) g -= 0.001;
 			if (g > gain) { gain = g; best = i; bestSlot = e.slot(); }
 		}
-		if (best < 0) return;
+		if (best < 0) {
+			// nothing to put on: the next look comes soon, so the first piece does not wait out a calm pause
+			nextWear = now + WearPace.LOOK_MS;
+			return;
+		}
 		int armourSlot = 8 - bestSlot.getIndex();   // 5 head, 6 chest, 7 legs, 8 feet in the inventory's menu
 		if (!p.getItemBySlot(bestSlot).isEmpty()) {
 			if (Work.freeSlots(p) == 0) return;
 			Game.quickMove(mc.gameMode, p.inventoryMenu.containerId, armourSlot, p);
 			Exchange.emit("helper", "action", "harness off", "piece", AfkHelperClient.itemId(p.getItemBySlot(bestSlot)));
-			nextWear = now + java.util.concurrent.ThreadLocalRandom.current().nextLong(300, 700);
+			nextWear = danger ? now + WearPace.between(true, java.util.concurrent.ThreadLocalRandom.current().nextDouble())
+				: now + java.util.concurrent.ThreadLocalRandom.current().nextLong(300, 700);
 			return;
 		}
 		String id = AfkHelperClient.itemId(inv.getItem(best));

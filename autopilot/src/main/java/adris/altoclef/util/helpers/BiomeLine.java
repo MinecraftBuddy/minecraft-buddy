@@ -172,11 +172,18 @@ public final class BiomeLine {
     static final double BARREN_SHARE = 0.1;
 
     /**
-     * (24 Dec 2026, off: 0; as minecraft-critic changed it) The flight for cod may leave after BARREN_TICKS of rings where they
+     * (24 Dec 2026, on; as minecraft-critic changed it) The flight for cod may leave after COD_TICKS of rings where they
      * saw no water cod lives in: by a frozen sea or inland no cod came of the first twelve minutes in 21 orders, and every
      * flight that got away met some. The heading stays the sea's, the frozen one's too: the sea goes on where it is warmer.
      */
     public static final String COD_SWITCH = "cod_line_early";
+
+    /**
+     * Three minutes, not the animals' five: the buddy comes out of its shelter at 7:00, five minutes of rings are six hours on the
+     * clock, and from a little past 12:00 the day is too short for the flight's line (the buddy's FlyLine.notFlown). three of nine
+     * flights in kabeljauw2 were refused so, at 12:36, 12:49 and 13:18, and each waited a night of seven to nine minutes
+     */
+    static final long COD_TICKS = 3 * 1200;
 
     /** The biomes cod spawns in (26.3: BiomeDefaultFeatures.oceanSpawns): not the frozen, warm sea or a river. */
     static boolean codWater(String id) {
@@ -188,7 +195,7 @@ public final class BiomeLine {
 
     /** Whether the rings are long enough for the cod's flight, none of its water seen (pure). */
     static boolean codEarly(boolean on, boolean forCod, long ticks, long columns, long codColumns) {
-        return on && forCod && ticks >= BARREN_TICKS && columns >= MIN_COLUMNS && codColumns < MIN_COLUMNS;
+        return on && forCod && ticks >= COD_TICKS && columns >= MIN_COLUMNS && codColumns < MIN_COLUMNS;
     }
 
     /** The columns seen per band: how many, and the sums of their x and z. */

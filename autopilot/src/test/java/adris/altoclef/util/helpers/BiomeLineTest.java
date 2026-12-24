@@ -500,10 +500,10 @@ public class BiomeLineTest {
         }
     }
 
-    // (cod_line_early) five minutes of rings are enough where no water with cod was seen, a frozen sea or no sea at all
+    // (cod_line_early) three minutes of rings are enough where no water with cod was seen, a frozen sea or no sea at all
     @Test
     public void noCodWaterLetsTheFlightForCodGoEarly() {
-        long due = BiomeLine.BARREN_TICKS, few = BiomeLine.MIN_COLUMNS - 1;
+        long due = BiomeLine.COD_TICKS, few = BiomeLine.MIN_COLUMNS - 1;
         assertTrue(BiomeLine.codEarly(true, true, due, 500, 0));
         assertTrue(BiomeLine.codEarly(true, true, due, 500, few));
         assertFalse("its water is near", BiomeLine.codEarly(true, true, due, 500, few + 1));
@@ -517,15 +517,17 @@ public class BiomeLineTest {
             assertFalse(id, BiomeLine.codWater(id));
     }
 
-    // (cod_line_early) off, the default, the cod's flight waits for the whole twelve minutes
+    // (cod_line_early) on, the default: the flight's heading is there after three minutes of rings, not before
     @Test
-    public void theFlightForCodWaitsWithTheSwitchOff() {
+    public void theFlightForCodLeavesAfterThreeMinutes() {
         BiomeWant.Where cod = BiomeWant.FISH.get("cod");
         BiomeLine.Line line = new BiomeLine.Line();
         long t = 0;
         line.tick(cod, t++, 0, 0, null, false);
         for (int i = 0; i < 90; i++) line.see("frozen_ocean", i, 300);
-        while (line.ticks() < BiomeLine.BARREN_TICKS + 10) line.tick(cod, t++, 0, 500, null, false);
+        while (line.ticks() < BiomeLine.COD_TICKS - 1) line.tick(cod, t++, 0, 500, null, false);
         assertNull(line.flight(cod));
+        while (line.ticks() < BiomeLine.COD_TICKS) line.tick(cod, t++, 0, 500, null, false);
+        assertNotNull(line.flight(cod));
     }
 }
