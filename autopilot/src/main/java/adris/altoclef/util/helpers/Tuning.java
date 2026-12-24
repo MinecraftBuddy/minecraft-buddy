@@ -917,6 +917,10 @@ public final class Tuning {
             java.util.Map.entry("boat_bite", 1.0),
             // a flight for cod lands by a beach with cod's water within 96 blocks only (BiomeWant.signNear)
             java.util.Map.entry("cod_beach_sea", 1.0),
+            // a magma cube that fell off the rim is let go by the rim fight (CombatRules.cubeFallen)
+            java.util.Map.entry("cube_rim_fallen", 1.0),
+            // a wall's block goes on a dirt path, farmland, soul sand or mud too (CornerWallTask.lowTop)
+            java.util.Map.entry("wall_on_path", 1.0),
             // a cube on a rim: lava more than three below the feet is a drop, no reason to let it be (CombatCommit.cubeLava)
             java.util.Map.entry("cube_low_lava", 1.0),
             // once low on air, the head stays out until the air is nearly full (WorldSurvivalChain.breathe)

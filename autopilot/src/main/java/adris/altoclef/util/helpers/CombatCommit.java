@@ -4083,7 +4083,7 @@ public final class CombatCommit {
         // goes by the normal rules below)
         // (the rim fight lets go one block past where it starts, CombatRules.RIM_RELEASE, so it does not flip back on)
         double release = why == Why.RIM ? CombatRules.RIM_RELEASE : WAY_RELEASE;
-        double off = why == Why.RIM ? CombatRules.rimDistance(target, t.x(), t.z()) : target.distance();
+        double off = why == Why.RIM ? CombatRules.rimDistance(target, t.x(), t.way().y(), t.z()) : target.distance();
         boolean past = (why == Why.IN_WAY || why == Why.RIM) && off > release && !target.hitUs();
         // (a melee foe has to stay out there for WAY_RELEASE_TICKS: our own swing knocks it a block past the line for a tick)
         if (past && why == Why.IN_WAY && target.melee()) {

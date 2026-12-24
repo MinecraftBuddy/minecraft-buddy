@@ -160,9 +160,17 @@ public final class BuildNightSleep {
         return decide(mod, away);
     }
 
+    // the buddy digs no hole for the night within 48 blocks of its base's bed (Base.RADIUS), the bed is the night's place there. from
+    // the 40 of the config the bed was no bed yet, so between the two the night had neither (realfort-kabeljauw3 run 3 stood at 48)
+    static final int BASE_BED_RADIUS = 49;
+
+    static int bedRadius(int configured) {
+        return Math.max(configured, BASE_BED_RADIUS);
+    }
+
     private Task decide(AltoClef mod, boolean away) {
-        int radius = cfg.nightBedRadius;
-        boolean leftover = NightBeds.leftover(mod, beds, radius, () -> { });
+        int radius = bedRadius(cfg.nightBedRadius);
+        boolean leftover = NightBeds.leftover(mod, beds, cfg.nightBedRadius, () -> { });
         boolean windowOpen = !mod.getWorld().isBrightOutside();
         long now = mod.getWorld().getGameTime();
         NightSleep.Busy busy = busy(away, prep.running(), screenSince < 0 ? -1 : now - screenSince);

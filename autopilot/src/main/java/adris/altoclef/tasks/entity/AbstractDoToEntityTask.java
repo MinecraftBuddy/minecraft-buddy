@@ -602,6 +602,12 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
             return null;
         }
         var us = mod.getPlayer();
+        // (cube_rim_fallen) it is off the rim, further down than its hop comes back up: nothing to walk away from
+        if (adris.altoclef.util.helpers.CombatRules.cubeFallen(entity.getY(), us.getY())
+                && entity.distanceTo(us) > adris.altoclef.util.helpers.CombatRules.RIM_RELEASE) {
+            _trailCell = null;
+            return null;
+        }
         Cells cells = CliffAvoidance.of(mod.getClientBaritone().bsi);
         if (_trailCell == null || !LavaShore.groundFit(cells, _trailCell.getX(), _trailCell.getY(), _trailCell.getZ(), entity.getX(), entity.getZ())) {
             baritone.behavior.Trail.Point p = mod.getClientBaritone().getPathingBehavior().trailBackFit(TRAIL_BACK_MIN, TRAIL_BACK_AGE,

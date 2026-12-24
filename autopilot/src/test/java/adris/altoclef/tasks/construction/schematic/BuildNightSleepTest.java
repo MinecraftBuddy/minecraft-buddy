@@ -80,4 +80,11 @@ public class BuildNightSleepTest {
         // close enough but turned down (monsters, copper, can't reach it)
         assertEquals("nearest known bed 5 blocks, radius 24 (within, but no good)", BuildNightSleep.bedLine(5.2, 24));
     }
+
+    // no hole is dug within 48 of the base's bed (Base.RADIUS), so the bed counts that far whatever the config's file says
+    @Test
+    public void theBasesBedCountsAsFarAsNoHoleIsDug() {
+        assertEquals(49, BuildNightSleep.bedRadius(40));
+        assertEquals(64, BuildNightSleep.bedRadius(64));
+    }
 }

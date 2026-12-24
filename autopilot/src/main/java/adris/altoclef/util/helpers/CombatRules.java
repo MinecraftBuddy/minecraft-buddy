@@ -82,6 +82,19 @@ public final class CombatRules {
         return Math.min(foe.distance(), Math.hypot(foe.x() - x, foe.z() - z));
     }
 
+    // (Tuning cube_rim_fallen, a fault fix of 24 Dec 2026, on) a cube this far under the feet is no longer over us in a hop but off the
+    // rim itself: its distance is the plain one again. over the flat alone one that had dropped off the bridge stayed "near" at 25
+    // blocks down, the fight held on to it at the edge with two blazes about, and the buddy went over (realfort-dag08anker run 9)
+    public static final double CUBE_FALLEN = 4;
+
+    public static double rimDistance(CombatCommit.Foe foe, double x, double y, double z) {
+        return cubeFallen(foe.y(), y) ? foe.distance() : rimDistance(foe, x, z);
+    }
+
+    public static boolean cubeFallen(double cubeY, double y) {
+        return Tuning.get("cube_rim_fallen", 1) > 0 && y - cubeY >= CUBE_FALLEN;
+    }
+
     // the run's rim shield (rimRunFoe) looks this far: it stops the run, so only for what is about to land
     public static final double RIM_RUN_RANGE = 3;
     // the run's rim shield is up this many ticks in a row on one foe and then the run moves on, so it can never pin us there

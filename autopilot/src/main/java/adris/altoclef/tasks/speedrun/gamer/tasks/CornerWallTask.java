@@ -414,7 +414,7 @@ public final class CornerWallTask extends Task {
             mod.getSlotHandler().forceEquipItem(want, true);
             return true;
         }
-        Vec3 at = facePoint(support, face[0]);
+        Vec3 at = facePoint(level, support, face[0]);
         mod.getClientBaritone().getPathingBehavior().requestPause();
         LookHelper.lookAt(mod, at);
         // our own ray along the look we just set, the crosshair is a frame behind it
@@ -446,8 +446,25 @@ public final class CornerWallTask extends Task {
         return !s.isAir() && s.canBeReplaced() && s.getFluidState().isEmpty() && s.getCollisionShape(level, c).isEmpty();
     }
 
-    private static Vec3 facePoint(BlockPos support, Direction face) {
-        return Vec3.atCenterOf(support).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+    // the middle of a support's face. the top of a dirt path, farmland, soul sand or mud lies a sixteenth or two under the block's
+    // edge (lowTop), and a look at the edge itself passes over it
+    static Vec3 facePoint(net.minecraft.world.level.BlockGetter level, BlockPos support, Direction face) {
+        Vec3 at = Vec3.atCenterOf(support).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
+        double top = face == Direction.UP ? lowTop(level, support) : 0;
+        return top > 0 ? new Vec3(at.x, support.getY() + top, at.z) : at;
+    }
+
+    // (Tuning wall_on_path, a fault fix of 24 Dec 2026, on) how high a floor block's top lies when it covers the whole cell but stays
+    // a little under its edge, 0 for any other. a pillbox beside a village path stayed open on the path's two sides, 'no face in
+    // sight', and a witch's potions came in there (realfort-mobs22 run 11)
+    static double lowTop(net.minecraft.world.level.BlockGetter level, BlockPos n) {
+        if (adris.altoclef.util.helpers.Tuning.get("wall_on_path", 1) <= 0) return 0;
+        var shape = level.getBlockState(n).getCollisionShape(level, n);
+        if (shape.isEmpty()) return 0;
+        AABB b = shape.bounds();
+        boolean whole = b.minX <= 0 && b.minZ <= 0 && b.maxX >= 1 && b.maxZ >= 1 && b.minY <= 0;
+        // (one box only: a stair or a cauldron has the same bounds and a hole in the top)
+        return whole && shape.toAabbs().size() == 1 && b.maxY >= 0.8 && b.maxY < 1 ? b.maxY : 0;
     }
 
     public static BlockPos support(Level level, LocalPlayer player, BlockPos cell, Direction[] order) {
@@ -458,7 +475,7 @@ public final class CornerWallTask extends Task {
     // had 'no face in sight' on all four sides and never began (wall_on_leaves, hekseten8-proef run 16)
     public static boolean takesBlock(net.minecraft.world.level.BlockGetter level, BlockPos n, Direction face) {
         BlockState s = level.getBlockState(n);
-        return s.isFaceSturdy(level, n, face)
+        return s.isFaceSturdy(level, n, face) || face == Direction.UP && lowTop(level, n) > 0
                 || adris.altoclef.util.helpers.Tuning.get("wall_on_leaves", 1) > 0 && s.isCollisionShapeFullBlock(level, n);
     }
 
@@ -469,7 +486,7 @@ public final class CornerWallTask extends Task {
             BlockPos n = cell.relative(d);
             Direction face = d.getOpposite();
             if (!level.getFluidState(n).isEmpty() || !takesBlock(level, n, face)) continue;
-            Vec3 at = facePoint(n, face);
+            Vec3 at = facePoint(level, n, face);
             if (eye.distanceTo(at) > REACH) continue;
             BlockHitResult hit = level.clip(new ClipContext(eye, at.add(Vec3.atLowerCornerOf(d.getUnitVec3i()).scale(0.02)),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));

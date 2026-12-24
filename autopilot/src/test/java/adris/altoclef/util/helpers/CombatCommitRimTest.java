@@ -116,6 +116,21 @@ public class CombatCommitRimTest {
         assertEquals(Event.FIGHT_CLEARED, c.step(tick(2, 20, List.of(far), far, RIM)));
     }
 
+    // (cube_rim_fallen) realfort-dag08anker r9: the cube dropped off the bridge, two over the flat and further and further down
+    @Test
+    public void aCubeThatFellOffTheRimIsLetGo() {
+        CombatCommit c = new CombatCommit();
+        c.step(tick(0, 20, List.of(cubeAt(4, 0)), null, RIM));
+        Foe under = cubeAt(2, -3);
+        c.step(tick(1, 20, List.of(under), under, RIM));
+        assertEquals("its hop comes back up from there", Mode.FIGHT, c.mode());
+        Foe fallen = cubeAt(2, -7);
+        assertEquals(Event.FIGHT_CLEARED, c.step(tick(2, 20, List.of(fallen), fallen, RIM)));
+        assertFalse(CombatRules.cubeFallen(61, 64));
+        assertTrue(CombatRules.cubeFallen(60, 64));
+        assertFalse("high in its hop", CombatRules.cubeFallen(68, 64));
+    }
+
     // a foe that is no magma cube keeps its straight distance
     @Test
     public void onlyAMagmaCubeIsMeasuredOverTheFlat() {
