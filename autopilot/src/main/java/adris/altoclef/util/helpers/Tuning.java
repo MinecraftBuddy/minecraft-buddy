@@ -1524,6 +1524,12 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) another item in use when the bow would draw (the shield a fight raised): the key up for
             // a tick so the game lets it go (ForcedBowTask): the cause of that 11.5-minute stand
             java.util.Map.entry("bow_draw_other_use", 1.0),
+            // (24 Dec 2026, a fault fix, on) the stalled draw's clock runs only while the bow does (ForcedBowTask): a press cut off
+            // earlier set the creeper engaged next aside in the same second
+            java.util.Map.entry("bow_stall_fresh", 1.0),
+            // (24 Dec 2026, a fault fix, on) the creeper hunt's walk away from a creeper within 5 is no walk past it
+            // (CreeperBowHunt.pathNear): one hunt stood six minutes by a creeper behind rock
+            java.util.Map.entry("creeper_way_out", 1.0),
             // (16 Dec 2026, a fault fix, on) the knock steer looks for a knock's motion four ticks after a hurt, not two: an
             // arrow's knock came on the third and nothing steered (KnockSteer)
             java.util.Map.entry("knock_arm_late", 1.0),

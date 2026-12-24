@@ -48,6 +48,8 @@ public class ForcedBowTask extends Task {
     // (Tuning bow_draw_stall) the tick the use key went down for a draw that has not begun since, MIN_VALUE when none waits;
     // and whether this draw was told as stalled
     private long _pressSince = Long.MIN_VALUE;
+    // the bow's last tick (bow_stall_fresh)
+    private long _tickAt = Long.MIN_VALUE;
     private boolean _toldStall;
     private boolean _toldOther;
     // (creeper_bow_hunt) no arrow through another body: a player, an animal or another mob on the way to the target is a
@@ -178,6 +180,7 @@ public class ForcedBowTask extends Task {
     @Override
     protected void onStart(AltoClef mod) {
         _restUntil = Long.MIN_VALUE;
+        if (stallFresh()) _pressSince = Long.MIN_VALUE;
     }
 
     @Override
@@ -193,6 +196,8 @@ public class ForcedBowTask extends Task {
             return null;
         }
         long now = mod.getWorld().getGameTime();
+        if (stallFresh() && leftOff(_tickAt, now)) _pressSince = Long.MIN_VALUE;
+        _tickAt = now;
         if (!mod.getSlotHandler().forceEquipItem(Items.BOW)) {
             setDebugState("bow to hand");
             return null;
@@ -273,7 +278,19 @@ public class ForcedBowTask extends Task {
     static final int DRAW_STALL_TICKS = 40;
 
     public boolean drawStalled(long now) {
-        return stallOn() && stalled(_pressSince, now);
+        return stallOn() && stalled(_pressSince, now) && !(stallFresh() && leftOff(_tickAt, now));
+    }
+
+    // (Tuning bow_stall_fresh, a fault fix of 24 Dec 2026, on) the stall counts only while the bow ticks: a press cut off by the
+    // hunt's walk or by a fight kept its time, and the creeper engaged next was set aside in the same second as "did not draw
+    // in 2 s" (372 set-asides in four days' logs)
+    static boolean stallFresh() {
+        return adris.altoclef.util.helpers.Tuning.get("bow_stall_fresh", 0) > 0;
+    }
+
+    // the bow's last tick was longer ago than the tick before this one (or two, for a tick the server's clock skips). pure
+    static boolean leftOff(long tickAt, long now) {
+        return tickAt == Long.MIN_VALUE || now < tickAt || now - tickAt > 3;
     }
 
     // (Tuning bow_draw_other_use, a fault fix of 16 Dec 2026, on) the stall's cause in that hunt: the fight with a zombie raised

@@ -289,7 +289,8 @@ public class CreeperBowHuntTask extends Task {
         } catch (ConcurrentModificationException | ArrayIndexOutOfBoundsException | NullPointerException e) {
             return true;
         }
-        int i = CreeperBowHunt.pathNear(nodes, at);
+        int i = CreeperBowHunt.pathNear(nodes, at,
+                CreeperBowHunt.wayOutOn() ? new double[]{player.getX(), player.getY(), player.getZ()} : null);
         if (i < 0) {
             if (_blockedFor == to) _blockedFor = -1;
             return false;

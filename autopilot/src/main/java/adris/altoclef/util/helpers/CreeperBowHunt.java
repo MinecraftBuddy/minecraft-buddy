@@ -194,12 +194,32 @@ public final class CreeperBowHunt {
     // a node of the walk's path ({x, y, z} block corners, the walker in the middle) within PATH_CLEAR of a creeper ({x, y, z}):
     // the index of that creeper, -1 for none
     public static int pathNear(List<int[]> nodes, List<double[]> creepers) {
+        return pathNear(nodes, creepers, null);
+    }
+
+    // (Tuning creeper_way_out, a fault fix of 24 Dec 2026, on) a walk that comes no nearer to a creeper than the buddy stands now
+    // does not pass it: with a creeper within PATH_CLEAR behind rock the node the buddy stood on stopped every walk, those away
+    // from it too, and one hunt stood by such a creeper for six minutes until its order gave up
+    public static final double WAY_NEARER = 0.5;
+
+    public static boolean wayOutOn() {
+        return Tuning.get("creeper_way_out", 0) > 0;
+    }
+
+    // `me` = the buddy's feet for creeper_way_out, null without it
+    public static int pathNear(List<int[]> nodes, List<double[]> creepers, double[] me) {
         for (int[] n : nodes) {
             double nx = n[0] + 0.5, ny = n[1], nz = n[2] + 0.5;
             for (int i = 0; i < creepers.size(); i++) {
                 double[] c = creepers.get(i);
                 double dx = nx - c[0], dy = ny - c[1], dz = nz - c[2];
-                if (dx * dx + dy * dy + dz * dz <= PATH_CLEAR * PATH_CLEAR) return i;
+                double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (d > PATH_CLEAR) continue;
+                if (me != null) {
+                    double mx = me[0] - c[0], my = me[1] - c[1], mz = me[2] - c[2];
+                    if (d > Math.sqrt(mx * mx + my * my + mz * mz) - WAY_NEARER) continue;
+                }
+                return i;
             }
         }
         return -1;

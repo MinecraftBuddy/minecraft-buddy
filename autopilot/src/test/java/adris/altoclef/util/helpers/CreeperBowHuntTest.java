@@ -120,6 +120,20 @@ public class CreeperBowHuntTest {
     }
 
     @Test
+    public void aWalkAwayFromANearCreeperIsNoWalkPastIt() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("creeper_way_out"), 0);
+        List<double[]> creeper = List.of(new double[]{4.5, 64, 0.5});
+        double[] me = {0.5, 64, 0.5};
+        List<int[]> away = List.of(new int[]{0, 64, 0}, new int[]{-1, 64, 0}, new int[]{-2, 64, 0});
+        List<int[]> past = List.of(new int[]{0, 64, 0}, new int[]{0, 64, 1}, new int[]{1, 64, 1}, new int[]{2, 64, 1});
+        assertEquals(0, CreeperBowHunt.pathNear(away, creeper));
+        assertEquals(-1, CreeperBowHunt.pathNear(away, creeper, me));
+        assertEquals(0, CreeperBowHunt.pathNear(past, creeper, me));
+        // from further off a walk that comes within five is stopped as before
+        assertEquals(0, CreeperBowHunt.pathNear(past, creeper, new double[]{-8.5, 64, 0.5}));
+    }
+
+    @Test
     public void giveUpAfterTwoBlastsOrTenMinutesDry() {
         assertNull(CreeperBowHunt.giveUpWhy(1, 11_999));
         assertNotNull(CreeperBowHunt.giveUpWhy(2, 0));

@@ -24,6 +24,15 @@ public class ForcedBowStallTest {
     }
 
     @Test
+    public void aBowLeftOffIsNoStalledDraw() {
+        assertEquals(1.0, Tuning.DEFAULTS.get("bow_stall_fresh"), 0);
+        assertTrue(ForcedBowTask.leftOff(Long.MIN_VALUE, 1000));
+        assertTrue(ForcedBowTask.leftOff(900, 1000));
+        assertFalse(ForcedBowTask.leftOff(999, 1000));
+        assertFalse(ForcedBowTask.leftOff(1000, 1000));
+    }
+
+    @Test
     public void notPressedIsNoStall() {
         assertFalse(ForcedBowTask.stalled(Long.MIN_VALUE, 1000));
     }
