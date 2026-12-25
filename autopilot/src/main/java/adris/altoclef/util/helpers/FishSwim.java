@@ -149,6 +149,28 @@ public final class FishSwim {
         return 600 + Math.round(blocks * 12);
     }
 
+    // (Tuning fish_hop_height, a fault fix of 25 Dec 2026, on) feet this far under a water's top are in a cave below it and not at the
+    // water. told by x and z alone, a squid hunt begun at y 33 arrived some thirty times in the caves under a river, 33 minutes
+    // long (realfort-lichtgrijs3 run 1)
+    public static final int UNDER = 8;
+
+    public static boolean under(int feetY, int topY) {
+        return Tuning.get("fish_hop_height", 0) > 0 && under(true, feetY, topY);
+    }
+
+    static boolean under(boolean on, int feetY, int topY) {
+        return on && feetY < topY - UNDER;
+    }
+
+    // the time for the way up from there on top of walkTicks: two seconds a block, dug
+    public static long climbTicks(int feetY, int topY) {
+        return climbTicks(under(feetY, topY), feetY, topY);
+    }
+
+    static long climbTicks(boolean on, int feetY, int topY) {
+        return under(on, feetY, topY) ? (topY - feetY) * 40L : 0;
+    }
+
     // up for air now: from AIR_UP on until AIR_DOWN is back
     public static boolean rising(boolean was, int air) {
         return air < (was ? AIR_DOWN : AIR_UP);

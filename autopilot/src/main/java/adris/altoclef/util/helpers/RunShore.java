@@ -76,6 +76,19 @@ public final class RunShore {
         return off >= CROWD_CLEAR && !(archer && off < ARCHER_CLEAR && line.getAsBoolean());
     }
 
+    // the first shore the look finds that is ok, out of the throwers' line (unseen, null: not asked) before one in it, and within each
+    // of the two clear of the crowd (noCrowd, null: not asked) before one that is not
+    public static <T> java.util.Optional<T> first(java.util.function.Function<java.util.function.Predicate<T>, java.util.Optional<T>> look,
+            java.util.function.Predicate<T> ok, java.util.function.Predicate<T> unseen, java.util.function.Predicate<T> noCrowd) {
+        java.util.Optional<T> found = java.util.Optional.empty();
+        if (unseen != null) {
+            if (noCrowd != null) found = look.apply(ok.and(unseen).and(noCrowd));
+            if (found.isEmpty()) found = look.apply(ok.and(unseen));
+        }
+        if (found.isEmpty() && noCrowd != null) found = look.apply(ok.and(noCrowd));
+        return found.isEmpty() ? look.apply(ok) : found;
+    }
+
     // how near the straight way from (px, pz) to (x, z) comes to the foe
     static double passes(double x, double z, double px, double pz, Foe f) {
         double dx = x - px, dz = z - pz, way = dx * dx + dz * dz;

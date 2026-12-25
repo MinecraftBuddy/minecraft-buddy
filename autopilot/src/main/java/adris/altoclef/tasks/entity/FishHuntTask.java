@@ -3,6 +3,7 @@ package adris.altoclef.tasks.entity;
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.movement.GetToXZTask;
+import adris.altoclef.tasks.movement.GetWithinRangeOfBlockTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.CreeperBowHunt;
@@ -69,6 +70,9 @@ public class FishHuntTask extends Task {
     private long _hopUntil;
     private int _hopFish = -1;
     private Task _hopWalk;
+    // (fish_hop_height) the height of that water's top, and whether the walk is the one up to it
+    private int _hopTop;
+    private boolean _hopUp;
     // the walk off the shore, made anew each 3 s as the fish moves
     private Task _shoreWalk;
     private long _shoreAt;
@@ -382,9 +386,12 @@ public class FishHuntTask extends Task {
 
     private void go(int x, int z, int fish, long now) {
         _hop = new int[]{x, z};
-        _hopUntil = now + FishSwim.walkTicks(Math.hypot(x - Minecraft.getInstance().player.getX(), z - Minecraft.getInstance().player.getZ()));
+        LocalPlayer player = Minecraft.getInstance().player;
+        _hopTop = player.level().getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+        _hopUntil = now + FishSwim.walkTicks(Math.hypot(x - player.getX(), z - player.getZ())) + FishSwim.climbTicks(player.getBlockY(), _hopTop);
         _hopFish = fish;
         _hopWalk = new GetToXZTask(x, z);
+        _hopUp = false;
     }
 
     // other water of the kind's 48 to 64 off, away from what was hunted
@@ -470,6 +477,12 @@ public class FishHuntTask extends Task {
                 _hop = null;
                 return null;
             }
+            // (fish_hop_height) from under the ground up to the water itself: the walk by x and z alone came out in a cave below it
+            if (!_hopUp && FishSwim.under(player.getBlockY(), _hopTop)) {
+                _hopUp = true;
+                _hopWalk = new GetWithinRangeOfBlockTask(new BlockPos(_hop[0], _hopTop, _hop[1]), 5);
+                log("under the ground at y " + player.getBlockY() + ": up to the water at " + _hop[0] + " " + _hopTop + " " + _hop[1]);
+            }
             setDebugState(_hopFish >= 0 ? "Over to a " + name() : "On to other water");
             return _hopWalk;
         }
@@ -498,7 +511,7 @@ public class FishHuntTask extends Task {
     }
 
     private boolean there(LocalPlayer player) {
-        return _hop != null && Math.hypot(player.getX() - _hop[0], player.getZ() - _hop[1]) <= 6;
+        return _hop != null && Math.hypot(player.getX() - _hop[0], player.getZ() - _hop[1]) <= 6 && !FishSwim.under(player.getBlockY(), _hopTop);
     }
 
     private static void stopWalk(AltoClef mod) {

@@ -145,4 +145,17 @@ public class FishSwimTest {
         assertFalse(FishSwim.wayClear(0, 0, 0, 37, List.of(new double[]{0, -14}, new double[]{3, 20})));
         assertTrue(FishSwim.wayClear(0, 0, 37, 0, List.of()));
     }
+
+    // lichtgrijs3 run 1: "arrived" at y -17 under a river
+    @Test
+    public void aCaveUnderTheWaterIsNotTheWater() {
+        org.junit.Assert.assertTrue(FishSwim.under(true, -17, 62));
+        org.junit.Assert.assertTrue(FishSwim.under(true, 53, 62));
+        org.junit.Assert.assertFalse(FishSwim.under(true, 54, 62));
+        org.junit.Assert.assertFalse("a bank above it", FishSwim.under(true, 80, 62));
+        org.junit.Assert.assertFalse("switched off", FishSwim.under(false, -17, 62));
+        org.junit.Assert.assertEquals(1160, FishSwim.climbTicks(true, 33, 62));
+        org.junit.Assert.assertEquals(0, FishSwim.climbTicks(true, 60, 62));
+        org.junit.Assert.assertEquals(0, FishSwim.climbTicks(false, 33, 62));
+    }
 }

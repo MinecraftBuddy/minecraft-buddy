@@ -377,6 +377,13 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         return clearShore(mod, player, c -> true, LAND_REACH);
     }
 
+    // (Tuning run_shore_crowd, a fault fix of 25 Dec 2026, on) of the shores that will do, one not among the zombies, spiders and
+    // skeletons the run is from goes first; with none, the pick is as without it. a run at 5 hp went back to a bank with a zombie
+    // two blocks from it (realfort-nooitthuis run 6)
+    private java.util.function.Predicate<BlockPos> noCrowd(LocalPlayer player) {
+        return adris.altoclef.util.helpers.Tuning.get("run_shore_crowd", 0) > 0 ? c -> crowdOk(player, c) : null;
+    }
+
     // also: what else the shore has to be; reach: how far the wide look for land goes
     private Goal clearShore(AltoClef mod, LocalPlayer player, java.util.function.Predicate<BlockPos> also, int reach) {
         List<RunShore.Foe> foes = foesAbout(player);
@@ -394,9 +401,8 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
         java.util.function.Predicate<BlockPos> ok = c -> RunShore.low(c.getY(), player.getBlockY())
                 && RunShore.landOk(c.getX() + 0.5, c.getZ() + 0.5, px, pz, foes, false) && also.test(c);
         // (trident_ashore) tridents alone: the nearest, in their line or not; the few throws on land weigh less than a longer swim
-        java.util.Optional<BlockPos> shore = tridentsAlone(foes) ? java.util.Optional.empty()
-                : PlaceStationTask.shoreNear(mod, c -> ok.test(c) && !seen(player, foes, c));
-        if (shore.isEmpty()) shore = PlaceStationTask.shoreNear(mod, ok);
+        java.util.Optional<BlockPos> shore = RunShore.first(t -> PlaceStationTask.shoreNear(mod, t), ok,
+                tridentsAlone(foes) ? null : c -> !seen(player, foes, c), noCrowd(player));
         if (shore.isEmpty()) shore = java.util.Optional.ofNullable(adris.altoclef.util.helpers.LandFinder.nearestLand(mod,
                 player.blockPosition(), reach, false, ok, null));
         StringBuilder about = new StringBuilder();

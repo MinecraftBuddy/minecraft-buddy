@@ -2356,6 +2356,10 @@ public final class Tuning {
             java.util.Map.entry("creeper_fuse_first", 1.0),
             // (23 Dec 2026, a fault fix) a run afloat goes to a shore clear of the witch, creeper or trident (RunShore, CommittedRunTask)
             java.util.Map.entry("run_shore_clear", 1.0),
+            // (25 Dec 2026, a fix: a shore not among the crowd first, CommittedRunTask.noCrowd)
+            java.util.Map.entry("run_shore_crowd", 1.0),
+            // (25 Dec 2026, a fix: the fish hunt's water has a height, FishSwim.under)
+            java.util.Map.entry("fish_hop_height", 1.0),
             // (23 Dec 2026, a fault fix) a shore to flee or heal on is no cliff top: 6 above the feet at most (RunShore.low)
             java.util.Map.entry("shore_low", 1.0),
             // (23 Dec 2026, a fault fix) a blaze rod on the ground with no path to it is left for 30 s, not 2 minutes (BanPolicy.noPath)

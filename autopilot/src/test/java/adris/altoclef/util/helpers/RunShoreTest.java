@@ -97,4 +97,20 @@ public class RunShoreTest {
         assertTrue(RunShore.crowdOk(12, true, () -> false));
         assertTrue(RunShore.crowdOk(16, true, () -> true));
     }
+
+    // nooitthuis run 6: ashore beside a zombie with other land about
+    @Test
+    public void aShoreClearOfTheCrowdGoesFirst() {
+        java.util.List<Integer> near = java.util.List.of(1, 2, 3, 4);
+        java.util.function.Function<java.util.function.Predicate<Integer>, java.util.Optional<Integer>> look = t -> near.stream().filter(t).findFirst();
+        java.util.function.Predicate<Integer> any = c -> true, unseen = c -> c == 2 || c == 4, clear = c -> c >= 3;
+        org.junit.Assert.assertEquals(4, (int) RunShore.first(look, any, unseen, clear).get());
+        // out of the line comes before clear of the crowd, as it did
+        org.junit.Assert.assertEquals(2, (int) RunShore.first(look, any, c -> c == 2, clear).get());
+        org.junit.Assert.assertEquals(3, (int) RunShore.first(look, any, null, clear).get());
+        // none clear of it, or the switch off: the pick as it was
+        org.junit.Assert.assertEquals(2, (int) RunShore.first(look, any, unseen, c -> false).get());
+        org.junit.Assert.assertEquals(1, (int) RunShore.first(look, any, null, null).get());
+        org.junit.Assert.assertTrue(RunShore.first(look, c -> false, unseen, clear).isEmpty());
+    }
 }
