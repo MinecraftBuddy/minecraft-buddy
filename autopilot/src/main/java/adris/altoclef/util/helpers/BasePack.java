@@ -12,6 +12,15 @@ import java.util.function.ToIntFunction;
 // is taken, never the list's order (the kit's helmet and boots lists end on golden pieces, after netherite). the bag and
 // the chests are counted again before each take
 public final class BasePack {
+    // (pack_dress_first) a monster this near makes the armour go on before the next chest, for this many ticks of the pass at most:
+    // four pieces take under two seconds, and a second and a half passes after the last click on a chest
+    public static final double DRESS_NEAR = 12;
+    public static final int DRESS_TICKS = 80;
+
+    public static boolean dressFirst(boolean monsterNear, int bareSlots, int ticks) {
+        return monsterNear && bareSlots > 0 && ticks < DRESS_TICKS;
+    }
+
     private BasePack() {}
 
     // one line of the loadout: any of these items, this many in all (carried or worn). counts: items that meet the line as

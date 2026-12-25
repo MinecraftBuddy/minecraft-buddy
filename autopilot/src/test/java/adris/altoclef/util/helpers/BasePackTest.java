@@ -318,4 +318,13 @@ public class BasePackTest {
         assertEquals(List.of(), BasePack.forOrder(Map.of(), id -> 0));
         assertEquals(List.of(), BasePack.forOrder(null, id -> 0));
     }
+
+    // mobs38 run 22: dead with the set in the bag, between two chests
+    @Test
+    public void theArmourGoesOnBeforeTheNextChestWithAMonsterNear() {
+        org.junit.Assert.assertTrue(BasePack.dressFirst(true, 3, 0));
+        org.junit.Assert.assertFalse("nobody near", BasePack.dressFirst(false, 3, 0));
+        org.junit.Assert.assertFalse("all on", BasePack.dressFirst(true, 0, 10));
+        org.junit.Assert.assertFalse("it does not go on: the pass goes on", BasePack.dressFirst(true, 3, BasePack.DRESS_TICKS));
+    }
 }

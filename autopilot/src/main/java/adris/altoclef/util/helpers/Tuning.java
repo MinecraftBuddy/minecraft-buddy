@@ -2361,6 +2361,8 @@ public final class Tuning {
             java.util.Map.entry("run_shore_clear", 1.0),
             // (25 Dec 2026, a fix: a shore not among the crowd first, CommittedRunTask.noCrowd)
             java.util.Map.entry("run_shore_crowd", 1.0),
+            // (25 Dec 2026, a fix: the kit's armour on before the next chest with a monster near, BasePack.dressFirst)
+            java.util.Map.entry("pack_dress_first", 1.0),
             // (25 Dec 2026, a fix: the fish hunt's water has a height, FishSwim.under)
             java.util.Map.entry("fish_hop_height", 1.0),
             // (23 Dec 2026, a fault fix) a shore to flee or heal on is no cliff top: 6 above the feet at most (RunShore.low)

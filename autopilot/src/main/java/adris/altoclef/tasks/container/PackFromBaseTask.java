@@ -213,6 +213,11 @@ public class PackFromBaseTask extends Task {
             }
             _here = null;
         }
+        if (dressFirst(mod)) {
+            closeContainer();
+            setDebugState("The armour on first, a monster near");
+            return null;
+        }
         BlockPos unlooked = nearest(mod, _containers.stream().filter(c -> !_looked.contains(c)).toList());
         // as it goes, before the next look: once the loadout is met, the later lines (asked once); and what the containers read
         // so far hold of a line still short (a take there that brought nothing, a later line)
@@ -243,6 +248,29 @@ public class PackFromBaseTask extends Task {
         _done = true;
         setDebugState("Packed");
         return null;
+    }
+
+    // (Tuning pack_dress_first, a fix of 25 Dec 2026, on) with a monster near and armour in the bag for an empty slot, the next chest
+    // waits till it is on (BasePack.dressFirst). the buddy's mod puts it on, with no screen open: the pass went from chest to chest
+    // and left it no time, and a buddy died with the whole set in the bag 47 s after its order (realfort-mobs38 run 22)
+    private int _dressTicks;
+
+    private boolean dressFirst(AltoClef mod) {
+        if (adris.altoclef.util.helpers.Tuning.get("pack_dress_first", 0) <= 0 || _dressTicks >= BasePack.DRESS_TICKS) return false;
+        var p = mod.getPlayer();
+        java.util.Set<net.minecraft.world.entity.EquipmentSlot> bare = new java.util.HashSet<>();
+        for (int i = 0; i < 36; i++) {
+            net.minecraft.world.item.ItemStack st = p.getInventory().getItem(i);
+            var e = st.get(net.minecraft.core.component.DataComponents.EQUIPPABLE);
+            if (e != null && e.slot().getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR && st.isDamageableItem()
+                    && !st.is(net.minecraft.world.item.Items.ELYTRA) && p.getItemBySlot(e.slot()).isEmpty()) bare.add(e.slot());
+        }
+        boolean near = !bare.isEmpty() && !p.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                p.getBoundingBox().inflate(BasePack.DRESS_NEAR), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy
+                        && !(m instanceof net.minecraft.world.entity.NeutralMob)).isEmpty();
+        if (!BasePack.dressFirst(near, bare.size(), _dressTicks)) return false;
+        if (_dressTicks++ == 0) Debug.logInternal("base pack: a monster near and " + bare.size() + " pieces of armour in the bag: on first (pack_dress_first)");
+        return true;
     }
 
     // the next line the bag does not meet, from the nearest container with enough by the container memory (read: only those
