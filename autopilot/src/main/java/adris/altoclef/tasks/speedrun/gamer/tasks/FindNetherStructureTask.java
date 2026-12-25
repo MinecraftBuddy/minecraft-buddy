@@ -41,6 +41,13 @@ public class FindNetherStructureTask extends Task {
         }
     }
 
+    // (sweep_stuck_drop) the waypoint walked to now given up for the next (NetherSweepPlanner.dropWaypoint), null when it is kept
+    public String dropWaypoint(AltoClef mod) {
+        var at = mod.getPlayer().blockPosition();
+        var w = planner.dropWaypoint(at.getX(), at.getZ());
+        return w == null ? null : w.x() + " " + w.z();
+    }
+
     public String failure() {
         return failure;
     }

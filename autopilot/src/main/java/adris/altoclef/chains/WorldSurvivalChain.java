@@ -638,6 +638,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
         if (walk[0] == null) {
             if (levelFirst && levelFirstOnRepeat(mod, user, feet)) return;
+            if (sweepDropOnRepeat(mod, user, feet)) return;
             Debug.logInternal("sea stuck: again from " + feet.toShortString() + ", no chunk search under way to drop a chunk from (sea_stuck_drop_chunk)");
             return;
         }
@@ -646,6 +647,26 @@ public class WorldSurvivalChain extends SingleTaskChain {
         Debug.logInternal("sea stuck: again from " + feet.toShortString() + ": chunk [" + chunk.x() + ", " + chunk.z() + "] "
                 + (fresh ? "dropped from the chunk searches" : "already dropped") + ", " + adris.altoclef.util.helpers.ChunkUnreachable.size()
                 + " dropped this run (sea_stuck_drop_chunk)");
+    }
+
+    // (Tuning sweep_stuck_drop, a fix of 25 Dec 2026, on) the same for the sweep of the structure cells, which walks to its waypoints
+    // with no chunk search: at b6 the buddy bridged 57 blocks out toward one, ran out of blocks, and went back to firm ground and out
+    // to the same tip nine times (2 to 7 minutes in 12 of 91 runs there). true when a waypoint was dropped
+    private static boolean sweepDropOnRepeat(AltoClef mod, Task user, BlockPos feet) {
+        if (user == null || adris.altoclef.util.helpers.Tuning.get("sweep_stuck_drop", 0) <= 0) return false;
+        adris.altoclef.tasks.speedrun.gamer.tasks.FindNetherStructureTask[] sweep = new adris.altoclef.tasks.speedrun.gamer.tasks.FindNetherStructureTask[1];
+        user.thisOrChildSatisfies(task -> {
+            if (task instanceof adris.altoclef.tasks.speedrun.gamer.tasks.FindNetherStructureTask f) {
+                sweep[0] = f;
+                return true;
+            }
+            return false;
+        });
+        String dropped = sweep[0] == null ? null : sweep[0].dropWaypoint(mod);
+        if (dropped == null) return false;
+        Debug.logInternal("sea stuck: again from " + feet.toShortString() + ": the sweep's waypoint " + dropped
+                + " dropped, on to the next (sweep_stuck_drop)");
+        return true;
     }
 
     // the blaze task under the user task, null when there is none

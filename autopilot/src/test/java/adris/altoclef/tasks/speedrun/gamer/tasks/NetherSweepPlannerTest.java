@@ -1267,4 +1267,35 @@ public class NetherSweepPlannerTest {
         assertEquals(Kind.FAIL, a.kind());
         assertEquals("swept the 9 cells round the portal and found nothing", a.why());
     }
+
+    // (sweep_stuck_drop) the second walk back from the same bridge tip drops the waypoint, twice a cell at most
+    @Test
+    public void aStuckWaypointIsDroppedForTheNextTwiceACell() {
+        planner.step(Goal.FORTRESS, -300, 0, 0);
+        // where the cell began: the spot's fault, nothing dropped
+        assertNull(planner.dropWaypoint(-300, 0));
+        assertEquals(0, planner.step(Goal.FORTRESS, -200, 0, 1).x());
+        assertEquals(new Point(0, 0), planner.dropWaypoint(-200, 0));
+        assertEquals(100, planner.step(Goal.FORTRESS, -200, 0, 2).x());
+        assertEquals(new Point(100, 0), planner.dropWaypoint(-200, 0));
+        assertEquals(200, planner.step(Goal.FORTRESS, -200, 0, 3).x());
+        assertNull(planner.dropWaypoint(-200, 0));
+        assertEquals(200, planner.step(Goal.FORTRESS, -200, 0, 4).x());
+    }
+
+    // the last waypoint of a cell dropped: the cell is done and the next begins, with drops of its own
+    @Test
+    public void aDropOfTheLastWaypointEndsTheCell() {
+        planner.step(Goal.FORTRESS, -300, 0, 0);
+        planner.step(Goal.FORTRESS, 0, 0, 1);
+        assertEquals(200, planner.step(Goal.FORTRESS, 100, 0, 2).x());
+        assertEquals(new Point(200, 0), planner.dropWaypoint(120, 0));
+        assertEquals(1000, planner.step(Goal.FORTRESS, 120, 0, 3).x());
+        assertTrue(state.visitedCells.contains("0,0"));
+    }
+
+    @Test
+    public void nothingToDropBeforeTheFirstStep() {
+        assertNull(planner.dropWaypoint(0, 0));
+    }
 }

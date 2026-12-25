@@ -860,6 +860,31 @@ public final class NetherSweepPlanner {
         return false;
     }
 
+    // (Tuning sweep_stuck_drop) the sea-stuck walk back began twice from the same stand on the way to the current waypoint: that one
+    // is not to be had from here, and the walk goes on to the next. at most STUCK_DROPS a cell: on a stub with no way off every
+    // search fails, and the drops would burn the whole sweep from one spot. null when nothing was dropped, else the waypoint
+    static final int STUCK_DROPS = 2;
+    private String stuckDropCell;
+    private int stuckDrops;
+
+    public Point dropWaypoint(int px, int pz) {
+        if (cell == null || index >= waypoints.size() || pinned(px, pz)) return null;
+        if (!cell.key().equals(stuckDropCell)) {
+            stuckDropCell = cell.key();
+            stuckDrops = 0;
+        }
+        if (stuckDrops >= STUCK_DROPS) return null;
+        stuckDrops++;
+        Point w = waypoints.get(index);
+        dead.add(key(w));
+        gaveUp = true;
+        index++;
+        if (!Double.isNaN(lastStepAt)) waypointSince = lastStepAt;
+        freshWaypoint();
+        beginLeg(px, pz);
+        return w;
+    }
+
     // where to walk for this waypoint. the column under it is looked at once, as soon as its chunks are in: until then the
     // bare waypoint, after that whatever was decided, even if the world changes under it. null = skip it
     private Point aimAt(Point w) {
