@@ -56,4 +56,18 @@ public class FireResContactHoldTest {
         assertFalse(FireResRules.contactHolds(false, false, false, false, false, 0.9, true));
         assertFalse(FireResRules.contactHolds(false, false, false, false, true, 3, false));
     }
+
+    @Test
+    public void aBurnUnderARunningEffectDoesNotPressTheDrink() {
+        assertEquals(1.0, Tuning.DEFAULTS.get(FireResRules.EFFECT_SWITCH), 0);
+        // the anchor: 88 ticks left, two wither skeletons 4.2 off, a run on
+        assertFalse(FireResRules.burnPresses(true, true, 88));
+        assertTrue(FireResRules.contactHolds(true, false, FireResRules.burnPresses(true, true, 88), false, true, 4.2, true));
+        // about to end, or none: the burn hurts, the drink goes down as before
+        assertTrue(FireResRules.burnPresses(true, true, FireResRules.EFFECT_COVERS));
+        assertTrue(FireResRules.burnPresses(true, true, 0));
+        assertFalse(FireResRules.burnPresses(true, false, 0));
+        // off: any burn
+        assertTrue(FireResRules.burnPresses(false, true, 88));
+    }
 }

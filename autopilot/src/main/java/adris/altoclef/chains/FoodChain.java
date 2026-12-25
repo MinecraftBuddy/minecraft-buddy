@@ -351,7 +351,7 @@ public class FoodChain extends SingleTaskChain {
         }
         // (Tuning drink_hold_contact, a fix of 3 Dec 2026) a melee foe on us holds the drink; in lava, burning and the edge above
         // still drink (the holds before this one)
-        if (contactHold(mod, player, now)) return false;
+        if (contactHold(mod, player, now, left)) return false;
         // (the buddy's fork, Tuning fr_trade_hold, off by default: the traded potion, merely on fire on the way, waits for the
         // blazes; in lava or low on health it goes down)
         // (Tuning box_home, off by default: any potion waits for the first blaze in the box, FireRes.holdsForBox)
@@ -367,7 +367,7 @@ public class FoodChain extends SingleTaskChain {
     // RUN_HOLD during a committed run: the drink waits, and one under way is let go (the shield and the speed come back). the
     // ray only for one close enough to matter. in an anchor death the drink went down with a wither skeleton at 0.9: 1.6 s at
     // a fifth of the speed, no shield
-    private boolean contactHold(AltoClef mod, LocalPlayer player, long now) {
+    private boolean contactHold(AltoClef mod, LocalPlayer player, long now, int left) {
         if (Tuning.get(FireResRules.CONTACT_SWITCH, 0) <= 0 || mod.getMobDefenseChain() == null) return false;
         net.minecraft.world.entity.Mob melee = mod.getMobDefenseChain().nearestMeleeFoe();
         if (melee == null || !melee.isAlive()) return false;
@@ -375,11 +375,14 @@ public class FoodChain extends SingleTaskChain {
         boolean running = mod.getMobDefenseChain().combatMode() == CombatCommit.Mode.RUN;
         if (d > (running ? FireResRules.RUN_HOLD : FireResRules.CONTACT_HOLD)) return false;
         boolean sees = d <= FireResRules.CONTACT_HOLD && player.hasLineOfSight(melee);
-        if (!FireResRules.contactHolds(true, player.isInLava(), player.isOnFire(), false, running, d, sees)) return false;
+        // (Tuning drink_hold_effect: a burn under an effect that still runs hurts nothing, so it does not press the drink)
+        boolean burn = FireResRules.burnPresses(Tuning.get(FireResRules.EFFECT_SWITCH, 0) > 0, player.isOnFire(), left);
+        if (!FireResRules.contactHolds(true, player.isInLava(), burn, false, running, d, sees)) return false;
         if (now - _contactSaidAt > 100 || now < _contactSaidAt) {
             _contactSaidAt = now;
-            Debug.logInternal(String.format(java.util.Locale.ROOT, "food: fire resistance held: melee %s within %.1f%s",
-                    MobReachability.shortName(melee), d, running ? " (running)" : ""));
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "food: fire resistance held: melee %s within %.1f%s%s",
+                    MobReachability.shortName(melee), d, running ? " (running)" : "",
+                    player.isOnFire() ? ", burning with " + left + " ticks of it left" : ""));
         }
         return true;
     }

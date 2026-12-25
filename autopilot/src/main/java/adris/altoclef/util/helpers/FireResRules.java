@@ -21,6 +21,11 @@ public final class FireResRules {
     public static final String CONTACT_SWITCH = "drink_hold_contact";
     public static final String SHIELD_RISING_SWITCH = "drink_shield_rising";
 
+    // (Tuning drink_hold_effect) the drink's 32 ticks and the swap to it: with more than this left of a running effect, a burn is
+    // no hurry yet
+    public static final int EFFECT_COVERS = 40;
+    public static final String EFFECT_SWITCH = "drink_hold_effect";
+
     private FireResRules() {
     }
 
@@ -32,6 +37,12 @@ public final class FireResRules {
                                        boolean sees) {
         if (!on || inLava || onFire || exposed) return false;
         return melee <= RUN_HOLD && running || melee <= CONTACT_HOLD && sees;
+    }
+
+    // (Tuning drink_hold_effect, a fix of 25 Dec 2026) whether a burn is a reason to drink with a melee foe on us: only once the
+    // effect is about to end. while it runs the fire takes nothing, and the drink costs 1.6 s with the pack at our heels
+    public static boolean burnPresses(boolean on, boolean onFire, int effectTicks) {
+        return onFire && !(on && effectTicks > EFFECT_COVERS);
     }
 
     // (Tuning fire_drink_exposed, steering 217) a fireball's push is what throws us off a bridge or a rim into lava or a deep
