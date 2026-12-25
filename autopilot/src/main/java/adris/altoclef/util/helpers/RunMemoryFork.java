@@ -181,6 +181,9 @@ final class RunMemoryFork {
         RunMemory.register("warden_spot", () -> WardenSpot.size(), () -> WardenSpot.clear(), P + "util.helpers.WardenSpot#SPOTS");
         RunMemory.register("nests_sheared", () -> BeeNest.shearedNests().size(), () -> BeeNest.forgetAll(),
                 P + "util.helpers.BeeNest#SHEARED", P + "util.helpers.BeeNest#LET_GO");
+        // how long the light gray dye's order has looked for a flower
+        RunMemory.register("dye_search_clock", () -> adris.altoclef.tasks.resources.CollectLightGrayDyeTask.clockKept(),
+                () -> adris.altoclef.tasks.resources.CollectLightGrayDyeTask.forgetClock(), P + "tasks.resources.CollectLightGrayDyeTask#CLOCK");
     }
 
     // the measure line beyond the sizes: positions known per block (every dimension), the farthest wart known in this

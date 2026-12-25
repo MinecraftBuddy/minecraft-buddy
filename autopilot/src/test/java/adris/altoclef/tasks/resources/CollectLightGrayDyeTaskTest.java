@@ -46,6 +46,8 @@ public class CollectLightGrayDyeTaskTest {
         c.tick(9000, 8, 30, 10);
         assertEquals(1, c.tick(9001, 8, 300, 10));
         c.reset();
+        org.junit.Assert.assertFalse(c.running());
         assertEquals(1, c.tick(9002, 8, 300, 10));
+        org.junit.Assert.assertTrue(c.running());
     }
 }

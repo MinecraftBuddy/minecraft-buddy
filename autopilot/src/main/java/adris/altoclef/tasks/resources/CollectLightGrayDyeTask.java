@@ -66,6 +66,19 @@ public class CollectLightGrayDyeTask extends ResourceTask {
         void reset() {
             at = Long.MIN_VALUE;
         }
+
+        boolean running() {
+            return at != Long.MIN_VALUE;
+        }
+    }
+
+    // the clock as a memory of the run (RunMemory)
+    public static long clockKept() {
+        return CLOCK.running() ? 1 : 0;
+    }
+
+    public static void forgetClock() {
+        CLOCK.reset();
     }
 
     public CollectLightGrayDyeTask(int count) {
