@@ -29,15 +29,44 @@ public class CollectLightGrayDyeTask extends ResourceTask {
 
     static final Item[] FLOWERS = {Items.AZURE_BLUET, Items.OXEYE_DAISY, Items.WHITE_TULIP};
     private static final Block[] FLOWER_BLOCKS = ItemHelper.itemsToBlocks(FLOWERS);
-    static final int FLOWER_TICKS = 60 * 20;
+    // counted over the whole order (SearchClock). one minute, counted anew at each interruption, sent 24 orders of a trial round to the
+    // ink too soon: 7.7 game minutes in the middle where the flower took 2.9, the ink itself takes eight to eleven
+    static final int FLOWER_TICKS = 5 * 60 * 20;
     static final int INK_YIELD = 3;
     // the hunt for ink goes on this long after the last squid in sight: the way to other water leads out of sight of them
     static final int INK_HOLD = 3 * 60 * 20;
 
     private final int _count;
+    private static final SearchClock CLOCK = new SearchClock();
     private int _ticks;
     private int _inkUntil;
     private Source _last;
+
+    /**
+     * How long an order has been looking, over the task's instances: a fight, a meal or a night ends the task and a new one takes its
+     * place. Begun anew for another count, after a break of GAP ticks, or when the buddy is FAR from where it last looked (a death, another
+     * order elsewhere).
+     */
+    static final class SearchClock {
+        static final long GAP = 5 * 60 * 20;
+        static final double FAR = 200;
+        private int ticks, count;
+        private long at = Long.MIN_VALUE;
+        private double x, z;
+
+        int tick(long now, int count, double x, double z) {
+            if (at == Long.MIN_VALUE || now < at || now - at > GAP || count != this.count || Math.hypot(x - this.x, z - this.z) > FAR) ticks = 0;
+            at = now;
+            this.count = count;
+            this.x = x;
+            this.z = z;
+            return ++ticks;
+        }
+
+        void reset() {
+            at = Long.MIN_VALUE;
+        }
+    }
 
     public CollectLightGrayDyeTask(int count) {
         super(Items.DYE.lightGray(), count);
@@ -65,7 +94,7 @@ public class CollectLightGrayDyeTask extends ResourceTask {
 
     @Override
     protected Task onResourceTick(AltoClef mod) {
-        _ticks++;
+        _ticks = CLOCK.tick(mod.getWorld().getGameTime(), _count, mod.getPlayer().getX(), mod.getPlayer().getZ());
         var storage = mod.getItemStorage();
         int have = storage.getItemCount(Items.DYE.lightGray());
         var tracker = mod.getBlockTracker();
@@ -103,6 +132,7 @@ public class CollectLightGrayDyeTask extends ResourceTask {
     @Override
     protected void onResourceStop(AltoClef mod, Task interruptTask) {
         mod.getBlockTracker().stopTracking(FLOWER_BLOCKS);
+        if (mod.getItemStorage().getItemCount(Items.DYE.lightGray()) >= _count) CLOCK.reset();
     }
 
     @Override
