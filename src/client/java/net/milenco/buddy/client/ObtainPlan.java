@@ -276,6 +276,10 @@ final class ObtainPlan {
 			special("stripped_" + w, "strip a log", 40, "+tool:axe:0", 1);
 			special("stripped_" + w, "strip a carried log", 38, "+tool:axe:0", 1, w, 1);
 		}
+		// concrete powder set by water poured on it, and mined (the autopilot's CollectConcreteTask)
+		for (String c : List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple",
+			"blue", "brown", "green", "red", "black"))
+			special(c + "_concrete", "set concrete", 5, "+water_bucket", 1, "+tool:pickaxe:0", 1, c + "_concrete_powder", 1);
 		// the elytra hangs in an End ship's item frame: the End's outer islands, after the dragon
 		special("elytra", "end ship", 3600, "@end", 1);
 		special("dragon_head", "end ship", 3600, "@end", 1);

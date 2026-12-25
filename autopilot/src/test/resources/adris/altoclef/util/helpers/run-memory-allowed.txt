@@ -199,7 +199,7 @@ adris.altoclef.control.EdgeBrake#braking written on every tick of the brake and 
 adris.altoclef.control.TotemHand#_holdsThrough cleared and written again on every tick
 adris.altoclef.tasks.movement.HomeWalkTask#walkedAt the game tick a walk home last ran in; read only as the last hundred ticks
 adris.altoclef.tasks.movement.TimeoutWanderTask#_climb the climb out of a cave under way, forgotten by RunMemory.orderStart
-adris.altoclef.tasks.resources.CollectStrippedBambooTask#STRIPPED a constant table
+adris.altoclef.tasks.resources.CollectLightGrayDyeTask#FLOWERS,FLOWER_BLOCKS a constant table
 adris.altoclef.tasks.resources.CollectStrippedLogTask#_axes a constant table
 adris.altoclef.util.helpers.BiomeWant#HAY,SPRUCE a constant table
 adris.altoclef.util.helpers.CubeLanding#bracedAt the tick the shield last held for a falling cube, good for that tick and the next; an old one holds a bridge step two ticks at most

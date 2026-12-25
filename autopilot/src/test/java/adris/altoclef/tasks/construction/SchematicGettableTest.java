@@ -58,7 +58,7 @@ public class SchematicGettableTest {
         }
         // every colour has a dye: black from ink, brown from cocoa, gray from black and white
         for (String color : COLORS) {
-            for (String kind : new String[]{"concrete_powder", "stained_glass", "stained_glass_pane", "terracotta", "glazed_terracotta"}) {
+            for (String kind : new String[]{"concrete", "concrete_powder", "stained_glass", "stained_glass_pane", "terracotta", "glazed_terracotta"}) {
                 out.add(color + "_" + kind);
             }
         }
@@ -81,10 +81,6 @@ public class SchematicGettableTest {
 
     private static List<String> notGettable() {
         List<String> out = new ArrayList<>(NOT_GETTABLE);
-        // concrete is its powder put into water, which nothing does yet
-        for (String color : COLORS) {
-            out.add(color + "_concrete");
-        }
         return out;
     }
 

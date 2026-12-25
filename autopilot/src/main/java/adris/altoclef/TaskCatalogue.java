@@ -1156,6 +1156,10 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
             craft(c + "_cushion", 1, o, o, o, o, o, o, w + "_slab", w + "_slab", w + "_slab");
             craft(c + "_candle", 1, "candle", d, o, o);
             craft(c + "_concrete_powder", 8, d, "sand", "sand", "sand", "sand", "gravel", "gravel", "gravel", "gravel");
+            Item powder = itemById(c + "_concrete_powder");
+            Item concrete = itemById(c + "_concrete");
+            simple(c + "_concrete", concrete, count -> new CollectConcreteTask(concrete, powder, count)).dontMineIfPresent();
+            slabAndStairs(c + "_concrete", c + "_concrete");
         }
         for (WoodType woodType : WoodType.values()) {
             ItemHelper.WoodItems w = ItemHelper.getWoodItems(woodType);

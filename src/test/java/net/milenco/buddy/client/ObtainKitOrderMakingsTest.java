@@ -72,6 +72,17 @@ class ObtainKitOrderMakingsTest {
 		assertTrue(ObtainPlan.plan("dark_oak_hanging_sign", 4, w).steps().stream().noneMatch(s -> "dark_oak_log".equals(s.item())));
 	}
 
+	/** Concrete from what the base holds: the powder itself before its sand and gravel. */
+	@Test
+	void concreteTakesItsPowderFromTheBase() {
+		ObtainPlanTest.World w = new ObtainPlanTest.World();
+		w.stations.add("crafting_table");
+		w.add("water_bucket", 1);
+		w.add("iron_pickaxe", 1);
+		w.base.put("red_concrete_powder", 16);
+		assertEquals(Map.of("red_concrete_powder", 8), ObtainKit.orderTakes(ObtainPlan.plan("red_concrete", 8, w)));
+	}
+
 	@Test
 	void noPlanNoTakes() {
 		assertTrue(ObtainKit.orderTakes(null).isEmpty());
