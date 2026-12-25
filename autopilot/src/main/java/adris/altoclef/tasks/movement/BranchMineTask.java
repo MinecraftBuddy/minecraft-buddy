@@ -86,6 +86,7 @@ public class BranchMineTask extends Task {
     // land with no ice on top, for a branch mine begun on ice, and how far it is looked for
     private BlockPos _iceLand;
     private long _iceLandSince;
+    private boolean _iceWalk;
     static final int ICE_LAND_REACH = 96;
     // a tunnel of its own, straight on at that height, where baritone's mine will not start: the endless wander that stood
     // here led it into caves without armour
@@ -174,6 +175,10 @@ public class BranchMineTask extends Task {
     // or three blocks apart: "on ice at .., to land at .. first" 64 times a minute (the same start)
     static boolean icePickAtColumnOn() {
         return adris.altoclef.util.helpers.Tuning.get("ice_pick_at_column", 0) > 0;
+    }
+
+    static boolean iceWalkHoldOn() {
+        return adris.altoclef.util.helpers.Tuning.get("ice_walk_hold", 0) > 0;
     }
 
     // how long a land picked off the ice is kept before it is picked again (half a game minute)
@@ -404,6 +409,7 @@ public class BranchMineTask extends Task {
     protected void onStart(AltoClef mod) {
         // a fresh clock for the staircase up after time away (food, a fight): what it climbed before is no measure now
         _highest = Integer.MIN_VALUE;
+        _iceWalk = false;
         // and a fresh clock for the leave's way: a fight or a meal is no lack of headway
         if (_leaveFrom != null) _leaveBestAt = mod.getWorld().getGameTime();
     }
@@ -670,7 +676,12 @@ public class BranchMineTask extends Task {
         // (Tuning ice_kit_first, a fix of 20 Nov 2026, on) not while the surface kit's walk for wood or a pickaxe runs: it digs
         // nothing down, and the two took turns every tick on a frozen lake's edge, the ice rule one step to land and the log walk
         // one step back over the ice, 328 times in 3.7 minutes (heel-90-mc2 run 3, look 173)
-        if (onIce(mod, feet) && !(_kitRunning && iceKitFirstOn())) {
+        // (Tuning ice_walk_hold, a fix of 25 Dec 2026, on) a walk off the ice goes on over a cell with none under it, till it stands in the
+        // land's column or ICE_LAND_HOLD is over: on such a cell the staircase, or the walk off the base's box, took the tick and
+        // led back onto the ice, 350 turns each in two minutes (realfort-trapbasis2-proef run 2)
+        boolean iceWalk = _iceWalk && iceWalkHoldOn() && !iceRepick(true, feet, _iceLand, _iceLandSince, now);
+        _iceWalk = false;
+        if ((iceWalk || onIce(mod, feet)) && !(_kitRunning && iceKitFirstOn())) {
             boolean atColumn = icePickAtColumnOn();
             if (iceRepick(atColumn, feet, _iceLand, _iceLandSince, now)) {
                 boolean same = iceSameLandOn();
@@ -680,6 +691,7 @@ public class BranchMineTask extends Task {
                         + iceKeys(same, atColumn));
             }
             if (_iceLand != null) {
+                _iceWalk = true;
                 stopMine(mod);
                 setDebugState("Off the ice first, to land at " + _iceLand.toShortString());
                 return new GetToBlockTask(_iceLand);
@@ -2370,7 +2382,9 @@ public class BranchMineTask extends Task {
         var level = mod.getWorld();
         boolean strict = landHoldOn();
         boolean noIce = iceSameLandOn();
-        java.util.function.Predicate<BlockPos> dry = strict ? p -> dryGround(level::getBlockState, p) : null;
+        // (ice_walk_hold) nor land in the base's box, where stair_off_base walks off again
+        adris.altoclef.util.helpers.BaseGuard.Box box = iceWalkHoldOn() ? offBox() : null;
+        java.util.function.Predicate<BlockPos> dry = strict ? p -> dryGround(level::getBlockState, p) && offTheBase(box, p) : null;
         int reach = strict ? ICE_LAND_REACH : 64;
         if (!leaveDryOn() || MineLeave.GIVEN_UP.size() == 0) {
             return adris.altoclef.util.helpers.LandFinder.nearestLand(mod, feet, reach, noIce, dry, null);
@@ -2385,11 +2399,17 @@ public class BranchMineTask extends Task {
         return land;
     }
 
+    // no box, or the spot is one stair_off_base does not walk off. pure
+    static boolean offTheBase(adris.altoclef.util.helpers.BaseGuard.Box box, BlockPos p) {
+        return box == null || box.wayOff(p.getX(), p.getY(), p.getZ()) == null;
+    }
+
     // the ice keys in force, for the ice rule's line
     private static String iceKeys(boolean same, boolean atColumn) {
         java.util.List<String> on = new java.util.ArrayList<>();
         if (same) on.add("ice_same_land");
         if (atColumn) on.add("ice_pick_at_column");
+        if (iceWalkHoldOn()) on.add("ice_walk_hold");
         if (adris.altoclef.util.helpers.LandFinder.bergCheckOn()) on.add("ice_berg_not_land");
         return on.isEmpty() ? "" : " (" + String.join(", ", on) + ")";
     }

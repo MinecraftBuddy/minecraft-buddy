@@ -30,4 +30,21 @@ public class BranchMineIcePickTest {
         assertTrue(BranchMineTask.iceRepick(true, far, LAND, 0, BranchMineTask.ICE_LAND_HOLD + 1));
         assertFalse(BranchMineTask.iceRepick(false, far, LAND, 0, 40));
     }
+
+    // (ice_walk_hold) the frozen ocean's base: bed at 89770 73 -3373, the land picked at 89768 -3375 lay in its box
+    @Test
+    public void noLandInTheBasesBox() {
+        var box = new adris.altoclef.util.helpers.BaseGuard.Box(89770, 73, -3373, 16);
+        assertFalse(BranchMineTask.offTheBase(box, new BlockPos(89768, 73, -3375)));
+        assertFalse(BranchMineTask.offTheBase(box, new BlockPos(89753, 64, -3373)));
+        assertTrue(BranchMineTask.offTheBase(box, new BlockPos(89724, 76, -3345)));
+        assertTrue(BranchMineTask.offTheBase(null, new BlockPos(89768, 73, -3375)));
+    }
+
+    @Test
+    public void theWalkGoesOnOverACellWithNoIce() {
+        // the walk is held while iceRepick says no: a cell on the way, not the land's column, the hold not over
+        assertFalse(BranchMineTask.iceRepick(true, new BlockPos(97, 63, 199), LAND, 0, 300));
+        assertTrue(BranchMineTask.iceRepick(true, new BlockPos(100, 64, 200), LAND, 0, 300));
+    }
 }
