@@ -966,6 +966,12 @@ public interface MovementHelper extends ActionCosts, Helper {
             if (!state.getFluidState().isEmpty()) {
                 return COST_INF;
             }
+            // (Tuning avoid_wall) a cell kept out of the paths is no block to break: its air was priced as one tick of digging, so where
+            // the floor had to be put down as well (canWalkOn shuts the rest) the path led into the zone, and the walk dug at the air
+            // until the step timed out, again and again
+            if (context.altoActive && context.altoAvoidWall && context.altoAvoidsWalkThrough(x, y, z)) {
+                return COST_INF;
+            }
             double mult = context.breakCostMultiplierAt(x, y, z, state);
             if (mult >= COST_INF) {
                 return COST_INF;

@@ -2615,6 +2615,9 @@ public final class Tuning {
             java.util.Map.entry("fish_swim", 1.0),
             // the swim of fish_swim after the plain squid too: 24 of them under water without a path in 10 min (realfort-lichtgrijs run 2)
             java.util.Map.entry("squid_swim", 1.0),
+            // a cell kept out of the paths is a wall to the search too (MovementHelper.getMiningDurationTicks0): eight logs of a day had a
+            // walk digging at the air of a zone's edge, five minutes of it in realfort-dag14anker-proef run 6
+            java.util.Map.entry("avoid_wall", 1.0),
             // (29 Nov 2026, a fix, rule 55) the sea-stuck watch counts a stand with a drop of 10 or more under its floor as one
             // over the sea, fortress brick left out (SeaStuck.overSea, CliffAvoidance.deepUnder): a bridge's tip 29 blocks over
             // an island was never "over the sea", so the walk back never came and a ghast's ball knocked the buddy off

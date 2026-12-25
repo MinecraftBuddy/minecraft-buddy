@@ -209,6 +209,8 @@ public class CalculationContext {
     private final Predicate<BlockPos>[] altoPlaceAvoiders;
     private final Predicate<BlockPos>[] altoWalkOn;
     private final Predicate<BlockPos>[] altoAvoidWalkThrough;
+    // (Tuning avoid_wall) those cells are walls to the search, their air too
+    public final boolean altoAvoidWall;
     // one pos for the searching thread to reuse. predicates must not keep it, it's about to become somewhere else
     private final BlockPos.MutableBlockPos altoPos;
 
@@ -289,6 +291,7 @@ public class CalculationContext {
         this.altoPlaceAvoiders = altoRules.placeAvoiders;
         this.altoWalkOn = altoRules.forceWalkOn;
         this.altoAvoidWalkThrough = altoRules.avoidWalkThrough;
+        this.altoAvoidWall = adris.altoclef.util.helpers.Tuning.get("avoid_wall", 0) > 0;
         this.altoActive = altoRules.hasPathingRules();
         this.altoPos = altoActive ? new BlockPos.MutableBlockPos() : null;
         this.precomputedData = PrecomputedData.forCurrentSettings();
