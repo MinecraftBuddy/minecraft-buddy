@@ -33,6 +33,8 @@ abstract class ChunkSearchTask extends Task {
     private final ArrayList<ChunkPos> _searchLater = new ArrayList<>();
     private final ArrayList<ChunkPos> _justLoaded = new ArrayList<>();
     private boolean _first = true;
+    // (chunk_flip_hold) the pick held when it goes back and forth between two chunks
+    private final adris.altoclef.util.helpers.ChunkFlip<ChunkPos> _flip = new adris.altoclef.util.helpers.ChunkFlip<>();
     private boolean _finished = false;
 
     private Subscription<ChunkLoadEvent> _onChunkLoad;
@@ -113,7 +115,15 @@ abstract class ChunkSearchTask extends Task {
         if (dropIfOutOfReach(mod)) return null;
 
         // Now that we have an updated map, go to the nearest (sea_stuck_drop_chunk: a chunk dropped as out of reach left out)
-        ChunkPos closest = getBestChunk(mod, reachable(_searchLater));
+        List<ChunkPos> open = reachable(_searchLater);
+        ChunkPos closest = getBestChunk(mod, open);
+        if (adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.ChunkFlip.SWITCH, 1) > 0) {
+            ChunkPos best = closest;
+            closest = _flip.pick(best, open, mod.getWorld().getGameTime());
+            if (_flip.began()) {
+                Debug.logInternal("chunk search: back and forth between two chunks, held on [" + closest.x() + ", " + closest.z() + "] (chunk_flip_hold)");
+            }
+        }
         // (chunk_search_requeue: a best chunk already loaded, whose load event never reached us, is searched here rather than
         // walked to while the buddy stands in it; at most a few a tick, each then out of the queue)
         for (int i = 0; i < 4 && closest != null && adris.altoclef.util.helpers.Tuning.get("chunk_search_requeue", 0) > 0
