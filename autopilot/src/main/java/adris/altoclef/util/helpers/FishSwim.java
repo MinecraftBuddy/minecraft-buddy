@@ -65,11 +65,31 @@ public final class FishSwim {
     // a fish has 3 hp: a sword charged this far kills it, and waiting for more lets it swim off
     public static final float CHARGE = 0.6f;
 
+    // a squid has 10 hp and takes two blows of an iron or diamond sword at this charge, ten ticks apart: a blow sooner than that falls
+    // within its hurt time and does nothing
+    public static final float CHARGE_SQUID = 0.8f;
+    // it bolts from the first blow, up to 15 blocks: from then on it is the one swum after, this long without gain, this long in all,
+    // from this far and this deep
+    public static final long HURT_STALL_TICKS = 100;
+    public static final long HURT_TICKS = 300;
+    public static final double HURT_RANGE = 24;
+    public static final int HURT_DEPTH = 12;
+    public static final int HURT_AIR = 200;
+
     private FishSwim() {
     }
 
     public static boolean on() {
         return Tuning.get(SWITCH, 0) > 0;
+    }
+
+    public static boolean squid() {
+        return Tuning.get("squid_swim", 0) > 0;
+    }
+
+    // how deep under the surface one is swum after: the one hurt deeper, with the air for it
+    public static int depth(boolean hurt, int air) {
+        return hurt && air > HURT_AIR ? HURT_DEPTH : DEPTH;
     }
 
     // how far off a drowned counts: swimming after the fish, or ashore and under way
@@ -140,9 +160,18 @@ public final class FishSwim {
         private final long since;
         private double best;
         private long bestAt;
+        private final long stall;
+        private final long total;
 
         public Chase(int id, double distance, long now) {
+            this(id, distance, now, false);
+        }
+
+        // hurt: one that bolted from a blow gets longer
+        public Chase(int id, double distance, long now, boolean hurt) {
             this.id = id;
+            stall = hurt ? HURT_STALL_TICKS : STALL_TICKS;
+            total = hurt ? HURT_TICKS : FISH_TICKS;
             since = bestAt = now;
             best = distance;
         }
@@ -153,7 +182,7 @@ public final class FishSwim {
                 best = distance;
                 bestAt = now;
             }
-            return now - bestAt >= STALL_TICKS || now - since >= FISH_TICKS;
+            return now - bestAt >= stall || now - since >= total;
         }
 
         public long ticks(long now) {

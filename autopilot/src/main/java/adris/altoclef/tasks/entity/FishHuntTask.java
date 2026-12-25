@@ -23,8 +23,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.fish.Cod;
 import net.minecraft.world.entity.animal.fish.Salmon;
+import net.minecraft.world.entity.animal.squid.Squid;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Drowned;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
@@ -44,6 +46,9 @@ public class FishHuntTask extends Task {
             Biomes.DEEP_COLD_OCEAN, Biomes.FROZEN_OCEAN, Biomes.DEEP_FROZEN_OCEAN);
     private static final Set<ResourceKey<Biome>> COD = Set.of(Biomes.OCEAN, Biomes.DEEP_OCEAN, Biomes.COLD_OCEAN,
             Biomes.DEEP_COLD_OCEAN, Biomes.LUKEWARM_OCEAN, Biomes.DEEP_LUKEWARM_OCEAN);
+    private static final Set<ResourceKey<Biome>> SQUID = Set.of(Biomes.RIVER, Biomes.FROZEN_RIVER, Biomes.OCEAN, Biomes.DEEP_OCEAN,
+            Biomes.COLD_OCEAN, Biomes.DEEP_COLD_OCEAN, Biomes.LUKEWARM_OCEAN, Biomes.DEEP_LUKEWARM_OCEAN, Biomes.WARM_OCEAN,
+            Biomes.FROZEN_OCEAN, Biomes.DEEP_FROZEN_OCEAN);
 
     private final Class<?> _kind;
     private final ItemTarget[] _wanted;
@@ -53,6 +58,9 @@ public class FishHuntTask extends Task {
     // the fish swung at last, and when: gone within a second of it is a catch
     private Entity _swungAt;
     private long _swungTick;
+    // (squid_swim) the squid a blow hurt, -1 for none, and the swing that was counted
+    private int _hurt = -1;
+    private long _hurtSwing = Long.MIN_VALUE / 2;
     private boolean _rising;
     private boolean _begun;
     private Entity _target;
@@ -84,7 +92,7 @@ public class FishHuntTask extends Task {
     }
 
     public static boolean hunts(Class<?> kind) {
-        return kind == Salmon.class || kind == Cod.class;
+        return kind == Salmon.class || kind == Cod.class || kind == Squid.class && FishSwim.squid();
     }
 
     // asked each tick by the hunt above: this swim has something to do now. the target and the hop are picked here
@@ -257,8 +265,16 @@ public class FishHuntTask extends Task {
                 log(String.format(Locale.ROOT, "a %s caught after %.1f s", name(), _chase == null ? 0 : _chase.ticks(now) / 20.0));
                 _tally.caught();
             }
+            if (_swungAt.getId() == _hurt) _hurt = -1;
             _swungAt = null;
             _chase = null;
+        }
+        // (squid_swim) it bolts from the blow, so its chase begins anew, with more time
+        if (_kind == Squid.class && _swungAt instanceof LivingEntity squid && squid.hurtTime > 0 && _swungTick != _hurtSwing && now - _swungTick <= 20) {
+            _hurtSwing = _swungTick;
+            _hurt = squid.getId();
+            _chase = new FishSwim.Chase(_hurt, player.distanceTo(squid), now, true);
+            log(String.format(Locale.ROOT, "a squid hit, %.1f hp left, %.1f blocks off", squid.getHealth(), player.distanceTo(squid)));
         }
         _target = null;
         if (stop) return;
@@ -273,17 +289,18 @@ public class FishHuntTask extends Task {
         }
         if (_target == null) {
             // (the one chased stays the one, a nearer one swimming by is no reason to turn)
-            for (Entity fish : world.getEntities(player, player.getBoundingBox().inflate(FishSwim.RANGE), e -> e.getClass() == _kind && e.isAlive())) {
-                double d = _chase != null && _chase.id == fish.getId() ? 0 : player.distanceTo(fish);
-                if (d < best && d <= FishSwim.RANGE && fish.isInWater() && !shunned(fish.getX(), fish.getZ(), now) && !_tally.skips(fish.getId(), now) && open(world, fish.blockPosition())
-                        && clear(world, player, fish)) {
+            for (Entity fish : world.getEntities(player, player.getBoundingBox().inflate(FishSwim.HURT_RANGE), this::ours)) {
+                boolean hurt = fish.getId() == _hurt;
+                double d = hurt ? -1 : _chase != null && _chase.id == fish.getId() ? 0 : player.distanceTo(fish);
+                if (d < best && player.distanceTo(fish) <= (hurt ? FishSwim.HURT_RANGE : FishSwim.RANGE) && fish.isInWater() && !shunned(fish.getX(), fish.getZ(), now) && !_tally.skips(fish.getId(), now)
+                        && open(world, fish.blockPosition(), FishSwim.depth(hurt, player.getAirSupply())) && clear(world, player, fish)) {
                     best = d;
                     _target = fish;
                 }
             }
         }
         if (_target == null) return;
-        if (_chase == null || _chase.id != _target.getId()) _chase = new FishSwim.Chase(_target.getId(), player.distanceTo(_target), now);
+        if (_chase == null || _chase.id != _target.getId()) _chase = new FishSwim.Chase(_target.getId(), player.distanceTo(_target), now, _target.getId() == _hurt);
         // (a breath is no miss: the clock of the chase waits for it)
         if (_rising) {
             _chase = null;
@@ -291,14 +308,24 @@ public class FishHuntTask extends Task {
             _tally.missed(_target.getId(), now);
             log(String.format(Locale.ROOT, "let go of a %s %.1f blocks off after %.1f s", _target instanceof ItemEntity ? "drop" : name(),
                     player.distanceTo(_target), _chase.ticks(now) / 20.0));
+            if (_target.getId() == _hurt) _hurt = -1;
             _chase = null;
             _target = null;
         }
     }
 
-    // water up to the open air over this cell, no deeper than DEPTH
+    // a grown one of the kind (a baby drops nothing)
+    private boolean ours(Entity e) {
+        return e.getClass() == _kind && e.isAlive() && !(e instanceof LivingEntity mob && mob.isBaby());
+    }
+
     private static boolean open(ClientLevel world, BlockPos at) {
-        for (int i = 0; i <= FishSwim.DEPTH; i++) {
+        return open(world, at, FishSwim.DEPTH);
+    }
+
+    // water up to the open air over this cell, no deeper than this
+    private static boolean open(ClientLevel world, BlockPos at, int depth) {
+        for (int i = 0; i <= depth; i++) {
             BlockPos cell = at.above(i);
             if (!world.getFluidState(cell).is(FluidTags.WATER)) return world.getBlockState(cell).isAir() && world.canSeeSky(cell);
         }
@@ -313,7 +340,7 @@ public class FishHuntTask extends Task {
     // a fish past RANGE with open water over it: over to it first
     private boolean far(LocalPlayer player, ClientLevel world, long now) {
         Entity best = null;
-        for (Entity fish : world.getEntities(player, player.getBoundingBox().inflate(FishSwim.APPROACH), e -> e.getClass() == _kind && e.isAlive())) {
+        for (Entity fish : world.getEntities(player, player.getBoundingBox().inflate(FishSwim.APPROACH), this::ours)) {
             if (fish.isInWater() && !_tally.skips(fish.getId(), now) && player.distanceTo(fish) > FishSwim.RANGE
                     && !shunned(fish.getX(), fish.getZ(), now) && open(world, fish.blockPosition())
                     && wayClear(player, world, fish.getBlockX(), fish.getBlockZ())
@@ -350,7 +377,7 @@ public class FishHuntTask extends Task {
         if (!world.hasChunk(x >> 4, z >> 4)) return false;
         BlockPos top = new BlockPos(x, world.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
         return world.getFluidState(top).is(FluidTags.WATER) && world.getFluidState(top.below(2)).is(FluidTags.WATER)
-                && world.getBiome(top).unwrapKey().filter((_kind == Salmon.class ? SALMON : COD)::contains).isPresent();
+                && world.getBiome(top).unwrapKey().filter((_kind == Salmon.class ? SALMON : _kind == Squid.class ? SQUID : COD)::contains).isPresent();
     }
 
     private void go(int x, int z, int fish, long now) {
@@ -463,7 +490,7 @@ public class FishHuntTask extends Task {
         _hands.swim(mod, player, _target.getBoundingBox().getCenter());
         setDebugState(drop ? "Swimming through a drop" : "Swimming at a " + name());
         // (the sword at CHARGE: a full one also ends the sprint, and with it the swim)
-        if (!drop && player.getAttackStrengthScale(0.5f) >= FishSwim.CHARGE && mod.getControllerExtras().attack(_target)) {
+        if (!drop && player.getAttackStrengthScale(0.5f) >= (_kind == Squid.class ? FishSwim.CHARGE_SQUID : FishSwim.CHARGE) && mod.getControllerExtras().attack(_target)) {
             _swungAt = _target;
             _swungTick = now;
         }

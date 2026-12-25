@@ -31,9 +31,12 @@ public class CollectLightGrayDyeTask extends ResourceTask {
     private static final Block[] FLOWER_BLOCKS = ItemHelper.itemsToBlocks(FLOWERS);
     static final int FLOWER_TICKS = 5 * 60 * 20;
     static final int INK_YIELD = 3;
+    // the hunt for ink goes on this long after the last squid in sight: the way to other water leads out of sight of them
+    static final int INK_HOLD = 3 * 60 * 20;
 
     private final int _count;
     private int _ticks;
+    private int _inkUntil;
     private Source _last;
 
     public CollectLightGrayDyeTask(int count) {
@@ -67,8 +70,10 @@ public class CollectLightGrayDyeTask extends ResourceTask {
         int have = storage.getItemCount(Items.DYE.lightGray());
         var tracker = mod.getBlockTracker();
         boolean flowerSeen = tracker.anyFound(p -> !tracker.unreachable(p) && !BaseGuard.refusesTarget(mod.getWorld(), p), FLOWER_BLOCKS);
+        boolean squid = mod.getEntityTracker().entityFound(Squid.class);
         Source source = choose(_count - have, storage.getItemCount(FLOWERS),
-                storage.getItemCount(Items.DYE.black(), Items.INK_SAC), flowerSeen, mod.getEntityTracker().entityFound(Squid.class), _ticks);
+                storage.getItemCount(Items.DYE.black(), Items.INK_SAC), flowerSeen, squid || _ticks < _inkUntil, _ticks);
+        if (source == Source.INK && squid) _inkUntil = _ticks + INK_HOLD;
         if (source != _last) {
             Debug.logInternal("light gray dye: " + source + " after " + _ticks / 20 + " s, " + have + " of " + _count);
             _last = source;

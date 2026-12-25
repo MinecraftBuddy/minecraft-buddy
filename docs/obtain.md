@@ -678,6 +678,8 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
   in the sea, salmon in rivers and cold seas. With a drowned with a trident, or three of any, within 24 blocks
   (14 from the shore) the buddy leaves the water for land on the other side and looks for fish 40 blocks or more from
   there.
+- **Squid** (ink sacs, and the dyes made of them) are swum after the same way, in rivers and seas (`squid_swim`, on by
+  default). A squid bolts from the first blow, so the one that was hit is followed for up to 15 seconds. Glow squid are not.
 - **Away from the base an order takes what it needs where it stands, also out of a build.** Within 64 blocks of the
   base's bed only ground, small plants and leaves in the way are broken, and wool blocks are never taken anywhere.
   Farther off, logs, leaves or glass of a build, yours or another player's, count as free to take. Every asked order

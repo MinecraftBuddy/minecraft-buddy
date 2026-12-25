@@ -31,6 +31,17 @@ public class FishSwimTest {
         assertTrue(near.lost(5, 1200));
     }
 
+    /** A squid bolts from the first blow: the chase of a hurt one lasts longer, and goes deeper with the air for it. */
+    @Test
+    public void aHurtSquidGetsLonger() {
+        FishSwim.Chase chase = new FishSwim.Chase(1, 2.5, 0, true);
+        assertFalse(chase.lost(12, FishSwim.STALL_TICKS));
+        assertTrue(chase.lost(12, FishSwim.HURT_STALL_TICKS));
+        assertEquals(FishSwim.HURT_DEPTH, FishSwim.depth(true, 300));
+        assertEquals(FishSwim.DEPTH, FishSwim.depth(true, FishSwim.HURT_AIR));
+        assertEquals(FishSwim.DEPTH, FishSwim.depth(false, 300));
+    }
+
     @Test
     public void onAfterThreeMissesOrAnEmptyWater() {
         FishSwim.Tally t = new FishSwim.Tally();
