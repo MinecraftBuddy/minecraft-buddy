@@ -112,10 +112,12 @@ final class FlyHome {
 	/**
 	 * The items whose order may scout, by name (the rockets the pass takes): the biome-bound blocks, the dyes from cactus and
 	 * the cookie, whose cocoa grows in the jungle alone (an order of 4 cookies walked its half hour with 64 rockets, one short
-	 * of the line for the cocoa, 19 Dec 2026).
+	 * of the line for the cocoa, 19 Dec 2026). What the autopilot's BiomeWant gets belongs here too: the wild plants and the snow
+	 * stood in that table alone, and their orders turned back from every line with "too few rockets" (25 Dec 2026).
 	 */
 	private static final String[] SCOUT_ITEMS = { "red_sand", "cactus", "acacia", "cherry", "jungle", "cocoa", "cookie", "bamboo",
-		"melon", "mangrove", "dark_oak", "pale_oak", "poplar", "spruce", "lily_pad", "green_", "lime_", "cyan_", "cod" };
+		"melon", "mangrove", "dark_oak", "pale_oak", "poplar", "spruce", "lily_pad", "green_", "lime_", "cyan_", "cod",
+		"dry_grass", "snow", "sweet_berries", "wildflowers", "pink_petals", "red_shrub" };
 
 	private static Mission mission = Mission.HOME;
 	private static adris.altoclef.util.helpers.BiomeWant.Where scoutWhere;

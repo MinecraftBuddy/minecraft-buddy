@@ -136,6 +136,9 @@ class FlyHomeTest {
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("cooked_cod", true, true));
 		// a made thing whose making grows in one biome alone
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("cookie", true, true));
+		for (String plant : new String[] { "short_dry_grass", "tall_dry_grass", "snow", "snow_block", "snowball", "sweet_berries", "wildflowers",
+				"pink_petals", "red_shrub", "cactus_flower", "poplar_planks" })
+			assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor(plant, true, true), plant);
 		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("salmon", true, true));
 		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("smooth_red_sandstone", false));
 		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("diamond", true));
