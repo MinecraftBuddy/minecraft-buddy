@@ -1,6 +1,7 @@
 package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
+import adris.altoclef.Debug;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.InteractWithBlockTask;
 import adris.altoclef.tasks.ResourceTask;
@@ -29,6 +30,9 @@ public class CollectMudTask extends ResourceTask {
     private static final double DROP_WAIT_SECONDS = 2;
     // a bottle was emptied and the block is still dirt: the server's answer is on its way. a click on the mud itself would drink the next one
     static final int POUR_WAIT_TICKS = 20;
+    // no bottle emptied on the block for this long: another place. on a slope the dirt went down two over the feet with no way up to its
+    // top, and the click tried for 90 s, twice (realfort-modderplant-proef run 14)
+    static final int POUR_TRY_TICKS = 300;
 
     private final int _targetCount;
     private final TimerGame _dropWait = new TimerGame(DROP_WAIT_SECONDS);
@@ -38,6 +42,7 @@ public class CollectMudTask extends ResourceTask {
     private boolean _waitingForDrop;
     private int _waterBefore = -1;
     private int _pourWait;
+    private int _pourTicks;
 
     public CollectMudTask(int count) {
         super(new ItemTarget(Items.MUD, count));
@@ -49,6 +54,11 @@ public class CollectMudTask extends ResourceTask {
         if (mud) return Step.BREAK;
         if (!dirt) return Step.NONE;
         return waitTicks > 0 ? Step.WAIT : Step.POUR;
+    }
+
+    // the top of a block put down there can be clicked from where the buddy stands: no higher than the feet, and not down a hole
+    static boolean topInReach(int y, int feetY) {
+        return y <= feetY && y >= feetY - 2;
     }
 
     // the slot (0 to 35) of a water bottle, -1 for none: any other potion is the same item, and a click with it on dirt drinks it
@@ -94,6 +104,7 @@ public class CollectMudTask extends ResourceTask {
                 _placed = _placer.getPlaced();
                 _waterBefore = -1;
                 _pourWait = 0;
+                _pourTicks = 0;
             } else {
                 dropChild(mod);
             }
@@ -105,8 +116,12 @@ public class CollectMudTask extends ResourceTask {
         }
         if (_placed != null) {
             BlockState state = mod.getWorld().getBlockState(_placed);
-            if (_waterBefore > water) _pourWait = POUR_WAIT_TICKS;
-            else if (_pourWait > 0) _pourWait--;
+            if (_waterBefore > water) {
+                _pourWait = POUR_WAIT_TICKS;
+                _pourTicks = 0;
+            } else if (_pourWait > 0) {
+                _pourWait--;
+            }
             _waterBefore = water;
             switch (step(state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK), state.is(Blocks.MUD), _pourWait)) {
                 case WAIT -> {
@@ -124,6 +139,12 @@ public class CollectMudTask extends ResourceTask {
                         // grass has crept over it, and grass takes no water: dug and put down again
                         setDebugState("Digging the dirt up again");
                         return new DestroyBlockTask(_placed);
+                    }
+                    if (++_pourTicks > POUR_TRY_TICKS) {
+                        Debug.logInternal("mud: no bottle emptied on the dirt at " + _placed.toShortString() + " in " + POUR_TRY_TICKS / 20 + " s, another place");
+                        _placed = null;
+                        _pourTicks = 0;
+                        break;
                     }
                     int slot = waterSlot(mod);
                     if (slot >= 0 && !PotionHelper.is(mod.getPlayer().getMainHandItem(), Potions.WATER)) {
@@ -164,7 +185,7 @@ public class CollectMudTask extends ResourceTask {
         }
         // the old child goes first, or Task.tick keeps ticking it for the new placer (CollectStrippedBambooTask)
         dropChild(mod);
-        _placer = new PlaceBlockNearbyTask(pos -> dry(mod, pos), Blocks.DIRT);
+        _placer = new PlaceBlockNearbyTask(pos -> dry(mod, pos) && topInReach(pos.getY(), mod.getPlayer().blockPosition().getY()), Blocks.DIRT);
         setDebugState("Putting down the dirt");
         return _placer;
     }
@@ -176,6 +197,7 @@ public class CollectMudTask extends ResourceTask {
             _waitingForDrop = false;
             _waterBefore = -1;
             _pourWait = 0;
+            _pourTicks = 0;
         }
         _placer = null;
     }

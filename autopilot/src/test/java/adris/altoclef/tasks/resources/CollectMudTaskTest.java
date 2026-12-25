@@ -4,6 +4,7 @@ import static adris.altoclef.tasks.resources.CollectMudTask.POUR_WAIT_TICKS;
 import static adris.altoclef.tasks.resources.CollectMudTask.Step.*;
 import static adris.altoclef.tasks.resources.CollectMudTask.step;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import adris.altoclef.TaskCatalogue;
@@ -25,6 +26,16 @@ public class CollectMudTaskTest {
         assertEquals(WAIT, step(true, false, POUR_WAIT_TICKS));
         assertEquals(BREAK, step(false, true, POUR_WAIT_TICKS));
         assertEquals(NONE, step(false, false, 0));
+    }
+
+    // modderplant run 14: feet at y 89 on a slope, the dirt at 91
+    @Test
+    public void theDirtGoesNoHigherThanTheFeet() {
+        assertTrue(CollectMudTask.topInReach(89, 89));
+        assertTrue(CollectMudTask.topInReach(88, 89));
+        assertFalse(CollectMudTask.topInReach(90, 89));
+        assertFalse(CollectMudTask.topInReach(91, 89));
+        assertFalse(CollectMudTask.topInReach(86, 89));
     }
 
     @Test
