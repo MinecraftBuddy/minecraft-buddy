@@ -1654,6 +1654,7 @@ public final class Tuning {
             java.util.Map.entry("route_brew_one", 1.0),
             // (12 Nov 2026, a fix: at a camp spot only a fire within a block of its radius is put out, CollectBlazeRodsTask)
             java.util.Map.entry("fire_at_spot", 1.0),
+            java.util.Map.entry("fire_walk_once", 1.0),
             // (12 Nov 2026, a fix, look 62: no box by the spawner that needs more blocks than the bag holds, CollectBlazeRodsTask)
             java.util.Map.entry("pillbox_bag_check", 1.0),
             // (12 Nov 2026, a fix of M3.3: raw gold smelted in batches of 16, not all at the end, CollectGoldIngotTask)

@@ -1146,6 +1146,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
             }
             if (_campStep == null && campHere(mod, camp, campRadius)) _rushWalkTicks = 0;
             if (_campStep == null && !campHere(mod, camp, campRadius)) {
+                if (_fireWalk.outOfCamp(mod.getWorld().getGameTime())) Debug.logInternal("blaze camp: the walk to a fire led out of the camp, that fire left for " + FireWalk.LEFT_TICKS / 20 + " s");
                 setDebugState("Going to blaze spawner (" + (RunZones.INSTANCE.active(_zoneNow) + _deathZones.active(_zoneNow)) + " zones)");
                 _toSpawner = true;
                 return campWalk(mod, camp);
@@ -1179,6 +1180,9 @@ public class CollectBlazeRodsTask extends ResourceTask {
             // of the brewed potions' minutes in the runs that died in phase 6, 12 Nov 2026)
             if (nearestFire.isPresent() && _campSpot != null && adris.altoclef.util.helpers.Tuning.get("fire_at_spot", 1) > 0
                     && !nearestFire.get().closerToCenterThan(Vec3.atCenterOf(camp), campRadius + 1)) nearestFire = Optional.empty();
+            // (Tuning fire_walk_once, a fix, on by default: with no camp spot the same turns, FireWalk)
+            if (nearestFire.isPresent() && adris.altoclef.util.helpers.Tuning.get("fire_walk_once", 1) > 0
+                    && _fireWalk.left(nearestFire.get(), mod.getWorld().getGameTime())) nearestFire = Optional.empty();
             boolean fireLimit = adris.altoclef.util.helpers.Tuning.get("fire_limit", 0) > 0;
             if (fireLimit && nearestFire.isPresent() && _fireLeft.contains(nearestFire.get())) nearestFire = Optional.empty();
             // (Tuning fireproof_rush: no fire put out while the effect has more than ten seconds left; the rods are picked up
@@ -1196,6 +1200,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
                     nearestFire = Optional.empty();
                 }
             }
+            _fireWalk.to(nearestFire.orElse(null));
             if (nearestFire.isPresent()) {
                 setDebugState("Clearing fire around spawner to prevent loss of blaze rods.");
                 return new PutOutFireTask(nearestFire.get());
@@ -4999,6 +5004,40 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private BlockPos _fireAt;
     private int _fireTicks;
     private final java.util.Set<BlockPos> _fireLeft = new java.util.HashSet<>();
+    private final FireWalk _fireWalk = new FireWalk();
+
+    /**
+     * A fire whose walk leads out of the camp is left for a while. Out of the camp's radius the walk back to it comes first, inside it
+     * the fire again: "Going to blaze spawner" and "Clearing fire" by turns, a fire four below the camp, three to six minutes of the
+     * potion in three of twelve anchor runs (25 Dec 2026). A fire in reach from the camp is put out as before.
+     */
+    static final class FireWalk {
+        static final int LEFT_TICKS = 60 * 20;
+        private final java.util.Map<BlockPos, Long> left = new java.util.HashMap<>();
+        private BlockPos at;
+
+        /** The fire put out this tick at the camp, null with none. */
+        void to(BlockPos fire) {
+            at = fire;
+        }
+
+        /** This tick the buddy is out of the camp: true when a fire was being put out until now, which is left from here. */
+        boolean outOfCamp(long now) {
+            if (at == null) return false;
+            left.put(at, now);
+            at = null;
+            return true;
+        }
+
+        boolean left(BlockPos fire, long now) {
+            Long since = left.get(fire);
+            if (since == null) return false;
+            if (now >= since && now - since < LEFT_TICKS) return true;
+            left.remove(fire);
+            return false;
+        }
+    }
+
     private BlazePillboxTask _doorGaveUp;
 
     // the last standing pillbox's open side (its door, else its look out), the fire-proof camp once its potion is drunk
