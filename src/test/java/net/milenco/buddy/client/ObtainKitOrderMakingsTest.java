@@ -59,6 +59,19 @@ class ObtainKitOrderMakingsTest {
 		assertTrue(read.station("crafting_table"));
 	}
 
+	/** The logs in the base's chest are taken to be stripped (realfort-verhout r7); without them the trees are, nothing is chopped first. */
+	@Test
+	void theLogsToStripComeFromTheBase() {
+		ObtainPlanTest.World w = new ObtainPlanTest.World();
+		w.stations.add("crafting_table");
+		w.add("diamond_axe", 1);
+		w.base.put("iron_chain", 5);
+		w.base.put("dark_oak_log", 16);
+		assertEquals(Map.of("iron_chain", 2, "dark_oak_log", 6), ObtainKit.orderTakes(ObtainPlan.plan("dark_oak_hanging_sign", 4, w)));
+		w.base.remove("dark_oak_log");
+		assertTrue(ObtainPlan.plan("dark_oak_hanging_sign", 4, w).steps().stream().noneMatch(s -> "dark_oak_log".equals(s.item())));
+	}
+
 	@Test
 	void noPlanNoTakes() {
 		assertTrue(ObtainKit.orderTakes(null).isEmpty());

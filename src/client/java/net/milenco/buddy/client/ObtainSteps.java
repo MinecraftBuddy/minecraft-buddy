@@ -84,7 +84,7 @@ final class ObtainSteps {
 				case "nether portal" -> new Portal(s, p);
 				case "through the portal", "back to the overworld" -> new Through(s, p);
 				case "find stronghold" -> new FindStronghold(s, p);
-				case "strip a log" -> new Strip(s, p);
+				case "strip a log", "strip a carried log" -> new Strip(s, p);
 				case "end portal" -> new EndPortal(s, p);
 				default -> null;
 			};

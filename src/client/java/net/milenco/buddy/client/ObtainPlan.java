@@ -269,9 +269,13 @@ final class ObtainPlan {
 		// a log in the world clicked with an axe, then chopped: every stripped log and stem (AltoClef strips the same way).
 		// Dear on purpose: a stripped log fits wherever a log does (#logs), and planks must never be planned by way of an
 		// axe made of planks
-		for (String w : List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak"))
-			special("stripped_" + w + "_log", "strip a log", 40, "+tool:axe:0", 1);
-		for (String w : List.of("crimson", "warped")) special("stripped_" + w + "_stem", "strip a log", 40, "+tool:axe:0", 1);
+		// A log at hand is put down, stripped and chopped: a little under the tree, so the bag's and the base's logs are taken and
+		// a log is never chopped first to be stripped after
+		for (String w : List.of("oak_log", "spruce_log", "birch_log", "jungle_log", "acacia_log", "dark_oak_log", "mangrove_log",
+			"cherry_log", "pale_oak_log", "poplar_log", "crimson_stem", "warped_stem")) {
+			special("stripped_" + w, "strip a log", 40, "+tool:axe:0", 1);
+			special("stripped_" + w, "strip a carried log", 38, "+tool:axe:0", 1, w, 1);
+		}
 		// the elytra hangs in an End ship's item frame: the End's outer islands, after the dragon
 		special("elytra", "end ship", 3600, "@end", 1);
 		special("dragon_head", "end ship", 3600, "@end", 1);

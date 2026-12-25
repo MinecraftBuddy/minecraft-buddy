@@ -15,21 +15,26 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 // stripped bamboo blocks. a bamboo block never stands in the world (it is nine bamboo, crafted), so the log stripper had
 // nothing to strip and wandered until the order ran out (bamboo hanging sign, 0 of 9 on the rig). this one does what a player
 // does: craft the blocks, put one down beside the buddy, strip it with an axe, break it, pick it up, then the next one.
-// the strip and the break are the log stripper's own (same axes, InteractWithBlockTask, DestroyBlockTask)
+// the strip and the break are the log stripper's own (same axes, InteractWithBlockTask, DestroyBlockTask).
+// (25 Dec 2026) and with a log of any kind in the bag the log stripper hands it here: put down, stripped, broken (carried())
 public class CollectStrippedBambooTask extends ResourceTask {
     // a stack at most in one fetch: the matching-materials crafts ask "until told to stop" (a huge count) unless they say
     // otherwise, and that must not send the buddy off for a million bamboo
     static final int MAX_BATCH = 64;
     // how long a broken block's drop gets to land in the bag before the count is trusted again
     private static final double DROP_WAIT_SECONDS = 2;
-    private static final Block[] STRIPPED = new Block[]{Blocks.STRIPPED_BAMBOO_BLOCK};
 
+    private final Item _strippedItem;
+    private final Item _logItem;
+    private final Block _strippedBlock;
+    private final Block _logBlock;
+    // the logs in the bag and no more: nothing is fetched, and spent() says when they are gone
+    private final boolean _carriedOnly;
     private final int _targetCount;
     private final TimerGame _dropWait = new TimerGame(DROP_WAIT_SECONDS);
     private PlaceBlockNearbyTask _placer;
@@ -40,8 +45,27 @@ public class CollectStrippedBambooTask extends ResourceTask {
     private boolean _begun;
 
     public CollectStrippedBambooTask(int count) {
-        super(new ItemTarget(Items.STRIPPED_BAMBOO_BLOCK, count));
+        this(Items.STRIPPED_BAMBOO_BLOCK, Items.BAMBOO_BLOCK, count, false);
+    }
+
+    private CollectStrippedBambooTask(Item stripped, Item log, int count, boolean carriedOnly) {
+        super(new ItemTarget(stripped, count));
+        _strippedItem = stripped;
+        _logItem = log;
+        _strippedBlock = Block.byItem(stripped);
+        _logBlock = Block.byItem(log);
+        _carriedOnly = carriedOnly;
         _targetCount = count;
+    }
+
+    // the logs of this kind in the bag stripped, up to count stripped ones held
+    static CollectStrippedBambooTask carried(Item stripped, Item log, int count) {
+        return new CollectStrippedBambooTask(stripped, log, count, true);
+    }
+
+    // no log in the bag and none standing that this task put down
+    boolean spent(AltoClef mod) {
+        return _placed == null && _placer == null && !placerMayRun(mod.getItemStorage().getItemCountInventoryOnly(_logItem));
     }
 
     // whether a stripped log is this task's (placed, then stripped) rather than the log stripper's (stripped where it stands)
@@ -79,7 +103,7 @@ public class CollectStrippedBambooTask extends ResourceTask {
 
     @Override
     protected void onResourceStart(AltoClef mod) {
-        mod.getBlockTracker().trackBlock(STRIPPED);
+        mod.getBlockTracker().trackBlock(_strippedBlock);
     }
 
     @Override
@@ -88,11 +112,11 @@ public class CollectStrippedBambooTask extends ResourceTask {
             setDebugState("Getting axe for stripping");
             return TaskCatalogue.getItemTask(Items.WOODEN_AXE, 1);
         }
-        int held = mod.getItemStorage().getItemCount(Items.STRIPPED_BAMBOO_BLOCK);
+        int held = mod.getItemStorage().getItemCount(_strippedItem);
         if (_placer != null) {
             boolean placed = _placer.isFinished(mod);
-            if (!placed && placerMayRun(mod.getItemStorage().getItemCount(Items.BAMBOO_BLOCK))) {
-                setDebugState("Placing a bamboo block to strip");
+            if (!placed && placerMayRun(mod.getItemStorage().getItemCount(_logItem))) {
+                setDebugState("Placing a block to strip");
                 return _placer;
             }
             if (placed) {
@@ -109,16 +133,16 @@ public class CollectStrippedBambooTask extends ResourceTask {
         }
         if (_placed != null) {
             BlockState state = mod.getWorld().getBlockState(_placed);
-            if (state.is(Blocks.STRIPPED_BAMBOO_BLOCK)) {
+            if (state.is(_strippedBlock)) {
                 _heldWhileStanding = held;
                 _waitingForDrop = false;
-                setDebugState("Breaking the bamboo block we stripped");
+                setDebugState("Breaking the block we stripped");
                 return new DestroyBlockTask(_placed);
             }
-            if (state.is(Blocks.BAMBOO_BLOCK)) {
+            if (state.is(_logBlock)) {
                 _heldWhileStanding = held;
                 _waitingForDrop = false;
-                setDebugState("Stripping the bamboo block we placed");
+                setDebugState("Stripping the block we placed");
                 return new InteractWithBlockTask(new ItemTarget(CollectStrippedLogTask._axes), _placed);
             }
             // broken: the drop lands in the bag by itself or the pickup in ResourceTask fetches it. until it does the count is
@@ -135,15 +159,15 @@ public class CollectStrippedBambooTask extends ResourceTask {
             _waitingForDrop = false;
         }
         // stripped bamboo already standing (one placed earlier), mined as the log stripper mines standing stripped logs
-        if (mod.getBlockTracker().getNearestTracking(STRIPPED).isPresent()) {
+        if (!_carriedOnly && mod.getBlockTracker().getNearestTracking(_strippedBlock).isPresent()) {
             setDebugState("Getting stripped bamboo block");
-            return new MineAndCollectTask(new ItemTarget(Items.STRIPPED_BAMBOO_BLOCK), STRIPPED, MiningRequirement.HAND);
+            return new MineAndCollectTask(new ItemTarget(_strippedItem), new Block[]{_strippedBlock}, MiningRequirement.HAND);
         }
-        int blocks = mod.getItemStorage().getItemCount(Items.BAMBOO_BLOCK);
+        int blocks = mod.getItemStorage().getItemCount(_logItem);
         int hold = blocksToHold(_targetCount, held, blocks, _begun);
-        if (hold > 0) {
+        if (hold > 0 && !_carriedOnly) {
             setDebugState("Getting bamboo blocks to strip");
-            return TaskCatalogue.getItemTask(Items.BAMBOO_BLOCK, hold);
+            return TaskCatalogue.getItemTask(_logItem, hold);
         }
         if (!placerMayRun(blocks)) {
             // nothing owed and no block: the count is met, nothing to place
@@ -156,8 +180,8 @@ public class CollectStrippedBambooTask extends ResourceTask {
         // one, which never ran: every block went down and none was stripped, then "Nothing to place" for 13 minutes
         // (realfort-bambord-proef r1). the old child goes first, so the placer asked is the placer ticked
         dropChild(mod);
-        _placer = new PlaceBlockNearbyTask(Blocks.BAMBOO_BLOCK);
-        setDebugState("Placing a bamboo block to strip");
+        _placer = new PlaceBlockNearbyTask(_logBlock);
+        setDebugState("Placing a block to strip");
         return _placer;
     }
 
@@ -169,24 +193,24 @@ public class CollectStrippedBambooTask extends ResourceTask {
             _waitingForDrop = false;
         }
         _placer = null;
-        mod.getBlockTracker().stopTracking(STRIPPED);
+        mod.getBlockTracker().stopTracking(_strippedBlock);
     }
 
     @Override
     protected boolean isEqualResource(ResourceTask other) {
         if (other instanceof CollectStrippedBambooTask task) {
-            return task._targetCount == _targetCount;
+            return task._targetCount == _targetCount && task._strippedItem == _strippedItem && task._carriedOnly == _carriedOnly;
         }
         return false;
     }
 
     @Override
     protected String toHudString() {
-        return "Stripping bamboo blocks";
+        return _carriedOnly ? "Stripping the logs in the bag" : "Stripping bamboo blocks";
     }
 
     @Override
     protected String toDebugStringName() {
-        return "Collect Stripped Bamboo";
+        return _carriedOnly ? "Strip Carried " + _logItem : "Collect Stripped Bamboo";
     }
 }

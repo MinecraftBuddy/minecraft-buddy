@@ -92,6 +92,13 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
     private boolean _pushedBehaviour;
     // step off -> baritone walks right back on -> step off... more than this and we give the block up
     private final StepOffGuard _stepOffs = new StepOffGuard(3);
+    // (25 Dec 2026) the times a dig broke off to get closer, without RANGE_DIG_TICKS of digging in a row between them. at the edge of
+    // the reach the hop towards the block brings it in range, the dig cancels the path, the feet come down and it is out of
+    // range again: 500 times in four minutes on one log over water (realfort-verhout r7). past RANGE_FLIPS the block is given up
+    static final int RANGE_FLIPS = 20;
+    static final int RANGE_DIG_TICKS = 40;
+    private final StepOffGuard _rangeFlips = new StepOffGuard(RANGE_FLIPS);
+    private int _digTicks;
     private final ToolSwap _toolSwap = new ToolSwap();
     // ticks the swap was held off for pathing / eating. a stuck isPathing() is the same never-swings stall
     private int _swapBlockedTicks;
@@ -625,6 +632,8 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
         // Reset move checker and stuck check.
         _moveChecker.newTarget();
         stuckCheck.newTarget();
+        _rangeFlips.reset();
+        _digTicks = 0;
         _stepOffs.reset();
         _reachHold.reset();
         _lastReach = null;
@@ -977,6 +986,10 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
             _triedFeet.clear();
             stuckCheck.reset();
             _stepOffs.reset();
+            _rangeFlips.tick(false);
+            if (++_digTicks >= RANGE_DIG_TICKS) {
+                _rangeFlips.reset();
+            }
             if (crackingThis(mod)) {
                 _sideIdle.reset();
                 _sideTotal.reset();
@@ -1133,6 +1146,11 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
                 mod.getBlockTracker().requestBlockUnreachable(_pos);
             }
             isMining = false;
+            _digTicks = 0;
+            if (!waitForLand && _rangeFlips.tick(true)) {
+                Debug.logInternal("Destroy " + _what + " at " + _pos.toShortString() + ": in and out of reach " + RANGE_FLIPS + " times, giving it up");
+                mod.getBlockTracker().requestBlockUnreachable(_pos, 0);
+            }
             if (waitForLand) {
                 // we're doing what we meant to, the progress checkers don't get a say. the clock in WaterBreakGuard is the way out
                 _moveChecker.reset();

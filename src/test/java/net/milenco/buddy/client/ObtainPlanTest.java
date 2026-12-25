@@ -103,6 +103,11 @@ class ObtainPlanTest {
 							assertTrue(hasTool("axe", 0), "strip without an axe: " + inv);
 							add(s.item(), s.count());
 						}
+						case "strip a carried log" -> {
+							assertTrue(hasTool("axe", 0), "strip without an axe: " + inv);
+							assertTrue(take(List.of(s.item().replace("stripped_", "")), s.count()), "no log to strip: " + inv);
+							add(s.item(), s.count());
+						}
 						case "cast obsidian" -> {
 							// the lava is fetched in a bucket of its own for each block, the empty one coming back after the pour
 							assertTrue(inv("water_bucket") >= 1 && inv("diamond_pickaxe") >= 1 && inv("bucket") + inv("lava_bucket") >= 1,

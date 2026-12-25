@@ -133,6 +133,30 @@ public class CollectStrippedLogTask extends ResourceTask {
         }
     }
 
+    // (25 Dec 2026) logs in the bag come first: put down, stripped and broken where the buddy stands, as a player at home does. with
+    // dark oak logs in the base's chest an order of dark oak hanging signs walked 20 minutes for a tree (realfort-verhout r7)
+    private CollectStrippedBambooTask _carried;
+
+    private Task stripCarried(AltoClef mod) {
+        if (_carried == null && _lastStripped == null) {
+            for (Item stripped : _strippedLogs) {
+                Item log = ItemHelper.strippedToLogs(stripped);
+                if (log != null && log != Items.AIR && mod.getItemStorage().getItemCountInventoryOnly(log) > 0) {
+                    _carried = CollectStrippedBambooTask.carried(stripped, log, _targetCount);
+                    break;
+                }
+            }
+        }
+        if (_carried == null) {
+            return null;
+        }
+        if (_carried.spent(mod)) {
+            _carried = null;
+            return null;
+        }
+        return _carried;
+    }
+
     private Task strip() {
         setDebugState("Stripping log");
         return new InteractWithBlockTask(new ItemTarget(_axes), _lastStripped).crouchReach();
@@ -187,6 +211,11 @@ public class CollectStrippedLogTask extends ResourceTask {
         if (!mod.getItemStorage().hasItem(_axes)) {
             setDebugState("Getting axe for stripping");
             return TaskCatalogue.getItemTask(Items.WOODEN_AXE, 1);
+        }
+        Task carried = stripCarried(mod);
+        if (carried != null) {
+            setDebugState("Stripping the logs in the bag");
+            return carried;
         }
         // (18 Dec 2026) the nether's stems: with none of them nor their stripped kind in view in the wrong dimension, there first.
         // the catalogue's forced dimension is a flag each task reads itself, as CollectCropTask does; without this an order of
