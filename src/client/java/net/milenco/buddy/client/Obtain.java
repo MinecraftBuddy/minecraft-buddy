@@ -1901,7 +1901,10 @@ final class Obtain {
 	private static final int HOME_TRIES = 3;
 	private static long packSince;
 
-	/** The stocking pass under way: the bag's armour stays where it is meanwhile (Stash.wearBest), or a piece put on is taken twice. */
+	/** The part of packing() that takes the kit out of the base's chests: in danger the armour goes on meanwhile (WearPace.inBag). */
+	static boolean stocking() { return item != null && exec instanceof Alto.Run r && r.pack(); }
+
+	/** The stocking pass under way, or what the chests get put back: the bag's armour stays where it is meanwhile (Stash.wearBest). */
 	static boolean packing() { return item != null && exec instanceof Alto.Run r && (r.pack() || r.goldHome() || r.leave()); }
 
 	/**
