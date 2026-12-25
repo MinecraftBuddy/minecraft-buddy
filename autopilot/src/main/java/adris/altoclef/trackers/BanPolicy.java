@@ -99,6 +99,12 @@ public final class BanPolicy {
         return bans.banGrowing(Key.entity(id), "lava by it: " + what, LAVA_SHORE, grow, Until.HIT_US);
     }
 
+    // (Tuning wet_wall_ban) a foe behind a block that is not dug for the water by it (WetWall): 2, 4 and 8 minutes, then for the run
+    // or until it hits us. a foe in a lake stays there, and the hunt's search may bring the buddy back past it
+    public static boolean wetWall(Bans bans, int id, String what) {
+        return bans.banGrowing(Key.entity(id), "behind a block with water by it: " + what, NO_PATH, ENTITY_GROWS, Until.HIT_US);
+    }
+
     // ---- entities. `what` is EntityTracker.describe, it goes in the line
 
     // DropPatience ran out: walked at it for 5 s without getting closer, or 30 s in all

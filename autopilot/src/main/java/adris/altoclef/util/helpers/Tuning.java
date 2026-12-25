@@ -514,6 +514,9 @@ public final class Tuning {
             // a mob that strikes out again on "couldn't reach": 60 s, 120 s, 240 s, then for the run or until it hits us (Bans,
             // BanPolicy): one zombie banned 25 times in 40 minutes, 60 s each time
             java.util.Map.entry("entity_ban_grow", 1.0),
+            // a foe behind a block that is not dug for the water by it is let go of after ten seconds in reach (WetWall): 20 minutes
+            // up and down a tunnel after three skeletons in an underground lake (mobs38 run 40, 25 Dec 2026)
+            java.util.Map.entry("wet_wall_ban", 1.0),
             // a spot a branch mine left, or gave up leaving, is not left again by a later mine of the order (MineLeave, BranchMineTask):
             // the route's switch between the helmet and the gold made a new task that set out from the same spot again
             java.util.Map.entry("mine_leave_once", 1.0),

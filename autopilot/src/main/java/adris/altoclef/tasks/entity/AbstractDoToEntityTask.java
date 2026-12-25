@@ -25,6 +25,7 @@ import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.SafeStand;
 import adris.altoclef.util.helpers.StandCap;
 import adris.altoclef.util.helpers.WaitCap;
+import adris.altoclef.util.helpers.WetWall;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.ReachRules;
 import adris.altoclef.util.helpers.StorageHelper;
@@ -294,6 +295,17 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                 } else if (verdict == WaitCap.Verdict.BAN) {
                     BanPolicy.noPath(mod.getBans(), entity.getId(), EntityTracker.describe(entity));
                     _waitCapEntity = null;
+                    return null;
+                }
+            }
+            // (Tuning wet_wall_ban) behind a block that is not dug for the water by it: let go of after a while (WetWall)
+            if (isKillTask() && WetWall.on()) {
+                // (the aim on it, not the shot: that ray goes through blocks)
+                if (inReach && mod.getControllerExtras().onTarget(entity)) {
+                    WET_WALLS.open(entity.getId());
+                } else if (!underFire && wetWall(mod, entity) && WET_WALLS.behind(entity.getId(), now)) {
+                    BanPolicy.wetWall(mod.getBans(), entity.getId(), EntityTracker.describe(entity));
+                    _blocker = null;
                     return null;
                 }
             }
@@ -1041,6 +1053,33 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         double distance = eye.distanceTo(hit.getLocation());
         boolean ok = EntityBlockerRules.shouldMine(isBreakable(mod, pos), _blockerDigs, distance, holdsUsUp(player, pos), opensLavaNextToUs(level, player, pos));
         return ok ? pos : null;
+    }
+
+    // (Tuning wet_wall_ban) static as the lava waits are: the callers build this task anew with each pick
+    private static final WetWall WET_WALLS = new WetWall();
+
+    public static int wetWallsKept() {
+        return WET_WALLS.size();
+    }
+
+    public static void clearWetWalls() {
+        WET_WALLS.clear();
+    }
+
+    // the first solid block between the eye and a foe close by is one the buddy will not dig, with water beside or above it
+    private static boolean wetWall(AltoClef mod, Entity entity) {
+        LocalPlayer player = mod.getPlayer();
+        if (entity.distanceToSqr(player) > EntityBlockerRules.MAX_BREAK_REACH * EntityBlockerRules.MAX_BREAK_REACH) return false;
+        Level level = mod.getWorld();
+        BlockHitResult hit = level.clip(new ClipContext(player.getEyePosition(), entity.getBoundingBox().getCenter(),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (hit.getType() != HitResult.Type.BLOCK) return false;
+        BlockPos pos = hit.getBlockPos();
+        boolean wet = false;
+        for (Direction side : Direction.values()) {
+            if (side != Direction.DOWN && level.getFluidState(pos.relative(side)).is(FluidTags.WATER)) wet = true;
+        }
+        return wet && !isBreakable(mod, pos);
     }
 
     // canBreak covers bedrock and the avoid lists. block entities are out because that is chests and furnaces and, worst of

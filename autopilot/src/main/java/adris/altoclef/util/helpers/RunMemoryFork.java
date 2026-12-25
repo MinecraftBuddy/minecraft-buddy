@@ -74,6 +74,9 @@ final class RunMemoryFork {
                 () -> adris.altoclef.tasks.resources.MineAndCollectTask.forgetCollectMemory(),
                 collect + "PITS", collect + "DRY_TRIED", collect + "pitEndAt", collect + "pitWorld", collect + "climbSince", collect + "climbY",
                 collect + "climbTask", collect + "climbTrail", collect + "climbOffUntil", collect + "treesRow", collect + "rowLogs");
+        // (wet_wall_ban) the ticks a foe stood behind a block with water by it
+        RunMemory.register("wet_walls", () -> adris.altoclef.tasks.entity.AbstractDoToEntityTask.wetWallsKept(),
+                () -> adris.altoclef.tasks.entity.AbstractDoToEntityTask.clearWetWalls(), P + "tasks.entity.AbstractDoToEntityTask#WET_WALLS");
         // (blaze_above_hold) the no-path bans on blazes above, the quiet clock, the hold and the rods last counted
         RunMemory.register("blaze_above_hold", () -> BlazeAboveHold.kept(), () -> BlazeAboveHold.clear(),
                 P + "util.helpers.BlazeAboveHold#bans", P + "util.helpers.BlazeAboveHold#quietSince", P + "util.helpers.BlazeAboveHold#until",
