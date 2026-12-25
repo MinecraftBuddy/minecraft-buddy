@@ -1228,6 +1228,36 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
         craft("field_masoned_banner_pattern", 1, "paper", "bricks", o, o);
         craft("skull_banner_pattern", 1, "paper", "wither_skeleton_skull", o, o);
         smelt("leaf_litter", itemById("leaf_litter"), "leaves").dontMineIfPresent();
+        // mud from dirt and a water bottle, and what is made of it
+        simple("mud", Items.MUD, CollectMudTask::new).dontMineIfPresent();
+        craft("packed_mud", 1, "mud", "wheat", o, o);
+        craft("mud_bricks", 4, "packed_mud", "packed_mud", "packed_mud", "packed_mud");
+        slabAndStairs("mud_brick", "mud_bricks");
+        craft("mud_brick_wall", 6, "mud_bricks", "mud_bricks", "mud_bricks", "mud_bricks", "mud_bricks", "mud_bricks", o, o, o);
+        mine("mangrove_roots", MiningRequirement.HAND, Blocks.MANGROVE_ROOTS, Items.MANGROVE_ROOTS);
+        craft("muddy_mangrove_roots", 1, "mud", "mangrove_roots", o, o);
+        // snow
+        simple("snowball", Items.SNOWBALL, CollectSnowballTask::new).dontMineIfPresent();
+        craft("snow_block", 1, "snowball", "snowball", "snowball", "snowball");
+        craft("snow", 6, "snow_block", "snow_block", "snow_block", o, o, o, o, o, o);
+        // wild plants: these by hand...
+        for (String id : new String[]{"wildflowers", "pink_petals", "cactus_flower", "firefly_bush", "red_shrub"}) mine(id, itemById(id));
+        // ...a berry bush once it carries them, a younger one gives none...
+        BillBook.GATHER.put("sweet_berries", MiningRequirement.HAND);
+        put("sweet_berries", new Item[]{Items.SWEET_BERRIES}, count -> new MineAndCollectTask(new ItemTarget(Items.SWEET_BERRIES, count),
+                new Block[]{Blocks.SWEET_BERRY_BUSH}, MiningRequirement.HAND).onlyWhere(TaskCatalogue::berriesAt)).dontMineIfPresent();
+        // ...and these with shears
+        for (String id : new String[]{"bush", "short_dry_grass", "tall_dry_grass"}) shear(id, Block.byItem(itemById(id)), itemById(id));
+    }
+
+    // a sweet berry bush with berries on it (26.3: from age 2 on)
+    private static boolean berriesAt(net.minecraft.core.BlockPos pos) {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        return level != null && berries(level.getBlockState(pos));
+    }
+
+    static boolean berries(net.minecraft.world.level.block.state.BlockState state) {
+        return state.is(Blocks.SWEET_BERRY_BUSH) && state.getValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE) > 1;
     }
 
     // an entry under the item's own id, in the bag's grid with four slots and at a table with nine

@@ -58,12 +58,27 @@ public final class BiomeWant {
             "spruce_leaves", "spruce_log");
     private static final Where PALE_OAK = where(List.of("pale_garden"), "pale_oak_leaves", "pale_oak_log");
 
+    private static final Where DRY_GRASS = where(DESERT_BADLANDS, "short_dry_grass", "tall_dry_grass");
+    // (25 Dec 2026) where snow lies on the ground whatever the height. The cold peaks are left out: no landing there
+    private static final Where SNOW = where(List.of("snowy_plains", "ice_spikes", "snowy_taiga", "snowy_beach", "snowy_slopes", "grove"),
+            "snow", "snow_block");
+
     /** Block id (no namespace) to where it grows. */
     static final Map<String, Where> MAP = Map.ofEntries(
             Map.entry("red_sand", RED_SAND),
             // natural red sandstone lies under the badlands' red sand: the flight lands by the sand
             Map.entry("red_sandstone", RED_SAND),
             Map.entry("cactus", CACTUS),
+            Map.entry("cactus_flower", where(DESERT_BADLANDS, "cactus_flower")),
+            Map.entry("short_dry_grass", DRY_GRASS),
+            Map.entry("tall_dry_grass", DRY_GRASS),
+            Map.entry("snow", SNOW),
+            Map.entry("snow_block", SNOW),
+            Map.entry("sweet_berry_bush", where(List.of("taiga", "snowy_taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga"),
+                    "sweet_berry_bush")),
+            Map.entry("wildflowers", where(List.of("birch_forest", "old_growth_birch_forest", "meadow"), "wildflowers")),
+            Map.entry("pink_petals", where(List.of("cherry_grove"), "pink_petals")),
+            Map.entry("red_shrub", where(List.of("dappled_forest"), "red_shrub")),
             // 26.3's waterlily feature is in the two swamps alone, 40 tries a chunk. Left out until 22 Dec 2026: three orders wandered
             // on foot, none came home with it
             Map.entry("lily_pad", where(List.of("swamp", "mangrove_swamp"), "lily_pad")),

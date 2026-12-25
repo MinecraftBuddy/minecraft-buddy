@@ -157,7 +157,7 @@ public final class BiomeLine {
         for (String b : biomes) if (in(Band.WARM, b)) return Aim.WARM;
         // spruce (BiomeWant.SPRUCE). Offline on the rig's seed (BiomeTemperateDryCheck.spruces): of 218 bases with hardly any of its
         // woods round them, a line this way passes one from 73 in 100, straight outward from 59
-        if (biomes.contains("taiga")) return Aim.COLD;
+        if (biomes.contains("taiga") || biomes.contains("snowy_plains")) return Aim.COLD;
         return Aim.OUTWARD;
     }
 

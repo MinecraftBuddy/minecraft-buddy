@@ -280,6 +280,8 @@ final class ObtainPlan {
 		for (String c : List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple",
 			"blue", "brown", "green", "red", "black"))
 			special(c + "_concrete", "set concrete", 5, "+water_bucket", 1, "+tool:pickaxe:0", 1, c + "_concrete_powder", 1);
+		// a water bottle emptied on dirt (the autopilot's CollectMudTask)
+		special("mud", "wet dirt", 8, "+glass_bottle", 1, "dirt", 1);
 		// the elytra hangs in an End ship's item frame: the End's outer islands, after the dragon
 		special("elytra", "end ship", 3600, "@end", 1);
 		special("dragon_head", "end ship", 3600, "@end", 1);

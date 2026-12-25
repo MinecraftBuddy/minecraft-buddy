@@ -54,6 +54,7 @@ final class Nature {
 		block("gravel", O, Where.SURFACE, 10, "rivers, beaches, caves");
 		block("clay", O, Where.WATER, 25, "rivers, swamps");
 		block("snow_block", O, Where.SURFACE, 40, "snowy slopes");
+		block("snow", O, Where.SURFACE, 30, "snowy plains, snowy taiga");
 		block("ice", O, Where.SURFACE, 40, "frozen");
 		block("mud", O, Where.SURFACE, 40, "mangrove swamp");
 		block("moss_block", O, Where.UNDERGROUND, 60, "lush caves");
@@ -91,6 +92,14 @@ final class Nature {
 		block("tall_grass", O, Where.SURFACE, 6);
 		block("fern", O, Where.SURFACE, 10, "taiga, jungle");
 		block("dead_bush", O, Where.SURFACE, 25, "desert, badlands");
+		block("short_dry_grass", O, Where.SURFACE, 25, "desert, badlands");
+		block("tall_dry_grass", O, Where.SURFACE, 25, "desert, badlands");
+		block("cactus_flower", O, Where.SURFACE, 40, "desert, badlands");
+		block("bush", O, Where.SURFACE, 15, "plains, forest, river");
+		block("firefly_bush", O, Where.SURFACE, 25, "beside water, swamp");
+		block("wildflowers", O, Where.SURFACE, 30, "birch forest, meadow");
+		block("red_shrub", O, Where.SURFACE, 40, "dappled forest");
+		block("mangrove_roots", O, Where.SURFACE, 40, "mangrove swamp");
 		block("torchflower", O, Where.SURFACE, 200, "sniffer");
 		block("pink_petals", O, Where.SURFACE, 40, "cherry grove");
 		block("oak_leaves", O, Where.SURFACE, 5, "oak");

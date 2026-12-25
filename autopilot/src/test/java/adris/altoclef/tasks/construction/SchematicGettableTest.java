@@ -39,13 +39,14 @@ public class SchematicGettableTest {
         "warped_planks", "bamboo_block", "bamboo_planks", "bamboo_stairs", "bamboo_slab", "amethyst_block", "basalt",
         "polished_basalt", "soul_sand", "magma_block", "terracotta", "crimson_hyphae", "warped_hyphae", "stripped_oak_wood",
         // (25 Dec 2026) made from what the catalogue already had
-        "waxed_copper_block", "tuff_bricks", "copper_grate", "oak_shelf", "bone_block");
+        "waxed_copper_block", "tuff_bricks", "copper_grate", "oak_shelf", "bone_block",
+        "mud", "packed_mud", "mud_bricks", "snow_block");
 
     // no catalogue entry, the build goes around them and says so
     private static final List<String> NOT_GETTABLE = List.of(
-        "prismarine", "prismarine_bricks", "dark_prismarine", "sea_lantern", "mud", "packed_mud", "mud_bricks",
+        "prismarine", "prismarine_bricks", "dark_prismarine", "sea_lantern",
         "end_stone", "end_stone_bricks", "purpur_block", "end_rod", "exposed_copper",
-        "grass_block", "snow_block", "ice", "packed_ice",
+        "grass_block", "ice", "packed_ice",
         // creative only, and nothing at all
         "bedrock", "air", "not_an_item");
 

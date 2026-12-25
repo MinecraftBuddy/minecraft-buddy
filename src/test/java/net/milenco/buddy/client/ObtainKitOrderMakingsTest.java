@@ -83,6 +83,18 @@ class ObtainKitOrderMakingsTest {
 		assertEquals(Map.of("red_concrete_powder", 8), ObtainKit.orderTakes(ObtainPlan.plan("red_concrete", 8, w)));
 	}
 
+	/** Mud takes a bottle and dirt along, mud bricks the wheat as well. */
+	@Test
+	void mudTakesItsBottleAndDirtFromTheBase() {
+		ObtainPlanTest.World w = new ObtainPlanTest.World();
+		w.stations.add("crafting_table");
+		w.base.put("glass_bottle", 3);
+		w.base.put("dirt", 64);
+		w.base.put("wheat", 16);
+		assertEquals(Map.of("glass_bottle", 1, "dirt", 8), ObtainKit.orderTakes(ObtainPlan.plan("mud", 8, w)));
+		assertEquals(Map.of("glass_bottle", 1, "dirt", 4, "wheat", 4), ObtainKit.orderTakes(ObtainPlan.plan("mud_bricks", 4, w)));
+	}
+
 	@Test
 	void noPlanNoTakes() {
 		assertTrue(ObtainKit.orderTakes(null).isEmpty());

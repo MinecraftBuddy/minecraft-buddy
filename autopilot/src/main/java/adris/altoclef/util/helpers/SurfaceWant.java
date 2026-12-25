@@ -50,7 +50,7 @@ public final class SurfaceWant {
             "cactus_flower", "sunflower", "lilac", "rose_bush", "peony");
     static final Set<String> PLANTS = Set.of(
             "sugar_cane", "cactus", "pumpkin", "melon", "melon_slice", "bamboo", "bamboo_sapling", "sweet_berry_bush", "sweet_berries", "cocoa",
-            "cocoa_beans", "lily_pad",
+            "cocoa_beans", "lily_pad", "bush", "firefly_bush", "red_shrub", "short_dry_grass", "tall_dry_grass", "snow", "snow_block", "snowball",
             // the poplar has leaves in three autumn colours and none plain
             "orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves");
     // (19 Dec 2026) the fields' crops and hay: villages and outposts, never under the ground. a search for wheat spent at least

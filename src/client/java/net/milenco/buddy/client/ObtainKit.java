@@ -222,7 +222,7 @@ final class ObtainKit {
 	}
 
 	private static final java.util.Set<String> SHOVEL_ITEMS = java.util.Set.of("sand", "red_sand", "gravel", "flint", "soul_sand",
-		"soul_soil", "clay_ball", "clay", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "snowball", "snow_block", "mud");
+		"soul_soil", "clay_ball", "clay", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "snowball", "snow_block", "snow", "mud");
 
 	/**
 	 * The fire resistance line's potions, the long ones first: each the item and its potion in braces, as the autopilot's
