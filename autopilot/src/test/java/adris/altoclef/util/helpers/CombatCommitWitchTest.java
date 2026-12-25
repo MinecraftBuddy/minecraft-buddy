@@ -215,4 +215,49 @@ public class CombatCommitWitchTest {
         assertNotEquals(Event.RUN_TO_COVER, landed(bailedOffTheGround(), (int) CombatCommit.COVER_OWED_TICKS + 1, witch(9, 8.5, 22), zombie(4)));
         assertNotEquals(Event.RUN_TO_COVER, landed(bailedOffTheGround(), 8, witch(9, 8.5, 9), zombie(1.5)));
     }
+
+    // a fight on the witch left at low hp, its last splash 8 s old, the poison still on (mobs38 r39)
+    private static CombatCommit poisonedBail(boolean poisoned, boolean cover, boolean ground, Foe... more) {
+        CombatCommit c = machine(facts(cover, true, false, Set.of(WITCH)), true, true);
+        c.fleeFacts(true, true, false, SkelCover.HP_LINE);
+        assertEquals(Event.FIGHT_START, c.step(tick(NOW, 20, true, witch(1.5, 1.0, 20))));
+        c.takeNote();
+        c.witchBailPoison(poisoned);
+        c.fleeFacts(ground, true, false, SkelCover.HP_LINE);
+        java.util.List<Foe> foes = new java.util.ArrayList<>(List.of(more));
+        foes.add(witch(5, 4.5, 170));
+        c.step(tick(NOW + 150, 6, true, foes.toArray(new Foe[0])));
+        return c;
+    }
+
+    @Test
+    public void thePoisonOnTheBuddyCountsAsTheWitchsHitAtTheBail() {
+        CombatCommit c = poisonedBail(true, true, true);
+        String note = c.takeNote();
+        assertNotEquals(note, Mode.RUN, c.mode());
+        assertTrue(note, note.contains("witch_bail_poison"));
+        assertEquals("no poison: the run as before", Mode.RUN, poisonedBail(false, true, true).mode());
+    }
+
+    @Test
+    public void noCoverAtTheBailIsARunThatSaysWhy() {
+        CombatCommit c = poisonedBail(true, false, true);
+        assertEquals(Mode.RUN, c.mode());
+        String note = c.takeNote();
+        assertTrue(note, note.contains("no cover"));
+        assertEquals("a zombie at the open hole", Mode.RUN, poisonedBail(true, true, true, zombie(1.5)).mode());
+    }
+
+    // the splash that lands in the run lifts the buddy: the cover on landing
+    @Test
+    public void aSplashInTheRunOwesTheCoverOnLanding() {
+        CombatCommit c = poisonedBail(false, true, true);
+        assertEquals(Mode.RUN, c.mode());
+        c.skelFacts(facts(false, true, false, Set.of(WITCH)));
+        c.fleeFacts(false, true, false, SkelCover.HP_LINE);
+        assertNotEquals(Event.RUN_TO_COVER, c.step(tick(NOW + 230, 6, true, witch(7, 6.5, 1))));
+        c.skelFacts(facts(true, true, false, Set.of(WITCH)));
+        c.fleeFacts(true, true, false, SkelCover.HP_LINE);
+        assertEquals(Event.RUN_TO_COVER, c.step(tick(NOW + 240, 6, true, witch(7, 6.5, 11))));
+    }
 }

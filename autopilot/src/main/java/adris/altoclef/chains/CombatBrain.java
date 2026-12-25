@@ -1574,6 +1574,7 @@ final class CombatBrain {
             _commit.witchStrikePoison(strikePoison == null ? 0
                     : adris.altoclef.util.helpers.BurnClock.poisonHp(strikePoison.getDuration(), strikePoison.getAmplifier(), player.getHealth()));
             _commit.witchCoverSoon(_cover.soon(now));
+            _commit.witchBailPoison(player.hasEffect(MobEffects.POISON) && adris.altoclef.util.helpers.Tuning.get("witch_bail_poison", 1) > 0);
             _commit.witchStrikePast(WitchRules.strikePastOn() && player.getArmorValue() >= WitchRules.STRIKE_PAST_ARMOUR
                     && witchWithin(foes, WitchRules.STRIKE_KEEP) ? plainSkeletons(mod) : null);
             // (Tuning strike_no_way, a fault fix of 22 Dec 2026, on) no strike at a witch the approach would refuse to walk to

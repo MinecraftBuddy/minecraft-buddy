@@ -1634,6 +1634,42 @@ public final class CombatCommit {
         return best;
     }
 
+    // (Tuning witch_bail_poison, on, a fault fix of 25 Dec 2026 as minecraft-critic changed it) the buddy is poisoned, as the brain hands it
+    // in: poison outlasts WITCH_BAIL_TICKS (up to 45 s), and its ticks are no hits, so a fight left at 8 hp, 8 s after the last splash,
+    // was a run in the witch's line (realfort-mobs38 r39). of 25 such runs in 14 days 7 were dead within a minute
+    private boolean bailPoison;
+
+    public void witchBailPoison(boolean poisoned) {
+        bailPoison = poisoned;
+    }
+
+    // the witch behind a bail: the one that hit lately, else with poison on the buddy the nearest with a line, for low hp or arrows alone
+    // and with no melee mob near enough to drop into the open hole
+    private Foe witchBail(Tick t, Why bail) {
+        Foe hit = witchHitLately(t);
+        if (hit != null || !bailPoison || skel == null || bail != Why.LOW_HP && bail != Why.SHOT) return hit;
+        Foe best = null;
+        for (Foe foe : t.foes()) {
+            if (foe.melee() && foe.distance() <= CONTACT && !skel.shut()) return null;
+            if (foe.kind() != Kind.LOBBER || !foe.sight() || !skel.witches().contains(foe.id())) continue;
+            if (best == null || foe.distance() < best.distance()) best = foe;
+        }
+        return best;
+    }
+
+    // (witch_bail_poison) a witch's splash in a run for low hp or arrows that finds the buddy off the ground by its own knock: the cover
+    // is owed on landing, as at a fight's bail. arrowEndsRun asks for the ground within FRESH ticks, all spent in the air
+    private void oweCoverInRun(Tick t) {
+        if (fleeGround || walling || skel == null || why != Why.LOW_HP && why != Why.SHOT || !witchCoverBailOn()
+                || Tuning.get("cover_owed", 0) <= 0 || Tuning.get("witch_bail_poison", 1) <= 0) return;
+        for (Foe foe : t.foes()) {
+            if (foe.kind() == Kind.LOBBER && skel.witches().contains(foe.id()) && foe.sinceHit() <= FRESH) {
+                coverOwedUntil = t.now() + COVER_OWED_TICKS;
+                return;
+            }
+        }
+    }
+
     // (Tuning cover_owed) until when the cover refused at a fight's bail is still taken on landing: a knock lifts the buddy for
     // about half a second
     static final long COVER_OWED_TICKS = 20;
@@ -1646,7 +1682,7 @@ public final class CombatCommit {
         if (skel == null || !skel.shut()) {
             for (Foe foe : t.foes()) if (foe.melee() && foe.distance() <= CONTACT) return null;
         }
-        Foe witch = witchHitLately(t);
+        Foe witch = witchBail(t, why);
         return witch != null && witchCoverInstead(t, witch) ? witch : null;
     }
 
@@ -4045,10 +4081,15 @@ public final class CombatCommit {
                 // (Tuning witch_cover_bail, a fix of 19 Nov 2026, on) a witch that hit lately: into the cover where it holds, as
                 // idle() does with a witch's hit; the fight's bail ran 47 blocks with the witch following and poison ticking, and
                 // took cover only at 0.9 hp (heel-58-mc2)
-                Foe witch = witchCoverBailOn() ? witchHitLately(t) : null;
+                Foe witch = witchCoverBailOn() ? witchBail(t, bail) : null;
                 if (witch != null && witchCoverInstead(t, witch)) {
-                    skelNote(t, "witch_cover_bail: witch #" + witch.id() + " hit us, the cover in place of the fight's run [" + bail + "]");
+                    skelNote(t, "witch_cover_bail: witch #" + witch.id() + (witch.sinceHit() > WITCH_BAIL_TICKS ? " about, the poison still on (witch_bail_poison)"
+                            : " hit us") + ", the cover in place of the fight's run [" + bail + "]");
                     return end(t, Event.FIGHT_TO_COVER);
+                }
+                if (witch != null) {
+                    skelNote(t, String.format(java.util.Locale.ROOT, "witch bail: witch #%d %.1f blocks off, hp %.1f, a run [%s] (no cover: %s)", witch.id(),
+                            witch.distance(), t.health(), bail, coverFailWhy(t, witch)));
                 }
                 if (witch != null && !fleeGround && Tuning.get("cover_owed", 0) > 0) coverOwedUntil = t.now() + COVER_OWED_TICKS;
                 // (Tuning skel_cover_bail, off) a skeleton's arrows behind the bail: into the cover where it holds, as idle()
@@ -4749,6 +4790,7 @@ public final class CombatCommit {
         // (mounted_no_run) a mounted melee mob about the run: it ends in the cover where the buddy stands
         if (!walling && mountInstead(t, why)) return end(t, Event.RUN_TO_COVER);
         // (cover_owed) the witch's cover the fight's bail could not take for being off the ground: taken on landing
+        oweCoverInRun(t);
         Foe owed = coverOwed(t);
         if (owed != null) {
             coverOwedUntil = Long.MIN_VALUE;
