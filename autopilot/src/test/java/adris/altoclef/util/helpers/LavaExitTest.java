@@ -306,4 +306,24 @@ public class LavaExitTest {
         assertEquals(6, stair(5, 63, 10, w, -90).x());
         assertEquals(4, stair(5, 63, 10, w, 90).x());
     }
+
+    // dag08anker r9: afloat at the foot of a pier with no shore about
+    @Test
+    public void aWallWithNoTopInReachTakesAFootWhenAsked() {
+        LavaWorld w = LavaWorld.flat(50).fill(0, 40, 0, 6, 63, 6, LAVA).fill(-12, 40, -12, -1, 90, 18, STONE)
+                .fill(7, 40, -12, 18, 90, 18, STONE).fill(0, 40, -12, 6, 90, -1, STONE).fill(0, 40, 7, 6, 90, 18, STONE);
+        assertNull(LavaExit.nearest(1, 63, 3, w, w));
+        assertNull(LavaExit.stairCell(1, 63, 3, w, w, 90));
+        LavaExit.Cell foot = LavaExit.stairCell(1, 63, 3, w, w, 90, true);
+        assertNotNull(foot);
+        assertEquals(0, foot.x());
+        assertEquals(63, foot.y());
+        assertEquals(3, foot.z());
+        // two off the wall there is nothing to click against
+        assertNull(LavaExit.stairCell(3, 63, 3, w, w, 90, true));
+        // a rim in reach still goes first
+        w.fill(1, 65, 4, 1, 90, 7, AIR).fill(1, 63, 5, 1, 64, 5, STONE);
+        LavaExit.Cell low = LavaExit.stairCell(1, 63, 3, w, w, 90, true);
+        assertEquals(4, low.z());
+    }
 }

@@ -129,7 +129,10 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         LavaExit.Skip skip = null;
         if (clearNow(mod)) {
             java.util.List<double[]> cubes = cubes(mod);
-            skip = (x, y, z) -> adris.altoclef.util.helpers.LavaShoreClear.bad(x, y, z, terrain, cubes);
+            // (lava_dig_foot: not the block set as a foot, lava on three sides of it is no pocket to stay in)
+            BlockPos foot = _foot;
+            skip = (x, y, z) -> !(foot != null && x == foot.getX() && y == foot.getY() + 1 && z == foot.getZ())
+                    && adris.altoclef.util.helpers.LavaShoreClear.bad(x, y, z, terrain, cubes);
         }
         return LavaExit.nearest(at.getX(), at.getY(), at.getZ(), terrain, ItemPickupRules.lava(mod.getWorld()), skip);
     }
@@ -210,6 +213,8 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
     private static final int STAIR_TRIES = 2;
     private static final int STAIR_TICKS = 40;
     private static final int STAIR_SETTLE_TICKS = 4;
+    // (lava_dig_foot) the block set against a wall with no shore about
+    private BlockPos _foot;
     private int _stairTries;
     private int _stairTicks;
     private int _stairSettle;
@@ -219,8 +224,12 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         BlockPos at = mod.getPlayer().blockPosition();
         ItemPickupRules.Terrain terrain = ItemPickupRules.terrain(mod.getWorld());
         ItemPickupRules.Lava lava = ItemPickupRules.lava(mod.getWorld());
-        if (LavaExit.withinHop(LavaExit.nearest(at.getX(), at.getY(), at.getZ(), terrain, lava), at.getX(), at.getY(), at.getZ())) return false;
-        LavaExit.Cell cell = LavaExit.stairCell(at.getX(), at.getY(), at.getZ(), terrain, lava, mod.getPlayer().getYRot());
+        LavaExit.Cell near = LavaExit.nearest(at.getX(), at.getY(), at.getZ(), terrain, lava);
+        if (LavaExit.withinHop(near, at.getX(), at.getY(), at.getZ())) return false;
+        // (lava_dig_foot) against any wall under fire resistance, with no shore about: there is the time to set it
+        boolean tall = near == null && adris.altoclef.util.helpers.Tuning.get("lava_dig_foot", 0) > 0
+                && adris.altoclef.util.helpers.FireRes.has(mod.getPlayer()) && !adris.altoclef.util.helpers.FireRes.endingSoon(mod.getPlayer());
+        LavaExit.Cell cell = LavaExit.stairCell(at.getX(), at.getY(), at.getZ(), terrain, lava, mod.getPlayer().getYRot(), tall);
         if (cell == null) return false;
         BlockPos target = new BlockPos(cell.x(), cell.y(), cell.z());
         baritone.Baritone b = (baritone.Baritone) mod.getClientBaritone();
@@ -252,6 +261,10 @@ public class EscapeFromLavaTask extends CustomBaritoneGoalTask {
         if (result == MovementHelper.PlaceResult.READY_TO_PLACE && !b.getInventoryBehavior().handWaitingOnSwap()) {
             mod.getInputControls().tryPress(Input.CLICK_RIGHT);
             _stairTries++;
+            if (tall) {
+                _foot = target;
+                adris.altoclef.Debug.logInternal("lava_dig_foot: a block at " + target.toShortString() + " to dig out from");
+            }
             _stairSettle = STAIR_SETTLE_TICKS;
             _hop.rearm();
         }

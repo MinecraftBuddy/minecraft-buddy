@@ -38,6 +38,13 @@ public final class LavaExit {
     // the pillar up to the rim is a dry one, plain baritone pillaring with nothing lava about it.
     // the lowest rim wins, then yaw, we'd rather place where we are already looking. null when there is no such cell
     public static Cell stairCell(int px, int py, int pz, ItemPickupRules.Terrain t, ItemPickupRules.Lava lava, float yawDegrees) {
+        return stairCell(px, py, pz, t, lava, yawDegrees, false);
+    }
+
+    // tall (Tuning lava_dig_foot, 25 Dec 2026): a wall higher than MAX_STEP will do as well, after every rim that is lower. the
+    // block is a foot to dig or pillar from, out of the lava: afloat a dig is five times slower, and the feet are never dry (a
+    // traverse into a pier's brick 27 under a bridge, 133 ticks and nothing dug, dag08anker run 9)
+    public static Cell stairCell(int px, int py, int pz, ItemPickupRules.Terrain t, ItemPickupRules.Lava lava, float yawDegrees, boolean tall) {
         int surface = py;
         while (surface - py < MAX_DEPTH && lava.at(px, surface + 1, pz)) {
             surface++;
@@ -52,6 +59,7 @@ public final class LavaExit {
             int z = pz + d[1];
             if (!(lava.at(x, surface, z) || t.open(x, surface, z))) continue;
             int step = rimHeight(x, surface, z, t);
+            if (step == 0 && tall && wallBeside(x, surface, z, t)) step = MAX_STEP + 1;
             if (step == 0 || step > bestStep || !hasSupport(x, surface, z, t)) continue;
             double score = d[0] * lookX + d[1] * lookZ;
             if (step < bestStep || score > bestScore) {
@@ -83,6 +91,15 @@ public final class LavaExit {
             }
         }
         return 0;
+    }
+
+    // room to stand on T, and a wall at the feet and the head there to dig into
+    private static boolean wallBeside(int x, int y, int z, ItemPickupRules.Terrain t) {
+        if (!t.open(x, y + 1, z) || !t.open(x, y + 2, z)) return false;
+        for (int[] d : SIDES) {
+            if (t.solid(x + d[0], y + 1, z + d[1]) && t.solid(x + d[0], y + 2, z + d[1])) return true;
+        }
+        return false;
     }
 
     // something to click against: a wall at T's level on any side, or a floor under it
