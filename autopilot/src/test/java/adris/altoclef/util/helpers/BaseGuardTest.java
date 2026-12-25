@@ -352,7 +352,7 @@ public class BaseGuardTest {
 
     @Test
     public void sandstoneIsALayerAndNotPlainGround() {
-        for (String b : new String[]{"sandstone", "minecraft:sandstone", "red_sandstone", "terracotta", "orange_terracotta"}) {
+        for (String b : new String[]{"sandstone", "minecraft:sandstone", "red_sandstone", "terracotta", "orange_terracotta", "packed_ice", "blue_ice"}) {
             assertTrue(b, BaseGuard.layer(b));
             // in the base's box and wherever it shows a side it stays the base's
             assertFalse(b, BaseGuard.natural(b));
@@ -360,7 +360,7 @@ public class BaseGuardTest {
         }
         // what only a player makes
         for (String b : new String[]{"cut_sandstone", "smooth_sandstone", "chiseled_sandstone", "blue_terracotta",
-                "white_glazed_terracotta", "stone_bricks", "cobblestone", null}) {
+                "white_glazed_terracotta", "stone_bricks", "cobblestone", "ice", null}) {
             assertFalse(String.valueOf(b), BaseGuard.layer(b));
         }
     }

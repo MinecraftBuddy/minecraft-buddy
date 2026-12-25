@@ -29,6 +29,19 @@ public final class RunWet {
         return now >= _dashAt && now - _dashAt <= HOLD;
     }
 
+    // (Tuning run_no_swap, a fault fix of 25 Dec 2026, on) a run on land stops for no swap either: a run from one zombie stood still 25
+    // of its 30 ticks for a block's swap into the hotbar, and two more blows killed the buddy (realfort-afschudden run 37)
+    private static volatile long _landAt = Long.MIN_VALUE / 2;
+
+    public static void markRun(long now) {
+        _landAt = now;
+    }
+
+    // no pause for an inventory move now: a run, through water or on land
+    public static boolean noPause(long now) {
+        return under(now) || Tuning.get("run_no_swap", 0) > 0 && now >= _landAt && now - _landAt <= HOLD;
+    }
+
     public static boolean under(long now) {
         return Tuning.get("run_wet_clean", 0) > 0 && now >= _at && now - _at <= HOLD;
     }

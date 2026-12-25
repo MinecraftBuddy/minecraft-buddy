@@ -192,6 +192,7 @@ public class CommittedRunTask extends CustomBaritoneGoalTask {
     protected Task onTick(AltoClef mod) {
         shapeTick(mod);
         LocalPlayer self = mod.getPlayer();
+        if (mod.getWorld() != null) adris.altoclef.util.helpers.RunWet.markRun(mod.getWorld().getGameTime());
         if (self != null && self.isInWater() && mod.getWorld() != null) adris.altoclef.util.helpers.RunWet.mark(mod.getWorld().getGameTime());
         if (self != null && mod.getWorld() != null && dash(mod, self)) return null;
         return super.onTick(mod);

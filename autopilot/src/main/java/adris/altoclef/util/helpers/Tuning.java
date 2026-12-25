@@ -1001,6 +1001,8 @@ public final class Tuning {
             java.util.Map.entry("wet_run_swing", 1.0),
             // (23 Dec 2026, a fault fix) no pause for an inventory move and no boat got out in a run through water (RunWet)
             java.util.Map.entry("run_wet_clean", 1.0),
+            // and on land no pause for an inventory move in a run (25 Dec 2026, a fault fix, RunWet.noPause)
+            java.util.Map.entry("run_no_swap", 1.0),
             // (23 Dec 2026, a fault fix) a zombie outside does not end a pillbox from a witch whose top is on its way (CombatCommit.zombieHold)
             java.util.Map.entry("witch_box_zombie", 1.0),
             // (24 Dec 2026, minecraft-critic's third lever for the tridents) a run afloat sprint-swims to its shore by hand (ShoreDash)
@@ -1576,6 +1578,10 @@ public final class Tuning {
             // (22 Dec 2026, a fix) a walk home stalled beside the base with the sea over the cave goes to the nearest land first and
             // home from there (HomeShore)
             java.util.Map.entry(HomeShore.SWITCH, 1.0),
+            // that land has no air or sea under it (HomeShore.dry), and an iceberg's buried ice may be dug in the base's grounds
+            // (BaseGuard.layer): two bases in a frozen ocean, three walks home of 30 minutes and more, one order lost (25 Dec 2026)
+            java.util.Map.entry("home_shore_solid", 1.0),
+            java.util.Map.entry("grounds_buried_ice", 1.0),
             // (22 Dec 2026, a fix) the search of that walk, cut off by its 2 s with ways left to try, gets one of 10 s from the same
             // block (LongSearch)
             java.util.Map.entry("home_climb_long", 1.0),

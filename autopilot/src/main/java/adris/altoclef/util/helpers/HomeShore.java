@@ -14,6 +14,9 @@ public final class HomeShore {
     static final int STEP = 2;
     // land and not a pier, a floe or the base's own pad: no fluid this far down from the top
     static final int GROUND = 8;
+    // (Tuning home_shore_solid, a fix of 25 Dec 2026, on) and none this far under the sea's level, nor air between the top and that level:
+    // a base's pad 9 over the open sea passed for land, and three legs of four minutes each went there or to a cell beside it
+    static final int UNDER_SEA = 12;
     // a leg takes this long at most, and a walk makes so many
     public static final int LEG_TICKS = 4 * 1200;
     public static final int MAX_LEGS = 3;
@@ -28,6 +31,10 @@ public final class HomeShore {
         int top(int x, int z);
 
         boolean fluid(int x, int y, int z);
+
+        default boolean air(int x, int y, int z) {
+            return false;
+        }
     }
 
     // the columns looked at for water this far round the feet
@@ -62,7 +69,7 @@ public final class HomeShore {
                 long d = (long) (cx - x) * (cx - x) + (long) (cz - z) * (cz - z);
                 if (d >= bestD || Math.max(Math.abs(cx - bedX), Math.abs(cz - bedZ)) <= r + 1 || near(tried, cx, cz)) continue;
                 int top = columns.top(cx, cz);
-                if (top == Integer.MIN_VALUE || top < seaLevel || !dry(cx, top, cz, columns)) continue;
+                if (top == Integer.MIN_VALUE || top < seaLevel || !dry(cx, top, cz, seaLevel, columns)) continue;
                 best = new int[]{cx, top, cz};
                 bestD = d;
             }
@@ -70,9 +77,11 @@ public final class HomeShore {
         return best;
     }
 
-    private static boolean dry(int x, int top, int z, Columns columns) {
-        for (int y = top - 1; y >= top - GROUND; y--) {
-            if (columns.fluid(x, y, z)) return false;
+    private static boolean dry(int x, int top, int z, int seaLevel, Columns columns) {
+        boolean solid = Tuning.get("home_shore_solid", 0) > 0;
+        int down = solid ? Math.min(top - GROUND, seaLevel - UNDER_SEA) : top - GROUND;
+        for (int y = top - 1; y >= down; y--) {
+            if (columns.fluid(x, y, z) || solid && y >= seaLevel && columns.air(x, y, z)) return false;
         }
         return true;
     }

@@ -75,4 +75,24 @@ public class HomeShoreTest {
     public void noLandLoaded() {
         assertNull(HomeShore.nearest(-120, 0, -120, 0, 16, 63, List.of(), SEA));
     }
+
+    // (home_shore_solid) a base's pad in the air over the sea (top 73, from x 20 on) is no land, nor a floe 8 thick and more over deep
+    // water (x 30 on); the iceberg that stands on the sea's floor (x 44 on) is
+    @Test
+    public void notThePadInTheAirNorTheFloe() {
+        HomeShore.Columns c = new HomeShore.Columns() {
+            public int top(int x, int z) {
+                return x >= 44 ? 69 : x >= 30 ? 69 : x >= 20 ? 73 : 63;
+            }
+
+            public boolean fluid(int x, int y, int z) {
+                return x >= 44 ? false : x >= 30 ? y > 45 && y < 56 : y > 45 && y <= 62;
+            }
+
+            public boolean air(int x, int y, int z) {
+                return x >= 20 && x < 30 && y >= 63 && y < 72;
+            }
+        };
+        assertArrayEquals(new int[]{44, 69, 0}, HomeShore.nearest(0, 0, -60, 0, 16, 63, List.of(), c));
+    }
 }

@@ -79,4 +79,14 @@ public class TridentAshoreTest {
         assertFalse(RunWet.under(504));
         assertFalse(RunWet.under(499));
     }
+
+    // (run_no_swap) a run on land waits for no swap; the boat asks under() alone, and that stays the water's
+    @Test
+    public void aRunOnLandPausesForNoSwap() {
+        RunWet.markRun(9000);
+        assertTrue(RunWet.noPause(9000));
+        assertTrue(RunWet.noPause(9003));
+        assertFalse(RunWet.noPause(9004));
+        assertFalse(RunWet.under(9000));
+    }
 }

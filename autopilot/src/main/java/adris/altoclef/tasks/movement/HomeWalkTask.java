@@ -279,6 +279,11 @@ public class HomeWalkTask extends Task {
             public boolean fluid(int x, int y, int z) {
                 return !world.getFluidState(new BlockPos(x, y, z)).isEmpty();
             }
+
+            @Override
+            public boolean air(int x, int y, int z) {
+                return world.getBlockState(new BlockPos(x, y, z)).isAir();
+            }
         };
         BlockPos at = mod.getPlayer().blockPosition();
         if (!HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns)) return null;

@@ -587,6 +587,10 @@ public final class BaseGuard {
         return switch (b) {
             case "sandstone", "red_sandstone", "terracotta", "white_terracotta", "light_gray_terracotta", "brown_terracotta",
                  "red_terracotta", "orange_terracotta", "yellow_terracotta" -> true;
+            // (Tuning grounds_buried_ice, a fix of 25 Dec 2026, on) an iceberg's inside, the one way up without water from under a base
+            // in a frozen ocean: the walk home stood below it for 34 minutes with the goods and never came up
+            // (realfort-trapbasis2-proef run 2). a player's ice road, one thick, shows a side and is kept
+            case "packed_ice", "blue_ice" -> Tuning.get("grounds_buried_ice", 0) > 0;
             default -> false;
         };
     }
