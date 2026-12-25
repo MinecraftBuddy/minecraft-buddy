@@ -33,15 +33,25 @@ public class TaskCatalogueSchematicTest {
         }
     }
 
+    // (25 Dec 2026) black from ink, brown from cocoa, gray mixed: every colour has its dye and what is dyed with it
     @Test
-    public void unsourcedColoursGetNothingDyed() {
-        for (String color : new String[]{"black", "brown", "gray"}) {
-            assertFalse(color + "_dye", TaskCatalogue.taskExists(color + "_dye"));
-            assertFalse(color + "_terracotta", TaskCatalogue.taskExists(color + "_terracotta"));
-            assertFalse(color + "_glazed_terracotta", TaskCatalogue.taskExists(color + "_glazed_terracotta"));
-            assertFalse(color + "_stained_glass", TaskCatalogue.taskExists(color + "_stained_glass"));
-            assertFalse(color + "_stained_glass_pane", TaskCatalogue.taskExists(color + "_stained_glass_pane"));
+    public void everyColourGetsWhatIsDyedWithIt() {
+        for (net.minecraft.world.item.DyeColor colour : net.minecraft.world.item.DyeColor.values()) {
+            String c = colour.getName();
+            for (String what : new String[]{"_dye", "_terracotta", "_glazed_terracotta", "_stained_glass", "_stained_glass_pane", "_candle",
+                    "_concrete_powder", "_banner", "_wool_slab", "_cushion", "_harness"}) {
+                assertTrue(c + what, TaskCatalogue.taskExists(c + what));
+            }
         }
+    }
+
+    // black, gray and brown wool keep coming from their sheep, not from a squid or a cocoa pod
+    @Test
+    public void newDyesDoNotTurnTheWool() {
+        assertFalse(adris.altoclef.tasks.resources.CollectWoolTaskAccess.dyed(net.minecraft.world.item.DyeColor.BLACK));
+        assertFalse(adris.altoclef.tasks.resources.CollectWoolTaskAccess.dyed(net.minecraft.world.item.DyeColor.GRAY));
+        assertFalse(adris.altoclef.tasks.resources.CollectWoolTaskAccess.dyed(net.minecraft.world.item.DyeColor.BROWN));
+        assertTrue(adris.altoclef.tasks.resources.CollectWoolTaskAccess.dyed(net.minecraft.world.item.DyeColor.LIME));
     }
 
     // the wide draw's dye stalls (1 Dec 2026): orange, pink, light blue and magenta mixed from the common dyes, as a player

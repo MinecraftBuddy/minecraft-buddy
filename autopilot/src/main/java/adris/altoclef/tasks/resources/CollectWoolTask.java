@@ -128,7 +128,7 @@ public class CollectWoolTask extends ResourceTask {
             boolean seen = mod.getEntityTracker().entityFound(e -> e instanceof Sheep sheep && sheep.getColor() == colour
                     && !sheep.isSheared() && !sheep.isBaby(), Sheep.class);
             if (dyeCraft(adris.altoclef.util.helpers.Tuning.get("wool_dye_craft", 0) > 0, colour == DyeColor.WHITE,
-                    adris.altoclef.TaskCatalogue.taskExists(dye), seen)) {
+                    dyeForWool(colour), seen)) {
                 if (adris.altoclef.util.helpers.Tuning.get("wool_dye_any", 0) > 0) return dyeAny(mod, colour, dye);
                 setDebugState("Dyeing white wool " + colour.getName());
                 ItemTarget white = new ItemTarget("white_wool", 1);
@@ -187,13 +187,20 @@ public class CollectWoolTask extends ResourceTask {
     // the sheep of a flock that gave no wool in WAIT_TICKS: not waited for again
     private final Set<Integer> _letGo = new HashSet<>();
 
+    // black, gray and brown wool still come from their sheep: a squid or a cocoa pod is the longer way to a dye, and sheep of those
+    // colours are common enough (black and gray wool home in 9 to 30 minutes, most of them, 22 to 24 Dec 2026)
+    static boolean dyeForWool(DyeColor colour) {
+        return colour != DyeColor.BLACK && colour != DyeColor.GRAY && colour != DyeColor.BROWN
+                && adris.altoclef.TaskCatalogue.taskExists(ItemHelper.getColorfulItems(colour).colorName + "_dye");
+    }
+
     // the walk back to the flock, or null; _waiting says whether the wait holds the tick (null with it: stand here)
     private Task shearWait(AltoClef mod) {
         _waiting = false;
         if (adris.altoclef.util.helpers.Tuning.get("wool_shear_wait", 0) <= 0 || _colors.size() != 1
                 || !mod.getItemStorage().hasItem(Items.SHEARS)) return null;
         DyeColor colour = _colors.iterator().next();
-        if (colour == DyeColor.WHITE || adris.altoclef.TaskCatalogue.taskExists(ItemHelper.getColorfulItems(colour).colorName + "_dye")) return null;
+        if (colour == DyeColor.WHITE || dyeForWool(colour)) return null;
         int wool = mod.getItemStorage().getItemCount(_wools);
         if (wool != _waitWool) {
             if (_waitWool >= 0) Debug.logInternal("wool: " + wool + " of " + _count + " " + colour.getName() + " after " + _waitTicks / 20 + " s with the flock (wool_shear_wait)");

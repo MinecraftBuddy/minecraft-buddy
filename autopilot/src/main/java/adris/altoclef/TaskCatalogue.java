@@ -699,6 +699,7 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
                 shapedRecipe3x3("beetroot_soup", Items.BEETROOT_SOUP, 1, b, b, b, b, b, b, o, "bowl", o);
             }
         }
+        moreCrafts();
         itemIdAliases();
     }
 
@@ -1083,12 +1084,15 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
     // really has a source, or the build stalls waiting on a block nothing can make. dyes go in first for that reason
     private static void schematicBlocks() {
         String o = null;
-        // one flower, one dye. sourced from the mine() flowers above, ink sacs (black) and cocoa (brown) stay out
+        // one flower, one dye, sourced from the mine() flowers above; black from a squid's ink and brown from cocoa (25 Dec 2026)
         dye(DyeColor.WHITE, 1, "bone_meal", o);
         dye(DyeColor.YELLOW, 1, "dandelion", o);
         dye(DyeColor.RED, 1, "poppy", o);
         dye(DyeColor.BLUE, 1, "lapis_lazuli", o);
-        dye(DyeColor.LIGHT_GRAY, 1, "azure_bluet", o);
+        dye(DyeColor.BLACK, 1, "ink_sac", o);
+        dye(DyeColor.BROWN, 1, "cocoa_beans", o);
+        // light gray has three flowers and a mix, whichever is at hand: a task of its own
+        simple("light_gray_dye", ItemHelper.getColorfulItems(DyeColor.LIGHT_GRAY).dye, CollectLightGrayDyeTask::new);
         // the mixes, once both parents above exist (green_dye is the cactus smelt). (the buddy's fork, 1 Dec 2026) orange, pink,
         // light blue and magenta are mixed as a player mixes them, from the four common sources (a poppy, a dandelion, lapis,
         // bone meal), not from a flower of one biome: the wide draw's light blue wool and glass and its pink carpet stalled 40
@@ -1100,6 +1104,7 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
         dye(DyeColor.MAGENTA, 2, "purple_dye", "pink_dye");
         dye(DyeColor.CYAN, 2, "blue_dye", "green_dye");
         dye(DyeColor.LIME, 2, "green_dye", "white_dye");
+        dye(DyeColor.GRAY, 2, "black_dye", "white_dye");
 
         smelt("terracotta", Items.TERRACOTTA, "clay").dontMineIfPresent();
         for (DyeColor dCol : DyeColor.values()) {
@@ -1135,6 +1140,108 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
                 shapedRecipe2x2(BuiltInRegistries.ITEM.getKey(w.strippedWood).getPath(), w.strippedWood, 3, l, l, l, l).dontMineIfPresent();
             }
         }
+    }
+
+    // (25 Dec 2026) what the game makes from things the catalogue already has and had no entry for: 1,658 items in 26.3, 800 of
+    // them here, and an order for one of the rest cannot be fetched. The recipe test holds each against the game's own file
+    private static void moreCrafts() {
+        String o = null;
+        for (DyeColor colour : DyeColor.values()) {
+            String c = ItemHelper.getColorfulItems(colour).colorName;
+            String w = c + "_wool";
+            String d = c + "_dye";
+            craft(c + "_banner", 1, w, w, w, w, w, w, o, "stick", o);
+            craft(c + "_harness", 1, "leather", "leather", "leather", "glass", w, "glass", o, o, o);
+            slabAndStairs(w, w);
+            craft(c + "_cushion", 1, o, o, o, o, o, o, w + "_slab", w + "_slab", w + "_slab");
+            craft(c + "_candle", 1, "candle", d, o, o);
+            craft(c + "_concrete_powder", 8, d, "sand", "sand", "sand", "sand", "gravel", "gravel", "gravel", "gravel");
+        }
+        for (WoodType woodType : WoodType.values()) {
+            ItemHelper.WoodItems w = ItemHelper.getWoodItems(woodType);
+            // the nether's stripped stems have no source here (strippedNetherWoodIsLeftOut) and no boats
+            if (w.isNetherWood()) continue;
+            boolean bamboo = woodType == WoodType.BAMBOO;
+            craft(w.prefix + (bamboo ? "_chest_raft" : "_chest_boat"), 1, "chest", w.prefix + "_boat", o, o);
+            String l = w.prefix + "_stripped_logs";
+            craft(w.prefix + "_shelf", 6, l, l, l, o, o, o, l, l, l);
+        }
+        String s = "stick";
+        for (String[] m : new String[][]{{"wooden", "planks"}, {"stone", "stone_material"}, {"copper", "copper_ingot"}, {"iron", "iron_ingot"},
+                {"golden", "gold_ingot"}, {"diamond", "diamond"}}) {
+            craft(m[0] + "_spear", 1, o, o, m[1], o, s, o, s, o, o);
+        }
+        // tuff
+        craft("polished_tuff", 4, "tuff", "tuff", "tuff", "tuff");
+        craft("tuff_bricks", 4, "polished_tuff", "polished_tuff", "polished_tuff", "polished_tuff");
+        for (String[] m : new String[][]{{"tuff", "tuff"}, {"polished_tuff", "polished_tuff"}, {"tuff_brick", "tuff_bricks"}}) {
+            slabAndStairs(m[0], m[1]);
+            craft(m[0] + "_wall", 6, m[1], m[1], m[1], m[1], m[1], m[1], o, o, o);
+        }
+        craft("chiseled_tuff", 1, "tuff_slab", o, "tuff_slab", o);
+        craft("chiseled_tuff_bricks", 1, "tuff_brick_slab", o, "tuff_brick_slab", o);
+        craft("chiseled_polished_blackstone", 1, "polished_blackstone_slab", o, "polished_blackstone_slab", o);
+        craft("bamboo_mosaic", 1, "bamboo_slab", o, "bamboo_slab", o);
+        slabAndStairs("bamboo_mosaic", "bamboo_mosaic");
+        // copper, and waxed with a honeycomb
+        String i = "copper_ingot";
+        String n = "copper_nugget";
+        String b = "copper_block";
+        craft(n, 9, i, o, o, o);
+        craft("copper_bars", 16, i, i, i, i, i, i, o, o, o);
+        craft("copper_chain", 1, o, n, o, o, i, o, o, n, o);
+        craft("copper_torch", 4, o, n, o, o, "coal", o, o, s, o);
+        craft("copper_lantern", 1, n, n, n, n, "copper_torch", n, n, n, n);
+        craft("copper_chest", 1, i, i, i, i, "chest", i, i, i, i);
+        craft("copper_door", 3, i, i, o, i, i, o, i, i, o);
+        craft("copper_trapdoor", 1, i, i, i, i);
+        craft("copper_grate", 4, o, b, o, b, o, b, o, b, o);
+        craft("copper_bulb", 4, o, b, o, b, "blaze_rod", b, o, "redstone", o);
+        craft("chiseled_copper", 1, "cut_copper_slab", o, "cut_copper_slab", o);
+        for (String m : new String[]{b, "cut_copper", "cut_copper_slab", "cut_copper_stairs", "chiseled_copper", "copper_bars", "copper_chain",
+                "copper_lantern", "copper_chest", "copper_door", "copper_trapdoor", "copper_grate", "copper_bulb", "lightning_rod"}) {
+            craft("waxed_" + m, 1, m, "honeycomb", o, o);
+        }
+        // the rest
+        String g = "gold_nugget";
+        String k = "dried_kelp";
+        String f = "bone_meal";
+        String t = "netherite_ingot";
+        craft("saddle", 1, o, "leather", o, "leather", "iron_ingot", "leather", o, o, o);
+        craft("bundle", 1, "string", o, "leather", o);
+        craft("name_tag", 1, o, g, "paper", o);
+        craft("scaffolding", 6, "bamboo", "string", "bamboo", "bamboo", o, "bamboo", "bamboo", o, "bamboo");
+        craft("dried_kelp_block", 1, k, k, k, k, k, k, k, k, k);
+        craft("bone_block", 1, f, f, f, f, f, f, f, f, f);
+        craft("netherite_block", 1, t, t, t, t, t, t, t, t, t);
+        craft("spectral_arrow", 2, o, "glowstone_dust", o, "glowstone_dust", "arrow", "glowstone_dust", o, "glowstone_dust", o);
+        craft("golden_dandelion", 1, g, g, g, g, "dandelion", g, g, g, g);
+        craft("pumpkin_seeds", 4, "pumpkin", o, o, o);
+        craft("straw_bed", 4, o, o, o, o, o, o, "hay_block", "hay_block", "hay_block");
+        craft("stonecutter", 1, o, "iron_ingot", o, "stone", "stone", "stone", o, o, o);
+        craft("crafter", 1, "iron_ingot", "iron_ingot", "iron_ingot", "iron_ingot", "crafting_table", "iron_ingot", "redstone", "dropper", "redstone");
+        craft("bordure_indented_banner_pattern", 1, "paper", "vine", o, o);
+        craft("field_masoned_banner_pattern", 1, "paper", "bricks", o, o);
+        craft("skull_banner_pattern", 1, "paper", "wither_skeleton_skull", o, o);
+        smelt("leaf_litter", itemById("leaf_litter"), "leaves").dontMineIfPresent();
+    }
+
+    // an entry under the item's own id, in the bag's grid with four slots and at a table with nine
+    private static void craft(String id, int out, String... s) {
+        CataloguedResource made = s.length == 4 ? shapedRecipe2x2(id, itemById(id), out, s[0], s[1], s[2], s[3])
+                : shapedRecipe3x3(id, itemById(id), out, s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8]);
+        made.dontMineIfPresent();
+    }
+
+    private static void slabAndStairs(String prefix, String material) {
+        shapedRecipeSlab(prefix + "_slab", itemById(prefix + "_slab"), material).dontMineIfPresent();
+        shapedRecipeStairs(prefix + "_stairs", itemById(prefix + "_stairs"), material).dontMineIfPresent();
+    }
+
+    private static Item itemById(String id) {
+        Item item = BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.withDefaultNamespace(id));
+        if (item == Items.AIR) throw new IllegalStateException("No item " + id);
+        return item;
     }
 
     private static void dye(DyeColor color, int out, String a, String b) {
