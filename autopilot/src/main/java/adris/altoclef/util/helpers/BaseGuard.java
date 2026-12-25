@@ -61,10 +61,21 @@ public final class BaseGuard {
     // the watch of the order under way, on the game's thread
     private static final GiveWay WATCH = new GiveWay();
 
+    // (stair_off_base) a staircase begins this far past the box's edge
+    public static final int OFF = 4;
+
     // the base's box: every cell no more than r blocks from the bed on each axis
     public record Box(int x, int y, int z, int r) {
         public boolean contains(int px, int py, int pz) {
             return Math.abs(px - x) <= r && Math.abs(py - y) <= r && Math.abs(pz - z) <= r;
+        }
+
+        // (stair_off_base) where to walk before a staircase down is cut: null where the first step would break nothing of the box
+        // (the feet more than one block outside it), else x and z OFF blocks past its edge, on the side the feet are nearest to. pure
+        public int[] wayOff(int px, int py, int pz) {
+            if (!new Box(x, y, z, r + 1).contains(px, py, pz)) return null;
+            int dx = px - x, dz = pz - z, far = r + OFF;
+            return Math.abs(dx) >= Math.abs(dz) ? new int[]{x + (dx < 0 ? -far : far), pz} : new int[]{px, z + (dz < 0 ? -far : far)};
         }
 
         // (base_grounds) the base's grounds: GROUNDS round the bed on x and z, at every height, outside the box

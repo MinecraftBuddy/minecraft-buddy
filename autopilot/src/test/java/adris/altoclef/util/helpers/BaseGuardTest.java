@@ -378,4 +378,16 @@ public class BaseGuardTest {
         assertFalse(BaseGuard.buriedSide("oak_planks", false));
         assertFalse(BaseGuard.buriedSide("water", false));
     }
+
+    // dag15mobs run 10: a staircase begun 14 blocks from the bed, no step of it with a path
+    @Test
+    public void aStaircaseBeginsOffTheBase() {
+        BaseGuard.Box box = new BaseGuard.Box(100, 64, -200, 16);
+        org.junit.Assert.assertArrayEquals(new int[]{120, -197}, box.wayOff(105, 64, -197));
+        org.junit.Assert.assertArrayEquals(new int[]{98, -220}, box.wayOff(98, 60, -210));
+        org.junit.Assert.assertArrayEquals("at its edge", new int[]{120, -200}, box.wayOff(117, 64, -200));
+        org.junit.Assert.assertNull("off it", box.wayOff(118, 64, -200));
+        org.junit.Assert.assertNull("where it leads", box.wayOff(120, 64, -197));
+        org.junit.Assert.assertNull("deep under it", box.wayOff(100, 40, -200));
+    }
 }

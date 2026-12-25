@@ -38,6 +38,9 @@ public class BranchMineTask extends Task {
     private BlockPos _step;
     private long _stepSince;
     // (down_way_keep) baritone's way down once "nothing under any step" chose it, when and from which height
+    private static final int OFF_BASE = 1200;
+    private int _offTicks;
+    private Task _offWay;
     private Task _downWay;
     private long _downSince;
     private int _downFromY;
@@ -980,6 +983,15 @@ public class BranchMineTask extends Task {
                 }
                 setDebugState("A staircase up to y " + _mineY + " to branch mine");
                 return new GetToBlockTask(_step);
+            }
+            // (Tuning stair_off_base, a fix of 25 Dec 2026, on) off the base first: nothing of its box is broken (BaseGuard), and a
+            // staircase begun beside the bed had no path for one step after the other, two seconds each, for four minutes, till the
+            // wanders between had led the buddy out of the box (realfort-dag15mobs-proef run 10). OFF_BASE ticks of walking at most
+            Task off = offBase(mod, feet);
+            if (off != null) {
+                setDebugState("Off the base first, then a staircase down to y " + _mineY);
+                _step = null;
+                return off;
             }
             if (_step != null && tick - _stepSince > 200 && !feet.equals(_step)) {
                 int t = _dx;
@@ -2078,6 +2090,22 @@ public class BranchMineTask extends Task {
     // (base_pick_digs)
     private boolean kitOffOn(AltoClef mod) {
         return wideBand(_y) && adris.altoclef.util.helpers.Tuning.get("kit_diamond_off_rock", 0) > 0 && !baseDigs(mod);
+    }
+
+    private Task offBase(AltoClef mod, BlockPos feet) {
+        if (adris.altoclef.util.helpers.Tuning.get("stair_off_base", 0) <= 0 || _offTicks >= OFF_BASE
+                || adris.altoclef.util.helpers.WorldHelper.getCurrentDimension() != adris.altoclef.util.Dimension.OVERWORLD) return null;
+        adris.altoclef.util.helpers.BaseGuard.Box box = adris.altoclef.util.helpers.BaseGuard.box();
+        int[] to = box == null ? null : box.wayOff(feet.getX(), feet.getY(), feet.getZ());
+        if (to == null) {
+            _offWay = null;
+            return null;
+        }
+        if (_offTicks++ == 0) adris.altoclef.Debug.logInternal("branch mine: the feet at " + feet.toShortString() + " are in the base's box, off it to "
+                + to[0] + ", " + to[1] + " before the staircase (stair_off_base)");
+        // (kept till it ends: the nearest side may change on the way)
+        if (_offWay == null || _offWay.stopped() || _offWay.isFinished(mod)) _offWay = new GetToXZTask(to[0], to[1]);
+        return _offWay;
     }
 
     // (Tuning base_pick_digs, a fix of 30 Nov 2026, on) on an order from a base (BaseGuard holds its box) with an iron, diamond or
