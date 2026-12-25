@@ -29,7 +29,7 @@ public class CollectLightGrayDyeTask extends ResourceTask {
 
     static final Item[] FLOWERS = {Items.AZURE_BLUET, Items.OXEYE_DAISY, Items.WHITE_TULIP};
     private static final Block[] FLOWER_BLOCKS = ItemHelper.itemsToBlocks(FLOWERS);
-    static final int FLOWER_TICKS = 5 * 60 * 20;
+    static final int FLOWER_TICKS = 60 * 20;
     static final int INK_YIELD = 3;
     // the hunt for ink goes on this long after the last squid in sight: the way to other water leads out of sight of them
     static final int INK_HOLD = 3 * 60 * 20;
