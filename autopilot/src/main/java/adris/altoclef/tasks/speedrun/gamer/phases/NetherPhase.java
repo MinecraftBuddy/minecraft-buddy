@@ -1275,7 +1275,7 @@ public class NetherPhase implements PhaseHandler {
         // the cluster count wants every block, known bastion or not: a few of them can sit on the near side of the 64 line
         List<BlockPos> all = known;
         if (sight == Sight.FORTRESS) {
-            known = known.stream().filter(p -> !planner.isGivenUp(new RunState.Pos(p.getX(), p.getY(), p.getZ()))).toList();
+            known = known.stream().filter(p -> underRoof(p.getY()) && !planner.isGivenUp(new RunState.Pos(p.getX(), p.getY(), p.getZ()))).toList();
         } else if (sight == Sight.BASTION) {
             // the blocks of a bastion we know are always the nearest, they would eat the whole candidate list
             known = known.stream().filter(p -> !planner.isKnownBastion(new RunState.Pos(p.getX(), p.getY(), p.getZ()))).toList();
@@ -1296,6 +1296,14 @@ public class NetherPhase implements PhaseHandler {
             }
         }
         return Optional.empty();
+    }
+
+    // (25 Dec 2026) no fortress stands over the nether's roof: nether bricks up there are somebody's build, and one is enough to
+    // look like a fortress. eight of them kept two runs shuttling under them for good
+    static final int ROOF_Y = 128;
+
+    static boolean underRoof(int y) {
+        return y < ROOF_Y;
     }
 
     // a bastion is hundreds of these blocks, a ruined portal or a blackstone blob a handful. only a crowd is a bastion

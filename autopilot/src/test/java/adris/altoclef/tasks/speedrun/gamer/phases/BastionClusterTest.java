@@ -52,4 +52,11 @@ public class BastionClusterTest {
         assertFalse(NetherPhase.bastionCluster(known, new BlockPos(0, 60, 0)));
         assertTrue(NetherPhase.bastionCluster(known, new BlockPos(500, 60, 0)));
     }
+
+    // a drill's bricks at y 142 to 145 were taken for a fortress
+    @Test
+    public void noFortressOverTheRoof() {
+        assertTrue(NetherPhase.underRoof(127));
+        assertFalse(NetherPhase.underRoof(128));
+    }
 }
