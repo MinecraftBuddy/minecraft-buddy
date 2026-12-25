@@ -2094,7 +2094,7 @@ public class BranchMineTask extends Task {
 
     private Task offBase(AltoClef mod, BlockPos feet) {
         if (adris.altoclef.util.helpers.Tuning.get("stair_off_base", 0) <= 0 || _offTicks >= OFF_BASE
-                || adris.altoclef.util.helpers.WorldHelper.getCurrentDimension() != adris.altoclef.util.Dimension.OVERWORLD) return null;
+                || adris.altoclef.util.helpers.WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.OVERWORLD) return null;
         adris.altoclef.util.helpers.BaseGuard.Box box = adris.altoclef.util.helpers.BaseGuard.box();
         int[] to = box == null ? null : box.wayOff(feet.getX(), feet.getY(), feet.getZ());
         if (to == null) {
