@@ -38,9 +38,17 @@ public final class TotemHand {
         return _holdsThrough;
     }
 
+    // (TotemRules.lavaHold) the path picks no block to put down either (InventoryBehavior.throwaway). set every tick
+    private static volatile boolean _lavaHold;
+
+    public static boolean lavaHold() {
+        return _lavaHold;
+    }
+
     public void tick(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
         _holdsThrough = false;
+        _lavaHold = false;
         if (player == null || mod.getWorld() == null || !TotemRules.on()) return;
         var inventory = player.getInventory();
         long now = mod.getWorld().getGameTime();
@@ -114,6 +122,22 @@ public final class TotemHand {
             return;
         }
         int selected = inventory.getSelectedSlot();
+        if (adris.altoclef.util.helpers.Tuning.get("totem_lava_hold", 0) > 0 && TotemRules.lavaHold(player.isInLava(), fireRes, life)) {
+            _lavaHold = true;
+            if (player.isUsingItem() && player.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {
+                mod.getInputControls().release(Input.CLICK_RIGHT);
+                mod.getController().releaseUsingItem(player);
+            }
+            if (selected != slot) {
+                log("in the hand to the end at hp " + String.format("%.1f", life) + ", in lava, for "
+                        + BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath());
+                inventory.setSelectedSlot(slot);
+                mod.getClientBaritone().getPlayerContext().playerController().syncHeldItem();
+            }
+            _slot = slot;
+            _said = true;
+            return;
+        }
         if (_slot >= 0 && selected != _slot) {
             _takenAt = now;
             _takes++;

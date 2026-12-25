@@ -178,4 +178,14 @@ public class TotemRulesTest {
         assertFalse(TotemRules.fallYields(true, false));
         assertFalse(TotemRules.fallYields(false, true));
     }
+
+    /** In lava at the last hp the totem keeps the hand; with fire resistance, out of the lava or with hp left the climb has it. */
+    @Test
+    public void inLavaAtTheLastHp() {
+        assertTrue(TotemRules.lavaHold(true, false, 6));
+        assertFalse(TotemRules.lavaHold(true, false, 6.1f));
+        assertFalse(TotemRules.lavaHold(true, true, 2));
+        assertFalse(TotemRules.lavaHold(false, false, 2));
+        assertFalse(TotemRules.lavaHold(true, false, 0));
+    }
 }

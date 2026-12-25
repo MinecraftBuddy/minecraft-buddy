@@ -98,6 +98,16 @@ public final class TotemRules {
         return damage > 0 && hp > 0 && hp <= damage;
     }
 
+    // in lava with no fire resistance and this little left, hp with the absorption, the hand is the totem's alone (Tuning totem_lava_hold):
+    // the pillar out of the lava picked its block again each tick and the trainee died with the totem in the hotbar and cobblestone in the
+    // hand (realfort-dag14anker-proef run 6). not lethal's line, which counts lava without armour and is true at 16 hp, where the climb
+    // out is still the way. The pop gives fire resistance for 40 s, and the climb goes on
+    public static final float LAVA_LAST_HP = 6;
+
+    public static boolean lavaHold(boolean inLava, boolean fireRes, float life) {
+        return inLava && !fireRes && life > 0 && life <= LAVA_LAST_HP;
+    }
+
     // the totem before the path's dig: a run that ended at a wall took the pickaxe at 1 hp with a wither skeleton 9 blocks off, and
     // its blow came 45 ticks later on the pickaxe (totem-proef run 4, 17 Dec 2026). only once the next blow kills (hp with the
     // absorption): from 10 hp two blows would use the ticks up and the third would find the pickaxe again. escapes: a dig out of

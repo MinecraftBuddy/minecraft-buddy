@@ -654,6 +654,10 @@ public final class InventoryBehavior extends Behavior implements Helper {
         if (AltoClefSettings.getInstance().isInteractionPaused()) {
             return false; // no selecting, no swapping, and nothing counts as being in the hotbar
         }
+        // the totem has the hand in lava at the last hp (TotemRules.lavaHold): the climb goes on, without its block
+        if (adris.altoclef.control.TotemHand.lavaHold()) {
+            select = false;
+        }
         LocalPlayer p = ctx.player();
         NonNullList<ItemStack> inv = p.getInventory().getNonEquipmentItems();
         if (select) {

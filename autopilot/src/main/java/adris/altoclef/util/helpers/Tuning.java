@@ -2618,6 +2618,8 @@ public final class Tuning {
             // a cell kept out of the paths is a wall to the search too (MovementHelper.getMiningDurationTicks0): eight logs of a day had a
             // walk digging at the air of a zone's edge, five minutes of it in realfort-dag14anker-proef run 6
             java.util.Map.entry("avoid_wall", 1.0),
+            // in lava at the last 6 hp the totem stays in the hand and the path picks no block (TotemRules.lavaHold)
+            java.util.Map.entry("totem_lava_hold", 1.0),
             // (29 Nov 2026, a fix, rule 55) the sea-stuck watch counts a stand with a drop of 10 or more under its floor as one
             // over the sea, fortress brick left out (SeaStuck.overSea, CliffAvoidance.deepUnder): a bridge's tip 29 blocks over
             // an island was never "over the sea", so the walk back never came and a ghast's ball knocked the buddy off

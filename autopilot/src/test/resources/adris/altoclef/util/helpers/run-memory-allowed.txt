@@ -196,7 +196,7 @@ adris.altoclef.util.helpers.WheatField#ORDER,ROWS,WAYS a constant table, and the
 adris.altoclef.util.helpers.WoodFuel#nearAnswer,nearTick,shieldKeep an answer cached for one game tick, and a value Alto writes every tick
 adris.altoclef.chains.TakeAlongChain#_logItems the woods the order under way names, worked out again with its wishes whenever the order's id changes
 adris.altoclef.control.EdgeBrake#braking written on every tick of the brake and cleared when it lets go
-adris.altoclef.control.TotemHand#_holdsThrough cleared and written again on every tick
+adris.altoclef.control.TotemHand#_holdsThrough,_lavaHold cleared and written again on every tick
 adris.altoclef.tasks.movement.HomeWalkTask#walkedAt the game tick a walk home last ran in; read only as the last hundred ticks
 adris.altoclef.tasks.movement.TimeoutWanderTask#_climb the climb out of a cave under way, forgotten by RunMemory.orderStart
 adris.altoclef.tasks.resources.CollectLightGrayDyeTask#FLOWERS,FLOWER_BLOCKS a constant table
