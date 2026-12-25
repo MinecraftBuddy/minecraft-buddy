@@ -390,4 +390,15 @@ public class BaseGuardTest {
         org.junit.Assert.assertNull("where it leads", box.wayOff(120, 64, -197));
         org.junit.Assert.assertNull("deep under it", box.wayOff(100, 40, -200));
     }
+
+    // trapbasis runs 1 and 8: a cave turned the staircase round, back into the box it had just left
+    @Test
+    public void aStaircaseDoesNotTurnBackIntoTheBase() {
+        BaseGuard.Box box = new BaseGuard.Box(100, 64, -200, 16);
+        // just off its east side: the way on, a quarter right, half round (back in), a quarter left
+        org.junit.Assert.assertArrayEquals(new boolean[]{false, false, true, false}, box.waysIn(118, 60, -200, 1, 0));
+        org.junit.Assert.assertArrayEquals(new boolean[]{true, false, false, false}, box.waysIn(118, 60, -200, -1, 0));
+        org.junit.Assert.assertArrayEquals("further off", new boolean[4], box.waysIn(119, 60, -200, -1, 0));
+        org.junit.Assert.assertArrayEquals("under it", new boolean[4], box.waysIn(100, 46, -200, 1, 0));
+    }
 }

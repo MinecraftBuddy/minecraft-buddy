@@ -2092,10 +2092,22 @@ public class BranchMineTask extends Task {
         return wideBand(_y) && adris.altoclef.util.helpers.Tuning.get("kit_diamond_off_rock", 0) > 0 && !baseDigs(mod);
     }
 
-    private Task offBase(AltoClef mod, BlockPos feet) {
-        if (adris.altoclef.util.helpers.Tuning.get("stair_off_base", 0) <= 0 || _offTicks >= OFF_BASE
+    // (stair_off_base) the base's box where a staircase keeps off it, else null
+    private static adris.altoclef.util.helpers.BaseGuard.Box offBox() {
+        if (adris.altoclef.util.helpers.Tuning.get("stair_off_base", 0) <= 0
                 || adris.altoclef.util.helpers.WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.OVERWORLD) return null;
-        adris.altoclef.util.helpers.BaseGuard.Box box = adris.altoclef.util.helpers.BaseGuard.box();
+        return adris.altoclef.util.helpers.BaseGuard.box();
+    }
+
+    // (stair_off_base) the four ways down whose step offBase would walk out again, in wayRanks' order; null with no base
+    private boolean[] intoBase(BlockPos feet) {
+        adris.altoclef.util.helpers.BaseGuard.Box box = offBox();
+        return box == null ? null : box.waysIn(feet.getX(), feet.getY() - 1, feet.getZ(), _dx, _dz);
+    }
+
+    private Task offBase(AltoClef mod, BlockPos feet) {
+        if (_offTicks >= OFF_BASE) return null;
+        adris.altoclef.util.helpers.BaseGuard.Box box = offBox();
         int[] to = box == null ? null : box.wayOff(feet.getX(), feet.getY(), feet.getZ());
         if (to == null) {
             _offWay = null;
@@ -2457,6 +2469,10 @@ public class BranchMineTask extends Task {
         int[] wetCell = MineLeave.WALK_OUTS.cell(dimension(), now);
         int[] rank = wayRanks(level::getBlockState, feet, _dx, _dz, down);
         boolean[] never = wayNever(feet, _dx, _dz, down, wetCell);
+        // (Tuning stair_off_base, 25 Dec 2026) nor a way back into the base's box: a staircase a cave turned round went back in, offBase
+        // walked it out, and the two took turns for the whole of OFF_BASE, two minutes (realfort-trapbasis-proef runs 1 and 8)
+        boolean[] home = down < 0 ? intoBase(feet) : null;
+        if (home != null) never = TunnelFlip.either(never, home);
         boolean flips = flipGuardOn();
         boolean[] nearRefused = wayNever(feet, _dx, _dz, down, flips ? _flip.refused(now) : null);
         int pick = pickWay(rank, flips ? TunnelFlip.either(never, nearRefused) : never);

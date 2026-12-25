@@ -78,6 +78,19 @@ public final class BaseGuard {
             return Math.abs(dx) >= Math.abs(dz) ? new int[]{x + (dx < 0 ? -far : far), pz} : new int[]{px, z + (dz < 0 ? -far : far)};
         }
 
+        // (stair_off_base) for the way (dx, dz) and the three a quarter turn on from it each: whether one step that way, at height py,
+        // stands where wayOff walks off again. pure
+        public boolean[] waysIn(int px, int py, int pz, int dx, int dz) {
+            boolean[] in = new boolean[4];
+            for (int turn = 0; turn < 4; turn++) {
+                in[turn] = wayOff(px + dx, py, pz + dz) != null;
+                int t = dx;
+                dx = -dz;
+                dz = t;
+            }
+            return in;
+        }
+
         // (base_grounds) the base's grounds: GROUNDS round the bed on x and z, at every height, outside the box
         public boolean inGrounds(int px, int py, int pz) {
             return Math.abs(px - x) <= GROUNDS && Math.abs(pz - z) <= GROUNDS && !contains(px, py, pz);
