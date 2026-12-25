@@ -876,6 +876,8 @@ public class MobDefenseChain extends SingleTaskChain {
     // early or too late for the server. our look is on its ghast, so one more on a ball that went back sends it the same way
     static final int PUNCH_AGAIN_TICKS = 3;
     private final java.util.Map<Integer, Long> _punched = new java.util.HashMap<>();
+    // (Tuning ghast_punch_no_keep) the balls not punched for a zombified piglin by their way back, and when
+    private final java.util.Map<Integer, Long> _punchRefused = new java.util.HashMap<>();
     private int _punchLoggedId = -1;
     // the ghast a ball was last sent back to, and when, for the line that it died of it
     private Entity _sentBackTo;
@@ -962,6 +964,7 @@ public class MobDefenseChain extends SingleTaskChain {
         LocalPlayer player = mod.getPlayer();
         long now = mod.getWorld().getGameTime();
         _punched.values().removeIf(t -> now - t > 40);
+        _punchRefused.values().removeIf(t -> now - t > 200);
         _ballShield.values().removeIf(t -> now - t > 40);
         if (_sentBackTo != null) {
             boolean dead = _sentBackTo instanceof net.minecraft.world.entity.LivingEntity ghast && ghast.isDeadOrDying();
@@ -1081,6 +1084,14 @@ public class MobDefenseChain extends SingleTaskChain {
         boolean perchLine = adris.altoclef.util.helpers.PerchBall.zpLineOn() && onPerch(mod);
         double lineLength = perchLine ? adris.altoclef.util.helpers.PerchBall.ZP_LENGTH : adris.altoclef.util.helpers.PunchLine.LENGTH;
         double lineRadius = perchLine ? adris.altoclef.util.helpers.PerchBall.ZP_RADIUS : adris.altoclef.util.helpers.PunchLine.RADIUS;
+        // (Tuning ghast_punch_no_keep, on, a fix of 25 Dec 2026) a ball refused for a piglin by its way back stays refused. the line is
+        // measured from the ball, so as the ball came nearer a piglin at the far end fell off it and the ball was punched after all: it
+        // burst on the pack 51 blocks off, and the pack killed the buddy
+        if (!perchLine && _punchRefused.containsKey(best.getId()) && !_punched.containsKey(best.getId())
+                && adris.altoclef.util.helpers.Tuning.get("ghast_punch_no_keep", 1) > 0) {
+            _ballInsideAt = now;
+            return;
+        }
         if (adris.altoclef.util.helpers.Tuning.get("ghast_punch_zp_guard", 0) > 0 && !_punched.containsKey(best.getId())) {
             Vec3 from = best.getBoundingBox().getCenter();
             Vec3 dir = atShooter ? shooter.getBoundingBox().getCenter().subtract(from) : from.subtract(eye);
@@ -1090,6 +1101,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 if (!adris.altoclef.util.helpers.PunchLine.near(from.x, from.y, from.z, dir.x, dir.y, dir.z,
                         lineLength, lineRadius, c.x, c.y, c.z)) continue;
                 _ballInsideAt = now;
+                if (!perchLine) _punchRefused.put(best.getId(), now);
                 if (best.getId() != _punchSkipLoggedId) {
                     _punchSkipLoggedId = best.getId();
                     Debug.logInternal("combat: a ghast's ball at " + String.format("%.1f", bestGap) + ", a zombified piglin "
@@ -1148,6 +1160,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 if (!adris.altoclef.util.helpers.PunchLine.near(ballNow.x, ballNow.y, ballNow.z, look.x, look.y, look.z,
                         lineLength, lineRadius, c.x, c.y, c.z)) continue;
                 _ballInsideAt = now;
+                if (!perchLine) _punchRefused.put(best.getId(), now);
                 if (best.getId() != _punchSkipLoggedId) {
                     _punchSkipLoggedId = best.getId();
                     Debug.logInternal("combat: a ghast's ball at " + String.format("%.1f", bestGap) + ", a zombified piglin "
