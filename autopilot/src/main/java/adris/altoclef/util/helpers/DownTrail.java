@@ -109,6 +109,11 @@ public final class DownTrail {
         return on() ? wayOut(true, pickAboveWood(mod), GLOBAL) : null;
     }
 
+    // (Tuning home_trail_back) the way back up for a walk home that found no other, whatever the pickaxe; null with no such trail
+    public static List<int[]> wayHome() {
+        return on() && Tuning.get("home_trail_back", 0) > 0 ? wayOut(true, false, GLOBAL) : null;
+    }
+
     // a pickaxe above wood (not wooden or golden) in the bag
     public static boolean pickAboveWood(adris.altoclef.AltoClef mod) {
         var inv = mod.getPlayer().getInventory();

@@ -35,6 +35,11 @@ public final class HomeShore {
         default boolean air(int x, int y, int z) {
             return false;
         }
+
+        // the block is one no way up from under it may break (home_shore_ground)
+        default boolean shut(int x, int y, int z) {
+            return false;
+        }
     }
 
     // the columns looked at for water this far round the feet
@@ -78,6 +83,9 @@ public final class HomeShore {
     }
 
     private static boolean dry(int x, int top, int z, int seaLevel, Columns columns) {
+        // (Tuning home_shore_ground, a fix of 26 Dec 2026, on) nor the base's own floor lying on an iceberg: three legs of four
+        // minutes each went under that floor (realfort-ijszee-proef r3)
+        if (Tuning.get("home_shore_ground", 0) > 0 && columns.shut(x, top - 1, z)) return false;
         boolean solid = Tuning.get("home_shore_solid", 0) > 0;
         int down = solid ? Math.min(top - GROUND, seaLevel - UNDER_SEA) : top - GROUND;
         for (int y = top - 1; y >= down; y--) {

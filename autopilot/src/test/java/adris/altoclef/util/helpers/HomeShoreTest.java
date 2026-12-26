@@ -95,4 +95,27 @@ public class HomeShoreTest {
         };
         assertArrayEquals(new int[]{44, 69, 0}, HomeShore.nearest(0, 0, -60, 0, 16, 63, List.of(), c));
     }
+
+    // (home_shore_ground) the base's floor on an iceberg (from x 20 on) is dry and solid all the way down, and still no land: nothing of
+    // it may be broken from below. the hill behind it (x 44 on) is
+    @Test
+    public void notTheBasesFloorOnAnIceberg() {
+        BaseGuard.Box box = new BaseGuard.Box(0, 72, 0, 16);
+        HomeShore.Columns c = new HomeShore.Columns() {
+            public int top(int x, int z) {
+                return x >= 20 ? 66 : 63;
+            }
+
+            public boolean fluid(int x, int y, int z) {
+                return x < 20 && y > 45 && y <= 62;
+            }
+
+            public boolean shut(int x, int y, int z) {
+                return BaseGuard.shutsWayUp(box, x >= 44 ? "grass_block" : "stone_bricks", x, y, z);
+            }
+        };
+        assertArrayEquals(new int[]{44, 66, 0}, HomeShore.nearest(0, 0, 0, 0, 16, 63, List.of(), c));
+        assertTrue("an iceberg's outer ice", BaseGuard.shutsWayUp(box, "packed_ice", 30, 65, 0));
+        assertFalse("past the grounds nothing is guarded", BaseGuard.shutsWayUp(box, "packed_ice", 70, 65, 0));
+    }
 }

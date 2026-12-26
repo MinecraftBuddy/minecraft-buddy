@@ -1591,6 +1591,11 @@ public final class Tuning {
             // that land has no air or sea under it (HomeShore.dry), and an iceberg's buried ice may be dug in the base's grounds
             // (BaseGuard.layer): two bases in a frozen ocean, three walks home of 30 minutes and more, one order lost (25 Dec 2026)
             java.util.Map.entry("home_shore_solid", 1.0),
+            // (26 Dec 2026, a fix) before those legs the walk home goes back up the way the buddy came down, once: it was open and dry
+            // while the buddy sat under the base's floor on an iceberg for half an hour (realfort-ijszee-proef r3), HomeWalkTask; and
+            // that floor is no land either (HomeShore.dry)
+            java.util.Map.entry("home_trail_back", 1.0),
+            java.util.Map.entry("home_shore_ground", 1.0),
             java.util.Map.entry("grounds_buried_ice", 1.0),
             // (22 Dec 2026, a fix) the search of that walk, cut off by its 2 s with ways left to try, gets one of 10 s from the same
             // block (LongSearch)

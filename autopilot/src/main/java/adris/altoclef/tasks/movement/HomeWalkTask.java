@@ -73,6 +73,10 @@ public class HomeWalkTask extends Task {
     // (home_climb_shore) the leg to land under way when the sea is over the cave, its ticks, and the places gone to
     private Task _shore;
     private int _shoreTicks;
+    // (home_trail_back) the walk back up the way the buddy came down, before any such leg; once a walk home
+    private TrailBackTask _trail;
+    private long _trailSince;
+    private boolean _trailTried;
     private final java.util.List<int[]> _shores = new java.util.ArrayList<>();
 
     public HomeWalkTask(BlockPos bed) {
@@ -253,6 +257,21 @@ public class HomeWalkTask extends Task {
     // (home_climb_shore) the walk beside the base stalled again with the sea over the column: the leg to the nearest land, null
     // when none is due. the walk home is made anew after it
     private Task shore(AltoClef mod, int feet, BaseGuard.Box box) {
+        if (_trail != null) {
+            long now = mod.getWorld().getGameTime();
+            if (!TrailBackTask.over(_trail.isFinished(mod), _trailSince, now)) {
+                climbedAt = now;
+                setDebugState("Back up the way down first, the sea is over the way home");
+                return _trail;
+            }
+            Debug.logInternal(String.format(Locale.ROOT, "home climb: the way back up %s after %d s, %d cells left, at %s, walking on (home_trail_back)",
+                    _trail.failed() ? "was given up" : _trail.isFinished(mod) ? "is done" : "took too long", Math.max(0, now - _trailSince) / 20,
+                    _trail.left(), mod.getPlayer().blockPosition().toShortString()));
+            _trail = null;
+            _stalled = false;
+            if (box != null) _walk = walk(box);
+            return null;
+        }
         if (_shore != null) {
             if (!_shore.isFinished(mod) && ++_shoreTicks < HomeShore.LEG_TICKS) {
                 setDebugState("To land first, the sea is over the way home");
@@ -265,7 +284,7 @@ public class HomeWalkTask extends Task {
             if (box != null) _walk = walk(box);
             return null;
         }
-        if (!_stalled || !_beside || box == null || _shores.size() >= HomeShore.MAX_LEGS || Tuning.get(HomeShore.SWITCH, 0) <= 0
+        if (!_stalled || !_beside || box == null || _trailTried && _shores.size() >= HomeShore.MAX_LEGS || Tuning.get(HomeShore.SWITCH, 0) <= 0
                 || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return null;
         net.minecraft.world.level.Level world = mod.getWorld();
         HomeShore.Columns columns = new HomeShore.Columns() {
@@ -284,9 +303,29 @@ public class HomeWalkTask extends Task {
             public boolean air(int x, int y, int z) {
                 return world.getBlockState(new BlockPos(x, y, z)).isAir();
             }
+
+            @Override
+            public boolean shut(int x, int y, int z) {
+                return BaseGuard.shutsWayUp(box, net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                        world.getBlockState(new BlockPos(x, y, z)).getBlock()).getPath(), x, y, z);
+            }
         };
         BlockPos at = mod.getPlayer().blockPosition();
         if (!HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns)) return null;
+        if (!_trailTried) {
+            _trailTried = true;
+            java.util.List<int[]> way = adris.altoclef.util.helpers.DownTrail.wayHome();
+            if (way != null) {
+                int[] open = way.get(way.size() - 1);
+                Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s with the sea over it: back up the way down first, %d cells to the open at %d, %d, %d (home_trail_back)",
+                        at.toShortString(), way.size(), open[0], open[1], open[2]));
+                _stalled = false;
+                _trailSince = mod.getWorld().getGameTime();
+                _trail = new TrailBackTask(way, "home_trail_back");
+                return _trail;
+            }
+        }
+        if (_shores.size() >= HomeShore.MAX_LEGS) return null;
         int[] land = HomeShore.nearest(at.getX(), at.getZ(), _bed.getX(), _bed.getZ(), box.r(), world.getSeaLevel(), _shores, columns);
         if (land == null) return null;
         _shores.add(land);

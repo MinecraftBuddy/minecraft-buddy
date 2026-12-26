@@ -595,6 +595,12 @@ public final class BaseGuard {
         };
     }
 
+    // (home_shore_ground) the block on top of a column in the grounds is not the ground the guard lets a way break: a floor of the base
+    // or an iceberg's outer ice, and a way up under it ends one block short. pure
+    public static boolean shutsWayUp(Box box, String block, int x, int y, int z) {
+        return box != null && box.inGrounds(x, y, z) && !natural(block);
+    }
+
     private static boolean layersOn() {
         return Tuning.get("grounds_buried_layers", 0) > 0;
     }
