@@ -105,6 +105,11 @@ public final class BanPolicy {
         return bans.banGrowing(Key.entity(id), "behind a block with water by it: " + what, NO_PATH, ENTITY_GROWS, Until.HIT_US);
     }
 
+    // (Tuning edge_wait_ban) a foe waited for on an edge that never came (EdgeWait): the same steps
+    public static boolean edgeWait(Bans bans, int id, String what) {
+        return bans.banGrowing(Key.entity(id), "waited for on an edge, never came: " + what, NO_PATH, ENTITY_GROWS, Until.HIT_US);
+    }
+
     // ---- entities. `what` is EntityTracker.describe, it goes in the line
 
     // DropPatience ran out: walked at it for 5 s without getting closer, or 30 s in all

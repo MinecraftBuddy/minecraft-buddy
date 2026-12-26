@@ -517,6 +517,9 @@ public final class Tuning {
             // a foe behind a block that is not dug for the water by it is let go of after ten seconds in reach (WetWall): 20 minutes
             // up and down a tunnel after three skeletons in an underground lake (mobs38 run 40, 25 Dec 2026)
             java.util.Map.entry("wet_wall_ban", 1.0),
+            // a melee foe that never comes to the buddy's stand on an edge over lava is let go of after thirty seconds (EdgeWait): 16
+            // minutes on one cell for a magma cube (afschudden.B run 55, 26 Dec 2026)
+            java.util.Map.entry("edge_wait_ban", 1.0),
             // a spot a branch mine left, or gave up leaving, is not left again by a later mine of the order (MineLeave, BranchMineTask):
             // the route's switch between the helmet and the gold made a new task that set out from the same spot again
             java.util.Map.entry("mine_leave_once", 1.0),

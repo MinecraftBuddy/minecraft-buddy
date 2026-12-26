@@ -20,6 +20,7 @@ import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Enemy;
 import adris.altoclef.util.helpers.BackOffRules;
+import adris.altoclef.util.helpers.EdgeWait;
 import adris.altoclef.util.helpers.EntityBlockerRules;
 import adris.altoclef.util.helpers.ItemHelper;
 import adris.altoclef.util.helpers.SafeStand;
@@ -306,6 +307,16 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                 } else if (!underFire && wetWall(mod, entity) && WET_WALLS.behind(entity.getId(), now)) {
                     BanPolicy.wetWall(mod.getBans(), entity.getId(), EntityTracker.describe(entity));
                     _blocker = null;
+                    return null;
+                }
+            }
+            // (Tuning edge_wait_ban) a melee foe that never comes to the stand on an edge or over lava: let go of after a while (EdgeWait)
+            if (isKillTask() && EdgeWait.on() && !comesToUs) {
+                if (inReach || underFire) {
+                    EDGE_WAITS.came(entity.getId());
+                } else if (walksUp(mod, entity) && (rimWide || lavaUnderUs(mod, entity))
+                        && EDGE_WAITS.waits(entity.getId(), mod.getPlayer().getBlockX(), mod.getPlayer().getBlockZ(), now)) {
+                    BanPolicy.edgeWait(mod.getBans(), entity.getId(), EntityTracker.describe(entity));
                     return null;
                 }
             }
@@ -790,10 +801,15 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         return !(entity instanceof Enemy) && !(entity instanceof NeutralMob) && !EntityHelper.isGenerallyHostileToPlayer(mod, entity);
     }
 
+    // it comes up to hit: no blaze or ghast, nothing that shoots, no animal
+    private static boolean walksUp(AltoClef mod, Entity entity) {
+        return !(entity instanceof Blaze || entity instanceof Ghast || (entity instanceof Mob mob && MobReachability.isRanged(mob))
+                || isAnimal(mod, entity));
+    }
+
     // the same targets lavaInTheWay lets walk (no blazes, shooters or animals), with lava under or beside our own spot
     private static boolean lavaUnderUs(AltoClef mod, Entity entity) {
-        if (entity instanceof Blaze || entity instanceof Ghast || (entity instanceof Mob mob && MobReachability.isRanged(mob))
-                || isAnimal(mod, entity)) return false;
+        if (!walksUp(mod, entity)) return false;
         var us = mod.getPlayer();
         return LavaShore.lavaDeepNear(CliffAvoidance.of(mod.getClientBaritone().bsi), us.getX(), us.getY(), us.getZ(), LavaShore.NEAR);
     }
@@ -1057,6 +1073,17 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
 
     // (Tuning wet_wall_ban) static as the lava waits are: the callers build this task anew with each pick
     private static final WetWall WET_WALLS = new WetWall();
+
+    // (Tuning edge_wait_ban) static for the same reason
+    private static final EdgeWait EDGE_WAITS = new EdgeWait();
+
+    public static int edgeWaitsKept() {
+        return EDGE_WAITS.size();
+    }
+
+    public static void clearEdgeWaits() {
+        EDGE_WAITS.clear();
+    }
 
     public static int wetWallsKept() {
         return WET_WALLS.size();
