@@ -1178,11 +1178,31 @@ public class MobDefenseChain extends SingleTaskChain {
                         + ", lead " + String.format("%.1f", lead) + " ticks" + (way == null ? "" : ", the look " + String.format("%.1f",
                         adris.altoclef.util.helpers.PunchAim.degrees(look.x, look.y, look.z, way.x, way.y, way.z)) + " degrees off it, "
                         + String.format("%.0f", way.length()) + " away"
-                        + (adris.altoclef.util.helpers.PunchAim.on() ? now - _ballLookAt <= 2 ? ", aimed" : ", not aimed" : "")));
+                        + (adris.altoclef.util.helpers.PunchAim.on() ? now - _ballLookAt <= 2 ? ", aimed" : ", not aimed" : ""))
+                        + beyondLine(mod, ballNow, look));
                 _sentBackTo = atShooter ? shooter : null;
                 _sentBackAt = now;
             }
         }
+    }
+
+    // for the punch's line in the log only, nothing is decided by it: the zombified piglins past PunchLine.LENGTH along the look, out to
+    // twice that. the ball flies on, and one it burst on 51 blocks off brought its pack (realfort-t3e r29, 25 Dec 2026): counted
+    // first how often a longer line would refuse a punch
+    private static String beyondLine(AltoClef mod, Vec3 ball, Vec3 look) {
+        double nearest = Double.POSITIVE_INFINITY;
+        int n = 0;
+        for (ZombifiedPiglin zp : mod.getEntityTracker().getTrackedEntities(ZombifiedPiglin.class)) {
+            if (!zp.isAlive()) continue;
+            Vec3 c = zp.getBoundingBox().getCenter();
+            double d = c.distanceTo(ball);
+            if (d <= adris.altoclef.util.helpers.PunchLine.LENGTH || !adris.altoclef.util.helpers.PunchLine.near(ball.x, ball.y, ball.z,
+                    look.x, look.y, look.z, 2 * adris.altoclef.util.helpers.PunchLine.LENGTH, adris.altoclef.util.helpers.PunchLine.RADIUS,
+                    c.x, c.y, c.z)) continue;
+            n++;
+            nearest = Math.min(nearest, d);
+        }
+        return n == 0 ? "" : ", past the line " + n + " zombified piglin(s), the nearest " + String.format("%.0f", nearest) + " off";
     }
 
     // (ghast_punch_aim) the last tick the look was set by ballLook, for the punch's line
