@@ -116,7 +116,7 @@ final class FlyHome {
 	 * stood in that table alone, and their orders turned back from every line with "too few rockets" (25 Dec 2026).
 	 */
 	private static final String[] SCOUT_ITEMS = { "red_sand", "cactus", "acacia", "cherry", "jungle", "cocoa", "cookie", "bamboo",
-		"melon", "mangrove", "dark_oak", "pale_oak", "poplar", "spruce", "lily_pad", "green_", "lime_", "cyan_", "cod",
+		"melon", "mangrove", "dark_oak", "pale_oak", "poplar", "spruce", "birch", "lily_pad", "green_", "lime_", "cyan_", "cod",
 		"dry_grass", "snow", "sweet_berries", "wildflowers", "pink_petals", "red_shrub" };
 
 	private static Mission mission = Mission.HOME;

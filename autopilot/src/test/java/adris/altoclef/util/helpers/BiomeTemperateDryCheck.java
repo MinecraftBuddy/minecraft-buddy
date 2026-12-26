@@ -422,6 +422,16 @@ public class BiomeTemperateDryCheck {
         lines(g, "spruces.md");
     }
 
+    /** The same for birch wood: the birch forests alone, and with the forest, where one tree in five is a birch. */
+    @Test
+    public void birches() throws Exception {
+        java.util.Set<String> woods = java.util.Set.of("birch_forest", "old_growth_birch_forest");
+        Map<String, Predicate<String>> g = new LinkedHashMap<>();
+        g.put("birch forests", woods::contains);
+        g.put("birch forests and forest", id -> woods.contains(id) || id.equals("forest"));
+        lines(g, "birches.md");
+    }
+
     private void lines(Map<String, Predicate<String>> groups, String file) throws Exception {
         String named = System.getenv("TEMPERATE_DRYCHECK");
         Path input = Path.of(named != null ? named : "build/temperate-drycheck/input.txt");

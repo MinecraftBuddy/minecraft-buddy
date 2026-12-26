@@ -27,7 +27,7 @@ public class BiomeWantTest {
     @Test
     public void madeOrWidespreadBlocksWalk() {
         // terracotta, mud and packed ice are made; dead bushes, huge mushrooms, tulips and oak grow in many biomes
-        for (String id : new String[]{"terracotta", "mud", "packed_ice", "dead_bush", "red_mushroom_block", "red_tulip", "birch_log",
+        for (String id : new String[]{"terracotta", "mud", "packed_ice", "dead_bush", "red_mushroom_block", "red_tulip",
                 "sand", "oak_log", "stone"}) {
             assertNull(id, BiomeWant.of(id));
         }
@@ -45,6 +45,19 @@ public class BiomeWantTest {
         assertTrue(BiomeWant.walksOn(w));
         assertFalse(BiomeWant.walksOn(BiomeWant.of("oak_log", "spruce_log", "acacia_log")));
         assertFalse(BiomeWant.walksOn(BiomeWant.of("cherry_log")));
+    }
+
+    // birch the same: the woods it grows in, not the meadow with its odd tree
+    @Test
+    public void birchFliesAndWalksOn() {
+        BiomeWant.Where w = BiomeWant.of("minecraft:birch_log");
+        assertEquals(w, BiomeWant.of("birch_leaves"));
+        assertTrue(w.biomes().contains("forest"));
+        assertFalse(w.biomes().contains("meadow"));
+        assertTrue(SurfaceWant.surfaceOnly("stripped_birch_log"));
+        assertTrue(BiomeWant.walksOn(w));
+        assertFalse(BiomeWant.walksOn(BiomeWant.of("oak_log", "birch_log", "spruce_log")));
+        assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(w));
     }
 
     @Test

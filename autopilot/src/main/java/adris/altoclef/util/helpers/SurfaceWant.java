@@ -24,7 +24,7 @@ import java.util.Set;
  * Surface only: the small and tall flowers, sugar cane, cactus, pumpkin, melon, bamboo, sweet berries, cocoa, the fields' crops
  * and hay, and the logs,
  * wood, leaves and saplings of the trees that grow in some biomes only (BiomeWant: acacia, cherry, jungle, mangrove, dark oak,
- * pale oak, poplar, spruce). Not grass, ferns or azalea (lush caves have them), not oak or birch (every run's first wood: LogReach,
+ * pale oak, poplar, spruce, birch). Not grass, ferns or azalea (lush caves have them), not oak (every run's first wood: LogReach,
  * log_far_surface and next_pick_more already climb for logs, and two climbs would fight), not what also generates under the
  * ground (glow berries, moss, dripstone, mushrooms, spore blossoms, dripleaves) and not ores, stone or mob drops.
  */
@@ -61,7 +61,9 @@ public final class SurfaceWant {
             // (cascade, realfort-populier1-hout run 2)
             "poplar",
             // (23 Dec 2026) with its want (BiomeWant.SPRUCE): six of the 40 minutes of such an order went by in caves
-            "spruce");
+            "spruce",
+            // (26 Dec 2026) with its want (BiomeWant.BIRCH)
+            "birch");
 
     /** A block or item id (with or without the namespace) that only grows on the surface. Pure. */
     public static boolean surfaceOnly(String id) {
