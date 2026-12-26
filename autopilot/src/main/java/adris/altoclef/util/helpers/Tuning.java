@@ -1324,7 +1324,7 @@ public final class Tuning {
             // (26 Dec 2026, a fix, on) an angry zombified piglin on its way to the buddy counts for the danger meter and keeps a run from being clear
             // before its first blow (PiglinPack); never for a swing
             java.util.Map.entry("zp_pack_seen", 1.0),
-            // (26 Dec 2026, a fix, on) from three or more of them the buddy runs at any hp while there is open ground away from them, in place of
+            // (26 Dec 2026, a fix, on) from three or more of them the buddy runs at any hp while there is a way out (PackWayOut), in place of
             // the corner fight down to the flee line
             java.util.Map.entry("zp_pack_run", 1.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that

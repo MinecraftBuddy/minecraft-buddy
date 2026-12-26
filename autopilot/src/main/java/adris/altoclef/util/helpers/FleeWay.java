@@ -95,7 +95,7 @@ public final class FleeWay {
     }
 
     // the feet's height in the next column, or what stops the walk there
-    private static Object next(Cells cells, int x, int y, int z) {
+    static Object next(Cells cells, int x, int y, int z) {
         Cell feet = cells.at(x, y, z);
         Cell head = cells.at(x, y + 1, z);
         if (feet == Cell.UNLOADED || head == Cell.UNLOADED) return End.UNLOADED;

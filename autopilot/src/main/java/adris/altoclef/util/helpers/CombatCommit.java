@@ -3554,7 +3554,7 @@ public final class CombatCommit {
         Foe best = null;
         for (Foe foe : t.foes()) {
             if (!foe.fast() || !foe.melee() || !foe.hitUs() || foe.distance() > range || foe.kind() == Kind.UNTOUCHABLE) continue;
-            // (zp_pack_run) an adult of a pack does 3.45 blocks a second, a sprint 5.6: with open ground away from them that is a run
+            // (zp_pack_run) an adult of a pack does 3.45 blocks a second, a sprint 5.6: with a way out (PackWayOut) that is a run
             if (piglinsToRunFrom.contains(foe.id())) continue;
             if (foe.mustRun(t.guardHealth()) || gaveUpOn(foe, t.now()) || stillIgnored(foe, t.now())) continue;
             if (best == null || foe.distance() < best.distance()) best = foe;

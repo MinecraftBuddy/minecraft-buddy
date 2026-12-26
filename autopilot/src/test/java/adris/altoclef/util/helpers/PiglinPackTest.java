@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Set;
 import org.junit.Test;
 
+import static adris.altoclef.util.helpers.PackWayOut.Answer.OPEN;
+import static adris.altoclef.util.helpers.PackWayOut.Answer.SHUT;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -137,19 +139,19 @@ public class PiglinPackTest {
     @Test
     public void anEpisodeSaysWhatItCostAndWhenTheRunCame() {
         PiglinPack.Episode e = new PiglinPack.Episode();
-        assertNull(e.tick(0, false, 0, NONE, false, 20, false));
-        assertEquals("piglin pack: 5 angry zombified piglins after the buddy, nearest 14.0, open ground away from them, hp 20.0",
-                e.tick(1, true, 5, 14, true, 20, false));
-        assertNull(e.tick(41, true, 5, 2, true, 17, false));
-        assertNull(e.tick(61, true, 5, 2, true, 17, true));
-        assertNull(e.tick(81, true, 5, 4, true, 14, true));
-        String line = e.tick(1 + PiglinPack.EPISODE, true, 4, 20, true, 15, false);
+        assertNull(e.tick(0, false, 0, NONE, SHUT, 20, false));
+        assertEquals("piglin pack: 5 angry zombified piglins after the buddy, nearest 14.0, way out open, hp 20.0",
+                e.tick(1, true, 5, 14, OPEN, 20, false));
+        assertNull(e.tick(41, true, 5, 2, OPEN, 17, false));
+        assertNull(e.tick(61, true, 5, 2, OPEN, 17, true));
+        assertNull(e.tick(81, true, 5, 4, OPEN, 14, true));
+        String line = e.tick(1 + PiglinPack.EPISODE, true, 4, 20, OPEN, 15, false);
         assertNotNull(line);
-        assertEquals("piglin pack over: alive after 20.0 s, 5 at most from 14.0, way open, hp 20.0 to 15.0, lost 6.0 in 2, "
-                + "first after 2.0 s, run after 3.0 s at 17.0 hp, 1 before it", line);
+        assertEquals("piglin pack over: alive after 40.0 s, 5 at most from 14.0, way open, hp 20.0 to 15.0, lost 6.0 in 2, "
+                + "first after 2.0 s, run after 3.0 s at 17.0 hp, 1 before it, way open", line);
         // the same pack is not told again until it is gone
-        assertNull(e.tick(500, true, 4, 9, true, 15, false));
-        assertNull(e.tick(501, false, 0, NONE, false, 15, false));
-        assertNotNull(e.tick(502, true, 3, 12, false, 15, false));
+        assertNull(e.tick(900, true, 4, 9, OPEN, 15, false));
+        assertNull(e.tick(901, false, 0, NONE, SHUT, 15, false));
+        assertNotNull(e.tick(902, true, 3, 12, SHUT, 15, false));
     }
 }

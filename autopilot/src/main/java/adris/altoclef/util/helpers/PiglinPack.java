@@ -20,7 +20,7 @@ import java.util.Set;
 //
 // zp_pack_seen: such a one is after the buddy for the danger meter and for "the run is clear". never a reason to swing: a blow
 // on a pack that hunts something else turns it on the buddy, so the foe list and the kill aura do not hear of it.
-// zp_pack_run: with PACK or more of them and open ground away from them (WAY blocks, FleeWay), the adults are no corner fight:
+// zp_pack_run: with PACK or more of them and a way out the buddy wins (PackWayOut), the adults are no corner fight:
 // the crowd's run starts at any hp. on a narrow stand the fight stays. pure: the game's side is PiglinPackWatch
 public final class PiglinPack {
 
@@ -29,19 +29,19 @@ public final class PiglinPack {
     public static final double RANGE = 16;
     public static final int PACK = 3;
     public static final double CLOSING = PackRunEarly.CLOSING;
-    // walkable ground straight away from them for this long (CombatCommit.RUN_CLEAR, where a run can be over)
+    // a way out reaches this far (CombatCommit.RUN_CLEAR, where a run can be over)
     public static final int WAY = 12;
-    // (lines only) an episode's hp is counted for this long after the pack was first seen
-    static final long EPISODE = 400;
+    // (lines only) an episode's hp is counted for this long after the pack was first seen (it takes up to half of that to arrive)
+    static final long EPISODE = 800;
 
     // one zombified piglin this tick; angry: it has the attacking speed modifier
     public record Seen(int id, double x, double y, double z, double distance, boolean angry) {
     }
 
     // what the machine is told: the angry adults after the buddy while they are a pack (else empty), how far off the nearest one after the
-    // buddy is (infinity for none, also for a single one), and whether there is open ground away from the pack
-    public record Facts(Set<Integer> pack, double nearest, boolean way) {
-        public static final Facts NONE = new Facts(Set.of(), Double.POSITIVE_INFINITY, false);
+    // buddy is (infinity for none, also for a single one), and whether there is a way out from the pack
+    public record Facts(Set<Integer> pack, double nearest, PackWayOut.Answer way) {
+        public static final Facts NONE = new Facts(Set.of(), Double.POSITIVE_INFINITY, PackWayOut.Answer.SHUT);
     }
 
     private final PackRunEarly.Track track = new PackRunEarly.Track();
@@ -97,11 +97,12 @@ public final class PiglinPack {
         private long firstBlow = -1;
         private long ran = -1;
         private double ranHp;
-        private boolean way;
+        private PackWayOut.Answer way;
+        private PackWayOut.Answer ranWay;
         // the pack of the last episode has to be gone before another one starts
         private boolean told;
 
-        public String tick(long now, boolean pack, int count, double nearest, boolean open, double health, boolean running) {
+        public String tick(long now, boolean pack, int count, double nearest, PackWayOut.Answer open, double health, boolean running) {
             if (since < 0) {
                 if (!pack) {
                     if (count == 0) told = false;
@@ -117,8 +118,8 @@ public final class PiglinPack {
                 firstBlow = ran = -1;
                 way = open;
                 told = true;
-                return String.format(Locale.ROOT, "piglin pack: %d angry zombified piglins after the buddy, nearest %.1f, %s, hp %.1f", count,
-                        nearest, open ? "open ground away from them" : "no open ground away from them", health);
+                return String.format(Locale.ROOT, "piglin pack: %d angry zombified piglins after the buddy, nearest %.1f, way out %s, hp %.1f", count,
+                        nearest, open.word(), health);
             }
             size = Math.max(size, count);
             // (regeneration between two blows is not taken off: what the pack took)
@@ -132,12 +133,13 @@ public final class PiglinPack {
             if (running && ran < 0) {
                 ran = now;
                 ranHp = health;
+                ranWay = open;
             }
             if (health > 0 && now >= since && now - since < EPISODE) return null;
             String line = String.format(Locale.ROOT, "piglin pack over: %s after %.1f s, %d at most from %.1f, way %s, hp %.1f to %.1f, lost %.1f in %d, "
-                            + "first after %s, run after %s", health <= 0 ? "dead" : "alive", Math.max(0, now - since) / 20.0, size, from, way ? "open" : "none",
+                            + "first after %s, run after %s", health <= 0 ? "dead" : "alive", Math.max(0, now - since) / 20.0, size, from, way.word(),
                     hpAtStart, health, lost, blows, firstBlow < 0 ? "none" : String.format(Locale.ROOT, "%.1f s", (firstBlow - since) / 20.0),
-                    ran < 0 ? "none" : String.format(Locale.ROOT, "%.1f s at %.1f hp, %d before it", (ran - since) / 20.0, ranHp, blowsBeforeRun));
+                    ran < 0 ? "none" : String.format(Locale.ROOT, "%.1f s at %.1f hp, %d before it, way %s", (ran - since) / 20.0, ranHp, blowsBeforeRun, ranWay.word()));
             since = -1;
             return line;
         }

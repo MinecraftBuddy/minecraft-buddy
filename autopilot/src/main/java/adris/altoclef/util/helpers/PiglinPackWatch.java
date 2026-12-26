@@ -25,7 +25,12 @@ public final class PiglinPackWatch {
     private static final PiglinPack watch = new PiglinPack();
     private static ClientLevel level;
     private static long at = Long.MIN_VALUE;
-    private static double cx, cz;
+    // where the ones after the buddy stand, {x, z}
+    private static List<double[]> pack = List.of();
+    // the way out as last looked for: the flood is not done every tick
+    private static PackWayOut.Answer way = PackWayOut.Answer.SHUT;
+    private static long wayAt = Long.MIN_VALUE;
+    private static final int WAY_EVERY = 4;
 
     private PiglinPackWatch() {
     }
@@ -33,7 +38,10 @@ public final class PiglinPackWatch {
     private static void look(ClientLevel world, LocalPlayer player) {
         long now = world.getGameTime();
         if (world == level && now == at) return;
-        if (world != level) watch.clear();
+        if (world != level) {
+            watch.clear();
+            wayAt = Long.MIN_VALUE;
+        }
         level = world;
         at = now;
         List<PiglinPack.Seen> seen = new ArrayList<>();
@@ -44,18 +52,11 @@ public final class PiglinPackWatch {
             seen.add(new PiglinPack.Seen(z.getId(), z.getX(), z.getY(), z.getZ(), distance, angry(z)));
         }
         watch.tick(now, seen, player.getX(), player.getY(), player.getZ());
-        int n = 0;
-        cx = cz = 0;
+        List<double[]> about = new ArrayList<>();
         for (PiglinPack.Seen s : seen) {
-            if (!watch.after().contains(s.id())) continue;
-            cx += s.x();
-            cz += s.z();
-            n++;
+            if (watch.after().contains(s.id())) about.add(new double[]{s.x(), s.z()});
         }
-        if (n > 0) {
-            cx /= n;
-            cz /= n;
-        }
+        pack = about;
     }
 
     private static boolean angry(ZombifiedPiglin z) {
@@ -74,10 +75,13 @@ public final class PiglinPackWatch {
     public static PiglinPack.Facts facts(ClientLevel world, LocalPlayer player) {
         look(world, player);
         if (watch.after().isEmpty()) return PiglinPack.Facts.NONE;
-        boolean pack = watch.isPack();
-        boolean way = pack && FleeWay.find((x, y, z) -> cell(world, x, y, z), player.getX(), player.getBlockY(), player.getZ(), cx, cz)
-                .best().blocks() >= PiglinPack.WAY;
-        return new PiglinPack.Facts(pack ? Set.copyOf(watch.after()) : Set.of(), watch.nearest(), way);
+        if (!watch.isPack()) return new PiglinPack.Facts(Set.of(), watch.nearest(), PackWayOut.Answer.SHUT);
+        // (standing on nothing yet, in a jump or thrown: the answer from the ground stays)
+        if (wayAt == Long.MIN_VALUE || at < wayAt || at - wayAt >= WAY_EVERY && player.onGround()) {
+            wayAt = at;
+            way = PackWayOut.find((x, y, z) -> cell(world, x, y, z), player.getBlockX(), player.getBlockY(), player.getBlockZ(), pack);
+        }
+        return new PiglinPack.Facts(Set.copyOf(watch.after()), watch.nearest(), way);
     }
 
     public static int count() {
