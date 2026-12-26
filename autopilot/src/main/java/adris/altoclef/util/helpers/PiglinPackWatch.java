@@ -89,9 +89,12 @@ public final class PiglinPackWatch {
     // (zp_pack_blade) the target and this one are angry zombified piglins both, or a pack is on the buddy (then a calm one among them is no
     // reason either: proef5 run 4 had the pickaxe back for its last six seconds): one fight, so no bystander that keeps the sword down.
     // counted as calm till their own first blow, they had the buddy swing a pickaxe through 30 of 32 frames of its last fight
+    // whatever the target is, one after the buddy is none either: with a blaze for a target two of them at 0.8 kept the pickaxe out for
+    // six seconds, 20 to 12 hp (proef6 run 5)
     public static boolean oneFight(Entity target, Entity mob) {
-        return target instanceof ZombifiedPiglin t && mob instanceof ZombifiedPiglin m && Tuning.get(PiglinPack.BLADE, 0) > 0
-                && (watch.isPack() || angry(t) && angry(m));
+        if (!(mob instanceof ZombifiedPiglin m) || Tuning.get(PiglinPack.BLADE, 0) <= 0) return false;
+        if (watch.after().contains(m.getId()) && angry(m)) return true;
+        return target instanceof ZombifiedPiglin t && (watch.isPack() || angry(t) && angry(m));
     }
 
     // (zp_pack_stand) the feet stay where they are in this fight
