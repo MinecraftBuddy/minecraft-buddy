@@ -171,6 +171,18 @@ public final class TotemRules {
         return DangerMeter.afterArmour(onDifficulty(raw, difficulty), armour, toughness);
     }
 
+    // (Tuning totem_blaze_bite, a fix of 26 Dec 2026, on) a blaze within BITE_IN bites: 6 raw once a second, 3.12 through iron 15
+    // (26.3 BlazeAttackGoal, within 2 feet to feet; the margin is its hover). it was left out of the blows as a shooter from far off:
+    // realfort-t3f run 42 was bitten from 19.8 to 1.6 hp in a corner and died with the totem in the hotbar and the sword in hand
+    public static final double BITE_IN = 2.5;
+    public static final double BITE_OUT = 3.5;
+    public static final double BITE = 3.12;
+
+    // the bite of the nearest blaze through the buddy's armour, 0 with none in its reach. held: the bite killed a tick ago
+    public static double bite(double at, boolean held, int difficulty, double armour, double toughness) {
+        return at <= (held ? BITE_OUT : BITE_IN) ? blow(BITE, difficulty, armour, toughness) : 0;
+    }
+
     // totem7-proef run 1: cornered at 2 hp by three wither skeletons, the totem gave the hand to the sword and the next blow killed.
     // The totem and the shield hold till the pop, and no swing opens the shield (TotemHand.holdsThrough). hp with the absorption
     public static boolean meleeKills(float hp, double blow) {

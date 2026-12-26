@@ -130,6 +130,18 @@ public class TotemRulesTest {
         assertFalse(TotemRules.meleeKills(0, 2.24));
     }
 
+    // realfort-t3f run 42: bites of 1.85 through armour 19 (three diamond, a gold helmet: toughness 6), 1.58 hp left, the blaze 0.8 off
+    @Test
+    public void aBlazesBiteThatKills() {
+        double bite = TotemRules.bite(0.8, false, 2, 19, 6);
+        assertTrue(Math.abs(bite - 1.85) < 0.05);
+        assertTrue(TotemRules.meleeKills(1.58F, bite));
+        assertFalse(TotemRules.meleeKills(2.1F, bite));
+        assertTrue(TotemRules.bite(3, false, 2, 19, 6) == 0);
+        assertTrue(TotemRules.bite(3, true, 2, 19, 6) > 0);
+        assertTrue(TotemRules.bite(Double.POSITIVE_INFINITY, true, 2, 19, 6) == 0);
+    }
+
     // totem8-proef run 2: the path's held left click kept the pickaxe in hand at 1.5 hp; when lethal only a block put down keeps it
     @Test
     public void aDigGivesWayWhenLethal() {

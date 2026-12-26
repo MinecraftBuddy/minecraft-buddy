@@ -28,6 +28,7 @@ public final class TotemHand {
     private long _foeAt = Long.MIN_VALUE / 2;
     private boolean _lethalSaid;
     private boolean _meleeHeld;
+    private boolean _biteHeld;
     // the last tick the next tick or blow killed (TotemRules.lethalHeld)
     private long _lethalAt = Long.MIN_VALUE / 2;
     // (TotemRules.lethal) the totem in the hotbar holds the hand through a tick of wither, fire or lava that would kill: no bite or
@@ -102,6 +103,18 @@ public final class TotemHand {
         }
         boolean blowKills = TotemRules.meleeKills(life, blow);
         _meleeHeld = blowKills;
+        // (Tuning totem_blaze_bite) a blaze close enough to bite counts beside the nearest melee mob, whichever blow kills
+        var blaze = adris.altoclef.util.helpers.Tuning.get("totem_blaze_bite", 0) > 0 ? nearestBlaze(mod, player) : null;
+        double biteAt = blaze == null ? Double.POSITIVE_INFINITY : blaze.distanceTo(player);
+        double bite = TotemRules.bite(biteAt, _biteHeld, mod.getWorld().getDifficulty().getId(), player.getArmorValue(),
+                player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+        _biteHeld = TotemRules.meleeKills(life, bite);
+        if (_biteHeld && !blowKills) {
+            melee = blaze;
+            meleeAt = biteAt;
+            blow = bite;
+            blowKills = true;
+        }
         boolean lethal = tickKills || blowKills || fallKills;
         if (lethal) _lethalAt = now;
         lethal = TotemRules.lethalHeld(lethal, now - _lethalAt);
@@ -202,8 +215,17 @@ public final class TotemHand {
         _slot = slot;
     }
 
+    private static net.minecraft.world.entity.LivingEntity nearestBlaze(AltoClef mod, LocalPlayer player) {
+        net.minecraft.world.entity.LivingEntity best = null;
+        for (var e : player.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class,
+                player.getBoundingBox().inflate(TotemRules.BITE_OUT + 1), net.minecraft.world.entity.LivingEntity::isAlive)) {
+            if (best == null || e.distanceTo(player) < best.distanceTo(player)) best = e;
+        }
+        return best;
+    }
+
     // the nearest mob that hits by hand and stands about level, in blocks; looked at in a run at the last health only. not a creeper
-    // (its blast comes through the stand) nor a blaze (it shoots from far off)
+    // (its blast comes through the stand) nor a blaze (its bite is counted apart: nearestBlaze)
     private static double nearestMelee(AltoClef mod, LocalPlayer player) {
         var foe = nearestMeleeFoe(mod, player);
         return foe == null ? Double.POSITIVE_INFINITY : foe.distanceTo(player);
