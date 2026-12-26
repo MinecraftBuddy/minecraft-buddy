@@ -19,6 +19,10 @@ public final class PackWayOut {
     public static final int FAR = PiglinPack.WAY;
     static final int EDGE = 2;
     static final double SPEED = 3.45 / 5.6;
+    // what they walk in the second it takes to turn, find the path and get up to speed. without it four at 1.3 blocks left the way open at
+    // 7 hp: the buddy had held out against twelve for eight seconds, turned its back and was at 0.8 hp two seconds later (boosgroep-proef5
+    // run 4, 26 Dec 2026)
+    static final double TURN = 3.45;
     // the walk may be this long, and the flood looks at no more cells than this
     static final int LONGEST = 24;
     static final int CELLS = 1200;
@@ -87,7 +91,7 @@ public final class PackWayOut {
     // the buddy is there first, steps blocks on
     private static boolean first(int x, int z, int steps, List<double[]> pack) {
         for (double[] p : pack) {
-            if (Math.hypot(x + 0.5 - p[0], z + 0.5 - p[1]) < steps * SPEED + 0.8) return false;
+            if (Math.hypot(x + 0.5 - p[0], z + 0.5 - p[1]) < steps * SPEED + 0.8 + TURN) return false;
         }
         return true;
     }

@@ -11,7 +11,7 @@ import static org.junit.Assert.assertEquals;
 // (zp_pack_run) a walk away from the pack that the buddy wins, from firm ground, or none
 public class PackWayOutTest {
 
-    private static final List<double[]> EAST = List.of(new double[]{2.5, 0.5}, new double[]{3, 1.5}, new double[]{3, -1});
+    private static final List<double[]> EAST = List.of(new double[]{6.5, 0.5}, new double[]{7, 1.5}, new double[]{7, -1});
 
     // a floor at y 63 (feet at 64), and what the test puts on it
     private static Cells floor(Cells over) {
@@ -28,6 +28,12 @@ public class PackWayOutTest {
     @Test
     public void openGroundIsAWayOut() {
         assertEquals(Answer.OPEN, from(floor((x, y, z) -> null), EAST));
+    }
+
+    @Test
+    public void withThemAtTheBuddyThereIsNoWayOut() {
+        assertEquals(Answer.SHUT, from(floor((x, y, z) -> null), List.of(new double[]{1.8, 0.5}, new double[]{2.5, 1.5})));
+        assertEquals(Answer.SHUT, from(floor((x, y, z) -> null), List.of(new double[]{4, 0.5})));
     }
 
     @Test
