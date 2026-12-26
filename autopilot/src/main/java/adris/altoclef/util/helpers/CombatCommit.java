@@ -2441,6 +2441,14 @@ public final class CombatCommit {
         return now < cooldownUntil;
     }
 
+    // (edge_wait_ban) the kill task let this foe go (EdgeWait): the fight ends as a stall. a cube beside the ledge is in contact, so
+    // the stall clock never ran, and the banned cube stayed the target for five minutes (realfort-dag22anker-proef run 9)
+    private int letGoId = -1;
+
+    public void letGo(int id) {
+        letGoId = id;
+    }
+
     public boolean isIgnored(int id) {
         return ignored.containsKey(id);
     }
@@ -2498,6 +2506,7 @@ public final class CombatCommit {
         outReachSince = -1;
         wayBoxSince = -1;
         wayGapSince = -1;
+        letGoId = -1;
         ignored.clear();
         lavaLetGo.clear();
         ranFrom.clear();
@@ -4174,6 +4183,15 @@ public final class CombatCommit {
 
     // the fight goes on with this target: whether it is over (let go by lava, stepped out of the way, drifted off, lost, stalled)
     private Event fightOn(Tick t, Foe target) {
+        if (letGoId >= 0) {
+            boolean now = letGoId == target.id() && !target.hitUs();
+            letGoId = -1;
+            if (now) {
+                ignored.put(target.id(), t.now());
+                if (atRange) giveUpOn(target, t.now());
+                return end(t, Event.FIGHT_STALLED);
+            }
+        }
         // a cube we can't swing at with lava this close: all the task does from here is stand and let it come. written off like a
         // stall, so the route runs until it hits us again. goes by the task's reach and not the aura's: in the gap between them the
         // task still won't swing and StandCap doesn't count it. boxed in there is no route to go back to. a stuck run's fight stays too:

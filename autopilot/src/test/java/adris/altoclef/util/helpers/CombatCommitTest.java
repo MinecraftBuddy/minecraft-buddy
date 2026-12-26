@@ -536,6 +536,19 @@ public class CombatCommitTest {
         assertTrue(c.coolingDown(NOW + CombatCommit.STALL_TICKS));
     }
 
+    // realfort-dag22anker-proef run 9: a cube beside the ledge, in contact and never in reach, let go by the kill task
+    @Test
+    public void aTargetTheKillTaskLetGoEndsTheFightAsAStall() {
+        CombatCommit c = fightOn(zombie(3, 2, 0));
+        holds(c, NOW + 1, NOW + 700, now -> facing(now, zombie(3, 2.5, LONG_AGO)));
+        c.letGo(4);
+        assertEquals(Event.NONE, c.step(facing(NOW + 701, zombie(3, 2.5, LONG_AGO))));
+        c.letGo(3);
+        assertEquals(Event.FIGHT_STALLED, c.step(facing(NOW + 702, zombie(3, 2.5, LONG_AGO))));
+        assertTrue(c.isIgnored(3));
+        assertEquals(Mode.NONE, c.mode());
+    }
+
     @Test
     public void closingInResetsTheStallClock() {
         CombatCommit c = fightOn(zombie(3, 2, 0));

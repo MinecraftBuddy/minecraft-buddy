@@ -317,6 +317,7 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                 } else if (walksUp(mod, entity) && (rimWide || lavaUnderUs(mod, entity))
                         && EDGE_WAITS.waits(entity.getId(), mod.getPlayer().getBlockX(), mod.getPlayer().getBlockZ(), now)) {
                     BanPolicy.edgeWait(mod.getBans(), entity.getId(), EntityTracker.describe(entity));
+                    if (mod.getMobDefenseChain() != null) mod.getMobDefenseChain().letGo(entity.getId());
                     return null;
                 }
             }

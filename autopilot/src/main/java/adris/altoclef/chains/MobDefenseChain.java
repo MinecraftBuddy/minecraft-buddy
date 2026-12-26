@@ -172,6 +172,11 @@ public class MobDefenseChain extends SingleTaskChain {
 
     // ---- for the gamer card: the commitment as it stands, plain field reads, nothing here moves the machine
 
+    // (edge_wait_ban) the kill task let go of the foe the fight may be on
+    public void letGo(int id) {
+        _brain.commit().letGo(id);
+    }
+
     public CombatCommit.Mode combatMode() {
         return _brain.mode();
     }
