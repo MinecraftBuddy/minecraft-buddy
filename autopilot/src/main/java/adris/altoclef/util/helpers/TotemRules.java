@@ -21,6 +21,8 @@ public final class TotemRules {
     public static final double OVER_DIG_IN = 4.5;
     public static final double OVER_DIG_OUT = 6;
     public static final double OVER_DIG_RISE = 2.4;
+    // what a mob's jump adds to its height
+    public static final double JUMP = 1.25;
     public static final float OVER_DIG_HP = 5.5F;
     public static final int OVER_DIG_TICKS = 40;
     public static final int OVER_DIG_REST = 100;
@@ -121,6 +123,14 @@ public final class TotemRules {
                                   boolean lethal) {
         return digs && !otherUse && !escapes && held < OVER_DIG_TICKS
                 && (lethal || run && hp <= OVER_DIG_HP && foe <= (holding ? OVER_DIG_OUT : OVER_DIG_IN));
+    }
+
+    // a foe too far over or under the feet for its blow, rise its height over them. (Tuning totem_jump_reach, a fix of 26 Dec 2026, on)
+    // one below is not while its head comes up to the feet in a jump: on a pillar of three a bite put the totem away at 2 hp, and the
+    // piglin at its foot jumped and killed (realfort-afschudden.B r80). pure
+    public static boolean outOfLevel(double rise, double height, boolean jumps) {
+        double under = jumps ? Math.max(OVER_DIG_RISE, height + JUMP) : OVER_DIG_RISE;
+        return rise >= OVER_DIG_RISE || -rise >= under;
     }
 
     // one blow of a kind's melee as MobThreat has it (through iron 15 on Normal); a hostile kind with no row: a plain melee mob

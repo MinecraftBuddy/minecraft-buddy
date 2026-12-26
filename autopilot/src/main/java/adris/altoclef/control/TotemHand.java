@@ -217,7 +217,7 @@ public final class TotemHand {
             if (e instanceof net.minecraft.world.entity.monster.Creeper || e instanceof net.minecraft.world.entity.monster.Blaze
                     || e instanceof net.minecraft.world.entity.monster.Ghast) continue;
             if (foe.getMainHandItem().is(Items.BOW) || foe.getMainHandItem().is(Items.CROSSBOW)) continue;
-            if (Math.abs(foe.getY() - player.getY()) >= TotemRules.OVER_DIG_RISE) continue;
+            if (TotemRules.outOfLevel(foe.getY() - player.getY(), foe.getBbHeight(), adris.altoclef.util.helpers.Tuning.get("totem_jump_reach", 0) > 0)) continue;
             double at = foe.distanceTo(player);
             if (at < bestAt) {
                 bestAt = at;

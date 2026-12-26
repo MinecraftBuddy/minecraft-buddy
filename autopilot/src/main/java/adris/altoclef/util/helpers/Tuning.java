@@ -2672,6 +2672,8 @@ public final class Tuning {
             java.util.Map.entry("avoid_wall", 1.0),
             // in lava at the last 6 hp the totem stays in the hand and the path picks no block (TotemRules.lavaHold)
             java.util.Map.entry("totem_lava_hold", 1.0),
+            // (26 Dec 2026) a foe under the buddy's pillar counts for the totem while a jump brings its blow up there (TotemRules.outOfLevel)
+            java.util.Map.entry("totem_jump_reach", 1.0),
             // (29 Nov 2026, a fix, rule 55) the sea-stuck watch counts a stand with a drop of 10 or more under its floor as one
             // over the sea, fortress brick left out (SeaStuck.overSea, CliffAvoidance.deepUnder): a bridge's tip 29 blocks over
             // an island was never "over the sea", so the walk back never came and a ghast's ball knocked the buddy off

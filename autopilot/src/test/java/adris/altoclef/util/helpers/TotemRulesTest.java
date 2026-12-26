@@ -188,4 +188,16 @@ public class TotemRulesTest {
         assertFalse(TotemRules.lavaHold(false, false, 2));
         assertFalse(TotemRules.lavaHold(true, false, 0));
     }
+
+    // (totem_jump_reach) on a pillar of three a zombified piglin (1.95) reaches the feet in a jump; on one of four it does not
+    @Test
+    public void aJumpReachesAPillarOfThree() {
+        assertFalse(TotemRules.outOfLevel(-3, 1.95, true));
+        assertFalse("mid jump", TotemRules.outOfLevel(-1.83, 1.95, true));
+        assertTrue(TotemRules.outOfLevel(-4, 1.95, true));
+        assertTrue("a small cube's jump does not", TotemRules.outOfLevel(-2.4, 0.52, true));
+        assertTrue("over the head as before", TotemRules.outOfLevel(2.4, 1.95, true));
+        assertTrue("off", TotemRules.outOfLevel(-3, 1.95, false));
+        assertTrue("on by default", Tuning.get("totem_jump_reach", 0) > 0);
+    }
 }
