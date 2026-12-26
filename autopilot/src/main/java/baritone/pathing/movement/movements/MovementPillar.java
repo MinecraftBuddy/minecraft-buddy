@@ -171,6 +171,23 @@ public class MovementPillar extends Movement {
         return !(fromState.getBlock() instanceof AirBlock) && !fromState.canBeReplaced() && fromState.getBlock().defaultDestroyTime() != 0;
     }
 
+    enum ClimbSteer { TURN, STRAFE, STILL }
+
+    // inside this, off the middle of the column on both axes, the box is clear of the columns beside it
+    private static final double CLIMB_MIDDLE = 0.1;
+    // and beyond this we're not in the column yet
+    private static final double CLIMB_COLUMN = 0.5;
+
+    // how a climb steers from where we are off the middle of the column. turning to face the middle is fine from outside,
+    // but in the column it's a step away: we pass it and the yaw to it flips half round in one tick. pure
+    static ClimbSteer climbSteer(double offX, double offZ, boolean stillLook) {
+        double off = Math.max(Math.abs(offX), Math.abs(offZ));
+        if (!stillLook || off > CLIMB_COLUMN) {
+            return ClimbSteer.TURN;
+        }
+        return off > CLIMB_MIDDLE ? ClimbSteer.STRAFE : ClimbSteer.STILL;
+    }
+
     // set on the ticks we're crouching to place a block, see swimAllowed
     private boolean placing;
 
@@ -229,7 +246,18 @@ public class MovementPillar extends Movement {
                 return state.setStatus(MovementStatus.SUCCESS);
             }
 
-            MovementHelper.moveTowards(ctx, state, dest);
+            // jump alone climbs, the keys only bring us back to the middle of the column
+            switch (climbSteer(ctx.player().position().x - (dest.getX() + 0.5), ctx.player().position().z - (dest.getZ() + 0.5),
+                    adris.altoclef.util.helpers.Tuning.get("climb_still_look", 0) > 0)) {
+                case TURN:
+                    MovementHelper.moveTowards(ctx, state, dest);
+                    break;
+                case STRAFE:
+                    MovementHelper.moveTowardsWithoutRotation(ctx, state, dest);
+                    break;
+                default:
+                    break;
+            }
             state.setInput(Input.JUMP, true);
             return state;
         } else {

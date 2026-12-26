@@ -999,7 +999,10 @@ public class BranchMineTask extends Task {
             // (Tuning stair_off_base, a fix of 25 Dec 2026, on) off the base first: nothing of its box is broken (BaseGuard), and a
             // staircase begun beside the bed had no path for one step after the other, two seconds each, for four minutes, till the
             // wanders between had led the buddy out of the box (realfort-dag15mobs-proef run 10). OFF_BASE ticks of walking at most
-            Task off = offBase(mod, feet);
+            // (Tuning off_base_down_first, a fix of 26 Dec 2026, on) but not in the middle of baritone's way down, kept below: from a floor
+            // over the sea wider than the box that way led back under it, the walk off cut it short on its first step, and the two took
+            // turns every second for twelve minutes (realfort-ijszee-proef run 3)
+            Task off = downWayGoesOn(mod, feet, tick) ? null : offBase(mod, feet);
             if (off != null) {
                 setDebugState("Off the base first, then a staircase down to y " + _mineY);
                 _step = null;
@@ -1022,8 +1025,7 @@ public class BranchMineTask extends Task {
             // and "a step" on the next, each task's first move crossed it, and the way down and the staircase took turns
             // every second for 5 minutes (looks 117, 119; the line in 498 records since 15 Nov)
             if (_downWay != null) {
-                boolean done = _downWay.stopped() || _downWay.isFinished(mod);
-                if (!done && feet.getY() > _downFromY - 2 && tick - _downSince < DOWN_KEEP) {
+                if (downWayKept(mod, feet, tick)) {
                     setDebugState("Nothing under any step here: baritone's way down to y " + _mineY + ", kept");
                     return _downWay;
                 }
@@ -2117,6 +2119,16 @@ public class BranchMineTask extends Task {
         return box == null ? null : box.waysIn(feet.getX(), feet.getY() - 1, feet.getZ(), _dx, _dz);
     }
 
+    // (down_way_keep) baritone's way down is still the one taken
+    private boolean downWayKept(AltoClef mod, BlockPos feet, long tick) {
+        return _downWay != null && !_downWay.stopped() && !_downWay.isFinished(mod) && feet.getY() > _downFromY - 2 && tick - _downSince < DOWN_KEEP;
+    }
+
+    // (off_base_down_first) and the walk off the base waits for it
+    private boolean downWayGoesOn(AltoClef mod, BlockPos feet, long tick) {
+        return adris.altoclef.util.helpers.Tuning.get("off_base_down_first", 0) > 0 && downWayKept(mod, feet, tick);
+    }
+
     private Task offBase(AltoClef mod, BlockPos feet) {
         if (_offTicks >= OFF_BASE) return null;
         adris.altoclef.util.helpers.BaseGuard.Box box = offBox();
@@ -2384,7 +2396,7 @@ public class BranchMineTask extends Task {
         boolean noIce = iceSameLandOn();
         // (ice_walk_hold) nor land in the base's box, where stair_off_base walks off again
         adris.altoclef.util.helpers.BaseGuard.Box box = iceWalkHoldOn() ? offBox() : null;
-        java.util.function.Predicate<BlockPos> dry = strict ? p -> dryGround(level::getBlockState, p) && offTheBase(box, p) : null;
+        java.util.function.Predicate<BlockPos> dry = strict ? p -> dryGround(level::getBlockState, p) && offTheBase(box, p) && !baseFloorOverAir(box, level::getBlockState, p) : null;
         int reach = strict ? ICE_LAND_REACH : 64;
         if (!leaveDryOn() || MineLeave.GIVEN_UP.size() == 0) {
             return adris.altoclef.util.helpers.LandFinder.nearestLand(mod, feet, reach, noIce, dry, null);
@@ -2403,6 +2415,16 @@ public class BranchMineTask extends Task {
     static boolean offTheBase(adris.altoclef.util.helpers.BaseGuard.Box box, BlockPos p) {
         return box == null || box.wayOff(p.getX(), p.getY(), p.getZ()) == null;
     }
+
+    // (Tuning land_base_solid, a fix of 26 Dec 2026, on) in the base's grounds, ground with air between it and the sea's level is the
+    // base's own floor over the sea, no land: the ice rule picked it beside the box and climbed back up (realfort-ijszee-proef run 3). pure
+    static boolean baseFloorOverAir(adris.altoclef.util.helpers.BaseGuard.Box box, java.util.function.Function<BlockPos, net.minecraft.world.level.block.state.BlockState> at, BlockPos p) {
+        if (box == null || !box.inGrounds(p.getX(), p.getY(), p.getZ()) || adris.altoclef.util.helpers.Tuning.get("land_base_solid", 0) <= 0) return false;
+        for (int y = p.getY() - 1; y >= SEA; y--) if (at.apply(new BlockPos(p.getX(), y, p.getZ())).isAir()) return true;
+        return false;
+    }
+
+    private static final int SEA = 63;
 
     // the ice keys in force, for the ice rule's line
     private static String iceKeys(boolean same, boolean atColumn) {

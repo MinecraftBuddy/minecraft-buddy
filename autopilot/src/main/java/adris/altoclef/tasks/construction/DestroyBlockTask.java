@@ -187,6 +187,10 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
         return _triedFeet;
     }
 
+    // ticks this block was in reach with us hanging on something climbable, over all climbs (vine_dry_wait)
+    private int _hungTicks = 0;
+    private boolean _hungSaid = false;
+
     // the back-up-sneaking below holds keys across ticks, so a tick that returns early has to let go of them itself
     private void stopBackingUp(AltoClef mod) {
         mod.getInputControls().release(Input.MOVE_BACK);
@@ -206,6 +210,14 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
      */
     static boolean clings(boolean onClimbable, boolean onGround, boolean inWater, boolean atOwnCell) {
         return onClimbable && !onGround && !inWater && !atOwnCell;
+    }
+
+    /**
+     * Dry, a break is only begun on a floor. One that hung in reach this long on something climbable, over all its climbs,
+     * will not find a floor there: it may swing from where it hangs. A climb past a block takes less. Pure.
+     */
+    static boolean hungLongEnough(int hungTicks, double wait) {
+        return wait > 0 && hungTicks >= wait;
     }
 
     private void letGoOfOurKeys(AltoClef mod) {
@@ -967,6 +979,18 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
                 waitForLand = !mayBreak;
             } else {
                 mayBreak = WaterBreakGuard.mayBreak(mod.getPlayer().onGround(), false, false, 0, 1, false);
+                // (Tuning vine_dry_wait, a fix of 26 Dec 2026, on) hanging on a vine with no floor to swing from, it climbed,
+                // slid and climbed again for four minutes: vine_cling only ever held on where the feet had been wet
+                if (!mayBreak && clings(mod.getPlayer().onClimbable(), mod.getPlayer().onGround(), mod.getPlayer().isInWater(),
+                        swingAt.equals(mod.getPlayer().blockPosition()))) {
+                    _hungTicks++;
+                    double wait = adris.altoclef.util.helpers.Tuning.get("vine_dry_wait", 0);
+                    mayBreak = hungLongEnough(_hungTicks, wait);
+                    if (mayBreak && !_hungSaid) {
+                        _hungSaid = true;
+                        Debug.logInternal("vine_dry_wait: digging " + _what + " at " + _pos.toShortString() + " from the vine or ladder it hangs on");
+                    }
+                }
             }
         }
         if (!waitForLand) {

@@ -646,6 +646,10 @@ public final class Tuning {
             // (BranchMineTask): from a base in a frozen ocean it took turns with the staircase and with the walk off the box, five
             // game minutes in one run (realfort-trapbasis2-proef run 2, 25 Dec 2026)
             java.util.Map.entry("ice_walk_hold", 1.0),
+            // (26 Dec 2026) baritone's way down is not cut short by the walk off the base's box, and the base's own floor over the sea
+            // is no land: twelve minutes on that floor over a frozen ocean (realfort-ijszee-proef run 3), BranchMineTask
+            java.util.Map.entry("off_base_down_first", 1.0),
+            java.util.Map.entry("land_base_solid", 1.0),
             // (a fix of 16 Nov 2026, box 1 lane t1: the brew's pillbox planned for 15 blocks with 9 in the bag starved, 15 s a wall
             // block, till the potion ran out and the blazes killed the buddy) the brew's box by the spawner is refused when it needs
             // more blocks than the bag holds, the box of its own then (CollectBlazeRodsTask.routeBrewBox); and a pillbox with no
@@ -1821,6 +1825,14 @@ public final class Tuning {
             // (19 Dec 2026) digging while it hangs on a vine or a ladder the buddy keeps sneak down, or it slides out of reach before
             // the block breaks and climbs back for ever (realfort-basis r85.A: four minutes, 258 times), DestroyBlockTask.clings
             java.util.Map.entry("vine_cling", 1.0),
+            // (26 Dec 2026) dry, a block in reach is dug from the vine or ladder the buddy hangs on after this many ticks there:
+            // with no floor in reach of the log it climbed and slid under a jungle tree for four minutes (realfort-gifvlucht-proef
+            // r12), DestroyBlockTask.hungLongEnough; 0 is off
+            java.util.Map.entry("vine_dry_wait", 40.0),
+            // (26 Dec 2026) climbing a vine or a ladder the look stays where it is near the middle of the column and the feet
+            // strafe: aiming at the middle from beside it turned the look half round in one tick, nine anti-cheat flags in the
+            // same run, MovementPillar.climbSteer
+            java.util.Map.entry("climb_still_look", 1.0),
             // (19 Dec 2026) the ghast shelter's rest of 10 s after ground it gave up holds for the ground within 3 blocks too, not for
             // that one cell alone: the two were taken in turn every tick (realfort-dag1222-proef r3), GhastShelterChain.restRefuses
             java.util.Map.entry("ghast_rest_near", 1.0),

@@ -41,6 +41,21 @@ public class BranchMineIcePickTest {
         assertTrue(BranchMineTask.offTheBase(null, new BlockPos(89768, 73, -3375)));
     }
 
+    // (land_base_solid) the bed at 89718 72 -3384 on a floor over the frozen sea, the land picked at 89740 72 -3375 on that floor
+    @Test
+    public void theBasesFloorOverTheSeaIsNoLand() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        var box = new adris.altoclef.util.helpers.BaseGuard.Box(89718, 72, -3384, 16);
+        BlockPos floor = new BlockPos(89740, 72, -3375);
+        assertTrue(BranchMineTask.baseFloorOverAir(box, p -> p.getY() == 71 ? stone : air, floor));
+        assertFalse("a hill", BranchMineTask.baseFloorOverAir(box, p -> p.getY() < 72 ? stone : air, floor));
+        assertFalse("far from the base an overhang is land", BranchMineTask.baseFloorOverAir(box, p -> p.getY() == 71 ? stone : air, new BlockPos(89840, 72, -3375)));
+        assertFalse(BranchMineTask.baseFloorOverAir(null, p -> air, floor));
+    }
+
     @Test
     public void theWalkGoesOnOverACellWithNoIce() {
         // the walk is held while iceRepick says no: a cell on the way, not the land's column, the hold not over

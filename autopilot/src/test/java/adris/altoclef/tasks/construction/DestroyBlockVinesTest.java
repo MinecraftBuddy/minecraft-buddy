@@ -307,6 +307,16 @@ public class DestroyBlockVinesTest {
         assertEquals(LOG.above(), DestroyBlockTask.clearableInTheWay(w, eye, LOG, 4.5));
     }
 
+    // dry on the vines with no floor in reach of the log: up and down for four minutes, never a swing
+    @Test
+    public void hangingInReachLongEnoughMayDig() {
+        double wait = adris.altoclef.util.helpers.Tuning.get("vine_dry_wait", 0);
+        assertTrue("on by default", wait > 0);
+        assertFalse("a climb past a block goes on", DestroyBlockTask.hungLongEnough(10, wait));
+        assertTrue(DestroyBlockTask.hungLongEnough((int) wait, wait));
+        assertFalse("0 is off", DestroyBlockTask.hungLongEnough(1000, 0));
+    }
+
     // a jungle log dug from the vines on its trunk: without sneak the buddy slid out of reach 258 times in four minutes
     @Test
     public void sneakIsHeldOnlyWhileHangingAndNotAtTheVineItself() {
