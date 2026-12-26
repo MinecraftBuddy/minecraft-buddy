@@ -508,7 +508,7 @@ public final class ObtainSweep {
     // sighted fortress: the sighting is parked at once, or given up when it was parked before, as its clock did after a minute. at b6
     // the walk over the lava sea ended on the same stand 3 to 7 times, every 15 s (12 of 14 runs of realfort-zoekpunt-proef). what
     // was done with it, for the log, or null when no such walk is under way
-    static String stuckAgain(AltoClef mod) {
+    public static String stuckAgain(AltoClef mod) {
         if (adris.altoclef.util.helpers.Tuning.get("sweep_stuck_park", 0) <= 0
                 || adris.altoclef.util.helpers.Tuning.get("fortress_sweep", 0) <= 0
                 || WorldHelper.getCurrentDimension() != Dimension.NETHER) return null;
