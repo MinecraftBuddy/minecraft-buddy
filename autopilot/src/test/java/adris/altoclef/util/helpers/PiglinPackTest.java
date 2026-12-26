@@ -165,6 +165,15 @@ public class PiglinPackTest {
     }
 
     @Test
+    public void withOneInTouchTheShieldStaysLonger() {
+        PiglinPack.Guard g = new PiglinPack.Guard();
+        assertEquals(1, g.step(0, 1, 3, true));
+        assertEquals(1, g.step(PiglinPack.Guard.HOLD, 1, 0.9, true));
+        assertEquals(1, g.step(PiglinPack.Guard.HOLD_TOUCH - 1, 1, 0.9, true));
+        assertEquals(-1, g.step(PiglinPack.Guard.HOLD_TOUCH, 1, 0.9, true));
+    }
+
+    @Test
     public void theNearestIsNamed() {
         PiglinPack p = walk(3, 14, 0.17, 20, true);
         assertEquals(1, p.nearestId());

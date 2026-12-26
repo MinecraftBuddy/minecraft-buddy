@@ -131,6 +131,9 @@ public final class PiglinPack {
         static final double START = 4;
         static final double LEAVE = 6;
         static final long HOLD = 60;
+        // with one within TOUCH the shield stays this long: let go at 0.9 after three seconds, two blows came in the next three (proef4 run 3)
+        static final double TOUCH = 2.5;
+        static final long HOLD_TOUCH = 200;
         // held in vain: not again for this long
         static final long REST = 100;
         private int holding = -1;
@@ -139,8 +142,9 @@ public final class PiglinPack {
 
         // open: nothing committed, a shield, a pack, on dry ground. hands back whom to hold it for, -1 for none
         public int step(long now, int nearestId, double nearest, boolean open) {
-            if (holding >= 0 && (!open || nearestId < 0 || nearest > LEAVE || now < since || now - since >= HOLD)) {
-                if (open && now - since >= HOLD) restUntil = now + REST;
+            boolean vain = now - since >= (nearest <= TOUCH ? HOLD_TOUCH : HOLD);
+            if (holding >= 0 && (!open || nearestId < 0 || nearest > LEAVE || now < since || vain)) {
+                if (open && vain) restUntil = now + REST;
                 holding = -1;
                 return -1;
             }
