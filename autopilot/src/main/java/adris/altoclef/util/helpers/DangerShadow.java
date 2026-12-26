@@ -510,7 +510,8 @@ public final class DangerShadow {
             if (distance > MOB_RANGE && !(shooter && distance <= Math.min(row.range(), SHOOTER_RANGE))) continue;
 
             boolean hostileKind = mob instanceof Enemy;
-            boolean afterUs = EntityHelper.isAngryAtPlayer(mod, mob);
+            // (zp_pack_seen) an angry zombified piglin on its way counts before its first blow
+            boolean afterUs = EntityHelper.isAngryAtPlayer(mod, mob) || PiglinPackWatch.after(level, player, mob);
             boolean calm = !afterUs && (mob instanceof Enderman || EntityHelper.isCalmNeutral(mod, mob));
             // only a pusher counts from a body that wants nothing: skip the rest of a calm one beyond the push range
             if (!afterUs && (calm || !hostileKind) && distance > DangerMeter.PUSH_RANGE) continue;

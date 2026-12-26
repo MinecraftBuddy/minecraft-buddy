@@ -116,6 +116,8 @@ final class CombatBrain {
     private adris.altoclef.util.helpers.RunKeepAhead.Chase _chase;
     // (Tuning pack_run_early) where each wither skeleton foe stood over the last second, for how fast the pack closes
     private final adris.altoclef.util.helpers.PackRunEarly.Track _packTrack = new adris.altoclef.util.helpers.PackRunEarly.Track();
+    // (lines only) what an angry pack of zombified piglins cost and when the run from it came
+    private final adris.altoclef.util.helpers.PiglinPack.Episode _piglinEpisode = new adris.altoclef.util.helpers.PiglinPack.Episode();
     // (Tuning drink_hold_contact) this tick's nearest melee foe, null for none (FoodChain's fire resistance hold)
     private Mob _nearestMelee;
     // every blaze the tracker has, calm or not (crowd() keeps the live ones in range). the hostile list only lists the charged ones, so a run steered back into the ones
@@ -1584,6 +1586,14 @@ final class CombatBrain {
             // (Tuning pack_run_early, a fix of 3 Dec 2026, on: the pack of wither skeletons on our floor, PackRunEarly) the nether only
             _commit.packFacts(dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackRunEarly.on()
                     ? packFacts(player, mobs, foes, now) : null);
+            // (Tuning zp_pack_seen, zp_pack_run, fixes of 26 Dec 2026, on: the angry zombified piglins on their way, PiglinPack; its lines always)
+            adris.altoclef.util.helpers.PiglinPack.Facts piglins = dimension == Dimension.NETHER
+                    ? adris.altoclef.util.helpers.PiglinPackWatch.facts(mod.getWorld(), player) : adris.altoclef.util.helpers.PiglinPack.Facts.NONE;
+            _commit.piglinFacts(adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.SEEN, 0) > 0 ? piglins.nearest() : Double.POSITIVE_INFINITY,
+                    piglins.way() && adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.RUN, 0) > 0 ? piglins.pack() : Set.of());
+            String piglinLine = _piglinEpisode.tick(now, !piglins.pack().isEmpty(), dimension == Dimension.NETHER ? adris.altoclef.util.helpers.PiglinPackWatch.count() : 0,
+                    piglins.nearest(), piglins.way(), player.getHealth(), _commit.mode() == Mode.RUN);
+            if (piglinLine != null) Debug.logInternal("combat: [nether] " + piglinLine);
             // (Tuning shield_takeover, a fix of 3 Dec 2026, on: a blow the shield took counts as a hit for the takeover)
             _commit.shieldTakeover(shieldTakeoverOn());
             _commit.witherCornerNext(adris.altoclef.util.helpers.Tuning.get("wither_corner_next", 0) > 0);

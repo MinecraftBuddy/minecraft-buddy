@@ -209,3 +209,5 @@ adris.altoclef.tasks.resources.MineAndCollectTask#_targetAt,_targetNow the block
 adris.altoclef.util.helpers.BiomeWant#ordered the animal of the order under way, set or emptied at each order's start
 adris.altoclef.util.helpers.RunWet#_at,_dashAt,_landAt the game tick of the last run, good for 3 ticks
 adris.altoclef.util.helpers.RunShore#_pick,_pickAt the shore a swim goes to now, good for 5 s after it was last asked for
+adris.altoclef.util.helpers.PiglinPackWatch#at,cx,cz,level,watch the angry zombified piglins in view this tick, looked at anew every tick, and cleared when the world changes
+adris.altoclef.util.helpers.PiglinPack$Facts#NONE an immutable constant: no pack, nothing near

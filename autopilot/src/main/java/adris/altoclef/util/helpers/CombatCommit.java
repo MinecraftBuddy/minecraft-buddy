@@ -1255,6 +1255,16 @@ public final class CombatCommit {
         pack = facts;
     }
 
+    // (Tuning zp_pack_seen, zp_pack_run, fixes of 26 Dec 2026, on; PiglinPack) the angry zombified piglins on their way to the buddy, handed in
+    // by the brain before each step, none in a bare machine or with the keys off
+    private double piglinsNearest = Double.POSITIVE_INFINITY;
+    private Set<Integer> piglinsToRunFrom = Set.of();
+
+    public void piglinFacts(double nearest, Set<Integer> runFrom) {
+        piglinsNearest = nearest;
+        piglinsToRunFrom = runFrom;
+    }
+
     public String takePackNote() {
         String note = packNote;
         packNote = null;
@@ -2623,6 +2633,8 @@ public final class CombatCommit {
         if (!runLatch) return;
         double nearest = t.target() != null ? t.target().distance() : Double.POSITIVE_INFINITY;
         for (Foe foe : t.foes()) nearest = Math.min(nearest, foe.distance());
+        // (zp_pack_seen)
+        nearest = Math.min(nearest, piglinsNearest);
         if (nearest <= RUN_CLEAR) {
             latchClearSince = -1;
         } else if (latchClearSince < 0) {
@@ -3542,6 +3554,8 @@ public final class CombatCommit {
         Foe best = null;
         for (Foe foe : t.foes()) {
             if (!foe.fast() || !foe.melee() || !foe.hitUs() || foe.distance() > range || foe.kind() == Kind.UNTOUCHABLE) continue;
+            // (zp_pack_run) an adult of a pack does 3.45 blocks a second, a sprint 5.6: with open ground away from them that is a run
+            if (piglinsToRunFrom.contains(foe.id())) continue;
             if (foe.mustRun(t.guardHealth()) || gaveUpOn(foe, t.now()) || stillIgnored(foe, t.now())) continue;
             if (best == null || foe.distance() < best.distance()) best = foe;
         }
@@ -4828,7 +4842,8 @@ public final class CombatCommit {
         boolean bowRange = inBowRange(t);
         // clear means nothing angry within RUN_CLEAR. the clock is on whether or not we are far enough yet, so the moment
         // we are far enough the answer is already in
-        if (nearest <= RUN_CLEAR || bowRange) {
+        // (zp_pack_seen) nor with an angry zombified piglin on its way within it that has not hit us yet
+        if (Math.min(nearest, piglinsNearest) <= RUN_CLEAR || bowRange) {
             clearSince = -1;
         } else if (clearSince < 0) {
             clearSince = t.now();

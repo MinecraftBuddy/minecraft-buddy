@@ -1,0 +1,155 @@
+package adris.altoclef.util.helpers;
+
+import adris.altoclef.util.helpers.CombatCommit.Event;
+import adris.altoclef.util.helpers.CombatCommit.Foe;
+import adris.altoclef.util.helpers.CombatCommit.Mode;
+import adris.altoclef.util.helpers.CombatCommit.Tick;
+import adris.altoclef.util.helpers.CombatCommit.Way;
+import adris.altoclef.util.helpers.CombatCommit.Why;
+import adris.altoclef.util.helpers.PiglinPack.Seen;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+// (zp_pack_seen, zp_pack_run) angry zombified piglins closing in are after the buddy before the first blow; from a pack of adults
+// the buddy runs at any hp where there is open ground, a single one or a baby stays the corner fight
+public class PiglinPackTest {
+
+    private static final double NONE = Double.POSITIVE_INFINITY;
+
+    private static Seen at(int id, double x, boolean angry) {
+        return new Seen(id, x, 64, 0, Math.abs(x), angry);
+    }
+
+    // n of them walking in from x at blocks a tick, for ticks
+    private static PiglinPack walk(int n, double x, double step, int ticks, boolean angry) {
+        PiglinPack p = new PiglinPack();
+        for (int t = 0; t <= ticks; t++) {
+            List<Seen> seen = new ArrayList<>();
+            for (int i = 0; i < n; i++) seen.add(at(i + 1, x + i - t * step, angry));
+            p.tick(t, seen, 0, 64, 0);
+        }
+        return p;
+    }
+
+    @Test
+    public void bothOnByDefault() {
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.SEEN), 0);
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.RUN), 0);
+    }
+
+    @Test
+    public void anAngryPackClosingIsAfterTheBuddy() {
+        PiglinPack p = walk(5, 14, 0.17, 20, true);
+        assertEquals(5, p.after().size());
+        assertTrue(p.isPack());
+        assertEquals(14 - 20 * 0.17, p.nearest(), 1e-9);
+    }
+
+    @Test
+    public void calmOnesStandingOnesAndFarOnesAreNot() {
+        assertTrue(walk(5, 14, 0.17, 20, false).after().isEmpty());
+        assertTrue(walk(5, 10, 0, 40, true).after().isEmpty());
+        assertTrue(walk(5, 23, 0.17, 20, true).after().isEmpty());
+        // after something else: they walk off
+        assertTrue(walk(5, 8, -0.17, 20, true).after().isEmpty());
+        assertFalse(walk(2, 14, 0.17, 20, true).isPack());
+    }
+
+    @Test
+    public void itHoldsWhileAngryAndEndsWithIt() {
+        PiglinPack p = walk(3, 14, 0.17, 20, true);
+        // standing still beside us it is still after us
+        for (int t = 21; t < 60; t++) p.tick(t, List.of(at(1, 3, true), at(2, 4, true), at(3, 5, true)), 0, 64, 0);
+        assertEquals(Set.of(1, 2, 3), p.after());
+        p.tick(60, List.of(at(1, 3, false), at(2, 4, true)), 0, 64, 0);
+        assertEquals(Set.of(2), p.after());
+        assertEquals(4, p.nearest(), 0);
+    }
+
+    // ---- the machine
+
+    // an adult that hit us, as fast as FAST_MOB_SPEED
+    private static Foe adult(int id, double distance) {
+        return new Foe(id, distance, false, false, 3).withFast(true);
+    }
+
+    private static Tick tick(long now, float hp, Foe target, Foe... foes) {
+        return new Tick(now, hp, 0, 0, List.of(foes), target, Way.NONE, true);
+    }
+
+    private static CombatCommit told(double nearest, Integer... run) {
+        CombatCommit c = new CombatCommit();
+        c.piglinFacts(nearest, Set.of(run));
+        return c;
+    }
+
+    @Test
+    public void fromAPackWithAWayOutItIsTheRunAtAnyHp() {
+        CombatCommit c = told(2, 1, 2, 3);
+        assertEquals(Event.RUN_START, c.step(tick(0, 18, null, adult(1, 2), adult(2, 2.5), adult(3, 3))));
+        assertEquals(Why.CROWD, c.why());
+    }
+
+    @Test
+    public void withNoWayOutItIsTheCornerFightAsBefore() {
+        CombatCommit c = told(2);
+        assertEquals(Event.RUN_TO_FIGHT, c.step(tick(0, 18, null, adult(1, 2), adult(2, 2.5), adult(3, 3))));
+        assertTrue(c.cornered());
+    }
+
+    @Test
+    public void aBabyAmongThemStaysTheCornerFight() {
+        CombatCommit c = told(2, 1, 2, 3);
+        assertEquals(Event.RUN_TO_FIGHT, c.step(tick(0, 18, null, adult(1, 2), adult(2, 2.5), adult(3, 3), adult(4, 2))));
+        assertEquals(4, c.targetId());
+    }
+
+    // the run from the pack, 30 blocks out, nothing in the foe list any more
+    private static Event runOut(CombatCommit c, long from, long to, double nearest) {
+        Event last = Event.NONE;
+        for (long t = from; t <= to && c.mode() == Mode.RUN; t++) {
+            c.piglinFacts(nearest, Set.of(1, 2, 3));
+            last = c.step(new Tick(t, 18, 30, 0, List.of(), null, Way.NONE, true));
+        }
+        return last;
+    }
+
+    @Test
+    public void theRunIsNotClearWhileThePackComesOn() {
+        CombatCommit c = told(2, 1, 2, 3);
+        c.step(tick(0, 18, null, adult(1, 2), adult(2, 2.5), adult(3, 3)));
+        assertEquals(Mode.RUN, c.mode());
+        runOut(c, 1, 60, 9);
+        assertEquals(Mode.RUN, c.mode());
+        assertEquals(Event.RUN_CLEAR, runOut(c, 61, 120, NONE));
+    }
+
+    // ---- the lines
+
+    @Test
+    public void anEpisodeSaysWhatItCostAndWhenTheRunCame() {
+        PiglinPack.Episode e = new PiglinPack.Episode();
+        assertNull(e.tick(0, false, 0, NONE, false, 20, false));
+        assertEquals("piglin pack: 5 angry zombified piglins after the buddy, nearest 14.0, open ground away from them, hp 20.0",
+                e.tick(1, true, 5, 14, true, 20, false));
+        assertNull(e.tick(41, true, 5, 2, true, 17, false));
+        assertNull(e.tick(61, true, 5, 2, true, 17, true));
+        assertNull(e.tick(81, true, 5, 4, true, 14, true));
+        String line = e.tick(1 + PiglinPack.EPISODE, true, 4, 20, true, 15, false);
+        assertNotNull(line);
+        assertEquals("piglin pack over: alive after 20.0 s, 5 at most from 14.0, way open, hp 20.0 to 15.0, lost 6.0 in 2, "
+                + "first after 2.0 s, run after 3.0 s at 17.0 hp, 1 before it", line);
+        // the same pack is not told again until it is gone
+        assertNull(e.tick(500, true, 4, 9, true, 15, false));
+        assertNull(e.tick(501, false, 0, NONE, false, 15, false));
+        assertNotNull(e.tick(502, true, 3, 12, false, 15, false));
+    }
+}
