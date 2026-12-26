@@ -75,13 +75,13 @@ public final class PiglinPackWatch {
     public static PiglinPack.Facts facts(ClientLevel world, LocalPlayer player) {
         look(world, player);
         if (watch.after().isEmpty()) return PiglinPack.Facts.NONE;
-        if (!watch.isPack()) return new PiglinPack.Facts(Set.of(), watch.nearest(), PackWayOut.Answer.SHUT);
+        if (!watch.isPack()) return new PiglinPack.Facts(Set.of(), watch.nearest(), PackWayOut.Answer.SHUT, watch.nearestId());
         // (standing on nothing yet, in a jump or thrown: the answer from the ground stays)
         if (wayAt == Long.MIN_VALUE || at < wayAt || at - wayAt >= WAY_EVERY && player.onGround()) {
             wayAt = at;
             way = PackWayOut.find((x, y, z) -> cell(world, x, y, z), player.getBlockX(), player.getBlockY(), player.getBlockZ(), pack);
         }
-        return new PiglinPack.Facts(Set.copyOf(watch.after()), watch.nearest(), way);
+        return new PiglinPack.Facts(Set.copyOf(watch.after()), watch.nearest(), way, watch.nearestId());
     }
 
     public static int count() {

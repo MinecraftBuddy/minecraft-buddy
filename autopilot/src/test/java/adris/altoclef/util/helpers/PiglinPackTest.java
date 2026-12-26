@@ -45,6 +45,7 @@ public class PiglinPackTest {
     public void bothOnByDefault() {
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.SEEN), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.RUN), 0);
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.GUARD), 0);
     }
 
     @Test
@@ -132,6 +133,40 @@ public class PiglinPackTest {
         runOut(c, 1, 60, 9);
         assertEquals(Mode.RUN, c.mode());
         assertEquals(Event.RUN_CLEAR, runOut(c, 61, 120, NONE));
+    }
+
+    // ---- the guard
+
+    @Test
+    public void theShieldGoesUpForTheNearestAtFourAndTurnsWithThem() {
+        PiglinPack.Guard g = new PiglinPack.Guard();
+        assertEquals(-1, g.step(0, 1, 4.5, true));
+        assertEquals(1, g.step(1, 1, 3.9, true));
+        // another one is nearer now
+        assertEquals(2, g.step(10, 2, 2, true));
+        assertEquals(9, g.held(10));
+        // the fight takes over
+        assertEquals(-1, g.step(11, 2, 1.5, false));
+        assertEquals(2, g.step(30, 2, 1.5, true));
+    }
+
+    @Test
+    public void heldInVainItRests() {
+        PiglinPack.Guard g = new PiglinPack.Guard();
+        assertEquals(1, g.step(0, 1, 3, true));
+        assertEquals(1, g.step(PiglinPack.Guard.HOLD - 1, 1, 3, true));
+        assertEquals(-1, g.step(PiglinPack.Guard.HOLD, 1, 3, true));
+        assertEquals(-1, g.step(PiglinPack.Guard.HOLD + PiglinPack.Guard.REST - 1, 1, 3, true));
+        assertEquals(1, g.step(PiglinPack.Guard.HOLD + PiglinPack.Guard.REST, 1, 3, true));
+        // it walked off
+        assertEquals(-1, g.step(PiglinPack.Guard.HOLD + PiglinPack.Guard.REST + 1, 1, 6.1, true));
+    }
+
+    @Test
+    public void theNearestIsNamed() {
+        PiglinPack p = walk(3, 14, 0.17, 20, true);
+        assertEquals(1, p.nearestId());
+        assertEquals(-1, new PiglinPack().nearestId());
     }
 
     // ---- the lines

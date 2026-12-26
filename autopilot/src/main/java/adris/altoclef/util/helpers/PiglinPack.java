@@ -21,11 +21,13 @@ import java.util.Set;
 // zp_pack_seen: such a one is after the buddy for the danger meter and for "the run is clear". never a reason to swing: a blow
 // on a pack that hunts something else turns it on the buddy, so the foe list and the kill aura do not hear of it.
 // zp_pack_run: with PACK or more of them and a way out the buddy wins (PackWayOut), the adults are no corner fight:
-// the crowd's run starts at any hp. on a narrow stand the fight stays. pure: the game's side is PiglinPackWatch
+// the crowd's run starts at any hp. on a narrow stand the fight stays.
+// zp_pack_guard: the shield is up and turned to the nearest of a pack before its first blow (Guard). pure: the game's side is PiglinPackWatch
 public final class PiglinPack {
 
     public static final String SEEN = "zp_pack_seen";
     public static final String RUN = "zp_pack_run";
+    public static final String GUARD = "zp_pack_guard";
     public static final double RANGE = 16;
     public static final int PACK = 3;
     public static final double CLOSING = PackRunEarly.CLOSING;
@@ -38,20 +40,23 @@ public final class PiglinPack {
     public record Seen(int id, double x, double y, double z, double distance, boolean angry) {
     }
 
+    // nearestId: the nearest one after the buddy, -1 for none
     // what the machine is told: the angry adults after the buddy while they are a pack (else empty), how far off the nearest one after the
     // buddy is (infinity for none, also for a single one), and whether there is a way out from the pack
-    public record Facts(Set<Integer> pack, double nearest, PackWayOut.Answer way) {
-        public static final Facts NONE = new Facts(Set.of(), Double.POSITIVE_INFINITY, PackWayOut.Answer.SHUT);
+    public record Facts(Set<Integer> pack, double nearest, PackWayOut.Answer way, int nearestId) {
+        public static final Facts NONE = new Facts(Set.of(), Double.POSITIVE_INFINITY, PackWayOut.Answer.SHUT, -1);
     }
 
     private final PackRunEarly.Track track = new PackRunEarly.Track();
     private final Set<Integer> after = new HashSet<>();
     private double nearest = Double.POSITIVE_INFINITY;
+    private int nearestId = -1;
 
     // the zombified piglins about, and where the buddy stands
     public void tick(long now, List<Seen> seen, double px, double py, double pz) {
         Set<Integer> angry = new HashSet<>();
         nearest = Double.POSITIVE_INFINITY;
+        nearestId = -1;
         for (Seen s : seen) {
             if (!s.angry()) continue;
             angry.add(s.id());
@@ -60,7 +65,10 @@ public final class PiglinPack {
                     && PackRunEarly.closing(track.then(s.id(), now), s.x(), s.y(), s.z(), px, py, pz) >= CLOSING) {
                 after.add(s.id());
             }
-            if (after.contains(s.id())) nearest = Math.min(nearest, s.distance());
+            if (after.contains(s.id()) && s.distance() < nearest) {
+                nearest = s.distance();
+                nearestId = s.id();
+            }
         }
         track.prune(now);
         after.retainAll(angry);
@@ -74,6 +82,10 @@ public final class PiglinPack {
         return nearest;
     }
 
+    public int nearestId() {
+        return nearestId;
+    }
+
     public boolean isPack() {
         return after.size() >= PACK;
     }
@@ -82,6 +94,51 @@ public final class PiglinPack {
         track.clear();
         after.clear();
         nearest = Double.POSITIVE_INFINITY;
+        nearestId = -1;
+    }
+
+    // (zp_pack_guard) nothing committed and the nearest of a pack about to strike: the shield up and turned to it, standing, no swing, till a blow
+    // lands on it or on the buddy (the fight or the run begins then) or HOLD ticks pass. without it the first blows of each round came in with
+    // the shield down and the head 50 to 106 degrees off (six of seven in boosgroep-proef3 run 1, 16.8 hp, 26 Dec 2026): the pack is no foe before its first
+    // blow, so nothing turned to it, and it is not swung at here either
+    public static final class Guard {
+        // a raise takes 5 ticks, an angry one does 0.17 blocks a tick and strikes from about 1.5
+        static final double START = 4;
+        static final double LEAVE = 6;
+        static final long HOLD = 60;
+        // held in vain: not again for this long
+        static final long REST = 100;
+        private int holding = -1;
+        private long since;
+        private long restUntil = Long.MIN_VALUE;
+
+        // open: nothing committed, a shield, a pack, on dry ground. hands back whom to hold it for, -1 for none
+        public int step(long now, int nearestId, double nearest, boolean open) {
+            if (holding >= 0 && (!open || nearestId < 0 || nearest > LEAVE || now < since || now - since >= HOLD)) {
+                if (open && now - since >= HOLD) restUntil = now + REST;
+                holding = -1;
+                return -1;
+            }
+            if (holding < 0) {
+                if (!open || nearestId < 0 || nearest > START || now < restUntil && restUntil - now <= REST) return -1;
+                since = now;
+            }
+            holding = nearestId;
+            return holding;
+        }
+
+        public int holding() {
+            return holding;
+        }
+
+        public long held(long now) {
+            return now - since;
+        }
+
+        public void reset() {
+            holding = -1;
+            restUntil = Long.MIN_VALUE;
+        }
     }
 
     // (lines only) one pack from its first sight on: what it cost in EPISODE ticks and when the run came, one line for a script

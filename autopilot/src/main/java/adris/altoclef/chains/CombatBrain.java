@@ -117,6 +117,9 @@ final class CombatBrain {
     // (Tuning pack_run_early) where each wither skeleton foe stood over the last second, for how fast the pack closes
     private final adris.altoclef.util.helpers.PackRunEarly.Track _packTrack = new adris.altoclef.util.helpers.PackRunEarly.Track();
     // (lines only) what an angry pack of zombified piglins cost and when the run from it came
+    // (Tuning zp_pack_guard) the shield for the nearest of the pack before its first blow, and what the last look at the pack said
+    private final adris.altoclef.util.helpers.PiglinPack.Guard _piglinGuard = new adris.altoclef.util.helpers.PiglinPack.Guard();
+    private adris.altoclef.util.helpers.PiglinPack.Facts _piglins = adris.altoclef.util.helpers.PiglinPack.Facts.NONE;
     private final adris.altoclef.util.helpers.PiglinPack.Episode _piglinEpisode = new adris.altoclef.util.helpers.PiglinPack.Episode();
     // (Tuning drink_hold_contact) this tick's nearest melee foe, null for none (FoodChain's fire resistance hold)
     private Mob _nearestMelee;
@@ -752,8 +755,9 @@ final class CombatBrain {
     }
 
     // the rim guard is up for a cube still in the air and nothing is committed (cube_land_guard), -1 for none
+    // (zp_pack_guard) or for an angry zombified piglin about to strike
     int landGuard() {
-        return _cubeLanding.holding();
+        return _cubeLanding.holding() >= 0 ? _cubeLanding.holding() : _piglinGuard.holding();
     }
 
     // (cube_blow_run_hazard) a rim or deep lava near, as this tick's scan saw it
@@ -924,6 +928,8 @@ final class CombatBrain {
         _rimGuardId = -1;
         _rimHold.reset();
         _cubeLanding.reset();
+        _piglinGuard.reset();
+        _piglins = adris.altoclef.util.helpers.PiglinPack.Facts.NONE;
         _rimTurn.reset();
         _rimStandSince = -1;
         _turnHold.reset();
@@ -1589,6 +1595,7 @@ final class CombatBrain {
             // (Tuning zp_pack_seen, zp_pack_run, fixes of 26 Dec 2026, on: the angry zombified piglins on their way, PiglinPack; its lines always)
             adris.altoclef.util.helpers.PiglinPack.Facts piglins = dimension == Dimension.NETHER
                     ? adris.altoclef.util.helpers.PiglinPackWatch.facts(mod.getWorld(), player) : adris.altoclef.util.helpers.PiglinPack.Facts.NONE;
+            _piglins = piglins;
             _commit.piglinFacts(adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.SEEN, 0) > 0 ? piglins.nearest() : Double.POSITIVE_INFINITY,
                     piglins.way() == adris.altoclef.util.helpers.PackWayOut.Answer.OPEN && !rim && adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.RUN, 0) > 0 ? piglins.pack() : Set.of());
             String piglinLine = _piglinEpisode.tick(now, !piglins.pack().isEmpty(), dimension == Dimension.NETHER ? adris.altoclef.util.helpers.PiglinPackWatch.count() : 0,
@@ -1896,6 +1903,7 @@ final class CombatBrain {
         }
         witherTurn(mod, player, mobs, lavaIn);
         cubeLanding(mod, player, book, now);
+        piglinGuard(mod, player, now);
         _meleeNear = meleeNear;
         _meleeAround = meleeAround;
         // a shooter that was on us a moment ago still is: the ray flickers behind a tree and the skeleton steps in and out of the
@@ -2413,6 +2421,29 @@ final class CombatBrain {
         _swingAt.add(id);
     }
 
+    // (Tuning zp_pack_guard: PiglinPack.Guard) nothing committed and the nearest of an angry pack about to strike: the rim's guard on it, as
+    // for a landing cube. a blow the shield takes marks it as one that hit us (logShieldBlock), and the fight or the run begins
+    private void piglinGuard(AltoClef mod, LocalPlayer player, long now) {
+        boolean open = !_piglins.pack().isEmpty() && adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.GUARD, 0) > 0
+                && _commit.mode() == Mode.NONE && _rimGuardId < 0 && !player.isInLava() && !player.isInWater()
+                && (player.getOffhandItem().is(Items.SHIELD) || mod.getItemStorage().hasItem(Items.SHIELD));
+        int was = _piglinGuard.holding();
+        long held = _piglinGuard.held(now);
+        int id = _piglinGuard.step(now, _piglins.nearestId(), _piglins.nearest(), open);
+        if (id >= 0 && was < 0) {
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "piglin guard: the shield for zombified piglin #%d at %.1f, %d after the buddy (hp %.1f)",
+                    id, _piglins.nearest(), _piglins.pack().size(), player.getHealth()));
+        } else if (id < 0 && was >= 0) {
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "piglin guard: over after %d ticks, %s, nearest %.1f (hp %.1f%s)", held,
+                    _commit.mode() == Mode.NONE ? "no blow came" : "the " + _commit.mode().name().toLowerCase(java.util.Locale.ROOT) + " takes over",
+                    _piglins.nearest(), player.getHealth(), player.isBlocking() ? ", blocking" : ""));
+        }
+        if (id < 0) return;
+        _rim = true;
+        _rimGuardId = id;
+        _swingAt.add(id);
+    }
+
     private static boolean knockOver(AltoClef mod, LocalPlayer player, Mob skel) {
         return LavaShore.backUnsafe(CliffAvoidance.of(mod.getClientBaritone().bsi), player.getX(), player.getY(), player.getZ(), skel.getX(), skel.getZ());
     }
@@ -2463,6 +2494,8 @@ final class CombatBrain {
             Foe by = CombatCommit.blockedBy(foes);
             if (by != null) _commit.shieldBlocked(by.id(), now);
         }
+        // (zp_pack_guard) the blow the shield was up for: it struck at us, so it is a foe from here on
+        if (_piglinGuard.holding() >= 0) mod.getEntityTracker().getProvocations().markHit(_piglinGuard.holding(), now);
         if (now - _shieldWearToldAt < 2) return;
         _shieldWearToldAt = now;
         String near = null;

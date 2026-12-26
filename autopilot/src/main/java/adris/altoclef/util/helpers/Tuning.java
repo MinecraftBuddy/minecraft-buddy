@@ -1327,6 +1327,8 @@ public final class Tuning {
             // (26 Dec 2026, a fix, on) from three or more of them the buddy runs at any hp while there is a way out (PackWayOut), in place of
             // the corner fight down to the flee line
             java.util.Map.entry("zp_pack_run", 1.0),
+            // (26 Dec 2026, a fix, on) the shield up and turned to the nearest of such a pack before its first blow, no swing (PiglinPack.Guard)
+            java.util.Map.entry("zp_pack_guard", 1.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that
             // hit it, but for one blow whose knock would leave the rim
             java.util.Map.entry("rim_wither_run", 0.0),
