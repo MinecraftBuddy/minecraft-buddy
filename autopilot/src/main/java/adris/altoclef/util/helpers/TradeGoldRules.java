@@ -11,6 +11,17 @@ public final class TradeGoldRules {
 
     // the trade's gold (Tuning nether_gold_to): what the overworld kit carried before, 96 since 14 Nov 2026
     public static final int TARGET = 96;
+    // (Tuning gold_small_order, 27 Dec 2026, on) an order of this many rods or fewer digs half: blaze powder for four is two rods, a
+    // few minutes at the spawner, and digging to 96 took 20 of the run's 40 minutes with the trade after it still to come (wide5
+    // r47, the same stall in four draws)
+    public static final int SMALL_RODS = 2;
+    public static final int SMALL_TARGET = 48;
+
+    // the gold to dig for an order of so many rods; 0 rods is not known: the full target
+    public static int targetFor(boolean on, int target, int rods) {
+        return on && rods > 0 && rods <= SMALL_RODS ? Math.min(target, SMALL_TARGET) : target;
+    }
+
     // the whole step at most this long (Tuning nether_gold_cap_s): the question to the maintainer reckoned 96 in one to two game
     // hours, and the overworld mine took five to nine
     public static final double CAP_S = 5400;

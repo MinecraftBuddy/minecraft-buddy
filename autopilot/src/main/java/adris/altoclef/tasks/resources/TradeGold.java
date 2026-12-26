@@ -142,8 +142,8 @@ final class TradeGold {
     private boolean _stoneMaking;
     static final int STONE_PICK_TRIES = 3;
 
-    TradeGold() {
-        this(-1, java.util.Set.of(), Long.MIN_VALUE);
+    TradeGold(int roundTarget) {
+        this(roundTarget, java.util.Set.of(), Long.MIN_VALUE);
     }
 
     // a further round (FireResTrade, gold_rounds): its own target, the ores the rounds before gave up on, and the first round's
@@ -181,6 +181,11 @@ final class TradeGold {
 
     static int target() {
         return (int) Math.max(0, Tuning.get("nether_gold_to", TradeGoldRules.TARGET));
+    }
+
+    // the target for an order of so many rods (Tuning gold_small_order), TradeGoldRules.targetFor
+    static int target(int rods) {
+        return TradeGoldRules.targetFor(Tuning.get("gold_small_order", 1) > 0, target(), rods);
     }
 
     private static long capTicks() {

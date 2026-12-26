@@ -138,7 +138,9 @@ public final class FireResTrade {
     private int _bagPotionsBefore;
     private final GiveGoldTask _give = new GiveGoldTask();
     // (Tuning nether_gold, on by default, steering 200: the trade's gold dug in the nether before the trade begins)
-    private TradeGold _gold = new TradeGold();
+    private TradeGold _gold;
+    // the rods the order asks for, 0 when not known: a small order digs less gold (TradeGoldRules.targetFor)
+    private final int _rods;
     // (Tuning gold_rounds) the ingots handed in the rounds before this one, and the rounds of the gold step so far
     private int _handedTotal;
     private int _goldRounds = 1;
@@ -210,11 +212,13 @@ public final class FireResTrade {
     private String _endWhy;
 
     FireResTrade() {
-        this(() -> 0);
+        this(() -> 0, 0);
     }
 
-    FireResTrade(IntSupplier pearlsNeeded) {
+    FireResTrade(IntSupplier pearlsNeeded, int rods) {
         _pearlsNeeded = pearlsNeeded;
+        _rods = rods;
+        _gold = new TradeGold(TradeGold.target(rods));
     }
 
     String hud() {
@@ -667,7 +671,7 @@ public final class FireResTrade {
     // 0 to 28 gold; 4 of the 5 blaze deaths at 0 rods were these. handed: the ingots handed in all, this round's too
     private boolean newGoldRound(long now, int handed) {
         int rounds = (int) Tuning.get("gold_rounds", 0);
-        int target = TradeGold.target();
+        int target = TradeGold.target(_rods);
         if (!TradeGold.on() || !adris.altoclef.util.helpers.TradeGoldRules.anotherRound(rounds, _goldRounds, handed, target,
                 _gold.begun(), _gold.running(), _gold.deadEnd())) return false;
         _goldRounds++;

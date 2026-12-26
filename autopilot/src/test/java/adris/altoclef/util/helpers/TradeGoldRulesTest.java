@@ -242,4 +242,14 @@ public class TradeGoldRulesTest {
         assertFalse("too few nuggets for an ingot", TradeGoldRules.endHeld(true, true, 8, true, 0));
         assertFalse("no way to fold", TradeGoldRules.endHeld(true, true, 45, false, 0));
     }
+
+    @Test
+    public void aSmallOrderOfRodsDigsHalfTheGold() {
+        assertEquals(48, TradeGoldRules.targetFor(true, 96, 2));
+        assertEquals(96, TradeGoldRules.targetFor(true, 96, 3));
+        assertEquals(96, TradeGoldRules.targetFor(true, 96, 9));
+        assertEquals("rods not known", 96, TradeGoldRules.targetFor(true, 96, 0));
+        assertEquals("a lower target stays", 24, TradeGoldRules.targetFor(true, 24, 2));
+        assertEquals("off", 96, TradeGoldRules.targetFor(false, 96, 2));
+    }
 }

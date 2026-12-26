@@ -690,7 +690,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         // the fortress, FireResTrade. a splash potion of it is thrown at the feet when the drink would go down, a drinkable one
         // the food chain drinks as it does the brewed one)
         if (adris.altoclef.util.helpers.Tuning.get("fr_trade", 0) > 0) {
-            if (_frTrade == null) _frTrade = new FireResTrade(_pearlsNeeded);
+            if (_frTrade == null) _frTrade = new FireResTrade(_pearlsNeeded, _count);
             Task splash = _frTrade.throwStep(mod);
             if (splash != null) {
                 setDebugState("Throwing fire resistance at the feet");
