@@ -52,4 +52,25 @@ public class OceanRuleTest {
         assertEquals(false, kept.recent(new Object(), 42L, 200));
         assertEquals(false, kept.recent(world, 42L, 200));
     }
+
+    // realfort-wide5 run 92: feet 62, 61, 62 at water with its top at 62 changed the answer each step
+    @Test
+    public void aStepIntoTheWaterIsStillTheSurface() {
+        OceanRule.TopLatch tops = new OceanRule.TopLatch();
+        assertEquals(true, tops.over(62, 62));
+        assertEquals(true, tops.over(61, 62));
+        assertEquals(true, tops.over(60, 62));
+        assertEquals(false, tops.over(59.9, 62));
+        assertEquals(false, tops.over(61, 62));
+        assertEquals(true, tops.over(62, 62));
+    }
+
+    // look 205: a cave under the sea's level is no surface, whatever another water's top said
+    @Test
+    public void aCaveUnderTheSeaIsNotTheSurface() {
+        OceanRule.TopLatch tops = new OceanRule.TopLatch();
+        assertEquals(true, tops.over(49, 40));
+        assertEquals(false, tops.over(49, 62));
+        assertEquals(false, tops.over(61, 62));
+    }
 }

@@ -43,6 +43,29 @@ public final class OceanRule {
         return Tuning.get("ocean_rule_top", 0) > 0;
     }
 
+    // (Tuning ocean_top_band, a fix of 26 Dec 2026, on) the water's top is a line that flips too: on an iceberg the feet went from 62
+    // to 61 and back, one andesite under the sea came in and went out with each step, and the miner changed blocks some 500 times
+    // in ten minutes (realfort-wide5 run 92). up at the surface once at the top, and down only BAND under it. a state per top
+    public static final TopLatch TOPS = new TopLatch();
+
+    public static boolean topBandOn() {
+        return Tuning.get("ocean_top_band", 0) > 0;
+    }
+
+    // last: the answer before for this top, null: none yet, the plain line decides
+    public static boolean overTop(Boolean last, double y, int top) {
+        if (y >= top) return true;
+        return last != null && last && y >= top - BAND;
+    }
+
+    public static final class TopLatch {
+        private final java.util.concurrent.ConcurrentHashMap<Integer, Boolean> last = new java.util.concurrent.ConcurrentHashMap<>();
+
+        public boolean over(double y, int top) {
+            return last.compute(top, (k, was) -> overTop(was, y, top));
+        }
+    }
+
     public static final class Kept {
         private final java.util.concurrent.ConcurrentHashMap<Long, Long> at = new java.util.concurrent.ConcurrentHashMap<>();
         private volatile Object world;

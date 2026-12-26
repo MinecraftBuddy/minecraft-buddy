@@ -185,6 +185,7 @@ adris.altoclef.util.helpers.MineLeave#WALK_OUTS,WAYS a constant table, and a wal
 adris.altoclef.util.helpers.MobSearch#ORDER the order's search, begun anew by RunMemory.orderStart
 adris.altoclef.util.helpers.NightSleepHook#bedGaveUpAt the game tick a night trip gave up, read only inside the span of one night
 adris.altoclef.util.helpers.OceanRule#KEPT turned-down blocks kept for KEEP_TICKS and dropped when the world changes
+adris.altoclef.util.helpers.OceanRule#TOPS the last answer per height of a water's top, set anew by any feet at the top or two blocks under it
 adris.altoclef.util.helpers.RiskField#alert,current,ids,memory,taskWalk the live field is rebuilt on every sample; remembered mobs fade within a minute of game time and go with the world or the meter's stop; the two flags are written on every sample
 adris.altoclef.util.helpers.RouteRules#famAt,famX,famY,famZ where and when a big cube died; counts for 60 game seconds only
 adris.altoclef.util.helpers.SlimeHunt#ORDER the order's hunt, begun anew by RunMemory.orderStart
