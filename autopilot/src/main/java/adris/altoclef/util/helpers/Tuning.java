@@ -1298,6 +1298,9 @@ public final class Tuning {
             // (a fix of 25 Dec 2026, on) a second sea-stuck walk back from the same stand drops the sweep's waypoint, as
             // sea_stuck_drop_chunk drops a chunk (WorldSurvivalChain.sweepDropOnRepeat, NetherSweepPlanner.dropWaypoint)
             java.util.Map.entry("sweep_stuck_drop", 1.0),
+            // (26 Dec 2026, a fix) the same for the walk to a sighted fortress: parked at once on the second walk back from the same
+            // stand, not after a minute of the same (ObtainSweep.stuckAgain)
+            java.util.Map.entry("sweep_stuck_park", 1.0),
             // (3 Dec 2026, a fix) a spawner the old search dropped takes its cell with it, as bricks seen there do
             // (NetherSweepPlanner.dropFortressNear): at the lava-sea forts the sweep had never seen the fortress, so after the
             // drop it went on walking the dropped fortress's own cell, 8 to 12 of its 13 minutes over the same bridge to the stall.

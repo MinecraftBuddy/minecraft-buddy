@@ -504,6 +504,28 @@ public final class ObtainSweep {
         s.save(mod, true);
     }
 
+    // (Tuning sweep_stuck_park, a fix of 26 Dec 2026, on) a second sea-stuck walk back from the same stand while the sweep walks to a
+    // sighted fortress: the sighting is parked at once, or given up when it was parked before, as its clock did after a minute. at b6
+    // the walk over the lava sea ended on the same stand 3 to 7 times, every 15 s (12 of 14 runs of realfort-zoekpunt-proef). what
+    // was done with it, for the log, or null when no such walk is under way
+    static String stuckAgain(AltoClef mod) {
+        if (adris.altoclef.util.helpers.Tuning.get("sweep_stuck_park", 0) <= 0
+                || adris.altoclef.util.helpers.Tuning.get("fortress_sweep", 0) <= 0
+                || WorldHelper.getCurrentDimension() != Dimension.NETHER) return null;
+        ObtainSweep s = of(mod);
+        if (!(s.walk.walkingTo(mod.getWorld().getGameTime()) instanceof RunState.Pos f)) return null;
+        if (s.handed != null || s.planner.isGivenUp(f) || !s.state.fortress.contains(f)) return null;
+        String at = f.x + " " + f.y + " " + f.z;
+        if (adris.altoclef.util.helpers.Tuning.get("sweep_walk_park", 1) > 0 && s.planner.canPark(f)) {
+            s.planner.parkFortress(f);
+            s.walk.reset();
+            s.save(mod, true);
+            return "the fortress sighted at " + at + " parked";
+        }
+        s.giveUp(mod, f, "the walk to it went back from the same stand again (sweep_stuck_park)");
+        return "the fortress sighted at " + at + " given up";
+    }
+
     // (fortress_sweep) the walk to one remembered fortress: stalled once it gained no WALK_GAIN blocks on its best distance in
     // WALK_STALL_TICKS of its own ticks. a gap between two ticks longer than WALK_GAP_TICKS is no walking time, and whatever
     // took the wheel moved the buddy, so the best starts again from where the walk goes on. pure, for the test
@@ -614,6 +636,11 @@ public final class ObtainSweep {
 
         double best() {
             return best;
+        }
+
+        // what the walk goes to, while it is under way at tick now: null with none, or when it last ticked longer ago than a gap
+        Object walkingTo(long now) {
+            return target != null && now >= at && now - at <= WALK_GAP_TICKS ? target : null;
         }
 
         int gaps() {

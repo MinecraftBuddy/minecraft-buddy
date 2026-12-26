@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 // (fortress_sweep) the walk to a remembered fortress: given up after 60 s of its own ticks without a gain of 8 blocks
@@ -235,5 +236,20 @@ public class ObtainSweepWalkTest {
         assertFalse(ObtainSweep.reseedOldSearch(true, 12684, -1469, 12684 >> 4, -1469 >> 4));
         assertFalse(ObtainSweep.reseedOldSearch(true, 12684, -1469, (12684 + 100) >> 4, -1469 >> 4));
         assertTrue(ObtainSweep.reseedOldSearch(true, 12684, -1469, (12684 + 150) >> 4, -1469 >> 4));
+    }
+
+    // (sweep_stuck_park) the sea-stuck walk back asks what the walk goes to: only one that ticked within a gap is under way
+    @Test
+    public void theWalkTellsWhatItGoesToWhileItIsUnderWay() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        assertNull(w.walkingTo(1000));
+        w.stalled("b6", 120, 1000);
+        assertEquals("b6", w.walkingTo(1000));
+        assertEquals("b6", w.walkingTo(1000 + ObtainSweep.WALK_GAP_TICKS));
+        assertNull(w.walkingTo(1001 + ObtainSweep.WALK_GAP_TICKS));
+        // a clock gone back is another world
+        assertNull(w.walkingTo(999));
+        w.reset();
+        assertNull(w.walkingTo(1000));
     }
 }

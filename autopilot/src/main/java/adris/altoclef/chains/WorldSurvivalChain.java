@@ -639,6 +639,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (walk[0] == null) {
             if (levelFirst && levelFirstOnRepeat(mod, user, feet)) return;
             if (sweepDropOnRepeat(mod, user, feet)) return;
+            String sighted = blazeTask(user) == null ? null : adris.altoclef.tasks.resources.ObtainSweep.stuckAgain(mod);
+            if (sighted != null) {
+                Debug.logInternal("sea stuck: again from " + feet.toShortString() + ": " + sighted + " (sweep_stuck_park)");
+                return;
+            }
             Debug.logInternal("sea stuck: again from " + feet.toShortString() + ", no chunk search under way to drop a chunk from (sea_stuck_drop_chunk)");
             return;
         }
