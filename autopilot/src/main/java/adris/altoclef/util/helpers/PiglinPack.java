@@ -28,6 +28,8 @@ public final class PiglinPack {
     public static final String SEEN = "zp_pack_seen";
     public static final String RUN = "zp_pack_run";
     public static final String GUARD = "zp_pack_guard";
+    public static final String BLADE = "zp_pack_blade";
+    public static final String STAND = "zp_pack_stand";
     public static final double RANGE = 16;
     public static final int PACK = 3;
     public static final double CLOSING = PackRunEarly.CLOSING;
@@ -95,6 +97,29 @@ public final class PiglinPack {
         after.clear();
         nearest = Double.POSITIVE_INFINITY;
         nearestId = -1;
+    }
+
+    // (zp_pack_stand) in a fight with one of a pack, with rock beside the buddy, the feet stay: no walk out to a target and no step back from one.
+    // in its corner the buddy lost nothing for 5.5 s with four of them within two blocks, then walked out after its target and lost
+    // 31.5 hp in ten seconds, most of it from behind (boosgroep-proef4 run 1, 26 Dec 2026)
+    public static final class Stand {
+        // walls: of the eight columns round the feet, those shut at the feet or the head
+        static final int WALLS = 3;
+        static final double NEAR = 4;
+        // one this close is in the fight; none for ALONE ticks and the walk may go on (they cannot get here)
+        static final double CONTACT = 2.5;
+        static final long ALONE = 60;
+        private long contactAt = Long.MIN_VALUE;
+
+        public boolean hold(long now, boolean pack, double nearest, int walls) {
+            if (now < contactAt) contactAt = Long.MIN_VALUE;
+            if (pack && nearest <= CONTACT) contactAt = now;
+            return pack && walls >= WALLS && nearest <= NEAR && contactAt != Long.MIN_VALUE && now - contactAt <= ALONE;
+        }
+
+        public void clear() {
+            contactAt = Long.MIN_VALUE;
+        }
     }
 
     // (zp_pack_guard) nothing committed and the nearest of a pack about to strike: the shield up and turned to it, standing, no swing, till a blow

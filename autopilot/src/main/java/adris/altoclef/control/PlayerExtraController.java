@@ -450,6 +450,7 @@ public class PlayerExtraController {
                 Math.max(a.maxX, b.maxX), Math.max(a.maxY, b.maxY), Math.max(a.maxZ, b.maxZ));
         for (Mob mob : _mod.getWorld().getEntitiesOfClass(Mob.class, around)) {
             if (mob == target || !EntityHelper.isCalmNeutral(_mod, mob)) continue;
+            if (adris.altoclef.util.helpers.PiglinPackWatch.oneFight(target, mob)) continue;
             double d = _mod.getPlayer().distanceToSqr(mob);
             if (SwordSwing.calmNear(box, mob.getBoundingBox(), d) || SwordSwing.calmByUs(d)) {
                 return true;

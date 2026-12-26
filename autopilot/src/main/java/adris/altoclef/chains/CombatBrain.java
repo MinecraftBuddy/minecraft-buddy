@@ -930,6 +930,7 @@ final class CombatBrain {
         _cubeLanding.reset();
         _piglinGuard.reset();
         _piglins = adris.altoclef.util.helpers.PiglinPack.Facts.NONE;
+        _piglinPack = List.of();
         _rimTurn.reset();
         _rimStandSince = -1;
         _turnHold.reset();
@@ -1269,6 +1270,7 @@ final class CombatBrain {
     }
 
     private List<? extends Mob> _crowdWardens = List.of();
+    private List<Mob> _piglinPack = List.of();
 
     // the goal asks this from the main thread once a tick
     private List<Entity> crowd() {
@@ -1278,6 +1280,10 @@ final class CombatBrain {
         // (warden_spot) a run from other mobs steers clear of a warden past the foe list's 16 too
         for (Mob warden : _crowdWardens) {
             if (warden.isAlive() && !crowd.contains(warden)) crowd.add(warden);
+        }
+        // (zp_pack_seen) nor through an angry pack that has not struck yet
+        for (Mob piglin : _piglinPack) {
+            if (piglin.isAlive() && !crowd.contains(piglin)) crowd.add(piglin);
         }
         return crowd;
     }
@@ -1596,6 +1602,7 @@ final class CombatBrain {
             adris.altoclef.util.helpers.PiglinPack.Facts piglins = dimension == Dimension.NETHER
                     ? adris.altoclef.util.helpers.PiglinPackWatch.facts(mod.getWorld(), player) : adris.altoclef.util.helpers.PiglinPack.Facts.NONE;
             _piglins = piglins;
+            _piglinPack = dimension == Dimension.NETHER ? adris.altoclef.util.helpers.PiglinPackWatch.pack(mod.getWorld(), player) : List.of();
             _commit.piglinFacts(adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.SEEN, 0) > 0 ? piglins.nearest() : Double.POSITIVE_INFINITY,
                     piglins.way() == adris.altoclef.util.helpers.PackWayOut.Answer.OPEN && !rim && adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.RUN, 0) > 0 ? piglins.pack() : Set.of());
             String piglinLine = _piglinEpisode.tick(now, !piglins.pack().isEmpty(), dimension == Dimension.NETHER ? adris.altoclef.util.helpers.PiglinPackWatch.count() : 0,

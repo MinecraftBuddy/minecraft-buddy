@@ -46,6 +46,8 @@ public class PiglinPackTest {
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.SEEN), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.RUN), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.GUARD), 0);
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.BLADE), 0);
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.STAND), 0);
     }
 
     @Test
@@ -167,6 +169,24 @@ public class PiglinPackTest {
         PiglinPack p = walk(3, 14, 0.17, 20, true);
         assertEquals(1, p.nearestId());
         assertEquals(-1, new PiglinPack().nearestId());
+    }
+
+    // ---- the stand
+
+    @Test
+    public void theCornerIsHeldWhileTheyAreAtIt() {
+        PiglinPack.Stand s = new PiglinPack.Stand();
+        // none has been in contact yet
+        assertEquals(false, s.hold(0, true, 3.5, 4));
+        assertEquals(true, s.hold(1, true, 1.2, 4));
+        // the target stands off, others are near
+        assertEquals(true, s.hold(20, true, 3.5, 4));
+        // on open ground there is no corner to keep, and with two of them no pack
+        assertEquals(false, s.hold(21, true, 1.2, 2));
+        assertEquals(false, s.hold(22, false, 1.2, 4));
+        // none gets here any more
+        assertEquals(false, s.hold(21 + PiglinPack.Stand.ALONE + 1, true, 3.5, 4));
+        assertEquals(false, s.hold(90, true, 6, 4));
     }
 
     // ---- the lines

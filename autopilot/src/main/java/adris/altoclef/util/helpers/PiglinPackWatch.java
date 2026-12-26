@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
@@ -27,6 +28,9 @@ public final class PiglinPackWatch {
     private static long at = Long.MIN_VALUE;
     // where the ones after the buddy stand, {x, z}
     private static List<double[]> pack = List.of();
+    // and the ones of a pack themselves, for a run to steer clear of
+    private static List<Mob> packMobs = List.of();
+    private static final PiglinPack.Stand stand = new PiglinPack.Stand();
     // the way out as last looked for: the flood is not done every tick
     private static PackWayOut.Answer way = PackWayOut.Answer.SHUT;
     private static long wayAt = Long.MIN_VALUE;
@@ -40,15 +44,18 @@ public final class PiglinPackWatch {
         if (world == level && now == at) return;
         if (world != level) {
             watch.clear();
+            stand.clear();
             wayAt = Long.MIN_VALUE;
         }
         level = world;
         at = now;
         List<PiglinPack.Seen> seen = new ArrayList<>();
+        List<Mob> mobs = new ArrayList<>();
         for (Entity e : world.entitiesForRendering()) {
             if (!(e instanceof ZombifiedPiglin z) || !z.isAlive()) continue;
             double distance = z.distanceTo(player);
             if (distance > LOOK) continue;
+            mobs.add(z);
             seen.add(new PiglinPack.Seen(z.getId(), z.getX(), z.getY(), z.getZ(), distance, angry(z)));
         }
         watch.tick(now, seen, player.getX(), player.getY(), player.getZ());
@@ -57,6 +64,7 @@ public final class PiglinPackWatch {
             if (watch.after().contains(s.id())) about.add(new double[]{s.x(), s.z()});
         }
         pack = about;
+        packMobs = watch.isPack() ? mobs.stream().filter(m -> watch.after().contains(m.getId())).toList() : List.of();
     }
 
     private static boolean angry(ZombifiedPiglin z) {
@@ -69,6 +77,38 @@ public final class PiglinPackWatch {
         if (!(mob instanceof ZombifiedPiglin) || Tuning.get(PiglinPack.SEEN, 0) <= 0) return false;
         look(world, player);
         return watch.after().contains(mob.getId());
+    }
+
+    // (zp_pack_seen) the pack on its way, none under three: no foes before their first blow, but no run goes through them
+    public static List<Mob> pack(ClientLevel world, LocalPlayer player) {
+        if (Tuning.get(PiglinPack.SEEN, 0) <= 0) return List.of();
+        look(world, player);
+        return packMobs;
+    }
+
+    // (zp_pack_blade) the target and this one are angry zombified piglins both: one fight, so no calm bystander that keeps the sword down.
+    // counted as calm till their own first blow, they had the buddy swing a pickaxe through 30 of 32 frames of its last fight
+    public static boolean oneFight(Entity target, Entity mob) {
+        return target instanceof ZombifiedPiglin t && mob instanceof ZombifiedPiglin m && Tuning.get(PiglinPack.BLADE, 0) > 0 && angry(t) && angry(m);
+    }
+
+    // (zp_pack_stand) the feet stay where they are in this fight
+    public static boolean standFast(ClientLevel world, LocalPlayer player, Entity target) {
+        if (!(target instanceof ZombifiedPiglin) || Tuning.get(PiglinPack.STAND, 0) <= 0) return false;
+        look(world, player);
+        return stand.hold(at, watch.isPack(), watch.nearest(), walls(world, player));
+    }
+
+    private static int walls(ClientLevel world, LocalPlayer player) {
+        int n = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                int x = player.getBlockX() + dx, z = player.getBlockZ() + dz;
+                if (cell(world, x, player.getBlockY(), z) == FleeWay.Cell.SOLID || cell(world, x, player.getBlockY() + 1, z) == FleeWay.Cell.SOLID) n++;
+            }
+        }
+        return n;
     }
 
     // what the fight's machine is told this tick, whatever the switches say

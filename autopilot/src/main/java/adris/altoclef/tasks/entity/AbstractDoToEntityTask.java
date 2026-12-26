@@ -238,7 +238,7 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
             if (isKillTask()) {
                 watchBackOff(mod, now);
                 // a walk to ground is on: the back-off would grab the goal and walk us wherever it likes
-                if (LavaShore.backOffAllowed(rimWide || _groundCell != null)) {
+                if (LavaShore.backOffAllowed(rimWide || _groundCell != null) && !packStand(mod, entity)) {
                     killBackOff(mod, entity, tooClose);
                 } else {
                     dropBackOff(mod);
@@ -397,6 +397,13 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                             return null;
                         }
                         setDebugState("Lava by the foe, letting it come");
+                        return null;
+                    }
+                    // (zp_pack_stand) a pack comes to the buddy by itself, the corner is worth more than this target
+                    if (isKillTask() && packStand(mod, entity)) {
+                        _progress.reset();
+                        _blocker = null;
+                        setDebugState("Standing fast against the pack");
                         return null;
                     }
                     // a kill task walks in to hop range, not to the edge of reach: the swing plan kicks in at the kill
@@ -1010,6 +1017,11 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
             }
         }
         _backOffGoal = null;
+    }
+
+    // (Tuning zp_pack_stand: PiglinPack.Stand)
+    private static boolean packStand(AltoClef mod, Entity entity) {
+        return adris.altoclef.util.helpers.PiglinPackWatch.standFast(mod.getWorld(), mod.getPlayer(), entity);
     }
 
     private Task approach(AltoClef mod, Entity entity, double maintainDistance) {

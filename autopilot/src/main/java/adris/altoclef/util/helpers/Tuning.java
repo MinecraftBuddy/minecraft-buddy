@@ -1329,6 +1329,10 @@ public final class Tuning {
             java.util.Map.entry("zp_pack_run", 1.0),
             // (26 Dec 2026, a fix, on) the shield up and turned to the nearest of such a pack before its first blow, no swing (PiglinPack.Guard)
             java.util.Map.entry("zp_pack_guard", 1.0),
+            // (26 Dec 2026, a fault fix, on) an angry zombified piglin beside another is no calm bystander: the sword, not the pickaxe (PiglinPackWatch.oneFight)
+            java.util.Map.entry("zp_pack_blade", 1.0),
+            // (26 Dec 2026, a fix, on) a fight with such a pack is stood out where rock covers the buddy, no walk out to a target (PiglinPack.Stand)
+            java.util.Map.entry("zp_pack_stand", 1.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that
             // hit it, but for one blow whose knock would leave the rim
             java.util.Map.entry("rim_wither_run", 0.0),
