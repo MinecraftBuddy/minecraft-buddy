@@ -10,6 +10,22 @@ import static org.junit.Assert.assertTrue;
 // search's walks a while, the walker's own zone open; and trade_wastes_grace: wastes in view give the search's bound more time
 public class TradeBlazeZonesTest {
 
+    @org.junit.BeforeClass
+    public static void bootstrap() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        net.minecraft.server.Bootstrap.bootStrap();
+    }
+
+    // an order for a thing made of rods makes a rods task every tick, only to compare it with the one that runs
+    @Test
+    public void makingAnotherRodsTaskLeavesTheZones() {
+        TradeBlazeZones.INSTANCE.clear();
+        TradeBlazeZones.INSTANCE.note(100, 100, 1000);
+        new adris.altoclef.tasks.resources.CollectBlazeRodsTask(2);
+        assertEquals(1, TradeBlazeZones.INSTANCE.live(1000));
+        TradeBlazeZones.INSTANCE.clear();
+    }
+
     @Test
     public void aCellNearTheBlazeIsAWallForAWalkFromOutside() {
         TradeBlazeZones z = new TradeBlazeZones();

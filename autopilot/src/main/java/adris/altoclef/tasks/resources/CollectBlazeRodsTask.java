@@ -367,7 +367,6 @@ public class CollectBlazeRodsTask extends ResourceTask {
         _deathSpots = deathSpots;
         _pearlsNeeded = pearlsNeeded;
         _bareOrder = bareOrder;
-        if (bareOrder) adris.altoclef.util.helpers.RouteRules.reset();
         // (route_nobrew_keep) the run's no-brew line said under an earlier order holds for this one too
         _noBrewSaid = adris.altoclef.util.helpers.RouteRules.noBrewKept();
     }
@@ -393,7 +392,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         boolean nether = WorldHelper.getCurrentDimension() == Dimension.NETHER;
         if (!nether) adris.altoclef.util.helpers.RouteRules.out();
         return !adris.altoclef.util.helpers.RouteRules.exitHolds(adris.altoclef.util.helpers.RouteRules.exitOn(), nether,
-                adris.altoclef.util.helpers.RouteRules.exitGaveUp());
+                _orderBegun && adris.altoclef.util.helpers.RouteRules.exitGaveUp());
     }
 
     // the middle of the wither pack around a spot, null when there is no pack there
@@ -450,8 +449,21 @@ public class CollectBlazeRodsTask extends ResourceTask {
         return _foundBlazeSpawner != null;
     }
 
+    // (a fix of 27 Dec 2026) the route's marks and the zones walked away from start over with the order's own first start, not with
+    // the making of a task: an order for a thing made of rods makes a new one every tick only to compare it with the one that runs,
+    // and each wiped the ground of the blazes just walked off from, so the walk went straight back past them, 63 times in nine
+    // minutes (realfort-basisgoud-proef run 4)
+    private boolean _orderBegun;
+
+    private void beginOrder() {
+        if (!_bareOrder || _orderBegun) return;
+        _orderBegun = true;
+        adris.altoclef.util.helpers.RouteRules.reset();
+    }
+
     @Override
     protected void onResourceStart(AltoClef mod) {
+        beginOrder();
         // (the hiding numbers start over for a new order only, which starts away from the corner: the task starts again after
         // every interruption too, and a reset each time left a run's numbers with its last stretch alone)
         BlockPos was = adris.altoclef.util.helpers.BlazeShelter.fresh(mod.getWorld().getGameTime());
