@@ -21,12 +21,21 @@ import java.util.Map;
 public final class PackNotch {
 
     public static final String KEY = "zp_pack_notch";
+    // (Tuning zp_pack_notch_first, off, for a trial of 27 Dec 2026) the slot before the way out: a run in the nether nobody knows met the next group (two of the
+    // three deaths of realfort-groep28 had "a way out"). the early run waits while a slot fits (CombatCommit.notchHold)
+    public static final String FIRST = "zp_pack_notch_first";
 
     // the walk to the stand and the look for one
     static final int RANGE = 3;
     // blocks a second: theirs, and the buddy's over three blocks
     static final double THEIRS = 3.45;
     static final double WALK = 4.3;
+    static final double BABY = 5.2;
+    // to spare in seconds: struck before the sill is in, the buddy stands in a dead end
+    static final double SPARE_S = 0.7;
+    // a ghast's fireball opens netherrack, and a small magma cube goes through the gap
+    public static final double GHAST = 40;
+    public static final double CUBE = 16;
     // a block of the nether's rock with a diamond pickaxe and the turn to the next one, in seconds, and the step in with the sill
     static final double DIG_S = 0.4;
     static final double IN_S = 1;
@@ -58,6 +67,15 @@ public final class PackNotch {
         return Tuning.get(KEY, 0) > 0;
     }
 
+    public static boolean first() {
+        return Tuning.get(FIRST, 0) > 0;
+    }
+
+    // how long till one this far off is here, with some to spare
+    public static double time(double distance, boolean baby) {
+        return distance / (baby ? BABY : THEIRS) - SPARE_S;
+    }
+
     // null when one may begin, else why not. open: there is a way out from them; ranLately: the run from them has been tried; walking: led away
     // over its own trail; others: the nearest blaze or wither skeleton
     public static String startNo(int pack, double nearest, double closing, boolean open, boolean ranLately, boolean walking, boolean rim, double others) {
@@ -75,10 +93,9 @@ public final class PackNotch {
         return walk / WALK + dig * DIG_S + IN_S;
     }
 
-    // the cheapest slot that is ready before the nearest of them is there, or why there is none. pack: x and z of each
-    public static WitherGapRules.Search search(Grid g, double px, double py, double pz, List<double[]> pack, double nearest) {
+    // the cheapest slot that is ready in time seconds, or why there is none. pack: x and z of each
+    public static WitherGapRules.Search search(Grid g, double px, double py, double pz, List<double[]> pack, double time) {
         int fx = (int) Math.floor(px), fy = (int) Math.floor(py + 0.01), fz = (int) Math.floor(pz);
-        double time = nearest / THEIRS;
         Plan best = null;
         double least = Double.POSITIVE_INFINITY;
         Map<String, Integer> no = new HashMap<>();

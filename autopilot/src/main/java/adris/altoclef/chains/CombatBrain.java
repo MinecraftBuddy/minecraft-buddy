@@ -1178,33 +1178,50 @@ final class CombatBrain {
 
     // (Tuning zp_pack_notch) the slot: may one begin, and is there rock for it that is ready before they are here (PackNotch). looked for every fifth
     // tick; each new reason that there is none has one line
-    private Event notchTry(AltoClef mod, LocalPlayer player, long now, CombatCommit.Tick tick, boolean rim) {
-        if (!_commit.notchMay(now) || !player.onGround() || player.isInLava() || now >= _slotAt && now - _slotAt < 5) return Event.NONE;
+    private WitherGapRules.Plan notchPlan(AltoClef mod, LocalPlayer player, long now, boolean rim) {
+        if (!_commit.notchMay(now) || !player.onGround() || player.isInLava() || now >= _slotAt && now - _slotAt < 5) return null;
         double others = Double.POSITIVE_INFINITY;
         for (Mob mob : _crowdBlazes) if (mob.isAlive()) others = Math.min(others, mob.distanceTo(player));
         double nearest = _piglins.nearest();
         int count = adris.altoclef.util.helpers.PiglinPackWatch.packCount();
+        boolean open = _piglins.way() == adris.altoclef.util.helpers.PackWayOut.Answer.OPEN && !adris.altoclef.util.helpers.PackNotch.first();
         String no = adris.altoclef.util.helpers.PackNotch.startNo(count, nearest, adris.altoclef.util.helpers.PiglinPackWatch.closing(),
-                _piglins.way() == adris.altoclef.util.helpers.PackWayOut.Answer.OPEN, _commit.piglinsRan(now),
-                adris.altoclef.util.helpers.PiglinPackWatch.walking(mod.getWorld()), rim, others);
+                open, _commit.piglinsRan(now), adris.altoclef.util.helpers.PiglinPackWatch.walking(mod.getWorld()), rim, others);
         if (no == null && (!hasSword(mod) || !hasPickaxe(mod) || adris.altoclef.tasks.resources.BlazePillboxTask.buildingBlocks(mod) < 2)) no = "no sword, pickaxe or blocks";
         WitherGapRules.Plan plan = null;
         if (no == null) {
             _slotAt = now;
             List<double[]> at = new ArrayList<>();
-            for (Mob mob : _piglinPack) at.add(new double[]{mob.getX(), mob.getZ()});
-            WitherGapRules.Search search = adris.altoclef.util.helpers.PackNotch.search(WitherGapTask.grid(mod.getWorld()), player.getX(), player.getY(), player.getZ(), at, nearest);
+            double time = Double.POSITIVE_INFINITY;
+            for (Mob mob : _piglinPack) {
+                at.add(new double[]{mob.getX(), mob.getZ()});
+                time = Math.min(time, adris.altoclef.util.helpers.PackNotch.time(mob.distanceTo(player), mob.isBaby()));
+            }
+            WitherGapRules.Search search = adris.altoclef.util.helpers.PackNotch.search(WitherGapTask.grid(mod.getWorld()), player.getX(), player.getY(), player.getZ(), at, time);
             plan = search.plan();
             no = search.no();
+            if (plan != null && !mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.monster.cubemob.MagmaCube.class,
+                    player.getBoundingBox().inflate(adris.altoclef.util.helpers.PackNotch.CUBE), Entity::isAlive).isEmpty()) {
+                plan = null;
+                no = "a magma cube near";
+            } else if (plan != null && mod.getWorld().getBlockState(new BlockPos(plan.x(), plan.y() + 2, plan.z())).is(net.minecraft.world.level.block.Blocks.NETHERRACK)
+                    && !mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.monster.Ghast.class,
+                    player.getBoundingBox().inflate(adris.altoclef.util.helpers.PackNotch.GHAST), Entity::isAlive).isEmpty()) {
+                plan = null;
+                no = "a ghast near and netherrack over it";
+            }
         }
         if (plan == null) {
             if (!no.equals(_slotNo) && count > 0) {
                 Debug.logInternal(String.format(java.util.Locale.ROOT, "combat: notch: none, %s (nearest %.1f, hp %.1f)", no, nearest, player.getHealth()));
             }
             _slotNo = count > 0 ? no : null;
-            return Event.NONE;
         }
-        Event event = _commit.startNotch(tick, count, nearest, plan);
+        return plan;
+    }
+
+    private Event notchStart(CombatCommit.Tick tick, WitherGapRules.Plan plan) {
+        Event event = _commit.startNotch(tick, adris.altoclef.util.helpers.PiglinPackWatch.packCount(), _piglins.nearest(), plan);
         if (event == Event.GAP_START) {
             _notchTask = new adris.altoclef.tasks.speedrun.gamer.tasks.PackNotchTask(plan);
             _slotNo = null;
@@ -1228,7 +1245,9 @@ final class CombatBrain {
         if (no == null) {
             PerchRules.Facts f = perchFacts(mod, player, List.of(), List.of(), now);
             BlockPos at = player.blockPosition();
-            double rise = f == null ? 0 : Math.max(f.rise(), adris.altoclef.util.helpers.PackPillar.rise(WitherGapTask.grid(mod.getWorld()), at.getX(), at.getY(), at.getZ()));
+            List<int[]> stand = new ArrayList<>();
+            for (Mob mob : _piglinPack) stand.add(new int[]{mob.getBlockX(), mob.getBlockY(), mob.getBlockZ()});
+            double rise = f == null ? 0 : adris.altoclef.util.helpers.PackPillar.rise(WitherGapTask.grid(mod.getWorld()), at.getX(), at.getY(), at.getZ(), stand);
             h = f == null ? 0 : adris.altoclef.util.helpers.PackPillar.height(rise, f.air(), f.blocks());
             boolean spear = false;
             for (Mob mob : _piglinPack) spear |= typeOf(mob.getMainHandItem()).endsWith("_spear");
@@ -1720,6 +1739,10 @@ final class CombatBrain {
             CombatCommit.Tick tick = new CombatCommit.Tick(now, player.getHealth(), player.getX(), player.getZ(), foes, target,
                     way(mod, mobs, foes).withRim(rim).withLavaClose(lavaClose).withLavaDepth(lavaDepth), armed(mod, foes), tryingToMove(mod, player), creeperRepeat, body(mod, dimension),
                     boxedIn(mod, player, mobs, foes), 0, _commit.recovering() && (freshShot || blazeWatching(mod, player)), lingering(player));
+            // (Tuning zp_pack_notch_first, off) the slot is looked for before the step, so the early run does not begin first
+            WitherGapRules.Plan slot = _commit.mode() == Mode.NONE && dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackNotch.on()
+                    && adris.altoclef.util.helpers.PackNotch.first() ? notchPlan(mod, player, now, rim) : null;
+            _commit.notchHold(slot != null);
             Event event = _commit.step(tick);
             boolean mountTook = _commit.takeMountTook();
             String note = _commit.takeNote();
@@ -1746,7 +1769,8 @@ final class CombatBrain {
             }
             // (Tuning zp_pack_notch, off) an angry pack on its way with no way out from it: into a slot in the rock
             if (event == Event.NONE && _commit.mode() == Mode.NONE && dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackNotch.on()) {
-                event = notchTry(mod, player, now, tick, rim);
+                if (slot == null) slot = notchPlan(mod, player, now, rim);
+                if (slot != null) event = notchStart(tick, slot);
             }
             // (Tuning zp_pack_pillar, off) or up on a pillar
             if (event == Event.NONE && _commit.mode() == Mode.NONE && dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackPillar.on()) {

@@ -1283,7 +1283,14 @@ public final class CombatCommit {
     // a buddy that then had to turn round: 4 of 22 trial runs lost over 30 hp
     private boolean piglinsEarly(Tick t) {
         boolean asks = piglinEarly.asks(t.now(), piglinsToRunFrom.size(), piglinsNearest, piglinsClosing, piglinsWalked);
-        return asks && Tuning.get(PiglinPack.EARLY, 0) > 0 && !t.way().rim();
+        return asks && !notchHeld && Tuning.get(PiglinPack.EARLY, 0) > 0 && !t.way().rim();
+    }
+
+    // (zp_pack_notch_first) there is a slot in the rock that is ready in time: this step begins no early run, the slot is begun right after it
+    private boolean notchHeld;
+
+    public void notchHold(boolean held) {
+        notchHeld = held;
     }
 
     private Event startPiglinRun(Tick t) {

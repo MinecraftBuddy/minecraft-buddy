@@ -1360,6 +1360,7 @@ public final class Tuning {
             java.util.Map.entry("zp_pack_run_wheel", 1.0),
             // (27 Dec 2026, off, for a trial) a pack with no way out from it is fought from a slot in the rock, over a sill (PackNotch)
             java.util.Map.entry("zp_pack_notch", 0.0),
+            java.util.Map.entry("zp_pack_notch_first", 0.0),
             // (27 Dec 2026, off, for a trial) with no slot in the rock either: from a pillar of two begun before they are here (PackPillar)
             java.util.Map.entry("zp_pack_pillar", 0.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that

@@ -42,7 +42,17 @@ public class PackNotchTest {
     }
 
     private static Search look(World w, double nearest) {
-        return PackNotch.search(w, -0.5, 64, 0.5, List.of(new double[]{-0.5 - nearest, 0.5}), nearest);
+        return PackNotch.search(w, -0.5, 64, 0.5, List.of(new double[]{-0.5 - nearest, 0.5}), nearest / PackNotch.THEIRS);
+    }
+
+    @Test
+    public void aBabyIsHereSoonerAndThereIsTimeToSpare() {
+        assertTrue(PackNotch.time(12, true) < PackNotch.time(12, false));
+        assertTrue(PackNotch.time(12, false) < 12 / PackNotch.THEIRS);
+        // four to dig and the step in: from about twelve off, not from ten
+        assertTrue(PackNotch.seconds(0.5, 4) <= PackNotch.time(12, false));
+        assertTrue(PackNotch.seconds(0.5, 4) > PackNotch.time(8, false));
+        assertEquals(0.0, Tuning.DEFAULTS.get(PackNotch.FIRST), 0);
     }
 
     @Test

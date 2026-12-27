@@ -27,10 +27,16 @@ public class PackPillarTest {
     @Test
     public void aLedgeTwoColumnsOffCounts() {
         WitherGapRules.Grid flat = (x, y, z) -> y < 64 ? WitherGapRules.Cell.DIG : WitherGapRules.Cell.OPEN;
-        assertEquals(0, PackPillar.rise(flat, 0, 64, 0), 0);
+        assertEquals(0, PackPillar.rise(flat, 0, 64, 0, List.of()), 0);
         WitherGapRules.Grid ledge = (x, y, z) -> y < 64 || x == 2 && y < 65 ? WitherGapRules.Cell.DIG : WitherGapRules.Cell.OPEN;
-        assertEquals(1, PackPillar.rise(ledge, 0, 64, 0), 0);
-        assertEquals(0, PackPillar.rise(ledge, -1, 64, 0), 0);
+        assertEquals(1, PackPillar.rise(ledge, 0, 64, 0, List.of()), 0);
+        assertEquals(0, PackPillar.rise(ledge, -1, 64, 0, List.of()), 0);
+        // a wall three high counts only for one that is up there, or by a stair
+        WitherGapRules.Grid wall = (x, y, z) -> y < 64 || x >= 2 && y < 67 ? WitherGapRules.Cell.DIG : WitherGapRules.Cell.OPEN;
+        assertEquals(0, PackPillar.rise(wall, 0, 64, 0, List.of()), 0);
+        assertEquals(3, PackPillar.rise(wall, 0, 64, 0, List.of(new int[]{5, 67, 1})), 0);
+        WitherGapRules.Grid stair = (x, y, z) -> y < 64 || x == 2 && y < 64 + Math.max(0, Math.min(3, z + 1)) ? WitherGapRules.Cell.DIG : WitherGapRules.Cell.OPEN;
+        assertEquals(3, PackPillar.rise(stair, 0, 64, 0, List.of()), 0);
         assertTrue(PackPillar.stay(10) > PackPillar.stay(PackPillar.ARRIVE));
     }
 
