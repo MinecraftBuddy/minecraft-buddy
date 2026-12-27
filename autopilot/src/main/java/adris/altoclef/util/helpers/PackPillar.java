@@ -29,6 +29,32 @@ public final class PackPillar {
         return h > MOST || air < h + 2 || blocks < h || !PerchRules.reaches(h, TALL) ? 0 : h;
     }
 
+    // how much higher than the feet one of them can stand and still reach: the ground of every column within RING. the perch looks one column round it, and
+    // one on a ledge two over the feet and two columns off hit a buddy on its pillar (realfort-zuil2-proef r5)
+    static final int RING = 2;
+
+    public static double rise(WitherGapRules.Grid g, int x, int y, int z) {
+        for (int up = MOST; up >= 1; up--) {
+            for (int dx = -RING; dx <= RING; dx++) {
+                for (int dz = -RING; dz <= RING; dz++) {
+                    if (dx == 0 && dz == 0) continue;
+                    var ground = g.at(x + dx, y + up - 1, z + dz);
+                    if ((WitherGapRules.full(ground) || ground == WitherGapRules.Cell.PARTIAL)
+                            && g.at(x + dx, y + up, z + dz) == WitherGapRules.Cell.OPEN && g.at(x + dx, y + up + 1, z + dz) == WitherGapRules.Cell.OPEN) return up;
+                }
+            }
+        }
+        return 0;
+    }
+
+    // how near one after the buddy keeps it up there: they are still on their way in the first ARRIVE ticks, and it came down and went up again for each
+    // of three waves (r6)
+    static final long ARRIVE = 300;
+
+    public static double stay(long up) {
+        return up < ARRIVE ? PackNotch.STAY : PerchRules.LEAVE_RANGE;
+    }
+
     public static boolean lavaBy(WitherGapRules.Grid g, int x, int y, int z) {
         return WitherGapRules.lavaNear(g, x, y, z);
     }

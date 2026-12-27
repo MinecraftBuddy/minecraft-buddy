@@ -1099,7 +1099,9 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
                 // crackedAlready guard above keeps it from swapping out from under a half broken one)
                 boolean faster = ToolSwap.worthSwapping(false, held.getItem(), held.isCorrectToolForDrops(state), heldSpeed, best.getItem(), bestSpeed)
                         && (best.isCorrectToolForDrops(state) || bestSpeed > heldSpeed);
-                boolean chained = !faster && Baritone.settings().toolWearChain.value
+                // (not in a fight that holds the hand: the swap to the tool next to die waited out its cap at every block, 1.2 s each for a slot dug before
+                // an angry pack, realfort-nis2-proef r6, 27 Dec 2026)
+                boolean chained = !faster && !combatHolds && Baritone.settings().toolWearChain.value
                         && ToolSwap.worthSwappingDown(held.getItem(), ToolPick.optionOf(held, state), best.getItem(), ToolPick.optionOf(best, state));
                 if (faster || chained) {
                     boolean isAllowedToManage = !mod.getClientBaritone().getPathingBehavior().isPathing()

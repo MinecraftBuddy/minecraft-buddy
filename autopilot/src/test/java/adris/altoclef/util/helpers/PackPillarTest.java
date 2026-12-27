@@ -25,6 +25,16 @@ public class PackPillarTest {
     }
 
     @Test
+    public void aLedgeTwoColumnsOffCounts() {
+        WitherGapRules.Grid flat = (x, y, z) -> y < 64 ? WitherGapRules.Cell.DIG : WitherGapRules.Cell.OPEN;
+        assertEquals(0, PackPillar.rise(flat, 0, 64, 0), 0);
+        WitherGapRules.Grid ledge = (x, y, z) -> y < 64 || x == 2 && y < 65 ? WitherGapRules.Cell.DIG : WitherGapRules.Cell.OPEN;
+        assertEquals(1, PackPillar.rise(ledge, 0, 64, 0), 0);
+        assertEquals(0, PackPillar.rise(ledge, -1, 64, 0), 0);
+        assertTrue(PackPillar.stay(10) > PackPillar.stay(PackPillar.ARRIVE));
+    }
+
+    @Test
     public void inTimeOnFirmGroundWithNoSpearAndNoGhast() {
         assertNull(PackPillar.startNo(2, 7, false, false, false));
         assertNotNull(PackPillar.startNo(2, 5, false, false, false));

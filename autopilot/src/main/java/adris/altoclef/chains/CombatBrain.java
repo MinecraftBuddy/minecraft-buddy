@@ -1227,13 +1227,16 @@ final class CombatBrain {
         int h = 0;
         if (no == null) {
             PerchRules.Facts f = perchFacts(mod, player, List.of(), List.of(), now);
-            h = f == null ? 0 : adris.altoclef.util.helpers.PackPillar.height(f.rise(), f.air(), f.blocks());
+            BlockPos at = player.blockPosition();
+            double rise = f == null ? 0 : Math.max(f.rise(), adris.altoclef.util.helpers.PackPillar.rise(WitherGapTask.grid(mod.getWorld()), at.getX(), at.getY(), at.getZ()));
+            h = f == null ? 0 : adris.altoclef.util.helpers.PackPillar.height(rise, f.air(), f.blocks());
             boolean spear = false;
             for (Mob mob : _piglinPack) spear |= typeOf(mob.getMainHandItem()).endsWith("_spear");
             boolean ghast = !mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.monster.Ghast.class,
                     player.getBoundingBox().inflate(adris.altoclef.util.helpers.PackPillar.GHAST), Entity::isAlive).isEmpty();
             no = adris.altoclef.util.helpers.PackPillar.startNo(h, nearest, adris.altoclef.util.helpers.PackPillar.lavaBy(WitherGapTask.grid(mod.getWorld()), player.blockPosition().getX(),
                             player.blockPosition().getY(), player.blockPosition().getZ()), ghast, spear);
+            if (h == 0 && f != null) no += String.format(java.util.Locale.ROOT, ", ground %.1f higher beside, %d free over the feet, %d blocks", rise, f.air(), f.blocks());
         }
         if (no != null) {
             if (!no.equals(_pillarNo)) Debug.logInternal(String.format(java.util.Locale.ROOT, "combat: pack pillar: none, %s (nearest %.1f, hp %.1f)", no, nearest, player.getHealth()));
@@ -2982,7 +2985,7 @@ final class CombatBrain {
         // (zp_pack_pillar) the pack at the foot of it, no foe of the list before its first blow
         for (Mob mob : _commit.perching() && adris.altoclef.util.helpers.PackPillar.on() ? adris.altoclef.util.helpers.PiglinPackWatch.afterMobs(mod.getWorld(), player) : List.<Mob>of()) {
             double d = mob.distanceTo(player);
-            if (d <= PerchRules.LEAVE_RANGE) near6 = Math.max(near6, 1);
+            if (d <= adris.altoclef.util.helpers.PackPillar.stay(now - _commit.startTick())) near6 = Math.max(near6, 1);
             if (d <= PerchRules.CAP_RANGE) near4 = Math.max(near4, 1);
         }
         var level = mod.getWorld();
