@@ -305,6 +305,11 @@ public class HomeWalkTask extends Task {
             }
 
             @Override
+            public boolean ice(int x, int y, int z) {
+                return world.getBlockState(new BlockPos(x, y, z)).is(net.minecraft.tags.BlockTags.ICE);
+            }
+
+            @Override
             public boolean shut(int x, int y, int z) {
                 return BaseGuard.shutsWayUp(box, net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
                         world.getBlockState(new BlockPos(x, y, z)).getBlock()).getPath(), x, y, z);

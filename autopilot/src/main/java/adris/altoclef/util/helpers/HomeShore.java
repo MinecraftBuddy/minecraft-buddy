@@ -36,6 +36,11 @@ public final class HomeShore {
             return false;
         }
 
+        // ice of any kind
+        default boolean ice(int x, int y, int z) {
+            return false;
+        }
+
         // the block is one no way up from under it may break (home_shore_ground)
         default boolean shut(int x, int y, int z) {
             return false;
@@ -56,10 +61,23 @@ public final class HomeShore {
             for (int cz = z - BESIDE; cz <= z + BESIDE; cz++) {
                 int top = columns.top(cx, cz);
                 if (top == Integer.MIN_VALUE || !SurfaceWant.deep(feetY, top)) continue;
-                if (columns.fluid(cx, top - 1, cz) || feetY < seaLevel - 1 && columns.fluid(cx, seaLevel - 1, cz)) return true;
+                if (columns.fluid(cx, top - 1, cz) || feetY < seaLevel - 1 && columns.fluid(cx, seaLevel - 1, cz)
+                        || underIce(cx, feetY, cz, seaLevel, columns)) return true;
             }
         }
         return false;
+    }
+
+    /**
+     * (Tuning home_shore_ice, a fix of 27 Dec 2026, on) A frozen sea: ice at the sea's own level with water under it, over the feet.
+     * Under a base in a frozen ocean all columns round the feet held ice there, so no water was seen and neither the way back up
+     * the way down nor a leg to land began: 18 minutes under the floor with the goods in the bag (realfort-mobs39 r77).
+     */
+    private static boolean underIce(int x, int feetY, int z, int seaLevel, Columns columns) {
+        if (Tuning.get("home_shore_ice", 0) <= 0) return false;
+        int y = seaLevel - 1;
+        while (y > feetY && columns.ice(x, y, z)) y--;
+        return y < seaLevel - 1 && y > feetY && columns.fluid(x, y, z);
     }
 
     /**

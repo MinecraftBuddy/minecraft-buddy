@@ -1613,6 +1613,8 @@ public final class Tuning {
             // that floor is no land either (HomeShore.dry)
             java.util.Map.entry("home_trail_back", 1.0),
             java.util.Map.entry("home_shore_ground", 1.0),
+            // (27 Dec 2026, a fix) the sea over the way home counts under its ice too (HomeShore.underIce)
+            java.util.Map.entry("home_shore_ice", 1.0),
             java.util.Map.entry("grounds_buried_ice", 1.0),
             // (22 Dec 2026, a fix) the search of that walk, cut off by its 2 s with ways left to try, gets one of 10 s from the same
             // block (LongSearch)

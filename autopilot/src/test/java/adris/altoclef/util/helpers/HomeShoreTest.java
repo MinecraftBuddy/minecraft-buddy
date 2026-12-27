@@ -51,6 +51,30 @@ public class HomeShoreTest {
     }
 
     @Test
+    public void underAFrozenSea() {
+        // the base's floor at 65 over ice to iceDown and water to 52, rock under it, the feet in a cave cell at 47
+        java.util.function.IntFunction<HomeShore.Columns> frozen = iceDown -> new HomeShore.Columns() {
+            public int top(int x, int z) {
+                return 66;
+            }
+
+            public boolean fluid(int x, int y, int z) {
+                return y >= 52 && y < iceDown;
+            }
+
+            public boolean ice(int x, int y, int z) {
+                return y >= iceDown && y <= 62;
+            }
+        };
+        assertTrue(HomeShore.waterOver(0, 47, 0, 63, frozen.apply(62)));
+        assertTrue(HomeShore.waterOver(0, 47, 0, 63, frozen.apply(56)));
+        // an iceberg down to the rock has no water in it
+        assertFalse(HomeShore.waterOver(0, 47, 0, 63, frozen.apply(52)));
+        // the water under the feet, not over them
+        assertFalse(HomeShore.waterOver(0, 58, 0, 63, frozen.apply(56)));
+    }
+
+    @Test
     public void theIslandAndNotThePier() {
         assertArrayEquals(new int[]{40, 66, 0}, HomeShore.nearest(0, 0, 0, -17, 16, 63, List.of(), SEA));
     }
