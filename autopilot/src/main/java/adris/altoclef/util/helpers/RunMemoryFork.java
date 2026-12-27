@@ -130,7 +130,7 @@ final class RunMemoryFork {
                 P + "util.helpers.MineLeave#GIVEN_UP");
         // (way_out_trail) the way walked in the nether since the portal
         RunMemory.register("way_out", () -> WayOut.size(), () -> WayOut.forget(),
-                P + "util.helpers.WayOut#POINTS", P + "util.helpers.WayOut#inNether");
+                P + "util.helpers.WayOut#POINTS", P + "util.helpers.WayOut#inNether", P + "util.helpers.WayOut#homeward");
         // (portal_passed_skip) the portals the way out passed over
         RunMemory.register("portals_passed", () -> adris.altoclef.tasks.movement.EnterNetherPortalTask.passedCount(),
                 () -> adris.altoclef.tasks.movement.EnterNetherPortalTask.forgetPassed(),

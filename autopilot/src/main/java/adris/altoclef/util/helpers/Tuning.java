@@ -1469,6 +1469,8 @@ public final class Tuning {
             // 2.71) the way back to the portal stuck over the lava sea walks back the way the buddy came in the nether (WayOut, the
             // critic's change of 16:55)
             java.util.Map.entry("way_out_trail", 1.0),
+            // (27 Dec 2026) within 24 of the portal on the way out, with the blocks for it, a bridge at the plain price (WayOut)
+            java.util.Map.entry("last_bridge_plain", 1.0),
             // (23 Dec 2026, a fault fix, on) the way out keeps the points over the lava sea too, the buddy's own bridge, and a miss on
             // it goes on to its far bank (WayOut, TrailBackTask.after)
             java.util.Map.entry("way_out_bridge", 1.0),

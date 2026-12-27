@@ -19,6 +19,32 @@ public final class WayOut {
 
     private static final List<int[]> POINTS = new ArrayList<>();
     private static boolean inNether;
+    // whether the buddy is on the way to the overworld (WorldSurvivalChain says so each second)
+    private static volatile boolean homeward;
+
+    // (Tuning last_bridge_plain, a fix of 27 Dec 2026, on) on the way out this near the portal, with blocks for the way left (its
+    // steps east, north and up together) and LAST_SPARE over, a placed block costs what it costs with a full bag. a bag under 64
+    // doubles the price so the pathing goes round, but the way round was the whole way in: 13 blocks short of the portal with 38 in
+    // the bag three searches of two seconds found nothing, and the trail walk took 7 minutes (realfort-dag25anker run 7; 12 of 150
+    // exits at that fort)
+    static final double LAST_NEAR = 24;
+    static final int LAST_SPARE = 6;
+
+    public static void homeward(boolean on) {
+        homeward = on;
+    }
+
+    public static boolean lastBridge(int spare, int x, int y, int z) {
+        if (!homeward || Tuning.get("last_bridge_plain", 0) <= 0) return false;
+        return coversLast(first(), spare, x, y, z);
+    }
+
+    // end: the portal's end of the way, null for none
+    static boolean coversLast(int[] end, int spare, int x, int y, int z) {
+        if (end == null) return false;
+        int dx = Math.abs(end[0] - x), dy = Math.abs(end[1] - y), dz = Math.abs(end[2] - z);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz) <= LAST_NEAR && spare >= dx + dy + dz + LAST_SPARE;
+    }
 
     private WayOut() {
     }
@@ -37,6 +63,7 @@ public final class WayOut {
         if (!nether) {
             if (inNether) POINTS.clear();
             inNether = false;
+            homeward = false;
             return;
         }
         if (!inNether) {
@@ -87,6 +114,7 @@ public final class WayOut {
     public static synchronized void forget() {
         POINTS.clear();
         inNether = false;
+        homeward = false;
     }
 
     private static double dist(int[] p, int x, int y, int z) {

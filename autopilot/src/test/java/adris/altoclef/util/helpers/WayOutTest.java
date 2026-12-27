@@ -7,6 +7,8 @@ import java.util.List;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 // the way out of the nether as WayOut keeps it: a point every STEP, loops cut, the oldest but the first dropped past MAX
 public class WayOutTest {
@@ -58,5 +60,16 @@ public class WayOutTest {
         // walked back off the tip nothing of it is left
         for (int z = 70; z <= 100; z++) WayOut.note(pts, 18, 64, z, z < 90);
         assertEquals(0, pts.stream().filter(p -> p[0] == 18 && WayOut.sea(p)).count());
+    }
+
+    // (last_bridge_plain) the blocks in the bag cover the last way to the portal
+    @Test
+    public void theLastBridgeToThePortal() {
+        int[] portal = {5169, 72, 291};
+        assertTrue(WayOut.coversLast(portal, 38, 5160, 72, 282));
+        assertTrue(WayOut.coversLast(portal, 24, 5160, 72, 282));
+        assertFalse(WayOut.coversLast(portal, 23, 5160, 72, 282));
+        assertFalse(WayOut.coversLast(portal, 63, 5140, 72, 282));
+        assertFalse(WayOut.coversLast(null, 63, 5160, 72, 282));
     }
 }

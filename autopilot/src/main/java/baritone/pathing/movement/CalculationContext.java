@@ -246,7 +246,13 @@ public class CalculationContext {
         );
         if (scaleByBag) {
             // 0 stays 0 (the lava escape zeroes the penalty) and infinity stays infinity
-            this.placeBlockCost *= BridgeBudget.placeCostScale(((Baritone) baritone).getInventoryBehavior().spareThrowawayCount(), ExperimentalMovement.inNether(world));
+            int spare = ((Baritone) baritone).getInventoryBehavior().spareThrowawayCount();
+            boolean nether = ExperimentalMovement.inNether(world);
+            net.minecraft.core.BlockPos at = baritone.getPlayerContext().player().blockPosition();
+            // (last_bridge_plain) the last blocks to the portal, with enough in the bag, at the plain price
+            if (!nether || !adris.altoclef.util.helpers.WayOut.lastBridge(spare, at.getX(), at.getY(), at.getZ())) {
+                this.placeBlockCost *= BridgeBudget.placeCostScale(spare, nether);
+            }
         }
     }
 

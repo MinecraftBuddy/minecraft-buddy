@@ -408,6 +408,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (player != null && adris.altoclef.util.helpers.WayOut.on()) {
             adris.altoclef.util.helpers.WayOut.tick(nether, player.onGround() && !player.isInLava(), _overSea,
                     player.blockPosition().getX(), player.blockPosition().getY(), player.blockPosition().getZ());
+            // (last_bridge_plain) the bridge price near the portal asks it
+            if (nether && mod.getWorld().getGameTime() % 20 == 0) adris.altoclef.util.helpers.WayOut.homeward(toOverworld(mod));
         }
         if (!nether) {
             _wayOutTried = false;
