@@ -37,6 +37,15 @@ public class TrailBackTask extends Task {
     private double _best;
     private long _nearAt;
     private Task _walk;
+    // (trail_hop, the way out of the nether only) the later point walked to in place of _next, -1 for none; not nearer it in HOP_STUCK
+    // ticks and the walk goes on with _next, no miss, and that point is hopped to no more (HOP_STUCK: a hop is 32 steps at most)
+    static final long HOP_STUCK = 200;
+    private int _hop = -1;
+    private int _hopFrom = -1;
+    private int _hops;
+    private int _hopSaves;
+    private int _hopGain;
+    private final java.util.Set<Integer> _hopNot = new java.util.HashSet<>();
 
     // the way from DownTrail.wayBack: newest first, the open cell last
     public TrailBackTask(List<int[]> way) {
@@ -58,9 +67,38 @@ public class TrailBackTask extends Task {
         return Math.max(0, _way.size() - _next);
     }
 
+    // (trail_hop) the hops reached and the blocks they saved, for the walk's last line
+    public String hops() {
+        return _hops + " hops, " + _hopSaves + " blocks saved, " + _hopNot.size() + " not reached";
+    }
+
+    // one look at a time: at a point due that no look was made for yet
+    private void lookForHop(AltoClef mod, BlockPos feet) {
+        if (_next == _hopFrom || !_tag.equals("way_out_trail") || !adris.altoclef.util.helpers.TrailHop.on() || !mod.getPlayer().onGround()) return;
+        _hopFrom = _next;
+        var cells = baritone.pathing.movement.CliffAvoidance.of(new baritone.utils.BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));
+        var level = mod.getWorld();
+        var hop = adris.altoclef.util.helpers.TrailHop.find(cells, (x, y, z) -> {
+            BlockPos floor = new BlockPos(x, y, z);
+            var state = level.getBlockState(floor);
+            if (state.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || state.getCollisionShape(level, floor).isEmpty()) {
+                return adris.altoclef.util.helpers.TrailHop.Floor.NONE;
+            }
+            return baritone.pathing.movement.CliffAvoidance.onFortressBricks(state) ? adris.altoclef.util.helpers.TrailHop.Floor.BRICK
+                    : adris.altoclef.util.helpers.TrailHop.Floor.FIRM;
+        }, _way, _next, _hopNot, feet.getX(), feet.getY(), feet.getZ());
+        if (hop == null) return;
+        _hop = hop.to();
+        _hopGain = hop.saves();
+        Debug.logInternal("way back: a hop from " + feet.toShortString() + " over " + (_hop - _next) + " cells, " + _hopGain + " blocks shorter ("
+                + _tag + ", trail_hop)");
+    }
+
     @Override
     protected void onStart(AltoClef mod) {
         _target = null;
+        _hop = -1;
+        _hopFrom = -1;
     }
 
     @Override
@@ -71,13 +109,19 @@ public class TrailBackTask extends Task {
         // the farthest cell along the way the feet are at already
         for (int i = _way.size() - 1; i >= _next; i--) {
             if (at(feet, _way.get(i))) {
+                if (_hop >= 0 && i >= _hop) {
+                    _hops++;
+                    _hopSaves += _hopGain;
+                }
+                if (i >= _hop) _hop = -1;
                 _next = i + 1;
                 _misses = 0;
                 break;
             }
         }
         if (_next >= _way.size()) return null;
-        int[] c = _way.get(_next);
+        if (_hop < 0) lookForHop(mod, feet);
+        int[] c = _way.get(_hop >= 0 ? _hop : _next);
         BlockPos cell = new BlockPos(c[0], c[1], c[2]);
         if (!cell.equals(_target)) {
             _target = cell;
@@ -89,6 +133,18 @@ public class TrailBackTask extends Task {
         if (off <= _best - NEARER) {
             _best = off;
             _nearAt = now;
+        }
+        if (_hop >= 0) {
+            if (now >= _since && now - _nearAt <= HOP_STUCK) {
+                setDebugState("Back the way came, a hop, " + left() + " cells to go");
+                return _walk;
+            }
+            Debug.logInternal("way back: the hop to " + cell.toShortString() + " not reached, " + Math.round(off) + " blocks off: on with the cell due ("
+                    + _tag + ", trail_hop)");
+            _hopNot.add(_hop);
+            _hop = -1;
+            _target = null;
+            return null;
         }
         if (missed(now, _since, _nearAt, Tuning.get("trail_near_clock", 1.0) >= 0.5)) {
             _misses++;

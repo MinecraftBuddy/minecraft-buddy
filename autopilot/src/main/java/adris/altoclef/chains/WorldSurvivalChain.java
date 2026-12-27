@@ -551,7 +551,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (!_wayOutWalk.isFinished(mod) && !capped) return _wayOutWalk;
         Debug.logInternal("way back over the way came in: " + (_wayOutWalk.failed() ? "failed, " + _wayOutWalk.left() + " points short"
                 : capped ? "past " + WAY_OUT_CAP / 1200 + " game minutes, " + _wayOutWalk.left() + " points short" : "at the portal's end")
-                + " at " + mod.getPlayer().blockPosition().toShortString() + " after " + Math.max(0, now - _wayOutSince) / 20 + " s (way_out_trail)");
+                + " at " + mod.getPlayer().blockPosition().toShortString() + " after " + Math.max(0, now - _wayOutSince) / 20 + " s, " + _wayOutWalk.hops()
+                + " (way_out_trail)");
         _wayOutWalk = null;
         return null;
     }
