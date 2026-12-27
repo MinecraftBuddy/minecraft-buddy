@@ -316,6 +316,12 @@ public class WorldSurvivalChain extends SingleTaskChain {
 
         // (Tuning sea_stuck_retreat) stuck over the lava sea with no way on: back to firm ground, over whatever task holds the path
         Task seaBack = seaStuckBack(mod);
+        // (zp_pack_away) an angry pack of zombified piglins after the buddy, and the task under way walks nearer to it: away over the own trail
+        Task packAway = packAway(mod);
+        if (packAway != null) {
+            setTask(packAway);
+            return SEA_STUCK_PRIORITY;
+        }
         if (seaBack != null) {
             setTask(seaBack);
             return SEA_STUCK_PRIORITY;
@@ -484,6 +490,92 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + over + player.blockPosition().toShortString()
                 + ": " + _seaRim.what() + " (sea_stuck_retreat)");
         return back;
+    }
+
+    // (zp_pack_away, PackAway) the walk away from an angry pack, or the wait above it; null for none
+    private final adris.altoclef.util.helpers.PackAway _packAway = new adris.altoclef.util.helpers.PackAway();
+    private adris.altoclef.tasks.movement.TrailBackTask _packWalk;
+    private final Task _packStill = new IdleTask();
+
+    private Task packAway(AltoClef mod) {
+        var player = mod.getPlayer();
+        var away = _packAway;
+        if (player == null || !adris.altoclef.util.helpers.PackAway.on()) return null;
+        long now = mod.getWorld().getGameTime();
+        if (WorldHelper.getCurrentDimension() != Dimension.NETHER) {
+            if (away.mode() != adris.altoclef.util.helpers.PackAway.Mode.NONE) away.end(now, "");
+            _packWalk = null;
+            return null;
+        }
+        java.util.List<net.minecraft.world.entity.Mob> mobs = adris.altoclef.util.helpers.PiglinPackWatch.pack(mod.getWorld(), player);
+        java.util.List<double[]> pack = new java.util.ArrayList<>();
+        for (var m : mobs) pack.add(new double[]{m.getX(), m.getY(), m.getZ()});
+        double[] feet = {player.getX(), player.getY(), player.getZ()};
+        double nearest = adris.altoclef.util.helpers.PackAway.nearest(pack, feet[0], feet[1], feet[2]);
+        boolean above = adris.altoclef.util.helpers.PackAway.above(feet[1], pack);
+        if (away.mode() == adris.altoclef.util.helpers.PackAway.Mode.NONE) {
+            if (!player.onGround() || !away.asks(now, pack, nearest)
+                    || mod.getMobDefenseChain().combatMode() != adris.altoclef.util.helpers.CombatCommit.Mode.NONE) return null;
+            var current = mod.getClientBaritone().getPathingBehavior().getCurrent();
+            if (current == null) return null;
+            java.util.List<int[]> ahead = new java.util.ArrayList<>();
+            var cells = current.getPath().positions();
+            for (int i = Math.max(0, current.getPosition()); i < cells.size() && ahead.size() < 32; i++) {
+                ahead.add(new int[]{cells.get(i).getX(), cells.get(i).getY(), cells.get(i).getZ()});
+            }
+            if (!adris.altoclef.util.helpers.PackAway.toward(ahead, feet, pack)) return null;
+            java.util.List<int[]> way = packTrail(mod, mobs, pack, feet);
+            boolean ledge = way == null && above && !shotAt(mod);
+            if (way == null && !ledge) return null;
+            _packWalk = way == null ? null : new adris.altoclef.tasks.movement.TrailBackTask(way, "zp_pack_away");
+            away.begin(way == null ? adris.altoclef.util.helpers.PackAway.Mode.LEDGE : adris.altoclef.util.helpers.PackAway.Mode.WALK, now);
+            int[] end = way == null ? null : way.get(way.size() - 1);
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: %d angry zombified piglins after the buddy, nearest %.1f, the way on goes nearer to them: %s (hp %.1f, zp_pack_away)",
+                    pack.size(), nearest, end == null ? "no way back off from them, the feet stay above them at " + player.blockPosition().toShortString()
+                            : "back the way came to " + end[0] + ", " + end[1] + ", " + end[2] + ", " + way.size() + " cells", player.getHealth()));
+        }
+        boolean ledge = away.mode() == adris.altoclef.util.helpers.PackAway.Mode.LEDGE;
+        long held = away.held(now);
+        String over = ledge && now % 10 == 0 && shotAt(mod) ? away.end(now, "a ghast or a blaze has a line") : away.over(now, !pack.isEmpty(), above);
+        if (over != null) {
+            _packWalk = null;
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: over after %d s, %s, nearest %.1f (hp %.1f, zp_pack_away)", held / 20, over, nearest, player.getHealth()));
+            return null;
+        }
+        if (ledge) return _packStill;
+        // (at the walk's end with the pack still coming: on along the trail from there)
+        if (_packWalk != null && _packWalk.isFinished(mod)) _packWalk = null;
+        if (_packWalk == null && !pack.isEmpty() && now % 20 == 0 && player.onGround()) {
+            java.util.List<int[]> way = packTrail(mod, mobs, pack, feet);
+            if (way != null) _packWalk = new adris.altoclef.tasks.movement.TrailBackTask(way, "zp_pack_away");
+        }
+        return _packWalk != null ? _packWalk : _packStill;
+    }
+
+    // the trail back to its newest cell far from them all and out of their sight, null when there is none or it leads past them
+    private static java.util.List<int[]> packTrail(AltoClef mod, java.util.List<net.minecraft.world.entity.Mob> mobs, java.util.List<double[]> pack, double[] feet) {
+        var way = mod.getClientBaritone().getPathingBehavior().trailWayBackFit(8, adris.altoclef.util.helpers.PackAway.TRAIL_AGE, p -> {
+            double off = adris.altoclef.util.helpers.PackAway.nearest(pack, p.x() + 0.5, p.y(), p.z() + 0.5);
+            if (off < adris.altoclef.util.helpers.PackAway.FAR) return false;
+            if (off >= adris.altoclef.util.helpers.PackAway.LOST) return true;
+            var head = new net.minecraft.world.phys.Vec3(p.x() + 0.5, p.y() + 1.62, p.z() + 0.5);
+            for (var m : mobs) {
+                if (mod.getWorld().clip(new net.minecraft.world.level.ClipContext(m.getEyePosition(), head, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, m)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) return false;
+            }
+            return true;
+        });
+        return adris.altoclef.util.helpers.PackAway.wayFits(way, feet, pack) ? way : null;
+    }
+
+    // a ghast or a blaze that sees the buddy
+    private static boolean shotAt(AltoClef mod) {
+        for (var e : mod.getWorld().entitiesForRendering()) {
+            boolean shoots = e instanceof net.minecraft.world.entity.monster.Ghast && e.distanceTo(mod.getPlayer()) < 64
+                    || e instanceof net.minecraft.world.entity.monster.Blaze && e.distanceTo(mod.getPlayer()) < 32;
+            if (shoots && e.isAlive() && mod.getPlayer().hasLineOfSight(e)) return true;
+        }
+        return false;
     }
 
     // (last_sea_cross) begun at a sea stuck near the portal, with nothing about that shoots or shoves the buddy off a one wide bridge

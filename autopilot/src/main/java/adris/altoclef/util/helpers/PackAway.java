@@ -1,0 +1,120 @@
+package adris.altoclef.util.helpers;
+
+import java.util.List;
+
+// (Tuning zp_pack_away, a fix of 27 Dec 2026, on) with an angry pack of zombified piglins after the buddy and no blow yet, the task under
+// way does not walk nearer to them. they are no foes before their first blow (PiglinPack), so the blaze chase and the pickup kept the wheel:
+// a buddy with 8 rods and 20 hp saw them at 12 blocks from a walkway 15 above, climbed down after a rod and died among 22 of them.
+// in 16 of 39 packs the feet went down three blocks or more before the first blow, 18.6 hp lost in the middle one against 8.0.
+//
+// WALK: back over the buddy's own trail to a cell FAR from them all and out of their sight (they forget what they do not see in 23 to 55 s,
+// and never while they see it), then still till none has been after the buddy for CALM ticks.
+// LEDGE: no such way, and all of them below: the feet stay up there, LEDGE_CAP ticks at most, as they climb a block at a time and may find a way round.
+// a fight and a run outrank it. pure: the caller has the world
+public final class PackAway {
+
+    public static final String KEY = "zp_pack_away";
+    // the cells of the path looked at, and how much nearer to one of them they may come
+    static final int AHEAD = 16;
+    static final double NEARER = 2;
+    // closer than this the fight's rules have it
+    static final double CONTACT = 4;
+    public static final double FAR = 24;
+    // past their follow range (35) they need not be out of sight
+    public static final double LOST = 36;
+    // the first cells of the way back may come this much nearer to them, no more
+    static final int WAY_AHEAD = 12;
+    static final double WAY_NEARER = 2;
+    static final double BELOW = 2;
+    // game ticks a cell of the trail may be old
+    public static final long TRAIL_AGE = 6000;
+    static final long CALM = 900;
+    static final long CAP = 1800;
+    static final long LEDGE_CAP = 600;
+    // after one, the task has its turn
+    static final long REST = 1200;
+
+    public enum Mode { NONE, WALK, LEDGE }
+
+    private Mode mode = Mode.NONE;
+    private long since;
+    private long packAt;
+    private long restUntil = Long.MIN_VALUE;
+
+    public static boolean on() {
+        return Tuning.get(KEY, 0) > 0;
+    }
+
+    public static double nearest(List<double[]> pack, double x, double y, double z) {
+        double best = Double.POSITIVE_INFINITY;
+        for (double[] p : pack) {
+            double dx = p[0] - x, dy = p[1] - y, dz = p[2] - z;
+            best = Math.min(best, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        }
+        return best;
+    }
+
+    // whether the path's next cells come nearer to one of the pack than the feet are
+    public static boolean toward(List<int[]> ahead, double[] feet, List<double[]> pack) {
+        return nearer(ahead, AHEAD, NEARER, feet, pack);
+    }
+
+    // whether the way back leads off from them
+    public static boolean wayFits(List<int[]> way, double[] feet, List<double[]> pack) {
+        return way != null && !way.isEmpty() && !nearer(way, WAY_AHEAD, WAY_NEARER, feet, pack);
+    }
+
+    private static boolean nearer(List<int[]> cells, int count, double by, double[] feet, List<double[]> pack) {
+        double now = nearest(pack, feet[0], feet[1], feet[2]);
+        for (int i = 0; i < Math.min(count, cells.size()); i++) {
+            int[] c = cells.get(i);
+            if (nearest(pack, c[0] + 0.5, c[1], c[2] + 0.5) <= now - by) return true;
+        }
+        return false;
+    }
+
+    // every one of them stands lower than a jump and a step
+    public static boolean above(double y, List<double[]> pack) {
+        if (pack.isEmpty()) return false;
+        for (double[] p : pack) if (p[1] > y - BELOW) return false;
+        return true;
+    }
+
+    // may one begin now: a pack about, not in contact, the task not just handed the wheel back
+    public boolean asks(long now, List<double[]> pack, double nearest) {
+        if (mode != Mode.NONE || pack.isEmpty() || nearest < CONTACT) return false;
+        return restUntil == Long.MIN_VALUE || now >= restUntil || restUntil - now > REST;
+    }
+
+    public void begin(Mode as, long now) {
+        mode = as;
+        since = packAt = now;
+    }
+
+    // one tick of what is under way: null while it goes on, else why it is over
+    public String over(long now, boolean pack, boolean above) {
+        if (now < since) return end(now, "the clock went back");
+        if (pack) packAt = now;
+        if (mode == Mode.LEDGE) {
+            if (!pack) return end(now, "none after the buddy");
+            if (!above) return end(now, "one has come up");
+            return now - since >= LEDGE_CAP ? end(now, "past its cap") : null;
+        }
+        if (now - packAt >= CALM) return end(now, "none after the buddy for " + CALM / 20 + " s");
+        return now - since >= CAP ? end(now, "past its cap") : null;
+    }
+
+    public String end(long now, String why) {
+        mode = Mode.NONE;
+        restUntil = now + REST;
+        return why;
+    }
+
+    public Mode mode() {
+        return mode;
+    }
+
+    public long held(long now) {
+        return now - since;
+    }
+}

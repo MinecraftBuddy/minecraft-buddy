@@ -1338,6 +1338,9 @@ public final class Tuning {
             java.util.Map.entry("zp_pack_blade", 1.0),
             // (26 Dec 2026, a fix, on) a fight with such a pack is stood out where rock covers the buddy, no walk out to a target (PiglinPack.Stand)
             java.util.Map.entry("zp_pack_stand", 1.0),
+            // (27 Dec 2026, a fix, on) with such a pack after the buddy and no blow yet the task under way does not walk nearer to it: back over the
+            // own trail out of their sight, or still on a ledge above them (PackAway)
+            java.util.Map.entry("zp_pack_away", 1.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that
             // hit it, but for one blow whose knock would leave the rim
             java.util.Map.entry("rim_wither_run", 0.0),

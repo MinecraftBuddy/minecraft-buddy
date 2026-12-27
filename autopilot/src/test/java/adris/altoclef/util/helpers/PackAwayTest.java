@@ -1,0 +1,108 @@
+package adris.altoclef.util.helpers;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.Assert.*;
+
+public class PackAwayTest {
+
+    private static final double[] FEET = {0.5, 61, 0.5};
+
+    // the walkway at y 61, three of them on the floor at 46, ten blocks on
+    private static final List<double[]> PACK = List.of(new double[]{8, 46, 0}, new double[]{10, 46, 2}, new double[]{12, 46, 0});
+
+    // the same three on the buddy's own floor
+    private static final List<double[]> LEVEL = List.of(new double[]{8, 61, 0}, new double[]{10, 61, 2}, new double[]{12, 61, 0});
+
+    private static List<int[]> line(int dx, int dy, int n) {
+        List<int[]> way = new ArrayList<>();
+        for (int i = 1; i <= n; i++) way.add(new int[]{i * dx, 61 + i * dy, 0});
+        return way;
+    }
+
+    @Test
+    public void theClimbDownAfterTheRodIsTowardThem() {
+        assertTrue(PackAway.toward(line(0, -1, 10), FEET, PACK));
+        assertTrue(PackAway.toward(line(1, 0, 10), FEET, LEVEL));
+        // over their heads on the walkway is no way to them
+        assertFalse(PackAway.toward(line(1, 0, 10), FEET, PACK));
+    }
+
+    @Test
+    public void aWayOffFromThemGoesOn() {
+        assertFalse(PackAway.toward(line(-1, 0, 30), FEET, PACK));
+        assertFalse(PackAway.toward(line(0, 1, 5), FEET, PACK));
+        assertFalse(PackAway.toward(List.of(), FEET, PACK));
+    }
+
+    @Test
+    public void onlyTheNextCellsCount() {
+        List<int[]> way = new ArrayList<>(line(-1, 0, PackAway.AHEAD));
+        way.add(new int[]{8, 46, 0});
+        assertFalse(PackAway.toward(way, FEET, PACK));
+    }
+
+    @Test
+    public void theWayBackMayNotLeadPastThem() {
+        assertTrue(PackAway.wayFits(line(-1, 0, 30), FEET, PACK));
+        assertTrue(PackAway.wayFits(line(-1, 0, 30), FEET, LEVEL));
+        assertFalse(PackAway.wayFits(line(1, 0, 30), FEET, LEVEL));
+        assertFalse(PackAway.wayFits(null, FEET, PACK));
+        assertFalse(PackAway.wayFits(List.of(), FEET, PACK));
+    }
+
+    @Test
+    public void aLedgeIsAboveThemAll() {
+        assertTrue(PackAway.above(49, PACK));
+        assertFalse(PackAway.above(47, PACK));
+        assertFalse(PackAway.above(61, List.of()));
+    }
+
+    @Test
+    public void neverBegunInContactOrWithNoPack() {
+        PackAway away = new PackAway();
+        assertTrue(away.asks(100, PACK, 12));
+        assertFalse(away.asks(100, PACK, 3.9));
+        assertFalse(away.asks(100, List.of(), Double.POSITIVE_INFINITY));
+    }
+
+    @Test
+    public void theWalkEndsOnceNoneCameForAWhile() {
+        PackAway away = new PackAway();
+        away.begin(PackAway.Mode.WALK, 100);
+        assertFalse(away.asks(101, PACK, 12));
+        assertNull(away.over(300, true, false));
+        assertNull(away.over(300 + PackAway.CALM - 1, false, false));
+        assertNotNull(away.over(300 + PackAway.CALM, false, false));
+        assertEquals(PackAway.Mode.NONE, away.mode());
+    }
+
+    @Test
+    public void itsCapHoldsWithThePackStillThereAndTheTaskHasItsTurn() {
+        PackAway away = new PackAway();
+        away.begin(PackAway.Mode.WALK, 100);
+        assertNull(away.over(100 + PackAway.CAP - 1, true, true));
+        long end = 100 + PackAway.CAP;
+        assertNotNull(away.over(end, true, true));
+        assertFalse(away.asks(end + PackAway.REST - 1, PACK, 12));
+        assertTrue(away.asks(end + PackAway.REST, PACK, 12));
+        // a new world with an older clock
+        assertTrue(away.asks(10, PACK, 12));
+    }
+
+    @Test
+    public void theLedgeEndsWhenOneComesUpOrNoneIsLeftOrAtItsCap() {
+        PackAway away = new PackAway();
+        away.begin(PackAway.Mode.LEDGE, 0);
+        assertNull(away.over(10, true, true));
+        assertNotNull(away.over(11, true, false));
+        away.begin(PackAway.Mode.LEDGE, 0);
+        assertNotNull(away.over(10, false, false));
+        away.begin(PackAway.Mode.LEDGE, 0);
+        assertNull(away.over(PackAway.LEDGE_CAP - 1, true, true));
+        assertNotNull(away.over(PackAway.LEDGE_CAP, true, true));
+    }
+}
