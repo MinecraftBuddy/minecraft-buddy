@@ -35,6 +35,7 @@ public final class WayOut {
     }
 
     public static boolean lastBridge(int spare, int x, int y, int z) {
+        if (LastCross.crossing()) return true;
         if (!homeward || Tuning.get("last_bridge_plain", 0) <= 0) return false;
         return coversLast(first(), spare, x, y, z);
     }
@@ -61,7 +62,10 @@ public final class WayOut {
     // ground is over the lava sea or a deep drop. The first firm point after coming through is the portal's end of the way
     public static synchronized void tick(boolean nether, boolean firm, boolean sea, int x, int y, int z) {
         if (!nether) {
-            if (inNether) POINTS.clear();
+            if (inNether) {
+                POINTS.clear();
+                LastCross.forget();
+            }
             inNether = false;
             homeward = false;
             return;

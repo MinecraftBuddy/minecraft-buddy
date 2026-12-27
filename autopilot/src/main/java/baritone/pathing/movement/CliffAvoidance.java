@@ -94,7 +94,7 @@ public final class CliffAvoidance {
         }
         boolean fortress = onFortressBricks(context.get(x, y - 1, z));
         if (!fortress && overSea(context.bsi, memo, x, y, z)) {
-            return seaCost(y, context.seaDearAbove);
+            return context.seaPlain ? NODE_COST : seaCost(y, context.seaDearAbove);
         }
         if (!nearADrop(context.bsi, memo, x, y, z)) {
             // (the nether's lava edges, Tuning nether_lava_edges, route jar 3: CalculationContext.lavaEdges)

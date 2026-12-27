@@ -424,6 +424,18 @@ public class WorldSurvivalChain extends SingleTaskChain {
         long now = mod.getWorld().getGameTime();
         // (sea_stuck_no_chase: every tick, so each failure is put down to the goal of its own tick)
         int walkFails = walkFailures(mod);
+        // (last_sea_cross) the last way over the sea to the portal: the exit's own walk goes on, no walk back meanwhile
+        if (adris.altoclef.util.helpers.LastCross.crossing()) {
+            BlockPos at = player.blockPosition();
+            var end = adris.altoclef.util.helpers.LastCross.tick(now, at.getX(), at.getY(), at.getZ());
+            if (end == adris.altoclef.util.helpers.LastCross.End.ON) return null;
+            _seaStuck.startOver();
+            Debug.logInternal("last cross: over at " + at.toShortString() + ", " + switch (end) {
+                case THERE -> "at the portal";
+                case STILL -> "no step nearer in " + adris.altoclef.util.helpers.LastCross.STILL_S + " s";
+                default -> "past its cap";
+            } + " (last_sea_cross)");
+        }
         Task wayOut = wayOutWalk(mod, now);
         if (wayOut == null) wayOut = wayOutStill(mod, now);
         if (wayOut != null) return wayOut;
@@ -452,6 +464,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             if (blaze != null) blaze.campRefillAsk(mod, player.blockPosition());
         }
         dropChunkOnRepeat(mod, player.blockPosition(), now);
+        if (toOverworld(mod) && lastCross(mod, now)) return null;
         // (way_out_trail) stuck over the sea on the way to the portal: back the way the buddy came in, once a visit
         Task wayBack = toOverworld(mod) ? wayOutStart(mod, now, "sea stuck") : null;
         if (wayBack != null) return wayBack;
@@ -471,6 +484,25 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + over + player.blockPosition().toShortString()
                 + ": " + _seaRim.what() + " (sea_stuck_retreat)");
         return back;
+    }
+
+    // (last_sea_cross) begun at a sea stuck near the portal, with nothing about that shoots or shoves the buddy off a one wide bridge
+    private boolean lastCross(AltoClef mod, long now) {
+        var player = mod.getPlayer();
+        BlockPos feet = player.blockPosition();
+        if (!adris.altoclef.util.helpers.LastCross.on() || player.getHealth() < adris.altoclef.util.helpers.LastCross.MIN_HP) return false;
+        for (var e : mod.getWorld().entitiesForRendering()) {
+            boolean ghast = e instanceof net.minecraft.world.entity.monster.Ghast && e.distanceTo(player) < 64;
+            boolean near = (e instanceof net.minecraft.world.entity.monster.Blaze || e instanceof net.minecraft.world.entity.monster.cubemob.MagmaCube)
+                    && e.distanceTo(player) < 16;
+            if ((ghast || near) && e.isAlive() && player.hasLineOfSight(e)) return false;
+        }
+        int spare = mod.getClientBaritone().getInventoryBehavior().spareThrowawayCount();
+        if (!adris.altoclef.util.helpers.LastCross.begin(now, spare, feet.getX(), feet.getY(), feet.getZ())) return false;
+        int[] end = adris.altoclef.util.helpers.WayOut.first();
+        Debug.logInternal("last cross: stuck over the sea at " + feet.toShortString() + ", the portal at " + end[0] + ", " + end[1] + ", " + end[2]
+                + ", " + spare + " blocks in the bag: straight over the sea (last_sea_cross)");
+        return true;
     }
 
     // (Tuning way_out_trail, WayOut) the walk back over the way the buddy came in the nether, begun at the first sea stuck on the

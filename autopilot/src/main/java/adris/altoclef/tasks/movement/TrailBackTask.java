@@ -153,7 +153,8 @@ public class TrailBackTask extends Task {
                     + (_misses >= MISSES ? MISSES + " in a row, the way back given up" : "the one before it") + " (" + _tag + ")");
             _next = after(_way, _next);
             _target = null;
-            if (_misses >= MISSES) _failed = true;
+            // (the last cell itself not reached is no walk done: it said 'at the portal's end' 23 blocks off it)
+            if (_misses >= MISSES || _next >= _way.size()) _failed = true;
             return null;
         }
         setDebugState("Back the way came, " + left() + " cells to go");

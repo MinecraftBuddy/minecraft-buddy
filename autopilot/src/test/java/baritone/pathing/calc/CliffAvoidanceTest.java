@@ -68,13 +68,18 @@ public class CliffAvoidanceTest {
 
     private static final class Ctx extends CalculationContext {
         Ctx(BlockStateInterface bsi, boolean nether) {
+            this(bsi, nether, false);
+        }
+
+        // bag: blocks to bridge with
+        Ctx(BlockStateInterface bsi, boolean nether, boolean bag) {
             super(null, true, null, null, bsi, new ToolSet(null) {
                 @Override
                 public double getStrVsBlock(BlockState state) {
                     float hardness = state.getBlock().defaultDestroyTime();
                     return hardness < 0 ? -1 : hardness == 0 ? 1 : 8.0 / (hardness * 30);
                 }
-            }, false, false, true, 0, 1.0f, 20.0, false);
+            }, bag, false, true, 0, 1.0f, 20.0, false);
             // no world to ask which dimension this is, so the test says
             this.cliffEdges = nether;
         }
@@ -425,5 +430,42 @@ public class CliffAvoidanceTest {
         assertTrue("ends at " + end, end.x > 5);
         // on: its end over the sea cut back to the ground's edge, two blocks from the start, is no path
         assertFalse(searchFar(groundAndBridge(), true).isPresent());
+    }
+
+    // (last_sea_cross) the tip of the buddy's own bridge over the lava sea, 34 over it, the portal's floor off by dx and dz at the same
+    // height, blocks in the bag. what a standing search of two seconds gives: the end of its way, or null
+    private static BetterBlockPos lastWay(int dx, int dz, boolean plain, boolean firm) {
+        MapWorld w = new MapWorld();
+        for (int x = -60; x <= 60; x++) {
+            for (int z = -60; z <= 60; z++) w.set(x, 30, z, Blocks.LAVA.defaultBlockState());
+        }
+        for (int x = -12; x <= 0; x++) w.set(x, 63, 0, Blocks.COBBLESTONE.defaultBlockState());
+        for (int x = dx; x <= dx + 2; x++) {
+            for (int z = dz; z <= dz + 2; z++) w.set(x, 63, z, Blocks.OBSIDIAN.defaultBlockState());
+        }
+        Ctx ctx = new Ctx(w, true, true);
+        ctx.partialPathFirm = firm;
+        ctx.seaPlain = plain;
+        BetterBlockPos start = new BetterBlockPos(0, 64, 0);
+        AStarPathFinder pf = new AStarPathFinder(start, start.x, start.y, start.z, new GoalBlock(dx, 64, dz), new Favoring(null, ctx), ctx);
+        pf.quiet();
+        try {
+            ctx.claimSearchCaches();
+            return pf.calculate0(500, 2000).map(IPath::getDest).orElse(null);
+        } finally {
+            ctx.releaseSearchCaches();
+        }
+    }
+
+    @Test
+    public void theLastWayOverTheSeaIsFoundAtAPlainPrice() {
+        for (int[] at : new int[][]{{23, 0}, {20, 10}, {16, 16}}) {
+            BetterBlockPos plain = lastWay(at[0], at[1], true, false);
+            assertNotNull(at[0] + "/" + at[1], plain);
+            assertTrue("no nearer: " + plain, Math.hypot(at[0] - plain.x, at[1] - plain.z) < Math.hypot(at[0], at[1]) - 3);
+        }
+        // the case it is for: at 45 degrees no step of a bridge pays the sea's price, along an axis it does
+        org.junit.Assert.assertNull(lastWay(16, 16, false, false));
+        assertNotNull(lastWay(23, 0, false, false));
     }
 }
