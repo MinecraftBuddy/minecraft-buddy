@@ -1615,6 +1615,10 @@ public final class Tuning {
             java.util.Map.entry("home_shore_ground", 1.0),
             // (27 Dec 2026, a fix) the sea over the way home counts under its ice too (HomeShore.underIce)
             java.util.Map.entry("home_shore_ice", 1.0),
+            // (27 Dec 2026, a fix) the netherrack dig ends once the bag can take no more of it (NetherRestock.update)
+            java.util.Map.entry("restock_bag_full", 1.0),
+            // (27 Dec 2026, a fix) the block check before the sea waits for a path to the camp, not one to another goal (CampRefillStep.gate)
+            java.util.Map.entry("camp_gate_other_goal", 1.0),
             java.util.Map.entry("grounds_buried_ice", 1.0),
             // (22 Dec 2026, a fix) the search of that walk, cut off by its 2 s with ways left to try, gets one of 10 s from the same
             // block (LongSearch)

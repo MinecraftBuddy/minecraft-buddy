@@ -406,4 +406,23 @@ public class NetherRestockTest {
         assertFalse(NetherRestock.ownSupport(96, new BlockPos(15576, 95, -1221), false));
         assertFalse(NetherRestock.ownSupport(96, new BlockPos(15580, 96, -1221), true));
     }
+
+    @Test
+    public void aFullBagEndsTheDig() {
+        NetherRestock r = new NetherRestock();
+        assertTrue(r.update(51, 114, 114, true, false, true, 0));
+        assertTrue(r.update(60, 114, 114, true, false, true, 10));
+        assertFalse(r.update(80, 114, 114, true, false, false, 14));
+        assertTrue(r.endLine(80, 14).endsWith("no room for more"));
+        // not at once again
+        assertFalse(r.update(80, 114, 114, true, false, false, 15));
+    }
+
+    @Test
+    public void aDigBegunWithNoRoomKeepsToItsClock() {
+        NetherRestock r = new NetherRestock();
+        assertTrue(r.update(3, 8, 64, true, false, false, 0));
+        assertTrue(r.update(3, 8, 64, true, false, false, 1));
+        assertFalse(r.update(3, 8, 64, true, false, false, NetherRestock.MAX_SECONDS + 1));
+    }
 }

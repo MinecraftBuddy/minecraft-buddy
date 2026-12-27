@@ -186,7 +186,10 @@ final class CampRefillStep {
         int[] ahead = ahead(mod, camp, why);
         // (a walk that begins high over the spawner with no path yet: whether its bridge ends too high is not known, and the camp's
         // own height stood for it, so 49 s went into blocks for a bridge that ended 19 over the spawner, realfort-brug.B run 2)
-        if (ahead == null && mod.getClientBaritone().getPathingBehavior().getCurrent() == null
+        // (Tuning camp_gate_other_goal, a fix of 27 Dec 2026, on) nor does a path still under way to another goal say it: the straight
+        // count of 153 stood for the bridge and 95 blocks were dug that no bridge took (realfort-nachtanker23 run 5)
+        if (ahead == null && (mod.getClientBaritone().getPathingBehavior().getCurrent() == null
+                || why[0] != null && why[0].startsWith(OTHER_GOAL) && adris.altoclef.util.helpers.Tuning.get("camp_gate_other_goal", 0) > 0)
                 && CampRefill.gateWaits(feet.getY() - spawner.getY())) {
             return gateWhy(now, "path", "no path yet at " + feet.toShortString() + ", " + (feet.getY() - spawner.getY())
                     + " over the spawner at " + spawner.toShortString() + ": the check waits for one");
@@ -233,6 +236,8 @@ final class CampRefillStep {
         return null;
     }
 
+    private static final String OTHER_GOAL = "the path's goal";
+
     private static int[] ahead(AltoClef mod, BlockPos camp, String[] why) {
         baritone.behavior.PathingBehavior pathing = mod.getClientBaritone().getPathingBehavior();
         baritone.pathing.path.PathExecutor current = pathing.getCurrent();
@@ -241,7 +246,7 @@ final class CampRefillStep {
             return null;
         }
         if (!current.getPath().getGoal().isInGoal(camp)) {
-            why[0] = "the path's goal (" + current.getPath().getGoal() + ") does not hold the camp " + camp.toShortString();
+            why[0] = OTHER_GOAL + " (" + current.getPath().getGoal() + ") does not hold the camp " + camp.toShortString();
             return null;
         }
         BlockStateInterface bsi = new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true);

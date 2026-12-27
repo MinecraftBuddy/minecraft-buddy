@@ -196,6 +196,14 @@ public final class NetherRestock {
 
     // stopAt = the bag size that ends the dig, for a caller that only wants a short top up
     public boolean update(int held, int startBelow, int stopAt, boolean hasPick, boolean exhausted, double now) {
+        return update(held, startBelow, stopAt, hasPick, exhausted, true, now);
+    }
+
+    // room = the bag can take one more of what the dig digs. (Tuning restock_bag_full, a fix of 27 Dec 2026, on) a dig that filled the
+    // last of it is over: with no free slot and the one netherrack stack at 64, a dig for 114 broke 137 more blocks for a minute
+    // and left every one lying (realfort-basisgoud-proef r5). one that began with no room keeps to the clock, else it would begin and
+    // end each tick
+    public boolean update(int held, int startBelow, int stopAt, boolean hasPick, boolean exhausted, boolean room, double now) {
         if (!hasPick) {
             active = false;
             endWhy = "no pick";
@@ -209,7 +217,8 @@ public final class NetherRestock {
                 exhaustedSince = now;
             }
             boolean dry = !Double.isNaN(exhaustedSince) && now - exhaustedSince >= EXHAUSTED_SECONDS;
-            if (held >= activeStopAt || dry || now - startedAt >= MAX_SECONDS) {
+            boolean bagFull = !room && held > heldAtStart && adris.altoclef.util.helpers.Tuning.get("restock_bag_full", 0) > 0;
+            if (held >= activeStopAt || dry || bagFull || now - startedAt >= MAX_SECONDS) {
                 // the whole clock without one block in the bag is a dry dig too: every pick was a path it couldn't make
                 boolean empty = dry || held <= heldAtStart;
                 exhaustedEnds = held < activeStopAt && empty ? exhaustedEnds + 1 : 0;
@@ -218,7 +227,7 @@ public final class NetherRestock {
                 if (activeStopAt == ARRIVAL_TARGET && held >= LOW) {
                     exhaustedEnds = 0;
                 }
-                endWhy = held >= activeStopAt ? "full" : dry ? "dry" : "clock";
+                endWhy = held >= activeStopAt ? "full" : dry ? "dry" : bagFull ? "no room for more" : "clock";
                 clockEnd = held < activeStopAt && !empty;
                 active = false;
                 exhaustedSince = Double.NaN;

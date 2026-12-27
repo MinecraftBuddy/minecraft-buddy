@@ -83,7 +83,7 @@ public class NetherBlockRestock {
         boolean exhausted = task != null && task.wandering();
         boolean wasOn = restock.isActive();
         boolean on = restock.update(held, startBelow, stopAt, StorageHelper.miningRequirementMet(mod, MiningRequirement.WOOD),
-                exhausted, now);
+                exhausted, room(mod), now);
         if (on != wasOn) {
             Debug.logInternal(on ? restock.startLine() : restock.endLine(held, now));
         }
@@ -120,6 +120,17 @@ public class NetherBlockRestock {
         // a walk off the span. it stands down instead and the dry clock runs out with us still on our feet (the task is not
         // ticked, so it keeps saying it is wandering until the clock ends the dig)
         return on && !exhausted ? task : null;
+    }
+
+    // a free slot, or a stack of what this dig digs with a place left
+    private boolean room(AltoClef mod) {
+        if (mod.getItemStorage().hasEmptyInventorySlot()) return true;
+        for (net.minecraft.world.item.ItemStack st : mod.getPlayer().getInventory().getNonEquipmentItems()) {
+            boolean ours = st.is(Blocks.NETHERRACK.asItem()) || stone && (st.is(Blocks.BASALT.asItem()) || st.is(Blocks.BLACKSTONE.asItem()))
+                    || bricks && st.is(Blocks.NETHER_BRICKS.asItem());
+            if (ours && st.getCount() < st.getMaxStackSize()) return true;
+        }
+        return false;
     }
 
     private boolean digs(net.minecraft.world.level.block.state.BlockState state) {
