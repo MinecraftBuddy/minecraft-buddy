@@ -1035,6 +1035,30 @@ final class Alto {
 		}
 	}
 
+	/** (the autopilot's pack_trade_gold) the piglins' gold in the pack of a blaze order; off without the autopilot (or an older one). */
+	static boolean packTradeGoldOn() {
+		if (!present()) return false;
+		try {
+			return adris.altoclef.util.helpers.Tuning.get("pack_trade_gold", 0) > 0;
+		} catch (LinkageError e) {
+			return false;
+		}
+	}
+
+	/** (pack_trade_gold) ObtainKit.tradeGold for the order, from what the bag and the base's chests hold together; one log line says it. */
+	private static ObtainKit.Need tradeGoldLine(java.util.function.ToIntFunction<String> bag, java.util.function.ToIntFunction<String> base,
+			net.minecraft.core.BlockPos bed) {
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		if (p == null || Obtain.item() == null) return null;
+		ObtainPlan.Plan plan = ObtainPlan.plan(Obtain.item(), Obtain.count(), ObtainPlan.withBase(new Obtain.GameHave(p), base));
+		ObtainKit.Need gold = ObtainKit.tradeGold(plan, id -> bag.applyAsInt(id) + base.applyAsInt(id),
+			brewHomeOn() && ObtainCostly.on(ObtainCostly.Thing.POTIONS) && bed != null && adris.altoclef.tasks.container.BrewAtHomeTask.standNear(
+				p.level(), bed, adris.altoclef.util.helpers.HomeBrew.STAND_NEAR) != null);
+		adris.altoclef.Debug.logInternal("base pack: " + (gold == null ? "no gold for the piglins" : "up to " + gold.count() + " gold for the piglins")
+			+ ", the bag holds " + bag.applyAsInt("gold_ingot") + " and the base " + base.applyAsInt("gold_ingot") + " (pack_trade_gold)");
+		return gold;
+	}
+
 	/** (the autopilot's wool_shears) shears in the pack of an order of wool; off without the autopilot (or an older one). */
 	static boolean woolShearsOn() {
 		if (!present()) return false;
@@ -1144,6 +1168,12 @@ final class Alto {
 		task.afterLooks(base -> {
 			java.util.List<adris.altoclef.util.helpers.BasePack.Line> after = new java.util.ArrayList<>(fire ? portalLines(base, bed) : java.util.List.of());
 			after.addAll(orderLines(base));
+			// (the autopilot's pack_trade_gold) the base's gold for the piglins' fire resistance, when none is to be had at home; one
+			// slot, so it is taken whatever room the bag has left
+			if (fire && packTradeGoldOn()) {
+				ObtainKit.Need gold = tradeGoldLine(bag.get(), base, bed);
+				if (gold != null) after.add(adris.altoclef.util.helpers.BasePack.Line.whole(gold.name(), gold.any(), gold.count()));
+			}
 			// (the autopilot's wool_shears) shears for an order of wool, or the iron for a pair where the base has none
 			if (woolShearsOn() && ObtainKit.shearsOrder(Obtain.item())) {
 				if (base.applyAsInt("shears") > 0) after.add(new adris.altoclef.util.helpers.BasePack.Line("shears", java.util.List.of("shears"), 1));

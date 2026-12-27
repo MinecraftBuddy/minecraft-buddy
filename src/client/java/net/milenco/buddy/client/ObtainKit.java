@@ -325,6 +325,27 @@ final class ObtainKit {
 		return false;
 	}
 
+	/** The gold ingots a blaze order packs for the piglins, at most: the dig's own target for a small order (gold_small_order). */
+	static final int TRADE_GOLD = 48;
+
+	/**
+	 * (the autopilot's pack_trade_gold) The base's gold ingots for an order that hunts blazes and gets no fire resistance at
+	 * home: the autopilot trades gold with the piglins for that potion, and what the bag lacks of it is dug out of the
+	 * netherrack first, 22 to 31 of the 40 minutes for 48 ingots (steering 212: what the base holds is taken). Null when the
+	 * plan gets no blaze rods, a potion of fire resistance is at hand, one can be brewed at home (canBrew: a stand at the base
+	 * and brewing at home on; then a wart, a powder for the stand, and a magma cream or a slime ball with a second powder), or
+	 * no gold is there. have: the bag and the base's chests together.
+	 */
+	static Need tradeGold(ObtainPlan.Plan plan, java.util.function.ToIntFunction<String> have, boolean canBrew) {
+		if (plan == null || plan.steps() == null || have.applyAsInt("gold_ingot") <= 0) return null;
+		if (plan.steps().stream().noneMatch(s -> "blaze_rod".equals(s.item()) && s.act() != ObtainPlan.Act.TAKE)) return null;
+		for (String potion : FIRE_RES) if (have.applyAsInt(potion) > 0) return null;
+		int powder = have.applyAsInt("blaze_powder");
+		boolean cream = have.applyAsInt("magma_cream") > 0 || have.applyAsInt("slime_ball") > 0 && powder > 1;
+		if (canBrew && have.applyAsInt("nether_wart") > 0 && powder > 0 && cream) return null;
+		return new Need("gold for the piglins", List.of("gold_ingot"), TRADE_GOLD);
+	}
+
 	/** How dangerous a step is: where it takes the buddy. */
 	static Danger of(ObtainPlan.Step s, Nature.Dim here) {
 		Nature.Dim dim = here;
