@@ -58,11 +58,61 @@ public final class OceanRule {
         return last != null && last && y >= top - BAND;
     }
 
+    // (Tuning ocean_top_hold, a fix of 27 Dec 2026, on) a swing wider than the band flips all the same: the mine went down to 59, an
+    // ore under the sea came in, its path led up over the surface and at 62 it was out again, eight ores banned one by one in four
+    // minutes (realfort-ijszee3 run 4). RISES times up over the top within RISE_TICKS: over it stays for HOLD_TICKS, or until the
+    // feet are HOLD_UNDER below the top, where the mine is well under way
+    public static final int RISES = 3;
+    public static final long RISE_TICKS = 3600;
+    public static final long HOLD_TICKS = 6000;
+    public static final double HOLD_UNDER = 16;
+
+    public static boolean topHoldOn() {
+        return Tuning.get("ocean_top_hold", 0) > 0;
+    }
+
     public static final class TopLatch {
-        private final java.util.concurrent.ConcurrentHashMap<Integer, Boolean> last = new java.util.concurrent.ConcurrentHashMap<>();
+        private static final class State {
+            Boolean over;
+            long since = Long.MIN_VALUE;
+            long held = Long.MIN_VALUE;
+            int rises;
+        }
+
+        private final java.util.concurrent.ConcurrentHashMap<Integer, State> last = new java.util.concurrent.ConcurrentHashMap<>();
 
         public boolean over(double y, int top) {
-            return last.compute(top, (k, was) -> overTop(was, y, top));
+            return over(y, top, 0, false);
+        }
+
+        public synchronized boolean over(double y, int top, long now, boolean hold) {
+            State s = last.computeIfAbsent(top, k -> new State());
+            // (a clock that went back: another world)
+            if (s.since != Long.MIN_VALUE && now < s.since || s.held != Long.MIN_VALUE && now < s.held) {
+                s.since = Long.MIN_VALUE;
+                s.held = Long.MIN_VALUE;
+                s.rises = 0;
+            }
+            if (hold && s.held != Long.MIN_VALUE) {
+                if (now - s.held < HOLD_TICKS && y > top - HOLD_UNDER) return true;
+                s.held = Long.MIN_VALUE;
+            }
+            boolean is = overTop(s.over, y, top);
+            if (hold && is && Boolean.FALSE.equals(s.over)) {
+                if (s.since == Long.MIN_VALUE || now - s.since > RISE_TICKS) {
+                    s.since = now;
+                    s.rises = 0;
+                }
+                if (++s.rises >= RISES) {
+                    s.held = now;
+                    s.since = Long.MIN_VALUE;
+                    s.rises = 0;
+                    adris.altoclef.Debug.logInternal("ocean rule: up over the water's top at " + top + " " + RISES
+                            + " times in a row, what lies under the sea is left until the feet are " + (int) HOLD_UNDER + " under it (ocean_top_hold)");
+                }
+            }
+            s.over = is;
+            return is;
         }
     }
 

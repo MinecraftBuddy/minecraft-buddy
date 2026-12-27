@@ -491,7 +491,7 @@ public interface WorldHelper {
                     // buddy back to 45 where it came in again, 43 minutes and a stalled run
                     int waterTop = pos.getY() < 64 ? getGroundHeight(mod, pos.getX(), pos.getZ(), Blocks.WATER) : -1;
                     if (pos.getY() < 64 && waterTop > pos.getY() && (!OceanRule.topOn()
-                            || (OceanRule.topBandOn() ? OceanRule.TOPS.over(mod.getPlayer().getY(), waterTop) : mod.getPlayer().getY() >= waterTop))
+                            || (OceanRule.topBandOn() ? OceanRule.TOPS.over(mod.getPlayer().getY(), waterTop, now, OceanRule.topHoldOn()) : mod.getPlayer().getY() >= waterTop))
                             // (Tuning kelp_surface, on) save kelp within reach of the water's top, broken from the surface (KelpReach)
                             && !(KelpReach.on() && KelpReach.surface(mod.getWorld(), pos))) {
                         if (keep) OceanRule.KEPT.note(mod.getWorld(), pos.asLong(), now);

@@ -3,6 +3,8 @@ package adris.altoclef.util.helpers;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class OceanRuleTest {
 
@@ -72,5 +74,41 @@ public class OceanRuleTest {
         assertEquals(true, tops.over(49, 40));
         assertEquals(false, tops.over(49, 62));
         assertEquals(false, tops.over(61, 62));
+    }
+
+    // (ocean_top_hold) a mine that goes down to 59 and up to 62 again: from the third time up what is under the sea stays out
+    @Test
+    public void aWideSwingOverTheWatersTopHolds() {
+        OceanRule.TopLatch l = new OceanRule.TopLatch();
+        assertTrue(l.over(64, 62, 0, true));
+        for (int i = 1; i <= 3; i++) {
+            assertFalse(l.over(59, 62, i * 100, true));
+            assertTrue(l.over(62, 62, i * 100 + 50, true));
+        }
+        assertTrue(l.over(59, 62, 400, true));
+        assertTrue(l.over(47, 62, 500, true));
+        // well under way: in again, and it takes three more to hold
+        assertFalse(l.over(46, 62, 600, true));
+        assertTrue(l.over(62, 62, 700, true));
+        assertFalse(l.over(59, 62, 800, true));
+        // held no longer than five minutes
+        OceanRule.TopLatch m = new OceanRule.TopLatch();
+        for (int i = 0; i < 3; i++) {
+            m.over(59, 62, i * 100, true);
+            m.over(62, 62, i * 100 + 50, true);
+        }
+        assertTrue(m.over(59, 62, 6249, true));
+        assertFalse(m.over(59, 62, 6250, true));
+        // switched off, or too far apart: as before
+        OceanRule.TopLatch n = new OceanRule.TopLatch();
+        OceanRule.TopLatch o = new OceanRule.TopLatch();
+        for (int i = 0; i < 5; i++) {
+            n.over(59, 62, i * 100, false);
+            n.over(62, 62, i * 100 + 50, false);
+            o.over(59, 62, i * 4000, true);
+            o.over(62, 62, i * 4000 + 50, true);
+        }
+        assertFalse(n.over(59, 62, 600, false));
+        assertFalse(o.over(59, 62, 17000, true));
     }
 }
