@@ -81,7 +81,8 @@ class RunMemoriesGuardTest {
 		Map.entry("ObtainAsk#DIAMOND_PICK", "whether the planner's way to an item takes a diamond pickaxe: a table of the game's data, filled at first use"),
 		Map.entry("Obtain#leavePending,leaveSaid", "the leave at home of the order under way (costly things), reset by Obtain.start"),
 		Map.entry("Alto#leaveTask", "the leave at home under way or last run, for its outcome; forgotten by Obtain.start (Alto.leaveForget)"),
-		Map.entry("ObtainCostly#WORDS", "a constant table of the words that name the costly things"));
+		Map.entry("ObtainCostly#WORDS", "a constant table of the words that name the costly things"),
+		Map.entry("ObtainCostly#order", "the order under way's own choice of the costly things, set by Obtain.start and cleared at its end"));
 
 	private static Set<String> allowed() {
 		Set<String> out = new HashSet<>();
