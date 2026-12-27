@@ -526,7 +526,12 @@ public class WorldSurvivalChain extends SingleTaskChain {
             if (!adris.altoclef.util.helpers.PackAway.toward(ahead, feet, pack)) return null;
             java.util.List<int[]> way = packTrail(mod, mobs, pack, feet);
             boolean ledge = way == null && above && !shotAt(mod);
-            if (way == null && !ledge) return null;
+            if (way == null && !ledge) {
+                // (once a second, as long as it holds)
+                if (now % 20 == 0) Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: none, %d angry zombified piglins after the buddy, nearest %.1f: no way back off from them and %s (zp_pack_away)",
+                        pack.size(), nearest, above ? "a ghast or a blaze has a line to the ledge" : "not all of them below"));
+                return null;
+            }
             _packWalk = way == null ? null : new adris.altoclef.tasks.movement.TrailBackTask(way, "zp_pack_away");
             away.begin(way == null ? adris.altoclef.util.helpers.PackAway.Mode.LEDGE : adris.altoclef.util.helpers.PackAway.Mode.WALK, now);
             int[] end = way == null ? null : way.get(way.size() - 1);
@@ -554,6 +559,16 @@ public class WorldSurvivalChain extends SingleTaskChain {
 
     // the trail back to its newest cell far from them all and out of their sight, null when there is none or it leads past them
     private static java.util.List<int[]> packTrail(AltoClef mod, java.util.List<net.minecraft.world.entity.Mob> mobs, java.util.List<double[]> pack, double[] feet) {
+        var far = packTrailFar(mod, mobs, pack, feet);
+        if (far != null) return far;
+        // the newest such cell, and only one farther off than the feet are
+        double least = Math.max(adris.altoclef.util.helpers.PackAway.FAIR, adris.altoclef.util.helpers.PackAway.nearest(pack, feet[0], feet[1], feet[2]) + 2);
+        var way = mod.getClientBaritone().getPathingBehavior().trailWayBackFit(4, adris.altoclef.util.helpers.PackAway.TRAIL_AGE,
+                p -> adris.altoclef.util.helpers.PackAway.nearest(pack, p.x() + 0.5, p.y(), p.z() + 0.5) >= least);
+        return adris.altoclef.util.helpers.PackAway.wayFits(way, feet, pack) ? way : null;
+    }
+
+    private static java.util.List<int[]> packTrailFar(AltoClef mod, java.util.List<net.minecraft.world.entity.Mob> mobs, java.util.List<double[]> pack, double[] feet) {
         var way = mod.getClientBaritone().getPathingBehavior().trailWayBackFit(8, adris.altoclef.util.helpers.PackAway.TRAIL_AGE, p -> {
             double off = adris.altoclef.util.helpers.PackAway.nearest(pack, p.x() + 0.5, p.y(), p.z() + 0.5);
             if (off < adris.altoclef.util.helpers.PackAway.FAR) return false;

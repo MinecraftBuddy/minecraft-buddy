@@ -20,6 +20,8 @@ public final class PackAway {
     // closer than this the fight's rules have it
     static final double CONTACT = 4;
     public static final double FAR = 24;
+    // with no cell of the trail that far (just out of the portal), one this far off will do, in sight or not: a walk does 4.3 blocks a second and they 3.45
+    public static final double FAIR = 16;
     // past their follow range (35) they need not be out of sight
     public static final double LOST = 36;
     // the first cells of the way back may come this much nearer to them, no more
@@ -31,7 +33,8 @@ public final class PackAway {
     static final long CALM = 900;
     static final long CAP = 1800;
     static final long LEDGE_CAP = 600;
-    // after one, the task has its turn
+    // after one that ran into its cap the task has its turn; after one that ended calm the next pack is walked away from at once
+    // (a second group killed a buddy 50 s after the first was shaken off, realfort-wegblijven-proef r7)
     static final long REST = 1200;
 
     public enum Mode { NONE, WALK, LEDGE }
@@ -100,7 +103,11 @@ public final class PackAway {
             if (!above) return end(now, "one has come up");
             return now - since >= LEDGE_CAP ? end(now, "past its cap") : null;
         }
-        if (now - packAt >= CALM) return end(now, "none after the buddy for " + CALM / 20 + " s");
+        if (now - packAt >= CALM) {
+            String why = end(now, "none after the buddy for " + CALM / 20 + " s");
+            restUntil = Long.MIN_VALUE;
+            return why;
+        }
         return now - since >= CAP ? end(now, "past its cap") : null;
     }
 

@@ -78,6 +78,8 @@ public class PackAwayTest {
         assertNull(away.over(300 + PackAway.CALM - 1, false, false));
         assertNotNull(away.over(300 + PackAway.CALM, false, false));
         assertEquals(PackAway.Mode.NONE, away.mode());
+        // shaken off: a second pack is walked away from at once
+        assertTrue(away.asks(301 + PackAway.CALM, PACK, 12));
     }
 
     @Test
