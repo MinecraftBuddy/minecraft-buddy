@@ -51,6 +51,7 @@ public class PiglinPackTest {
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.EARLY), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.NO_PERCH), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.PRICE), 0);
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.NEXT), 0);
     }
 
     @Test
@@ -155,6 +156,48 @@ public class PiglinPackTest {
         runOut(c, 1, 60, 9);
         assertEquals(Mode.RUN, c.mode());
         assertEquals(Event.RUN_CLEAR, runOut(c, 61, 120, NONE));
+    }
+
+    @Test
+    public void theRunKeepsTheWheelOverAFire() {
+        assertTrue(PiglinPack.runKeepsWheel(true, true, 3, false, 20));
+        assertFalse(PiglinPack.runKeepsWheel(true, true, 3, true, 20));
+        assertFalse(PiglinPack.runKeepsWheel(true, true, 3, false, 8));
+        assertFalse(PiglinPack.runKeepsWheel(true, true, 2, false, 20));
+        assertFalse(PiglinPack.runKeepsWheel(true, false, 5, false, 20));
+        assertFalse(PiglinPack.runKeepsWheel(false, true, 5, false, 20));
+    }
+
+    @Test
+    public void aCalmPiglinKeepsTheSwordDownOnlyWithNoPackNear() {
+        assertTrue(PiglinPack.bladeAmong(true, 4));
+        assertFalse(PiglinPack.bladeAmong(true, 4.1));
+        assertFalse(PiglinPack.bladeAmong(false, 2));
+    }
+
+    // ---- the next one
+
+    @Test
+    public void theNextOneIsTheNearestAfterTheBuddyInReachWithALine() {
+        PiglinPack p = walk(3, 14, 0.17, 20, true);
+        List<Seen> seen = List.of(at(1, 2.5, true), at(2, 1.5, true), at(3, 2, true), at(9, 1, true), at(10, 1, false));
+        p.tick(21, seen, 0, 64, 0);
+        assertEquals(2, p.next(seen, id -> true));
+        assertEquals(3, p.next(seen, id -> id != 2));
+        assertEquals(-1, p.next(List.of(at(1, 3.5, true)), id -> true));
+    }
+
+    @Test
+    public void theLastTwoOfAPackKeepTheGuard() {
+        PiglinPack p = walk(3, 14, 0.17, 20, true);
+        assertTrue(p.guarded(false));
+        p.tick(21, List.of(at(1, 3, true)), 0, 64, 0);
+        assertTrue(p.guarded(true));
+        assertFalse(p.guarded(false));
+        p.tick(22, List.of(at(1, 3, false)), 0, 64, 0);
+        assertFalse(p.guarded(true));
+        // two that never were three
+        assertFalse(walk(2, 14, 0.17, 20, true).guarded(true));
     }
 
     // ---- the run before the first blow

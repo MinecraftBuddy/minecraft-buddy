@@ -38,6 +38,7 @@ public final class PiglinPackWatch {
 
     // the feet of a known pack, near or not, {x, y, z}: replaced whole, a search may be set up between two ticks
     private static volatile List<double[]> knownFeet = List.of();
+    private static List<PiglinPack.Seen> seenNow = List.of();
     private static long pricedNoted = Long.MIN_VALUE;
     private static volatile long refusedAt = Long.MIN_VALUE;
     // the last tick the buddy was led back over its trail from a pack (PackAway)
@@ -54,6 +55,7 @@ public final class PiglinPackWatch {
             stand.clear();
             wayAt = Long.MIN_VALUE;
             walkAt = Long.MIN_VALUE;
+            seenNow = List.of();
             pricedNoted = Long.MIN_VALUE;
             refusedAt = Long.MIN_VALUE;
             knownFeet = List.of();
@@ -69,6 +71,7 @@ public final class PiglinPackWatch {
             mobs.add(z);
             seen.add(new PiglinPack.Seen(z.getId(), z.getX(), z.getY(), z.getZ(), distance, angry(z)));
         }
+        seenNow = seen;
         watch.tick(now, seen, player.getX(), player.getY(), player.getZ());
         List<double[]> about = new ArrayList<>();
         for (PiglinPack.Seen s : seen) {
@@ -105,7 +108,11 @@ public final class PiglinPackWatch {
     // whatever the target is, one after the buddy is none either: with a blaze for a target two of them at 0.8 kept the pickaxe out for
     // six seconds, 20 to 12 hp (proef6 run 5)
     public static boolean oneFight(Entity target, Entity mob) {
-        if (!(mob instanceof ZombifiedPiglin m) || Tuning.get(PiglinPack.BLADE, 0) <= 0) return false;
+        if (Tuning.get(PiglinPack.BLADE, 0) <= 0) return false;
+        // (a calm piglin, neutral for the gold the buddy wears, is no reason either with a pack within PiglinPack.BLADE_NEAR: sixteen seconds of
+        // pickaxe, 5 hp a hit and no sweep, among four to six of them, realfort-onthouden-proef r19, 27 Dec 2026)
+        if (mob instanceof net.minecraft.world.entity.monster.piglin.Piglin) return PiglinPack.bladeAmong(watch.isPack(), watch.nearest());
+        if (!(mob instanceof ZombifiedPiglin m)) return false;
         if (watch.after().contains(m.getId()) && angry(m)) return true;
         return target instanceof ZombifiedPiglin t && (watch.isPack() || angry(t) && angry(m));
     }
@@ -177,6 +184,18 @@ public final class PiglinPackWatch {
         return since != Long.MIN_VALUE && at >= since && at - since <= PiglinPack.REFUSED_TICKS ? PiglinPack.REFUSED_FACTOR : PiglinPack.PRICE_FACTOR;
     }
 
+    // (zp_pack_guard, zp_pack_next) a pack for the guard: three, or what is left of three
+    public static boolean guarded(ClientLevel world, LocalPlayer player) {
+        look(world, player);
+        return watch.guarded(Tuning.get(PiglinPack.NEXT, 0) > 0);
+    }
+
+    // (zp_pack_next) the one to fight on with, -1 for none
+    public static int next(ClientLevel world, LocalPlayer player) {
+        look(world, player);
+        return watch.next(seenNow, id -> world.getEntity(id) instanceof Mob m && m.isAlive() && m.hasLineOfSight(player));
+    }
+
     public static void walked(ClientLevel world) {
         walkAt = world.getGameTime();
     }
@@ -205,6 +224,8 @@ public final class PiglinPackWatch {
         if (!world.hasChunkAt(pos)) return FleeWay.Cell.UNLOADED;
         BlockState state = world.getBlockState(pos);
         if (state.getFluidState().is(FluidTags.LAVA)) return FleeWay.Cell.LAVA;
+        // (a way out through a fire is none: UNLOADED is where the flood stops)
+        if (state.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) return FleeWay.Cell.UNLOADED;
         if (!state.getCollisionShape(world, pos).isEmpty()) return FleeWay.Cell.SOLID;
         if (state.getFluidState().is(FluidTags.WATER)) return FleeWay.Cell.WATER;
         return FleeWay.Cell.OPEN;

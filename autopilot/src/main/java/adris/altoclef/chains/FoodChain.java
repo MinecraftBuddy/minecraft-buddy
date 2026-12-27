@@ -320,6 +320,8 @@ public class FoodChain extends SingleTaskChain {
 
     private boolean wantsFireRes(AltoClef mod) {
         LocalPlayer player = mod.getPlayer();
+        // (zp_pack_run_wheel) not on a run from an angry pack: chewing speed is no run
+        if (mod.getMobDefenseChain() != null && mod.getMobDefenseChain().packRun(mod)) return false;
         boolean has = isFireRes(player.getMainHandItem()) || fireResSlot(mod).isPresent();
         if (!has) return false;
         MobEffectInstance effect = player.getEffect(MobEffects.FIRE_RESISTANCE);

@@ -1703,6 +1703,7 @@ final class CombatBrain {
             } else {
                 _wall = null;
             }
+            if (event == Event.FIGHT_DEAD) piglinNext(mod, player, dimension, now, rim);
             // the heal wait starts when the run (and the fight it may have turned into) is all over
             if (_commit.mode() == Mode.RUN) {
                 // (the repair after smoke8, risk_camp_back) the most hp a run for the danger meter began at since the last
@@ -2441,7 +2442,8 @@ final class CombatBrain {
     // (Tuning zp_pack_guard: PiglinPack.Guard) nothing committed and the nearest of an angry pack about to strike: the rim's guard on it, as
     // for a landing cube. a blow the shield takes marks it as one that hit us (logShieldBlock), and the fight or the run begins
     private void piglinGuard(AltoClef mod, LocalPlayer player, long now) {
-        boolean open = !_piglins.pack().isEmpty() && adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.GUARD, 0) > 0
+        boolean open = (!_piglins.pack().isEmpty() || _dimension == Dimension.NETHER && adris.altoclef.util.helpers.PiglinPackWatch.guarded(mod.getWorld(), player))
+                && adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.GUARD, 0) > 0
                 && _commit.mode() == Mode.NONE && _rimGuardId < 0 && !player.isInLava() && !player.isInWater()
                 && (player.getOffhandItem().is(Items.SHIELD) || mod.getItemStorage().hasItem(Items.SHIELD));
         int was = _piglinGuard.holding();
@@ -2459,6 +2461,21 @@ final class CombatBrain {
         _rim = true;
         _rimGuardId = id;
         _swingAt.add(id);
+    }
+
+    // (Tuning zp_pack_next, a fault fix of 27 Dec 2026, on) the pack is no foe before its first blow, so with the one fought dead and the next at
+    // two blocks the fight was over: the task had the wheel for half a second, the head turned off and the shield down. 72 blows within a second
+    // of 205 such ends in seven hours, 0.94 hp each time. that one counts as having struck, so the machine fights it on its next step, after its own
+    // say on a run
+    private void piglinNext(AltoClef mod, LocalPlayer player, Dimension dimension, long now, boolean rim) {
+        if (dimension != Dimension.NETHER || rim || player.isInLava() || !"zombified_piglin".equals(_fightName)
+                || adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.NEXT, 0) <= 0
+                || adris.altoclef.util.helpers.PiglinPackWatch.walking(mod.getWorld())) return;
+        int id = adris.altoclef.util.helpers.PiglinPackWatch.next(mod.getWorld(), player);
+        if (id < 0) return;
+        mod.getEntityTracker().getProvocations().markHit(id, now);
+        Debug.logInternal(String.format(java.util.Locale.ROOT, "piglin next: zombified piglin #%d at %.1f after the one just killed, %d after the buddy (hp %.1f, zp_pack_next)",
+                id, mod.getWorld().getEntity(id).distanceTo(player), adris.altoclef.util.helpers.PiglinPackWatch.count(), player.getHealth()));
     }
 
     private static boolean knockOver(AltoClef mod, LocalPlayer player, Mob skel) {

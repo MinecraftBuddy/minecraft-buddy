@@ -177,6 +177,16 @@ public class MobDefenseChain extends SingleTaskChain {
         _brain.commit().letGo(id);
     }
 
+    // (zp_pack_run_wheel) a run from an angry pack is under way that nothing but lava or low health breaks off. the fire step (over this chain) and the
+    // fire drink (this chain stands down for it) took the wheel by turns: 83 ticks of run, 0.3 s of it at a sprint, caught from 9.8 blocks
+    // (realfort-eerder-proef r14, 27 Dec 2026)
+    public boolean packRun(AltoClef mod) {
+        LocalPlayer player = mod.getPlayer();
+        return player != null && adris.altoclef.util.helpers.PiglinPack.runKeepsWheel(
+                adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.WHEEL, 0) > 0, combatMode() == CombatCommit.Mode.RUN,
+                adris.altoclef.util.helpers.PiglinPackWatch.packCount(), player.isInLava(), player.getHealth());
+    }
+
     public CombatCommit.Mode combatMode() {
         return _brain.mode();
     }

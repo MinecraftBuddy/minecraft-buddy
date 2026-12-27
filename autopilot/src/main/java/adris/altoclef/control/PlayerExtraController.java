@@ -439,6 +439,13 @@ public class PlayerExtraController {
         return entity instanceof LivingEntity target && calmBeside(target);
     }
 
+    // the calm one the last yes was for, for the weapon's log line
+    private String _calmBy = "";
+
+    public String calmBy() {
+        return _calmBy;
+    }
+
     private boolean calmBeside(LivingEntity target) {
         AABB box = target.getBoundingBox();
         // the box around the target alone missed piglins right beside us while the target (a teleporting enderman) stood off a
@@ -453,6 +460,7 @@ public class PlayerExtraController {
             if (adris.altoclef.util.helpers.PiglinPackWatch.oneFight(target, mob)) continue;
             double d = _mod.getPlayer().distanceToSqr(mob);
             if (SwordSwing.calmNear(box, mob.getBoundingBox(), d) || SwordSwing.calmByUs(d)) {
+                _calmBy = mob.getType().toShortString() + String.format(java.util.Locale.ROOT, " %.1f", Math.sqrt(d));
                 return true;
             }
         }

@@ -1735,6 +1735,13 @@ public class WorldSurvivalChain extends SingleTaskChain {
         _fireLevel = world;
         _firePlayer = player;
         _fireSeenAt = now;
+        // (zp_pack_run_wheel) the run from an angry pack leads out of the fire too
+        if (mod.getMobDefenseChain() != null && mod.getMobDefenseChain().packRun(mod)) {
+            if (_fireStep != null || _firePunch != null) Debug.logInternal("fire: the step gives way to the run from the piglin pack (zp_pack_run_wheel)");
+            _fireStep = null;
+            _firePunch = null;
+            return null;
+        }
         if (_fireStep != null) {
             boolean done = _fireStep.stopped() || _fireStep.isFinished(mod);
             if (!done && now < _fireStepUntil && FireDanger.on()) return _fireStep;

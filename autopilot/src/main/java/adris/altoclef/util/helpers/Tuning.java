@@ -1352,6 +1352,12 @@ public final class Tuning {
             // (27 Dec 2026, a fix, on) no way down to within 4 blocks of one of a known pack: the path is looked for anew, two minutes in a row at
             // most (PackAway.refuse)
             java.util.Map.entry("zp_pack_no_descent", 1.0),
+            // (27 Dec 2026, a fault fix, on) an angry zombified piglin the buddy fought is dead and another one after the buddy is within 3: the fight goes on with that
+            // one, struck or not, and the guard stays open for the last two of a pack (PiglinPack.next)
+            java.util.Map.entry("zp_pack_next", 1.0),
+            // (27 Dec 2026, a fault fix, on) a run from such a pack is not broken off for the step out of a fire or the drink for a burn, over 8 hp and out of
+            // lava (PiglinPack.runKeepsWheel)
+            java.util.Map.entry("zp_pack_run_wheel", 1.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that
             // hit it, but for one blow whose knock would leave the rim
             java.util.Map.entry("rim_wither_run", 0.0),

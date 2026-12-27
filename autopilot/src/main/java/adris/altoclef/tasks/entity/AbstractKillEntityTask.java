@@ -110,7 +110,7 @@ public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
         if (bestWeapon == null && toolFallback) bestWeapon = WeaponPick.bestTool(candidates(mod));
         // (the hand from the player, as in candidates: an open screen's slots are not the inventory's)
         Item equipedWeapon = mod.getPlayer().getMainHandItem().getItem();
-        logPick(mod, bestWeapon, equipedWeapon);
+        logPick(mod, bestWeapon, equipedWeapon, axe != null ? ", for a calm " + mod.getControllerExtras().calmBy() : "");
         // (the hand only moves once a swing landed or the charge is nearly empty: see WeaponPick.hold)
         long swings = mod.getControllerExtras().swings();
         // the swap to the axe is the point: it throws the charge away, so the cooldown is no reason to hold the sword
@@ -127,12 +127,12 @@ public abstract class AbstractKillEntityTask extends AbstractDoToEntityTask {
     }
 
     // a swap resets the cooldown (vanilla does it for any change of item type), so every change of mind is worth a line
-    private static void logPick(AltoClef mod, Item pick, Item inHand) {
+    private static void logPick(AltoClef mod, Item pick, Item inHand, String why) {
         if (pick == null || pick == _loggedPick) return;
         Item from = _loggedPick == null ? inHand : _loggedPick;
         _loggedPick = pick;
         Debug.logInternal("weapon: " + itemName(from) + " -> " + itemName(pick) + " (crowd " + mod.getMobDefenseChain().meleeAround(mod)
-                + ", hand " + itemName(inHand) + ")");
+                + ", hand " + itemName(inHand) + why + ")");
     }
 
     private static String itemName(Item item) {

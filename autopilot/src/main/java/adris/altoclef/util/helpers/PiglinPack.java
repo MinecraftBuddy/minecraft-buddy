@@ -101,6 +101,7 @@ public final class PiglinPack {
         after.retainAll(angry);
         known.addAll(after);
         known.retainAll(angry);
+        wasPack = isPack() || wasPack && !after.isEmpty();
     }
 
     public Set<Integer> after() {
@@ -129,6 +130,45 @@ public final class PiglinPack {
         return nearestClosing;
     }
 
+    // (zp_pack_blade) a pack this near is the fight, whoever else stands by
+    static final double BLADE_NEAR = 4;
+
+    public static boolean bladeAmong(boolean pack, double nearest) {
+        return pack && nearest <= BLADE_NEAR;
+    }
+
+    // (Tuning zp_pack_run_wheel) whether the run from a pack keeps the wheel over the step out of a fire and the drink for a burn: out of lava, with more than
+    // WHEEL_HP. on fire costs a hp a second, and the lead is what the run is for
+    public static final String WHEEL = "zp_pack_run_wheel";
+    static final double WHEEL_HP = 8;
+
+    public static boolean runKeepsWheel(boolean on, boolean running, int pack, boolean inLava, double hp) {
+        return on && running && pack >= PACK && !inLava && hp > WHEEL_HP;
+    }
+
+    // (zp_pack_next) a pack that was one keeps the guard for its last one or two, until none is after the buddy
+    private boolean wasPack;
+
+    public boolean guarded(boolean last) {
+        return isPack() || last && wasPack && !after.isEmpty();
+    }
+
+    // (Tuning zp_pack_next) with one of them dead that the buddy fought, the next one: the nearest of those after the buddy within NEXT_RANGE with a line, -1
+    // for none
+    public static final String NEXT = "zp_pack_next";
+    public static final double NEXT_RANGE = 3;
+
+    public int next(List<Seen> seen, java.util.function.IntPredicate line) {
+        int id = -1;
+        double best = NEXT_RANGE;
+        for (Seen s : seen) {
+            if (!s.angry() || s.distance() > best || !after.contains(s.id()) || !line.test(s.id())) continue;
+            best = s.distance();
+            id = s.id();
+        }
+        return id;
+    }
+
     public boolean isPack() {
         return after.size() >= PACK;
     }
@@ -137,6 +177,7 @@ public final class PiglinPack {
         track.clear();
         after.clear();
         known.clear();
+        wasPack = false;
         nearest = Double.POSITIVE_INFINITY;
         nearestId = -1;
         nearestClosing = 0;
