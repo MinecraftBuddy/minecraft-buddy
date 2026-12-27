@@ -515,6 +515,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         double nearest = adris.altoclef.util.helpers.PackAway.nearest(pack, feet[0], feet[1], feet[2]);
         boolean above = adris.altoclef.util.helpers.PackAway.above(feet[1], pack);
         if (away.mode() == adris.altoclef.util.helpers.PackAway.Mode.NONE) {
+            if (packBelow(mod, now, feet)) return _packStill;
             if (!player.onGround() || !away.asks(now, pack, nearest)
                     || mod.getMobDefenseChain().combatMode() != adris.altoclef.util.helpers.CombatCommit.Mode.NONE) return null;
             var current = mod.getClientBaritone().getPathingBehavior().getCurrent();
@@ -567,6 +568,33 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
         if (_packWalk != null) adris.altoclef.util.helpers.PiglinPackWatch.walked(mod.getWorld());
         return _packWalk != null ? _packWalk : _packStill;
+    }
+
+    // (zp_pack_no_descent) the task's path goes down to a known pack: dropped, and looked for anew a second on
+    private boolean packBelow(AltoClef mod, long now, double[] feet) {
+        if (adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PackAway.NO_DESCENT, 0) <= 0) return false;
+        boolean known = adris.altoclef.util.helpers.PiglinPackWatch.packKnown(mod.getWorld(), mod.getPlayer());
+        java.util.List<double[]> pack = adris.altoclef.util.helpers.PiglinPackWatch.knownFeet();
+        boolean free = mod.getMobDefenseChain().combatMode() == adris.altoclef.util.helpers.CombatCommit.Mode.NONE && mod.getPlayer().onGround();
+        var current = known && free ? mod.getClientBaritone().getPathingBehavior().getCurrent() : null;
+        boolean into = false;
+        if (current != null) {
+            java.util.List<int[]> ahead = new java.util.ArrayList<>();
+            var cells = current.getPath().positions();
+            for (int i = Math.max(0, current.getPosition()); i < cells.size() && ahead.size() < 16; i++) {
+                ahead.add(new int[]{cells.get(i).getX(), cells.get(i).getY(), cells.get(i).getZ()});
+            }
+            into = adris.altoclef.util.helpers.PackAway.into(ahead, feet[1], pack);
+        }
+        var refusal = _packAway.refuse(now, known, into);
+        if (refusal == adris.altoclef.util.helpers.PackAway.Refusal.LET_THROUGH) {
+            Debug.logInternal("pack away: only ways down to the pack for two minutes, the task goes on (zp_pack_no_descent)");
+        } else if (refusal == adris.altoclef.util.helpers.PackAway.Refusal.BEGUN) {
+            adris.altoclef.util.helpers.PiglinPackWatch.refused(mod.getWorld());
+            Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: the way on goes down to within 4 of %d angry zombified piglins, nearest %.1f: not that way, looking anew (hp %.1f, zp_pack_no_descent)",
+                    pack.size(), adris.altoclef.util.helpers.PackAway.nearest(pack, feet[0], feet[1], feet[2]), mod.getPlayer().getHealth()));
+        }
+        return free && (refusal == adris.altoclef.util.helpers.PackAway.Refusal.BEGUN || refusal == adris.altoclef.util.helpers.PackAway.Refusal.ON);
     }
 
     // the trail back to its newest cell far from them all and out of their sight, null when there is none or it leads past them

@@ -115,6 +115,50 @@ public final class PackAway {
         return restUntil == Long.MIN_VALUE || now >= restUntil || restUntil - now > REST;
     }
 
+    // (Tuning zp_pack_no_descent, a fix of 27 Dec 2026, on) in every rest of the walks and of the early run too: no way down to within INTO of one of a known
+    // pack. the task's path is dropped for REFUSE ticks and looked for anew, their cells dearer still (PiglinPack.REFUSED_FACTOR); with nothing but such ways for
+    // REFUSE_CAP it is let through, till that pack is gone. a buddy at 20 hp stood 12 above five that did not see it, dug its shaft onto them and lost 29 hp and
+    // its totem (realfort-omheen-proef r3)
+    public static final String NO_DESCENT = "zp_pack_no_descent";
+    static final double INTO = 4;
+    static final int LOWER = 2;
+    static final long REFUSE = 20;
+    static final long REFUSE_CAP = 2400;
+    // refusals farther apart than this are not one row
+    static final long REFUSE_GAP = 300;
+    private long refuseUntil = Long.MIN_VALUE;
+    private long refusedFrom;
+    private boolean letThrough;
+
+    // a cell of the path's next ones LOWER or more under the feet and within INTO of one of them
+    public static boolean into(List<int[]> ahead, double feetY, List<double[]> pack) {
+        for (int i = 0; i < Math.min(AHEAD, ahead.size()); i++) {
+            int[] c = ahead.get(i);
+            if (c[1] <= feetY - LOWER && nearest(pack, c[0] + 0.5, c[1], c[2] + 0.5) <= INTO) return true;
+        }
+        return false;
+    }
+
+    public enum Refusal { NONE, BEGUN, ON, LET_THROUGH }
+
+    // one tick with nothing else of the pack rules under way. known: there is a known pack; into: the path leads down to it
+    public Refusal refuse(long now, boolean known, boolean into) {
+        if (!known || refuseUntil != Long.MIN_VALUE && refuseUntil - now > REFUSE) {
+            refuseUntil = Long.MIN_VALUE;
+            letThrough = false;
+            if (!known) return Refusal.NONE;
+        }
+        if (refuseUntil != Long.MIN_VALUE && now < refuseUntil) return Refusal.ON;
+        if (!into || letThrough) return Refusal.NONE;
+        if (refuseUntil == Long.MIN_VALUE || now - refuseUntil > REFUSE_GAP) refusedFrom = now;
+        if (now - refusedFrom >= REFUSE_CAP) {
+            letThrough = true;
+            return Refusal.LET_THROUGH;
+        }
+        refuseUntil = now + REFUSE;
+        return Refusal.BEGUN;
+    }
+
     public void begin(Mode as, long now) {
         mode = as;
         stillSince = -1;
@@ -160,6 +204,8 @@ public final class PackAway {
     // first walk was taken for the second: a rest of 60 s, and the task went down into the five that stood waiting (realfort-onthouden-proef r19)
     public void clear() {
         mode = Mode.NONE;
+        refuseUntil = Long.MIN_VALUE;
+        letThrough = false;
         restUntil = Long.MIN_VALUE;
         capped = 0;
     }

@@ -1349,6 +1349,9 @@ public final class Tuning {
             // (27 Dec 2026, a fix, on) every task's path costs four times as much within 6 blocks of a known pack, so it goes round where it can
             // (Favoring.crowd); a committed run has its own price
             java.util.Map.entry("zp_pack_price", 1.0),
+            // (27 Dec 2026, a fix, on) no way down to within 4 blocks of one of a known pack: the path is looked for anew, two minutes in a row at
+            // most (PackAway.refuse)
+            java.util.Map.entry("zp_pack_no_descent", 1.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that
             // hit it, but for one blow whose knock would leave the rim
             java.util.Map.entry("rim_wither_run", 0.0),

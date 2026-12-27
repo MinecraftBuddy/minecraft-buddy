@@ -36,6 +36,9 @@ public final class PiglinPack {
     public static final String PRICE = "zp_pack_price";
     public static final double PRICE_FACTOR = 4;
     public static final int PRICE_RADIUS = 6;
+    // for a while after a way down to them was refused (PackAway.refuse)
+    public static final double REFUSED_FACTOR = 16;
+    static final long REFUSED_TICKS = 300;
     // (zp_pack_no_perch) with one of a pack nearer than this no pillar is begun: it is there in a second, and three blocks take longer
     public static final double PERCH_CLEAR = 6;
     public static final double RANGE = 16;

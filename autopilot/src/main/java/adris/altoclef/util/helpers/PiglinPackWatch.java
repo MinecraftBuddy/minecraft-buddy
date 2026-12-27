@@ -39,6 +39,7 @@ public final class PiglinPackWatch {
     // the feet of a known pack, near or not, {x, y, z}: replaced whole, a search may be set up between two ticks
     private static volatile List<double[]> knownFeet = List.of();
     private static long pricedNoted = Long.MIN_VALUE;
+    private static volatile long refusedAt = Long.MIN_VALUE;
     // the last tick the buddy was led back over its trail from a pack (PackAway)
     private static long walkAt = Long.MIN_VALUE;
 
@@ -54,6 +55,7 @@ public final class PiglinPackWatch {
             wayAt = Long.MIN_VALUE;
             walkAt = Long.MIN_VALUE;
             pricedNoted = Long.MIN_VALUE;
+            refusedAt = Long.MIN_VALUE;
             knownFeet = List.of();
         }
         level = world;
@@ -158,6 +160,21 @@ public final class PiglinPackWatch {
             adris.altoclef.Debug.logInternal("pack price: a path is priced round " + feet.size() + " angry zombified piglins (zp_pack_price)");
         }
         return feet;
+    }
+
+    // where the known pack stands, whatever the switches say
+    public static List<double[]> knownFeet() {
+        return knownFeet;
+    }
+
+    // (zp_pack_no_descent) a way down to them was refused just now
+    public static void refused(ClientLevel world) {
+        refusedAt = world.getGameTime();
+    }
+
+    public static double priceFactor() {
+        long since = refusedAt;
+        return since != Long.MIN_VALUE && at >= since && at - since <= PiglinPack.REFUSED_TICKS ? PiglinPack.REFUSED_FACTOR : PiglinPack.PRICE_FACTOR;
     }
 
     public static void walked(ClientLevel world) {

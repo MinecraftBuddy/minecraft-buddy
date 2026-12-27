@@ -146,4 +146,37 @@ public class PackAwayTest {
         assertEquals(PackAway.Mode.NONE, a.mode());
         assertFalse(a.asks(901 + PackAway.STILL, PACK, 12));
     }
+
+    // realfort-omheen-proef r3: a shaft from y 92 to 83, the five at 78 to 80
+    @Test
+    public void aShaftOntoThePackIsSeen() {
+        List<double[]> pack = List.of(new double[]{0.5, 79, 0.5}, new double[]{4, 78, 0.5});
+        List<int[]> shaft = new ArrayList<>();
+        for (int y = 91; y >= 83; y--) shaft.add(new int[]{0, y, 0});
+        assertTrue(PackAway.into(shaft, 92, pack));
+        // level past them, or down well beside them
+        assertFalse(PackAway.into(List.of(new int[]{0, 92, 0}, new int[]{0, 91, 1}), 92, pack));
+        List<int[]> beside = new ArrayList<>();
+        for (int y = 91; y >= 80; y--) beside.add(new int[]{12, y, 0});
+        assertFalse(PackAway.into(beside, 92, pack));
+    }
+
+    @Test
+    public void theWayDownIsRefusedAgainAndAgainAndThenLetThrough() {
+        PackAway a = new PackAway();
+        assertEquals(PackAway.Refusal.NONE, a.refuse(0, true, false));
+        assertEquals(PackAway.Refusal.BEGUN, a.refuse(1, true, true));
+        assertEquals(PackAway.Refusal.ON, a.refuse(2, true, false));
+        // another way: on with it
+        assertEquals(PackAway.Refusal.NONE, a.refuse(1 + PackAway.REFUSE, true, false));
+        long t = 1000;
+        PackAway.Refusal last = PackAway.Refusal.NONE;
+        while (t < 1000 + PackAway.REFUSE_CAP + 50 && last != PackAway.Refusal.LET_THROUGH) last = a.refuse(t++, true, true);
+        assertEquals(PackAway.Refusal.LET_THROUGH, last);
+        assertTrue(t >= 1000 + PackAway.REFUSE_CAP);
+        assertEquals(PackAway.Refusal.NONE, a.refuse(t + 1, true, true));
+        // that pack gone, the next one
+        assertEquals(PackAway.Refusal.NONE, a.refuse(t + 2, false, false));
+        assertEquals(PackAway.Refusal.BEGUN, a.refuse(t + 3, true, true));
+    }
 }
