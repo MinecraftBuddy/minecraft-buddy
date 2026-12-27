@@ -1644,6 +1644,15 @@ public class CollectBlazeRodsTask extends ResourceTask {
         if (!_errandOn) {
             boolean brewing = _brewSince >= 0 || _brewGaveUp || BrewFireResistanceTask.pending();
             if (adris.altoclef.util.helpers.BrewErrandRules.whyNot(tradeLive, kit, brewing, step) != null) return null;
+            if (adris.altoclef.util.helpers.BrewErrandRules.creamNotWorth(adris.altoclef.util.helpers.Tuning.get("errand_potion_skip", 0) > 0,
+                    cream > 0 || adris.altoclef.util.helpers.SlimeCream.have(mod), wart > 0, water,
+                    FireResTrade.count(mod, adris.altoclef.util.helpers.FireResTradeRules.Form.DRINK)
+                            + FireResTrade.count(mod, adris.altoclef.util.helpers.FireResTradeRules.Form.THROW))) {
+                _errandEnded = true;
+                Debug.logInternal("brew errand: not begun, a fire resistance potion in the bag and only the cream missing (errand_potion_skip)");
+                noteNoBrew(mod, "no cream");
+                return null;
+            }
             _errandOn = true;
             _errandAt = now;
             routePhase(adris.altoclef.util.helpers.RouteRules.WART);

@@ -2553,8 +2553,8 @@ public final class Tuning {
             java.util.Map.entry("gold_dry_step", 8.0),
             // an order of two blaze rods or fewer digs 48 gold for the trade instead of 96 (TradeGoldRules.targetFor, 27 Dec 2026)
             java.util.Map.entry("gold_small_order", 1.0),
-            // (27 Dec 2026, on; read by the buddy, Alto.pack) a blaze order with no fire resistance to be had at home packs up to 48 of
-            // the base's gold ingots for the trade (ObtainKit.tradeGold): digging them took 22 to 31 minutes of a run's 40
+            // (27 Dec 2026, on; read by the buddy, Alto.pack) a blaze order with no fire resistance to be had at home packs up to 96 of
+            // the base's gold ingots (48 for two rods or fewer) for the trade (ObtainKit.tradeGold): digging them took 22 to 31 minutes of a run's 40
             java.util.Map.entry("pack_trade_gold", 1.0),
             // the wander starts or keeps no shimmy beside a drop: the shimmy holds still there and the wander handed it back
             // every tick, a deadlock of 5 minutes on a rim till the run stalled (TimeoutWanderTask, 25 Nov 2026)
@@ -2578,6 +2578,8 @@ public final class Tuning {
             // wart in the bag brings the brew back, once a run (2 of 23 no-cream runs got cream after the no-brew and fought the
             // other rods without a potion; CollectBlazeRodsTask.noBrewCream, 25 Nov 2026)
             java.util.Map.entry("nobrew_cream_reopen", 1.0),
+            // (27 Dec 2026) no errand for a cream alone with a fire resistance potion in the bag (BrewErrandRules.creamNotWorth)
+            java.util.Map.entry("errand_potion_skip", 1.0),
             // a magma cream drop is picked up in the route's phases 1 and 2 too (the gold dig, the trade; within 8 while trading),
             // while the bag has neither cream nor a slime ball and the brew is to come: the gold dig took the tick within 2 s of a
             // fight's cube dropping its cream, twice (heel-253-mc3 r14; CollectBlazeRodsTask.creamDropEarly, 25 Nov 2026)

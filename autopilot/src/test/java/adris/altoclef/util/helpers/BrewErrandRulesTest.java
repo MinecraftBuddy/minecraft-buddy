@@ -1,7 +1,9 @@
 package adris.altoclef.util.helpers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import adris.altoclef.util.helpers.BrewErrandRules.Act;
 import adris.altoclef.util.helpers.BrewErrandRules.Step;
@@ -82,5 +84,17 @@ public class BrewErrandRulesTest {
     public void theKitMissingEndsEitherStep() {
         assertEquals("the kit missing", BrewErrandRules.giveUp(Step.CREAM, false, 0, 0, CAP, SEEK, WART_CAP));
         assertEquals("the kit missing", BrewErrandRules.giveUp(Step.WART, false, 0, 0, CAP, SEEK, WART_CAP));
+    }
+
+    // (errand_potion_skip) a potion in the bag and only the cream missing: no errand
+    @Test
+    public void noCreamHuntWithAPotionInTheBag() {
+        assertTrue(BrewErrandRules.creamNotWorth(true, false, true, 3, 1));
+        assertTrue(BrewErrandRules.creamNotWorth(true, false, false, 0, 2));
+        // the wart missing too, the cream there, no potion, or switched off: as before
+        assertFalse(BrewErrandRules.creamNotWorth(true, false, false, 3, 2));
+        assertFalse(BrewErrandRules.creamNotWorth(true, true, true, 3, 2));
+        assertFalse(BrewErrandRules.creamNotWorth(true, false, true, 3, 0));
+        assertFalse(BrewErrandRules.creamNotWorth(false, false, true, 3, 2));
     }
 }

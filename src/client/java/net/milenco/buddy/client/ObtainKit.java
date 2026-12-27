@@ -327,6 +327,9 @@ final class ObtainKit {
 
 	/** The gold ingots a blaze order packs for the piglins, at most: the dig's own target for a small order (gold_small_order). */
 	static final int TRADE_GOLD = 48;
+	/** And for an order of more than SMALL_RODS blaze rods: the dig's full target, so nothing is dug where the base has it. */
+	static final int TRADE_GOLD_FULL = 96;
+	static final int SMALL_RODS = 2;
 
 	/**
 	 * (the autopilot's pack_trade_gold) The base's gold ingots for an order that hunts blazes and gets no fire resistance at
@@ -343,7 +346,8 @@ final class ObtainKit {
 		int powder = have.applyAsInt("blaze_powder");
 		boolean cream = have.applyAsInt("magma_cream") > 0 || have.applyAsInt("slime_ball") > 0 && powder > 1;
 		if (canBrew && have.applyAsInt("nether_wart") > 0 && powder > 0 && cream) return null;
-		return new Need("gold for the piglins", List.of("gold_ingot"), TRADE_GOLD);
+		int rods = plan.steps().stream().filter(s -> "blaze_rod".equals(s.item()) && s.act() != ObtainPlan.Act.TAKE).mapToInt(ObtainPlan.Step::count).sum();
+		return new Need("gold for the piglins", List.of("gold_ingot"), rods > SMALL_RODS ? TRADE_GOLD_FULL : TRADE_GOLD);
 	}
 
 	/** How dangerous a step is: where it takes the buddy. */

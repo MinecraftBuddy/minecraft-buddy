@@ -1169,7 +1169,7 @@ final class Alto {
 			java.util.List<adris.altoclef.util.helpers.BasePack.Line> after = new java.util.ArrayList<>(fire ? portalLines(base, bed) : java.util.List.of());
 			after.addAll(orderLines(base));
 			// (the autopilot's pack_trade_gold) the base's gold for the piglins' fire resistance, when none is to be had at home; one
-			// slot, so it is taken whatever room the bag has left
+			// slot or two, so it is taken whatever room the bag has left
 			if (fire && packTradeGoldOn()) {
 				ObtainKit.Need gold = tradeGoldLine(bag.get(), base, bed);
 				if (gold != null) after.add(adris.altoclef.util.helpers.BasePack.Line.whole(gold.name(), gold.any(), gold.count()));

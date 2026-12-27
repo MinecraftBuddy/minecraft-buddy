@@ -31,13 +31,15 @@ class ObtainKitTradeGoldTest {
 
 	@Test
 	void aBlazeOrderWithNoPotionTakesTheGold() {
-		for (int rods : new int[] { 2, 3, 9 }) {
+		for (int rods : new int[] { 1, 2, 3, 9 }) {
 			ObtainKit.Need n = gold("blaze_rod", rods, base(), true);
 			assertNotNull(n, rods + " rods");
 			assertEquals(List.of("gold_ingot"), n.any());
-			assertEquals(48, n.count());
+			// as much as the dig in the nether goes for: half for two rods or fewer
+			assertEquals(rods > 2 ? 96 : 48, n.count());
 		}
-		assertNotNull(gold("blaze_powder", 4, base(), true));
+		assertEquals(48, gold("blaze_powder", 4, base(), true).count());
+		assertEquals(96, gold("blaze_powder", 8, base(), true).count());
 	}
 
 	@Test

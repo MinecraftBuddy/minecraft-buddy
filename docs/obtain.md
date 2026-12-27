@@ -149,8 +149,8 @@ debris, and what is made of them) counts as a nether order, whatever other way t
 redstone and glass bottles, and brews up to three potions of fire resistance at a brewing stand within 16 blocks of the
 bed before it sets out. With no magma cream in the base, it takes a slime ball and a second blaze powder and crafts the
 cream there when the stand needs it (the switch `base_cream_home`, on by default); with the potions brewed, no slime ball
-is looked for on the way. When an order needs blaze rods and the base has neither the potion nor what brews it, the buddy takes up to 48 of the
-base's gold ingots along to trade with the piglins for fire resistance, and digs only the gold still missing (the switch
+is looked for on the way. When an order needs blaze rods and the base has neither the potion nor what brews it, the buddy takes up to 96 of the
+base's gold ingots (48 for one or two rods) along to trade with the piglins for fire resistance, and digs only the gold still missing (the switch
 `pack_trade_gold`, on by default). For an order of magma cream the buddy first crafts it at the base:
 one cream from each slime ball and blaze powder, those in the bag and more taken from the base's chests, up to the order's
 count. Only what the base lacks is hunted in the nether (the switch `cream_order_home`, on by default).

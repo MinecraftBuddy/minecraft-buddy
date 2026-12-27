@@ -55,6 +55,13 @@ public final class BrewErrandRules {
         return null;
     }
 
+    // (Tuning errand_potion_skip, 27 Dec 2026, on) with a fire resistance potion in the bag and only the cream missing the errand is
+    // over before it begins: one in six such errands found a cream, the walk round the fortress took nine minutes, and a third of
+    // them drank a potion they had begun with. a cream that comes by the way still brings the brew back (nobrew_cream_reopen)
+    public static boolean creamNotWorth(boolean on, boolean cream, boolean wart, int water, int potions) {
+        return on && potions > 0 && !cream && (wart || water <= 0);
+    }
+
     public enum Act {
         // a cube in sight hunted, or its cream picked up
         HUNT,
