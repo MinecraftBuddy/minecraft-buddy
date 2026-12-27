@@ -36,6 +36,9 @@ public final class PackAway {
     // after one that ran into its cap the task has its turn; after one that ended calm the next pack is walked away from at once
     // (a second group killed a buddy 50 s after the first was shaken off, realfort-wegblijven-proef r7)
     static final long REST = 1200;
+    // after a wait on a ledge cut short: only this long. one of the pack came up at once, and the full rest had the buddy walk down into twelve of
+    // them ten seconds on, 39.8 hp lost (realfort-wegblijven2-proef r9)
+    static final long REST_SHORT = 100;
 
     public enum Mode { NONE, WALK, LEDGE }
 
@@ -99,8 +102,8 @@ public final class PackAway {
         if (now < since) return end(now, "the clock went back");
         if (pack) packAt = now;
         if (mode == Mode.LEDGE) {
-            if (!pack) return end(now, "none after the buddy");
-            if (!above) return end(now, "one has come up");
+            if (!pack) return cut(now, "none after the buddy");
+            if (!above) return cut(now, "one has come up");
             return now - since >= LEDGE_CAP ? end(now, "past its cap") : null;
         }
         if (now - packAt >= CALM) {
@@ -109,6 +112,13 @@ public final class PackAway {
             return why;
         }
         return now - since >= CAP ? end(now, "past its cap") : null;
+    }
+
+    // over before its cap
+    public String cut(long now, String why) {
+        end(now, why);
+        restUntil = now + REST_SHORT;
+        return why;
     }
 
     public String end(long now, String why) {

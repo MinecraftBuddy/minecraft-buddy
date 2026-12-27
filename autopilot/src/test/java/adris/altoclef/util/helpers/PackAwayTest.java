@@ -101,10 +101,14 @@ public class PackAwayTest {
         away.begin(PackAway.Mode.LEDGE, 0);
         assertNull(away.over(10, true, true));
         assertNotNull(away.over(11, true, false));
+        // cut short: soon again, not a minute on
+        assertFalse(away.asks(11 + PackAway.REST_SHORT - 1, PACK, 12));
+        assertTrue(away.asks(11 + PackAway.REST_SHORT, PACK, 12));
         away.begin(PackAway.Mode.LEDGE, 0);
         assertNotNull(away.over(10, false, false));
         away.begin(PackAway.Mode.LEDGE, 0);
         assertNull(away.over(PackAway.LEDGE_CAP - 1, true, true));
         assertNotNull(away.over(PackAway.LEDGE_CAP, true, true));
+        assertFalse(away.asks(PackAway.LEDGE_CAP + PackAway.REST - 1, PACK, 12));
     }
 }
