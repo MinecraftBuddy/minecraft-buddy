@@ -17,7 +17,10 @@ public class TradeBlazeZonesTest {
         java.util.List<String> callers = new java.util.ArrayList<>();
         int asm = org.objectweb.asm.Opcodes.ASM9;
         try (java.io.InputStream in = getClass().getClassLoader().getResourceAsStream("adris/altoclef/tasks/resources/CollectBlazeRodsTask.class")) {
-            new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(asm) {
+            // (the version read as Java 21's, as in StateStatics: the ASM on this classpath knows no newer one)
+            byte[] bytes = in.readAllBytes();
+            if (bytes[7] > 65) bytes[7] = 65;
+            new org.objectweb.asm.ClassReader(bytes).accept(new org.objectweb.asm.ClassVisitor(asm) {
                 @Override
                 public org.objectweb.asm.MethodVisitor visitMethod(int access, String method, String desc, String signature, String[] thrown) {
                     return new org.objectweb.asm.MethodVisitor(asm) {
