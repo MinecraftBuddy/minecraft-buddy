@@ -116,4 +116,34 @@ public class PackAwayTest {
         assertNotNull(away.over(PackAway.LEDGE_CAP, true, true));
         assertFalse(away.asks(PackAway.LEDGE_CAP + PackAway.REST - 1, PACK, 12));
     }
+
+    // realfort-onthouden-proef r19: a walk capped on one visit made the first walk of the next visit the second
+    @Test
+    public void leavingTheNetherForgetsTheCappedWalks() {
+        PackAway a = new PackAway();
+        a.begin(PackAway.Mode.WALK, 0);
+        assertTrue(a.over(PackAway.CAP, true, false).contains("still angry"));
+        a.clear();
+        a.begin(PackAway.Mode.WALK, 10000);
+        assertTrue(a.over(10000 + PackAway.CAP, true, false).contains("still angry"));
+        a.clear();
+        assertEquals(PackAway.Mode.NONE, a.mode());
+        assertTrue(a.asks(10000 + PackAway.CAP + 1, List.of(new double[]{8, 64, 0}), 8));
+    }
+
+    // the five stood under rock 7.9 off for 85 s and the wait went on to its cap
+    @Test
+    public void aWaitInVainEnds() {
+        PackAway a = new PackAway();
+        a.begin(PackAway.Mode.WALK, 0);
+        // the walk itself is no wait
+        assertNull(a.still(500, false, 9));
+        assertNull(a.still(501, true, 9));
+        // one comes nearer: the wait counts anew
+        assertNull(a.still(900, true, 7.9));
+        assertNull(a.still(900 + PackAway.STILL - 1, true, 7.9));
+        assertNotNull(a.still(900 + PackAway.STILL, true, 7.9));
+        assertEquals(PackAway.Mode.NONE, a.mode());
+        assertFalse(a.asks(901 + PackAway.STILL, PACK, 12));
+    }
 }

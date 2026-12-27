@@ -1351,6 +1351,11 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
             }
         }
         Favoring favoring = new Favoring(context.getBaritone().getPlayerContext(), previous, context);
+        // (zp_pack_price) round an angry pack, not through it. a committed run has its own price for them
+        if (!(goal instanceof adris.altoclef.util.baritone.GoalCommittedRun)) {
+            java.util.List<double[]> pack = adris.altoclef.util.helpers.PiglinPackWatch.priced();
+            if (!pack.isEmpty()) favoring.crowd(pack, adris.altoclef.util.helpers.PiglinPack.PRICE_FACTOR, adris.altoclef.util.helpers.PiglinPack.PRICE_RADIUS);
+        }
         BetterBlockPos feet = ctx.playerFeet();
         var realStart = new BetterBlockPos(start);
         var sub = feet.subtract(realStart);

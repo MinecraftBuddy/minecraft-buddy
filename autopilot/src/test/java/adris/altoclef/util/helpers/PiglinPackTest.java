@@ -50,6 +50,7 @@ public class PiglinPackTest {
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.STAND), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.EARLY), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.NO_PERCH), 0);
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.PRICE), 0);
     }
 
     @Test
@@ -188,7 +189,7 @@ public class PiglinPackTest {
     public void noEarlyRunWithoutAWayAPackOrAReason() {
         assertEquals(Event.NONE, early(new CombatCommit(), 3, 8, 2, false, false, 0, 40));
         assertEquals(Event.NONE, early(new CombatCommit(), 3, 3.5, 2, false, true, 0, 40));
-        assertEquals(Event.NONE, early(new CombatCommit(), 3, 12, 2, false, true, 0, 40));
+        assertEquals(Event.NONE, early(new CombatCommit(), 3, 12.5, 2, false, true, 0, 40));
         assertEquals(Event.NONE, early(new CombatCommit(), 3, 8, 0.5, false, true, 0, 40));
         // led away over the trail already
         assertEquals(Event.NONE, early(new CombatCommit(), 3, 8, 2, true, true, 0, 40));

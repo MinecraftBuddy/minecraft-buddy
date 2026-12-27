@@ -32,6 +32,10 @@ public final class PiglinPack {
     public static final String STAND = "zp_pack_stand";
     public static final String EARLY = "zp_pack_early";
     public static final String NO_PERCH = "zp_pack_no_perch";
+    // (zp_pack_price) a path of any task costs this much more within this far of one of a known pack (once for all of them, Favoring.crowd)
+    public static final String PRICE = "zp_pack_price";
+    public static final double PRICE_FACTOR = 4;
+    public static final int PRICE_RADIUS = 6;
     // (zp_pack_no_perch) with one of a pack nearer than this no pillar is begun: it is there in a second, and three blocks take longer
     public static final double PERCH_CLEAR = 6;
     public static final double RANGE = 16;
@@ -105,6 +109,10 @@ public final class PiglinPack {
         return known.size();
     }
 
+    public boolean knows(int id) {
+        return known.contains(id);
+    }
+
     public double nearest() {
         return nearest;
     }
@@ -136,7 +144,7 @@ public final class PiglinPack {
     // the shield (Guard) and the fight's own rules have it. pure
     public static final class Early {
         static final double EARLY_NEAR = 4;
-        static final double EARLY_FAR = 10;
+        static final double EARLY_FAR = WAY;
         static final int LOOKS = 6;
         static final long EARLY_REST = 600;
         private long openSince = -1;

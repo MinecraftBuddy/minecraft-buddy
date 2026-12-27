@@ -36,6 +36,9 @@ public final class PiglinPackWatch {
     private static long wayAt = Long.MIN_VALUE;
     private static final int WAY_EVERY = 4;
 
+    // the feet of a known pack, near or not, {x, y, z}: replaced whole, a search may be set up between two ticks
+    private static volatile List<double[]> knownFeet = List.of();
+    private static long pricedNoted = Long.MIN_VALUE;
     // the last tick the buddy was led back over its trail from a pack (PackAway)
     private static long walkAt = Long.MIN_VALUE;
 
@@ -50,6 +53,8 @@ public final class PiglinPackWatch {
             stand.clear();
             wayAt = Long.MIN_VALUE;
             walkAt = Long.MIN_VALUE;
+            pricedNoted = Long.MIN_VALUE;
+            knownFeet = List.of();
         }
         level = world;
         at = now;
@@ -68,6 +73,8 @@ public final class PiglinPackWatch {
             if (watch.after().contains(s.id())) about.add(new double[]{s.x(), s.z()});
         }
         pack = about;
+        knownFeet = watch.known() < PiglinPack.PACK ? List.of()
+                : seen.stream().filter(s -> watch.knows(s.id())).map(s -> new double[]{s.x(), s.y(), s.z()}).toList();
         packMobs = watch.isPack() ? mobs.stream().filter(m -> watch.after().contains(m.getId())).toList() : List.of();
     }
 
@@ -137,6 +144,20 @@ public final class PiglinPackWatch {
     public static boolean packKnown(ClientLevel world, LocalPlayer player) {
         look(world, player);
         return watch.known() >= PiglinPack.PACK;
+    }
+
+    // (zp_pack_price) where the known pack stands, for the price of a path; none with the switch off or not looked at for a second
+    public static List<double[]> priced() {
+        List<double[]> feet = knownFeet;
+        ClientLevel world = net.minecraft.client.Minecraft.getInstance().level;
+        if (feet.isEmpty() || world == null || world != level || Tuning.get(PiglinPack.PRICE, 0) <= 0) return List.of();
+        long now = world.getGameTime();
+        if (now < at || now - at > 20) return List.of();
+        if (pricedNoted == Long.MIN_VALUE || now - pricedNoted >= 200) {
+            pricedNoted = now;
+            adris.altoclef.Debug.logInternal("pack price: a path is priced round " + feet.size() + " angry zombified piglins (zp_pack_price)");
+        }
+        return feet;
     }
 
     public static void walked(ClientLevel world) {

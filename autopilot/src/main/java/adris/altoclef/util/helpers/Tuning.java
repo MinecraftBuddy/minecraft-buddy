@@ -1341,11 +1341,14 @@ public final class Tuning {
             // (27 Dec 2026, a fix, on) with such a pack after the buddy and no blow yet the task under way does not walk nearer to it: back over the
             // own trail out of their sight, or still on a ledge above them (PackAway)
             java.util.Map.entry("zp_pack_away", 1.0),
-            // (27 Dec 2026, a fix, on) from such a pack 4 to 10 blocks off and closing, with the way out open, the run begins before the first blow
+            // (27 Dec 2026, a fix, on) from such a pack 4 to 12 blocks off and closing, with the way out open, the run begins before the first blow
             // (PiglinPack.Early)
             java.util.Map.entry("zp_pack_early", 1.0),
             // (27 Dec 2026, a fault fix, on) no pillar is begun with one of such a pack within 6 blocks (CombatCommit.perchAt)
             java.util.Map.entry("zp_pack_no_perch", 1.0),
+            // (27 Dec 2026, a fix, on) every task's path costs four times as much within 6 blocks of a known pack, so it goes round where it can
+            // (Favoring.crowd); a committed run has its own price
+            java.util.Map.entry("zp_pack_price", 1.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that
             // hit it, but for one blow whose knock would leave the rim
             java.util.Map.entry("rim_wither_run", 0.0),

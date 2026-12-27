@@ -90,6 +90,26 @@ public final class PackAway {
     }
 
     // may one begin now: a pack about, not in contact, the task not just handed the wheel back
+    // (a wait at the walk's end) the wait is of no use once none of them came nearer for STILL ticks: one that calms does so in 3 s unseen and 39 s at
+    // most, and those that never saw the buddy never do
+    static final long STILL = 900;
+    static final double STILL_NEARER = 1;
+    private long stillSince = -1;
+    private double stillNearest;
+
+    // waits: the feet stand at the walk's end. why it is over, else null
+    public String still(long now, boolean waits, double nearest) {
+        if (mode != Mode.WALK || !waits || stillSince < 0 || now < stillSince || nearest < stillNearest - STILL_NEARER) {
+            stillSince = mode == Mode.WALK && waits ? now : -1;
+            stillNearest = nearest;
+            return null;
+        }
+        if (now - stillSince < STILL) return null;
+        stillSince = -1;
+        capped = 0;
+        return end(now, "none of them came nearer in " + STILL / 20 + " s of waiting");
+    }
+
     public boolean asks(long now, List<double[]> pack, double nearest) {
         if (mode != Mode.NONE || pack.isEmpty() || nearest < CONTACT) return false;
         return restUntil == Long.MIN_VALUE || now >= restUntil || restUntil - now > REST;
@@ -97,6 +117,7 @@ public final class PackAway {
 
     public void begin(Mode as, long now) {
         mode = as;
+        stillSince = -1;
         since = packAt = now;
     }
 
@@ -133,6 +154,14 @@ public final class PackAway {
         mode = Mode.NONE;
         restUntil = now + REST;
         return why;
+    }
+
+    // another world: nothing of the last pack counts there. kept, the count of capped walks went from one order's pack to the next one's, whose
+    // first walk was taken for the second: a rest of 60 s, and the task went down into the five that stood waiting (realfort-onthouden-proef r19)
+    public void clear() {
+        mode = Mode.NONE;
+        restUntil = Long.MIN_VALUE;
+        capped = 0;
     }
 
     public Mode mode() {
