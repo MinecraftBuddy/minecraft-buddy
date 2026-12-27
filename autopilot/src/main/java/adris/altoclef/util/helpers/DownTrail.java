@@ -29,6 +29,25 @@ public final class DownTrail {
         return Tuning.get("pickless_way_out", 0) > 0;
     }
 
+    // (Tuning trail_shaft, a fix of 27 Dec 2026, on) the foot of a shaft or a ravine has the sky over it and is no open ground: the
+    // buddy had dug straight down from 64 to 4, the trail began anew at the shaft's foot, and the way back up ended there, from
+    // where the walk home went back under the sea (realfort-ijszee3 run 8, 18 minutes home). in a hole when the ground HOLE_OFF to
+    // HOLE_SIDES of the eight sides stands more than HOLE_DEEP over the feet; the trail then goes on
+    public static final int HOLE_OFF = 6;
+    public static final int HOLE_SIDES = 6;
+    public static final int HOLE_DEEP = 6;
+
+    public static boolean shaftOn() {
+        return Tuning.get("trail_shaft", 0) > 0;
+    }
+
+    // around: the sky's height over the columns about the feet
+    public static boolean inHole(int feet, int[] around) {
+        int over = 0;
+        for (int h : around) if (h - feet > HOLE_DEEP) over++;
+        return over >= HOLE_SIDES;
+    }
+
     // one tick: the feet, and whether they are in the open
     public synchronized void note(String dimension, int x, int y, int z, boolean open) {
         if (dimension == null || !dimension.equals(dim)) {
@@ -132,6 +151,18 @@ public final class DownTrail {
         if (player == null || level == null || !on()) return;
         net.minecraft.core.BlockPos feet = player.blockPosition();
         int sky = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ());
-        GLOBAL.note(level.dimension().identifier().toString(), feet.getX(), feet.getY(), feet.getZ(), sky - feet.getY() <= LogReach.ROOF);
+        boolean open = sky - feet.getY() <= LogReach.ROOF;
+        if (open && shaftOn()) {
+            int[] around = new int[8];
+            int n = 0;
+            for (int dx = -HOLE_OFF; dx <= HOLE_OFF; dx += HOLE_OFF) {
+                for (int dz = -HOLE_OFF; dz <= HOLE_OFF; dz += HOLE_OFF) {
+                    if (dx == 0 && dz == 0) continue;
+                    around[n++] = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX() + dx, feet.getZ() + dz);
+                }
+            }
+            open = !inHole(feet.getY(), around);
+        }
+        GLOBAL.note(level.dimension().identifier().toString(), feet.getX(), feet.getY(), feet.getZ(), open);
     }
 }

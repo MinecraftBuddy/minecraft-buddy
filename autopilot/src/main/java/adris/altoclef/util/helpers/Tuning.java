@@ -1612,6 +1612,11 @@ public final class Tuning {
             // while the buddy sat under the base's floor on an iceberg for half an hour (realfort-ijszee-proef r3), HomeWalkTask; and
             // that floor is no land either (HomeShore.dry)
             java.util.Map.entry("home_trail_back", 1.0),
+            // (27 Dec 2026) the foot of the own shaft is no open ground, so that way goes on up to the surface (DownTrail.inHole)
+            java.util.Map.entry("trail_shaft", 1.0),
+            // (27 Dec 2026) from a mine to a base that stands in the sea: up the own way down first, then over the water (HomeWalkTask,
+            // HomeShore.inSea)
+            java.util.Map.entry("home_trail_first", 1.0),
             java.util.Map.entry("home_shore_ground", 1.0),
             // (27 Dec 2026, a fix) the sea over the way home counts under its ice too (HomeShore.underIce)
             java.util.Map.entry("home_shore_ice", 1.0),

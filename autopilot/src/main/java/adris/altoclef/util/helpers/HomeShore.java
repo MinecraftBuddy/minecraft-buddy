@@ -47,6 +47,100 @@ public final class HomeShore {
         }
     }
 
+    /** The columns of the game's own world, box the guard's box round the base (null for none). */
+    public static Columns columns(net.minecraft.world.level.Level world, BaseGuard.Box box) {
+        return new Columns() {
+            @Override
+            public int top(int x, int z) {
+                if (!world.hasChunk(x >> 4, z >> 4)) return Integer.MIN_VALUE;
+                return world.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            }
+
+            @Override
+            public boolean fluid(int x, int y, int z) {
+                return !world.getFluidState(new net.minecraft.core.BlockPos(x, y, z)).isEmpty();
+            }
+
+            @Override
+            public boolean air(int x, int y, int z) {
+                return world.getBlockState(new net.minecraft.core.BlockPos(x, y, z)).isAir();
+            }
+
+            @Override
+            public boolean ice(int x, int y, int z) {
+                return world.getBlockState(new net.minecraft.core.BlockPos(x, y, z)).is(net.minecraft.tags.BlockTags.ICE);
+            }
+
+            @Override
+            public boolean shut(int x, int y, int z) {
+                return box != null && BaseGuard.shutsWayUp(box, net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                        world.getBlockState(new net.minecraft.core.BlockPos(x, y, z)).getBlock()).getPath(), x, y, z);
+            }
+        };
+    }
+
+    // (Tuning home_trail_first, 27 Dec 2026, on) a base in the sea: RINGS this far outside the guard's box, SIDE points to a side of
+    // each, and SEA_SHARE of the columns in view with water at the sea's level (or under its ice), KNOWN of them at least
+    static final int[] RINGS = {8, 24};
+    static final int SIDE = 4;
+    static final int KNOWN = 24;
+    static final double SEA_SHARE = 0.75;
+
+    /** Whether the base at the bed stands in the sea; null when too little of it is in view to say. */
+    public static Boolean inSea(int bedX, int bedZ, int r, int seaLevel, Columns columns) {
+        int known = 0, wet = 0;
+        for (int ring : RINGS) {
+            int d = r + ring;
+            for (int i = 0; i < SIDE; i++) {
+                int along = -d + 2 * d * i / SIDE;
+                for (int[] c : new int[][]{{along, -d}, {d, along}, {-along, d}, {-d, -along}}) {
+                    int x = bedX + c[0], z = bedZ + c[1];
+                    if (columns.top(x, z) == Integer.MIN_VALUE) continue;
+                    known++;
+                    int y = seaLevel - 1;
+                    while (y > seaLevel - UNDER_SEA && columns.ice(x, y, z)) y--;
+                    if (columns.fluid(x, y, z)) wet++;
+                }
+            }
+        }
+        return known < KNOWN ? null : wet >= SEA_SHARE * known;
+    }
+
+    // the bed whose surroundings were looked at while the buddy stood by it, and whether it stands in the sea
+    private static volatile net.minecraft.core.BlockPos _seaBed;
+    private static volatile boolean _sea;
+    static final int LOOK_NEAR = 48;
+
+    // (BaseGuard.watch, each tick of an order from a base) looked at once a bed, from close by; the walk home begins out of sight
+    public static void look(net.minecraft.world.level.Level world, net.minecraft.core.BlockPos feet, BaseGuard.Box box) {
+        if (Tuning.get("home_trail_first", 0) <= 0 || world.getGameTime() % 20 != 0) return;
+        net.minecraft.core.BlockPos bed = new net.minecraft.core.BlockPos(box.x(), box.y(), box.z());
+        if (bed.equals(_seaBed) || world.dimension() != net.minecraft.world.level.Level.OVERWORLD || feet.distSqr(bed) > LOOK_NEAR * LOOK_NEAR) return;
+        Boolean sea = inSea(box.x(), box.z(), box.r(), world.getSeaLevel(), columns(world, box));
+        if (sea == null) return;
+        _sea = sea;
+        _seaBed = bed;
+        if (sea) adris.altoclef.Debug.logInternal("home climb: the base at " + bed.toShortString() + " stands in the sea (home_trail_first)");
+    }
+
+    public static boolean seaBase(net.minecraft.core.BlockPos bed) {
+        return _sea && bed.equals(_seaBed);
+    }
+
+    // the way back up first: from FIRST_DEEP under the bed and under the ground overhead, FIRST_ACROSS or more from the bed, by a
+    // trail of FIRST_CELLS at most whose open end is within FIRST_ACROSS of the feet and not under the sea; FIRST_TICKS at most
+    static final int FIRST_DEEP = 20;
+    static final int FIRST_ACROSS = 48;
+    static final int FIRST_CELLS = 120;
+    public static final int FIRST_TICKS = 4 * 1200;
+
+    public static boolean trailFirst(int[] feet, int[] bed, int surface, int seaLevel, java.util.List<int[]> way) {
+        if (way == null || way.isEmpty() || way.size() > FIRST_CELLS || bed[1] - feet[1] < FIRST_DEEP || surface - feet[1] < FIRST_DEEP) return false;
+        int[] open = way.get(way.size() - 1);
+        return Math.hypot(feet[0] - bed[0], feet[2] - bed[2]) >= FIRST_ACROSS && open[1] >= seaLevel - 2
+                && Math.hypot(open[0] - feet[0], open[2] - feet[2]) <= FIRST_ACROSS;
+    }
+
     // the columns looked at for water this far round the feet
     static final int BESIDE = 2;
 

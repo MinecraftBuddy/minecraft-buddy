@@ -80,4 +80,16 @@ public class DownTrailTest {
         roof.note(OW, 5, 20, 0, false);
         assertNull(DownTrail.wayOut(true, false, roof));
     }
+
+    // (trail_shaft) the foot of a shaft is a hole, a plain, a beach and a slope are not
+    @Test
+    public void theFootOfAShaftIsNoOpenGround() {
+        assertTrue(DownTrail.inHole(4, new int[]{64, 64, 63, 65, 64, 63, 62, 64}));
+        // a ravine along one axis: open at two ends
+        assertTrue(DownTrail.inHole(20, new int[]{64, 64, 64, 20, 21, 64, 64, 64}));
+        assertFalse(DownTrail.inHole(64, new int[]{64, 64, 63, 65, 64, 63, 62, 64}));
+        assertFalse(DownTrail.inHole(63, new int[]{80, 80, 80, 80, 80, 63, 62, 62}));
+        // columns out of view (the world's bottom) say nothing
+        assertFalse(DownTrail.inHole(4, new int[]{64, 64, 64, 64, 64, -64, -64, -64}));
+    }
 }

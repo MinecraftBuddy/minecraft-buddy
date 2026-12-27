@@ -77,6 +77,9 @@ public class HomeWalkTask extends Task {
     private TrailBackTask _trail;
     private long _trailSince;
     private boolean _trailTried;
+    // (home_trail_first) asked at the walk's first tick in the overworld; whether the way back up under way is that one
+    private boolean _firstAsked;
+    private boolean _trailFirst;
     private final java.util.List<int[]> _shores = new java.util.ArrayList<>();
 
     public HomeWalkTask(BlockPos bed) {
@@ -199,6 +202,10 @@ public class HomeWalkTask extends Task {
             _emptyAt = Long.MIN_VALUE;
             _lastSpare = spare;
         }
+        if (!_firstAsked && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) {
+            _firstAsked = true;
+            trailFirst(mod, BaseGuard.box(), now);
+        }
         Task shore = shore(mod, feet, BaseGuard.box());
         if (shore != null) return shore;
         Task up = surfaceFirst(mod, feet, now);
@@ -254,12 +261,36 @@ public class HomeWalkTask extends Task {
         return _walk;
     }
 
+    // (Tuning home_trail_first, 27 Dec 2026, on) a base in the sea: the shortest way home out of a mine ends under the water beside it,
+    // where no way goes up, and the way back up the buddy's own shaft came only after that (3 of 8 walks, 4 to 18 minutes). so that
+    // way first, then over the water
+    private void trailFirst(AltoClef mod, BaseGuard.Box box, long now) {
+        if (box == null || Tuning.get("home_trail_first", 0) <= 0 || !HomeShore.seaBase(_bed)) return;
+        java.util.List<int[]> way = adris.altoclef.util.helpers.DownTrail.wayHome();
+        BlockPos at = mod.getPlayer().blockPosition();
+        int surface = mod.getWorld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+        // (at the foot of the own shaft the column is the shaft: the sea's level is the ground's then)
+        surface = Math.max(surface, mod.getWorld().getSeaLevel());
+        if (!HomeShore.trailFirst(new int[]{at.getX(), at.getY(), at.getZ()}, new int[]{_bed.getX(), _bed.getY(), _bed.getZ()}, surface,
+                mod.getWorld().getSeaLevel(), way)) return;
+        if (_surfaceHolds.getAsBoolean()) {
+            Debug.logInternal("home climb: the base stands in the sea, but the night up there holds the buddy: no way back up first (home_trail_first)");
+            return;
+        }
+        int[] open = way.get(way.size() - 1);
+        Debug.logInternal(String.format(Locale.ROOT, "home climb: the base stands in the sea: from %s back up the way down first, %d cells to the open at %d, %d, %d (home_trail_first)",
+                at.toShortString(), way.size(), open[0], open[1], open[2]));
+        _trailFirst = true;
+        _trailSince = now;
+        _trail = new TrailBackTask(way, "home_trail_first");
+    }
+
     // (home_climb_shore) the walk beside the base stalled again with the sea over the column: the leg to the nearest land, null
     // when none is due. the walk home is made anew after it
     private Task shore(AltoClef mod, int feet, BaseGuard.Box box) {
         if (_trail != null) {
             long now = mod.getWorld().getGameTime();
-            if (!TrailBackTask.over(_trail.isFinished(mod), _trailSince, now)) {
+            if (!TrailBackTask.over(_trail.isFinished(mod), _trailSince, now) && !(_trailFirst && now - _trailSince > HomeShore.FIRST_TICKS)) {
                 climbedAt = now;
                 setDebugState("Back up the way down first, the sea is over the way home");
                 return _trail;
@@ -269,6 +300,9 @@ public class HomeWalkTask extends Task {
                     _trail.left(), mod.getPlayer().blockPosition().toShortString()));
             _trail = null;
             _stalled = false;
+            // (from up there the plain walk's nearest way may go down the shaft again)
+            if (_trailFirst && box != null) _beside = true;
+            _trailFirst = false;
             if (box != null) _walk = walk(box);
             return null;
         }
@@ -287,34 +321,7 @@ public class HomeWalkTask extends Task {
         if (!_stalled || !_beside || box == null || _trailTried && _shores.size() >= HomeShore.MAX_LEGS || Tuning.get(HomeShore.SWITCH, 0) <= 0
                 || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) return null;
         net.minecraft.world.level.Level world = mod.getWorld();
-        HomeShore.Columns columns = new HomeShore.Columns() {
-            @Override
-            public int top(int x, int z) {
-                if (!world.hasChunk(x >> 4, z >> 4)) return Integer.MIN_VALUE;
-                return world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            }
-
-            @Override
-            public boolean fluid(int x, int y, int z) {
-                return !world.getFluidState(new BlockPos(x, y, z)).isEmpty();
-            }
-
-            @Override
-            public boolean air(int x, int y, int z) {
-                return world.getBlockState(new BlockPos(x, y, z)).isAir();
-            }
-
-            @Override
-            public boolean ice(int x, int y, int z) {
-                return world.getBlockState(new BlockPos(x, y, z)).is(net.minecraft.tags.BlockTags.ICE);
-            }
-
-            @Override
-            public boolean shut(int x, int y, int z) {
-                return BaseGuard.shutsWayUp(box, net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
-                        world.getBlockState(new BlockPos(x, y, z)).getBlock()).getPath(), x, y, z);
-            }
-        };
+        HomeShore.Columns columns = HomeShore.columns(world, box);
         BlockPos at = mod.getPlayer().blockPosition();
         if (!HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns)) return null;
         if (!_trailTried) {

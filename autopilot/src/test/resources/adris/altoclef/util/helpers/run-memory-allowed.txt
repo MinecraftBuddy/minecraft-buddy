@@ -212,3 +212,4 @@ adris.altoclef.util.helpers.RunWet#_at,_dashAt,_landAt the game tick of the last
 adris.altoclef.util.helpers.RunShore#_pick,_pickAt the shore a swim goes to now, good for 5 s after it was last asked for
 adris.altoclef.util.helpers.PiglinPackWatch#at,level,pack,packMobs,stand,watch,way,wayAt the angry zombified piglins in view this tick, looked at anew every tick, and cleared when the world changes
 adris.altoclef.util.helpers.PiglinPack$Facts#NONE an immutable constant: no pack, nothing near
+adris.altoclef.util.helpers.HomeShore#_sea,_seaBed whether the base of the order stands in the sea, looked at once for each bed

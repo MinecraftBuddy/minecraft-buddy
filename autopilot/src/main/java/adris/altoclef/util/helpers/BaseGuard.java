@@ -221,6 +221,7 @@ public final class BaseGuard {
     public static void watch(adris.altoclef.AltoClef mod) {
         Box box = _box;
         if (box != null && mod.getWorld() != null) scanHung(mod, box);
+        if (box != null && mod.getWorld() != null && mod.getPlayer() != null) HomeShore.look(mod.getWorld(), mod.getPlayer().blockPosition(), box);
         if (box == null || !giveWayOn() || mod.getPlayer() == null || mod.getWorld() == null) {
             if (_give != 0) {
                 _give = 0;

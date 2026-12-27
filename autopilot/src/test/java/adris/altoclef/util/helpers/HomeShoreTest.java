@@ -142,4 +142,40 @@ public class HomeShoreTest {
         assertTrue("an iceberg's outer ice", BaseGuard.shutsWayUp(box, "packed_ice", 30, 65, 0));
         assertFalse("past the grounds nothing is guarded", BaseGuard.shutsWayUp(box, "packed_ice", 70, 65, 0));
     }
+
+    // (home_trail_first) the base's surroundings: the open sea, a frozen one, an island's shore, too little in view
+    @Test
+    public void aBaseInTheSea() {
+        assertTrue(HomeShore.inSea(-60, 0, 24, 63, SEA));
+        assertFalse(HomeShore.inSea(40, 0, 24, 63, SEA));
+        assertNull(HomeShore.inSea(120, 0, 24, 63, SEA));
+        HomeShore.Columns frozen = new HomeShore.Columns() {
+            public int top(int x, int z) {
+                return 63;
+            }
+
+            public boolean fluid(int x, int y, int z) {
+                return y > 45 && y < 61;
+            }
+
+            public boolean ice(int x, int y, int z) {
+                return y == 61 || y == 62;
+            }
+        };
+        assertTrue(HomeShore.inSea(0, 0, 24, 63, frozen));
+    }
+
+    @Test
+    public void theWayBackUpFirst() {
+        int[] bed = {0, 65, 0};
+        List<int[]> way = List.of(new int[]{96, 0, 0}, new int[]{96, 30, 0}, new int[]{96, 64, 0});
+        assertTrue(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, way));
+        // near the base, not deep, no trail, an open end under the sea or far off, too long a way
+        assertFalse(HomeShore.trailFirst(new int[]{40, 0, 0}, bed, 63, 63, way));
+        assertFalse(HomeShore.trailFirst(new int[]{96, 50, 0}, bed, 63, 63, way));
+        assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, null));
+        assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, way.subList(0, 2)));
+        assertFalse(HomeShore.trailFirst(new int[]{150, 0, 0}, bed, 63, 63, way));
+        assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, java.util.Collections.nCopies(121, new int[]{96, 64, 0})));
+    }
 }
