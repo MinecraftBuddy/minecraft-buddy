@@ -1383,6 +1383,13 @@ class Panel(BaseHTTPRequestHandler):
                 if not NAME.match(to):
                     return self.answer(400, {"error": "not a player name"})
                 cmd["by"] = to
+            # the costly things this order alone leaves at the base, or takes along though they are switched off
+            for k in ("without", "with"):
+                things = body.get(k) or []
+                if not isinstance(things, list) or not all(isinstance(t, str) and t in SETTINGS and t.startswith("obtainUse") for t in things):
+                    return self.answer(400, {"error": "not a costly thing"})
+                if things:
+                    cmd[k] = things
             if body.get("ask") is True:
                 cmd["ask"] = True
                 # (an ask drops the order that waited before it: that drop is no answer)

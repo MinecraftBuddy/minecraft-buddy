@@ -49,12 +49,15 @@ final class ObtainAsk {
 		final BlockPos base;
 		/** The order's own fields that go on with it unchanged at the yes ("place", "place_dim"). */
 		final JsonObject extra;
+		/** The order's own choice of the costly things, on top of the switches (ObtainCostly.Own), and its words that name none. */
+		final Map<ObtainCostly.Thing, Boolean> own;
+		final List<String> ownUnknown;
 		final long at;
 		/** The estimate and the notes; worked out again when a costly switch changes while the order waits (switched). */
 		volatile ObtainChance.Est chance;
 		volatile List<String> notes = List.of();
 
-		Pending(String item, int count, String by, String from, String via, BlockPos base, JsonObject extra, long at, ObtainChance.Est chance) {
+		Pending(String item, int count, String by, String from, String via, BlockPos base, JsonObject extra, ObtainCostly.Own own, long at, ObtainChance.Est chance) {
 			this.item = item;
 			this.count = count;
 			this.by = by;
@@ -62,13 +65,15 @@ final class ObtainAsk {
 			this.via = via;
 			this.base = base;
 			this.extra = extra;
+			this.own = own.things();
+			this.ownUnknown = own.unknown();
 			this.at = at;
 			this.chance = chance;
 		}
 
-		/** The order in words: "4 diamond blocks", with "for Alex" when someone else gets them. */
+		/** The order in words: "4 diamond blocks", with "for Alex" when someone else gets them, and its own choice of the costly things. */
 		String what() {
-			return ObtainWords.said(item, count) + (by != null && !by.equalsIgnoreCase(from) ? " for " + by : "");
+			return ObtainWords.said(item, count) + (by != null && !by.equalsIgnoreCase(from) ? " for " + by : "") + ObtainCostly.said(own);
 		}
 	}
 
@@ -87,7 +92,7 @@ final class ObtainAsk {
 		lapse(System.currentTimeMillis());
 		String from = str(o, "from");
 		if (o.has("confirm")) {
-			if (bool(o, "confirm")) confirm();
+			if (bool(o, "confirm")) confirm(ObtainCostly.own(o));
 			else if (!drop("cancelled")) Exchange.emit("error", "msg", "obtain: no order waits for an answer");
 			return;
 		}
@@ -96,7 +101,7 @@ final class ObtainAsk {
 			String say = str(o, "say");
 			ObtainWords.Said s = ObtainWords.parse(say, from, Obtain::orderable);
 			switch (s.kind()) {
-				case YES -> { confirm(); return; }
+				case YES -> { confirm(s.own()); return; }
 				case NO -> { no(); return; }
 				case STOP -> { stopAll(); return; }
 				case STATUS -> { Obtain.command(cmd()); return; }
@@ -121,7 +126,20 @@ final class ObtainAsk {
 		String to = s.to() != null ? s.to() : str(o, "by") != null ? str(o, "by") : from;
 		c.remove("by");
 		if (to != null && !to.isBlank()) c.addProperty("by", to);
+		own(c, s.own());
 		return c;
+	}
+
+	/** The words' own choice of the costly things into the command's fields, the words that name none too (they come back as a note). */
+	private static void own(JsonObject c, ObtainCostly.Own own) {
+		ObtainCostly.put(c, own.things());
+		for (boolean with : new boolean[]{false, true}) {
+			String k = with ? "with" : "without";
+			for (String w : with ? own.unknownWith() : own.unknownWithout()) {
+				if (!c.has(k)) c.add(k, new JsonArray());
+				c.getAsJsonArray(k).add(w);
+			}
+		}
 	}
 
 	/** The command without this class's fields: what Obtain.command takes the old way. */
@@ -161,10 +179,11 @@ final class ObtainAsk {
 		LocalPlayer p = AfkHelperClient.mc().player;
 		JsonObject extra = new JsonObject();
 		for (String k : List.of("place", "place_dim")) if (o.has(k)) extra.add(k, o.get(k));
-		ObtainChance.Est chance = ObtainChance.of(it, n, elytra(p));
+		ObtainCostly.Own own = ObtainCostly.own(o);
+		ObtainChance.Est chance = ObtainChance.of(it, n, elytra(p, own.things()));
 		// (the asker's own new order needs no line about the one it replaces)
 		drop("another order asked", from);
-		Pending q = new Pending(it, n, by, from, via, base, extra, System.currentTimeMillis(), chance);
+		Pending q = new Pending(it, n, by, from, via, base, extra, own, System.currentTimeMillis(), chance);
 		q.notes = List.copyOf(notes(q, p));
 		pending = q;
 		Map<String, Object> ev = new LinkedHashMap<>();
@@ -193,12 +212,12 @@ final class ObtainAsk {
 
 	/**
 	 * The estimate's kit as the order's start reads it: an elytra in the bag or worn (Obtain.start), and the elytra not
-	 * switched off (a costly thing that stays at the base).
+	 * switched off, nor left out by the order itself (a costly thing that stays at the base).
 	 */
-	private static boolean elytra(LocalPlayer p) {
+	private static boolean elytra(LocalPlayer p, Map<ObtainCostly.Thing, Boolean> own) {
 		return p != null && (ObtainSteps.count(p, "elytra") > 0
 			|| AfkHelperClient.itemId(p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)).equals("elytra"))
-			&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA);
+			&& !ObtainCostly.off(own).contains(ObtainCostly.Thing.ELYTRA);
 	}
 
 	/** The first of these players with a base on file, as {@code lookup} finds it; null for none. Blank names are skipped. */
@@ -220,6 +239,8 @@ final class ObtainAsk {
 	 */
 	static List<String> notes(Pending q, LocalPlayer p) {
 		List<String> n = new ArrayList<>();
+		String unknown = ObtainCostly.unknownNote(q.ownUnknown);
+		if (unknown != null) n.add(unknown);
 		double dist = -1, flat = -1;
 		int dy = 0;
 		boolean overworld = p != null && p.level().dimension().equals(Level.OVERWORLD);
@@ -266,18 +287,16 @@ final class ObtainAsk {
 	 * every switch on.
 	 */
 	private static List<String> costlyNotes(Pending q, LocalPlayer p) {
-		java.util.Set<ObtainCostly.Thing> off = ObtainCostly.off();
+		java.util.Set<ObtainCostly.Thing> off = ObtainCostly.off(q.own);
 		if (off.isEmpty()) return List.of();
-		// the autopilot's filter as the switches are now: after a restart it is set only at an order's start
-		ObtainCostly.push();
 		boolean base = q.base != null && Alto.playsWhole(q.item) && Alto.packOn();
-		Map<String, Integer> carried = new java.util.TreeMap<>();
-		if (p != null) {
-			for (int i = 0; i < 36; i++) carriedAdd(carried, p.getInventory().getItem(i));
-			for (var sl : new net.minecraft.world.entity.EquipmentSlot[]{net.minecraft.world.entity.EquipmentSlot.HEAD,
-					net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
-					net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.OFFHAND})
-				carriedAdd(carried, p.getItemBySlot(sl));
+		// the autopilot's filter as this order would have it while the bag is counted, then the order under way's again
+		Alto.costly(off);
+		Map<String, Integer> carried;
+		try {
+			carried = carriedOf(p);
+		} finally {
+			ObtainCostly.push();
 		}
 		List<String> pieces = new ArrayList<>();
 		for (var e : carried.entrySet()) pieces.add(ObtainCostly.piece(e.getKey(), e.getValue()));
@@ -328,9 +347,21 @@ final class ObtainAsk {
 		Pending q = pending;
 		if (q == null) return false;
 		LocalPlayer p = AfkHelperClient.mc().player;
-		q.chance = ObtainChance.of(q.item, q.count, elytra(p));
+		q.chance = ObtainChance.of(q.item, q.count, elytra(p, q.own));
 		q.notes = List.copyOf(notes(q, p));
 		return true;
+	}
+
+	/** What the buddy wears and carries of the things the autopilot's filter leaves at the base, item id to count. */
+	private static Map<String, Integer> carriedOf(LocalPlayer p) {
+		Map<String, Integer> carried = new java.util.TreeMap<>();
+		if (p == null) return carried;
+		for (int i = 0; i < 36; i++) carriedAdd(carried, p.getInventory().getItem(i));
+		for (var sl : new net.minecraft.world.entity.EquipmentSlot[]{net.minecraft.world.entity.EquipmentSlot.HEAD,
+				net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
+				net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.OFFHAND})
+			carriedAdd(carried, p.getItemBySlot(sl));
+		return carried;
 	}
 
 	private static void carriedAdd(Map<String, Integer> carried, net.minecraft.world.item.ItemStack st) {
@@ -429,10 +460,20 @@ final class ObtainAsk {
 	// ---------- the answer ----------
 
 	/** The order that waits starts, as a plain command with its base (home first when it is far). */
-	static void confirm() {
+	static void confirm() { confirm(ObtainCostly.Own.NONE); }
+
+	/**
+	 * As confirm, the yes with a choice of its own on top of the order's ("yes, but without totems"). With words after
+	 * "without" that name no costly thing the order does not start: it would take along what the player wanted left out.
+	 */
+	static void confirm(ObtainCostly.Own more) {
 		lapse(System.currentTimeMillis());
 		Pending q = pending;
 		if (q == null) { Exchange.emit("error", "msg", "obtain: no order waits for a yes"); return; }
+		if (!more.unknownWithout().isEmpty()) {
+			Exchange.emit("error", "msg", "obtain: " + ObtainCostly.unknownNote(more.unknownWithout()));
+			return;
+		}
 		pending = null;
 		JsonObject c = cmd();
 		c.addProperty("item", q.item);
@@ -449,6 +490,9 @@ final class ObtainAsk {
 			c.addProperty("home_first", true);
 		}
 		for (var e : q.extra.entrySet()) c.add(e.getKey(), e.getValue());
+		Map<ObtainCostly.Thing, Boolean> own = new java.util.HashMap<>(q.own);
+		own.putAll(more.things());
+		ObtainCostly.put(c, own);
 		// (the order under way keeps its Told until its stop event: that one says another order came first)
 		starting = new Told("pm".equals(q.via) ? q.from : null, q.item, q.count, q.by);
 		Obtain.command(c);
@@ -606,6 +650,7 @@ final class ObtainAsk {
 				o.addProperty("item", s.item());
 				o.addProperty("count", s.count());
 				o.addProperty("by", s.to() != null ? s.to() : from);
+				own(o, s.own());
 				Pending a = ask(o, from, "pm");
 				if (a == null) tell(from, "I can't work that order out now.");
 				else tell(from, askLines(a.what(), chanceWords(a.chance), a.notes, room(from)));
@@ -614,7 +659,9 @@ final class ObtainAsk {
 				// a bare yes only from the asker; "obtain yes" from any trusted player
 				if (q == null || bare && !from.equalsIgnoreCase(q.from)) { tell(from, "No order waits for a yes."); return; }
 				boolean armed = "pm".equals(q.via) && from.equalsIgnoreCase(q.from);
-				confirm();
+				String unknown = ObtainCostly.unknownNote(s.own().unknownWithout());
+				if (unknown != null) { tell(from, unknown + " The order still waits."); return; }
+				confirm(s.own());
 				// the asker of a whispered order hears of the start from its event; anyone else here
 				if (!q.item.equals(Obtain.item())) tell(from, "That order could not start.");
 				else if (!armed) tell(from, "On my way: " + q.what() + ".");

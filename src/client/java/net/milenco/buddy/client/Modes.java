@@ -63,7 +63,7 @@ final class Modes {
 		// an order of items: Soprano takes along on the way what the order and the kit lack (docs/obtain.md)
 		m.put("obtainTakeAlong", c.obtainTakeAlong);
 		// the costly things of an order: off, the player's own pieces of that kind stay at the base (ObtainCostly)
-		for (ObtainCostly.Thing t : ObtainCostly.Thing.values()) m.put(t.setting, ObtainCostly.on(t));
+		for (ObtainCostly.Thing t : ObtainCostly.Thing.values()) m.put(t.setting, ObtainCostly.standing(t));
 		// AFK mode and what the buddy does in it, each a switch in the panel
 		m.put("afk", c.afk);
 		m.put("lookAround", c.lookAround);

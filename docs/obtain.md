@@ -223,13 +223,20 @@ and a no keeps it at home. The notes also say what a switch off means for that o
 to the jungle instead of flying, which takes longer and comes home less often.") and that the estimate is for orders
 with the full kit. A mace or a trident needs no switch: the kit takes neither.
 
-Say it in the panel (**Obtain items**, **Costly things on an order**), in Telegram (`!obtain exclude elytra`,
+Say it in the panel (**Obtain items**, **Costly things on every order**), in Telegram (`!obtain exclude elytra`,
 `!obtain include elytra`, `!obtain exclude` alone lists what stays) or by whisper (`obtain exclude elytra`). The things
 by name: `elytra`, `totems`, `potions`, `shulkers`, `enchanted` (or `mending`, `unbreaking`), `diamond armour`,
 `netherite armour`, `diamond tools`, `netherite tools`; `diamond` or `netherite` alone means armour and tools both, and
 `elytra and totems` names two. All of them set the same switches, and so does `!set obtainUseElytra off` in
 Telegram: a change reaches an order that waits for its yes at once (its estimate and notes). The switches act on
 orders the autopilot plays.
+
+An order can carry its own choice, for that order alone: `get 9 blaze rods without totems`, `!obtain 9 blaze rods without
+potions but with the elytra`, or with the yes: `yes, but without totems`. In the panel it is **Costly things on this
+order**. The switches stay as they are, and the choice holds until the order ends, also after a restart. The question
+repeats it ("9 blaze rods without totems"). A word that names no costly thing is said back in the notes; a yes with such
+a word after `without` starts nothing. In a command the choice is `"without"` and `"with"`, lists of the switches' names
+or words.
 
 A chest out of reach, or one whose opening was given up twice in ten game minutes, is not walked back to for an item: the
 item is made or mined instead (the switch `container_given_up_skip`, on by default).

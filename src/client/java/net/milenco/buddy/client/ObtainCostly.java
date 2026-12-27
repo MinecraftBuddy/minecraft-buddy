@@ -14,7 +14,8 @@ import java.util.Set;
  * or carries of it when the order starts goes into the base's chests first (Obtain's pack leg). What the buddy makes or
  * finds on the way is its own and is used. The autopilot holds the filter (Costly); this class keeps the switches, gives
  * them to it (push, at an order's start and when one changes), works out the words that switch them ("exclude elytra")
- * and the notes an asked order gets. With every switch on nothing is different anywhere.
+ * and the notes an asked order gets. With every switch on nothing is different anywhere. An order may carry a choice of its
+ * own on top of the switches ("9 blaze rods without totems", Own): it holds for that order alone, and no switch changes.
  */
 final class ObtainCostly {
 	private ObtainCostly() {}
@@ -47,9 +48,27 @@ final class ObtainCostly {
 
 	// ---------- the switches ----------
 
-	/** Whether the thing may come along (its switch on). */
+	/** Whether the thing may come along on the order under way: its own choice, else the switch. */
 	static boolean on(Thing t) {
+		return order.getOrDefault(t, standing(t));
+	}
+
+	/** The thing's switch, whatever the order under way chose for itself. */
+	static boolean standing(Thing t) {
 		return on(t, AfkConfig.get());
+	}
+
+	/** The choice of the order under way, on top of the switches; empty for none. Not in the settings: it ends with the order. */
+	private static volatile Map<Thing, Boolean> order = Map.of();
+
+	static Map<Thing, Boolean> order() {
+		return order;
+	}
+
+	/** The order under way takes this choice (an empty one at its end), and the autopilot's filter goes by it at once. */
+	static void order(Map<Thing, Boolean> own) {
+		order = own == null ? Map.of() : Map.copyOf(own);
+		push();
 	}
 
 	/** Whether the thing may come along in these settings. */
@@ -83,9 +102,16 @@ final class ObtainCostly {
 		}
 	}
 
-	/** The things switched off, in their order; empty by default. */
+	/** The things that stay at the base on the order under way: the switches with its own choice on top; empty by default. */
 	static Set<Thing> off() {
-		return off(AfkConfig.get());
+		return off(order);
+	}
+
+	/** The things that stay at the base on an order with this choice of its own. */
+	static Set<Thing> off(Map<Thing, Boolean> own) {
+		Set<Thing> out = off(AfkConfig.get());
+		for (var e : own.entrySet()) if (e.getValue()) out.remove(e.getKey()); else out.add(e.getKey());
+		return out;
 	}
 
 	/** The things switched off in these settings. */
@@ -120,6 +146,77 @@ final class ObtainCostly {
 	 */
 	static void reloaded(AfkConfig before) {
 		if (differ(before, AfkConfig.get())) changed();
+	}
+
+	// ---------- an order's own choice ----------
+
+	/**
+	 * What an order says of the costly things itself: thing to whether it comes along, and the words after "without" and
+	 * after "with" that name none.
+	 */
+	record Own(Map<Thing, Boolean> things, List<String> unknownWithout, List<String> unknownWith) {
+		static final Own NONE = new Own(Map.of(), List.of(), List.of());
+
+		boolean known() {
+			return unknownWithout.isEmpty() && unknownWith.isEmpty();
+		}
+
+		List<String> unknown() {
+			List<String> out = new ArrayList<>(unknownWithout);
+			out.addAll(unknownWith);
+			return out;
+		}
+	}
+
+	/** One "without totems" or "with the elytra" of an order: its things, by words or by a setting's name. */
+	record Clause(boolean with, String words) {}
+
+	/** The choice of these clauses, the last word on a thing counting. */
+	static Own own(List<Clause> clauses) {
+		if (clauses.isEmpty()) return Own.NONE;
+		Map<Thing, Boolean> things = new java.util.EnumMap<>(Thing.class);
+		List<String> without = new ArrayList<>(), with = new ArrayList<>();
+		for (Clause c : clauses) {
+			Thing one = Thing.of(c.words().trim());
+			Named n = one != null ? new Named(Set.of(one), List.of()) : named(c.words());
+			for (Thing t : n.things()) things.put(t, c.with());
+			(c.with() ? with : without).addAll(n.unknown());
+		}
+		return new Own(things, without, with);
+	}
+
+	/** The choice in a command's fields: {@code "without"} and {@code "with"}, each a list of settings' names or words, or one of them. */
+	static Own own(com.google.gson.JsonObject o) {
+		List<Clause> out = new ArrayList<>();
+		for (String k : List.of("without", "with")) {
+			if (!o.has(k) || o.get(k).isJsonNull()) continue;
+			var e = o.get(k);
+			if (e.isJsonArray()) for (var x : e.getAsJsonArray()) out.add(new Clause(k.equals("with"), x.getAsString()));
+			else out.add(new Clause(k.equals("with"), e.getAsString()));
+		}
+		return own(out);
+	}
+
+	/** The choice as a command's fields (own reads them back), into {@code o}; nothing for an empty one. */
+	static void put(com.google.gson.JsonObject o, Map<Thing, Boolean> own) {
+		for (boolean with : new boolean[]{false, true}) {
+			com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+			for (Thing t : Thing.values()) if (own.containsKey(t) && own.get(t) == with) a.add(t.setting);
+			if (a.size() > 0) o.add(with ? "with" : "without", a);
+		}
+	}
+
+	/** The choice in words, to follow the order's: " without totems and potions, with the elytra"; empty for none. */
+	static String said(Map<Thing, Boolean> own) {
+		List<Thing> without = new ArrayList<>(), with = new ArrayList<>();
+		for (Thing t : Thing.values()) if (own.containsKey(t)) (own.get(t) ? with : without).add(t);
+		String a = without.isEmpty() ? "" : " without " + list(saidOf(without)), b = with.isEmpty() ? "" : " with " + list(saidOf(with));
+		return a + (a.isEmpty() || b.isEmpty() ? "" : ",") + b;
+	}
+
+	/** The note for words of an order that name no costly thing; null for none. */
+	static String unknownNote(List<String> unknown) {
+		return unknown.isEmpty() ? null : "Not known: " + list(quoted(unknown)) + ". After \"without\" or \"with\" say " + KNOWN + ".";
 	}
 
 	// ---------- in words: exclude and include ----------
@@ -159,7 +256,7 @@ final class ObtainCostly {
 		List<String> unknown = new ArrayList<>();
 		String w = words == null ? "" : words.toLowerCase(Locale.ROOT).replace("armor", "armour").replace("_", " ").trim();
 		if (w.isEmpty()) return new Named(out, unknown);
-		for (String part : w.split("\\s*(,|&|\\band\\b)\\s*")) {
+		for (String part : w.split("\\s*(,|&|\\band\\b|\\bor\\b)\\s*")) {
 			String p = part.trim().replaceAll("^(the|my|your|all my)\\s+", "").replaceAll("\\s+", " ");
 			if (p.isEmpty()) continue;
 			Set<Thing> t = WORDS.get(p);
@@ -185,7 +282,7 @@ final class ObtainCostly {
 		List<Thing> changed = new ArrayList<>();
 		boolean list = (words == null || words.isBlank());
 		for (Thing t : n.things()) {
-			if (on(t) == !exclude) continue;
+			if (standing(t) == !exclude) continue;
 			put(t, !exclude);
 			changed.add(t);
 		}
@@ -196,7 +293,7 @@ final class ObtainCostly {
 			// the order that waits for a yes goes by the switches as they are now
 			if (changed()) waiting = ObtainAsk.pending().what();
 		}
-		Said s = new Said(list ? "list" : exclude ? "exclude" : "include", changed, new ArrayList<>(off()), n.unknown(), waiting);
+		Said s = new Said(list ? "list" : exclude ? "exclude" : "include", changed, new ArrayList<>(off(Map.of())), n.unknown(), waiting);
 		Exchange.emit("obtain", "action", "costly", "verb", s.verb(), "changed", settings(changed), "changed_said", saidOf(changed),
 			"off", settings(s.off()), "off_said", saidOf(s.off()), "unknown", n.unknown(), "waiting", waiting);
 		return s;

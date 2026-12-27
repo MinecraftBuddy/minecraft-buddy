@@ -1274,7 +1274,7 @@ function modes(s) {
         '<input id="ob-n" class="n" type="number" min="1" max="2304" step="1" inputmode="numeric" value="' + esc(String(obN)) + '" aria-label="How many">' +
         '<input id="ob-to" class="to" list="names" placeholder="Deliver to" value="' + esc(obTo !== null ? obTo : known[0] || '') + '" aria-label="Deliver to">' +
         '<button type="button" class="btn small" data-obgo>Fetch</button></div><div id="ob-answer" class="obprog">' + esc(obAnswerNow()) + '</div><div id="ob-ask" class="obprog"></div>' +
-        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div>' + placesHtml() + '</div>' + swHtml(s, SW.obtain) + costlyHtml(s), 'obtain');
+        '<div id="ob-list" class="oblist" role="listbox" aria-label="Items"></div><div id="ob-prog" class="obprog"></div>' + ownHtml(s) + placesHtml() + '</div>' + swHtml(s, SW.obtain) + costlyHtml(s), 'obtain');
   obList();
   obtainProgress(s);
   followButtons();
@@ -1566,9 +1566,23 @@ function obtainProgress(s) {
 /* the costly things of an order, folded: each switch off keeps the player's own pieces of that kind at the base */
 let costlyOpen = false;
 function costlyHtml(s) {
-  return '<details class="obplaces" id="ob-costly-fold"' + (costlyOpen ? ' open' : '') + '><summary>Costly things on an order</summary>' +
+  return '<details class="obplaces" id="ob-costly-fold"' + (costlyOpen ? ' open' : '') + '><summary>Costly things on every order</summary>' +
     '<div class="obprog"><span>' + esc(nm('Switch a thing off to keep your own pieces of it at the base: {n} takes none from the chests and first puts what {n} wears or carries of it there. What {n} makes or finds on the way is used.')) + '</span></div>' +
     swHtml(s, SW.costly) + '</details>';
+}
+/* the same things for the order being typed alone: set from the switches, sent with the order where they differ, and back to
+   the switches once it is asked */
+let obOwn = {}, ownOpen = false;
+const ownOn = (s, k) => k in obOwn ? obOwn[k] : !!(s.settings && s.settings[k]);
+function ownHtml(s) {
+  return '<details class="obplaces" id="ob-own-fold"' + (ownOpen ? ' open' : '') + '><summary>Costly things on this order</summary>' +
+    '<div class="obprog"><span>' + esc(nm('What {n} may take along on the next order you fetch. Other orders keep the switches below.')) + '</span></div>' +
+    SW.costly.map(([k, name, how]) => '<button type="button" class="sw" role="switch" aria-checked="' + ownOn(s, k) + '" data-obown="' + k + '"><span class="tx"><b>' +
+      esc(name) + '</b>' + (how ? '<span>' + esc(how) + '</span>' : '') + '</span><span class="track"></span></button>').join('') + '</details>';
+}
+function ownFields(s) {
+  const own = Object.keys(obOwn).filter(k => obOwn[k] !== !!(s && s.settings && s.settings[k]));
+  return {without: own.filter(k => !obOwn[k]), with: own.filter(k => obOwn[k])};
 }
 let PL = null, plOpen = false, plAt = 0;
 function placesHtml() {
@@ -1603,6 +1617,7 @@ async function placesLoad() {
 // (toggle does not bubble: caught on the way down)
 document.addEventListener('toggle', ev => { if (ev.target.id !== 'ob-places-fold') return; plOpen = ev.target.open; if (plOpen) placesLoad(); }, true);
 document.addEventListener('toggle', ev => { if (ev.target.id === 'ob-costly-fold') costlyOpen = ev.target.open; }, true);
+document.addEventListener('toggle', ev => { if (ev.target.id === 'ob-own-fold') ownOpen = ev.target.open; }, true);
 document.addEventListener('input', ev => {
   if (ev.target.id === 'ob-q') { obQ = ev.target.value; obPick = ''; obList(); }
   else if (ev.target.id === 'ob-n') obN = ev.target.value;
@@ -1615,7 +1630,7 @@ async function obtainOrder() {
   if (!Number.isFinite(n) || n < 1 || n > 2304) { note('A count from 1 to 2304'); return; }
   const to = (obTo !== null ? obTo : ($('ob-to') && $('ob-to').value) || '').trim();
   // asked first: the order shows above the progress with its estimate, and Start sends it; a refusal shows in its place
-  try { const j = await post('/api/obtain', {item: obPick, count: n, to, ask: true}); obAnswer(obAnswerText(j.answer, '')); modeKey = ''; quick(); }
+  try { const j = await post('/api/obtain', {item: obPick, count: n, to, ask: true, ...ownFields(S)}); if (!j.answer || j.answer.type !== 'error') obOwn = {}; obAnswer(obAnswerText(j.answer, '')); modeKey = ''; quick(); }
   catch (e) { obAnswer('Not ordered: ' + e.message); }
 }
 function followButtons() {
@@ -3868,6 +3883,7 @@ document.addEventListener('click', async ev => {
   if (b.dataset.followStop !== undefined) { cmd({cmd: 'follow', on: false}, 'Stopped following'); return; }
   if (b.dataset.obpick) { obPick = b.dataset.obpick; obQ = obName(obPick); if ($('ob-q')) $('ob-q').value = obQ; obList(); return; }
   if (b.dataset.obgo !== undefined) { obtainOrder(); return; }
+  if (b.dataset.obown !== undefined) { obOwn[b.dataset.obown] = !ownOn(S || {}, b.dataset.obown); b.setAttribute('aria-checked', String(obOwn[b.dataset.obown])); return; }
   if (b.dataset.obstop !== undefined) { try { await post('/api/obtain', {stop: true}); note('Order stopped'); quick(); } catch (e) { note('Not stopped: ' + e.message); } return; }
   if (b.dataset.obyes !== undefined || b.dataset.obno !== undefined) {
     const yes = b.dataset.obyes !== undefined;

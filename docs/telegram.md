@@ -24,7 +24,8 @@ Keep costly things at home: `!obtain exclude elytra` keeps your elytra and its r
 `!obtain include elytra` lets them come along again. The same for `totems`, `potions`, `shulkers`, `enchanted` (Mending
 or Unbreaking), `diamond armour`, `netherite armour`, `diamond tools` and `netherite tools`; `diamond` or `netherite`
 alone means armour and tools both, and `elytra and totems` names two at once. `!obtain exclude` alone lists what stays
-at the base. These are the switches under Obtain items in the panel, so a change shows in both.
+at the base. For one order only, say it with the order: `!obtain 9 blaze rods without totems`, `with the elytra`, or
+`!obtain yes without totems`. These are the switches under Obtain items in the panel, so a change shows in both.
 
 Only the admins are heard: the Telegram user ids in Trusted players (Settings, Access). A message from anyone else gets
 no answer, but the panel's chat says so, with that person's Telegram user id; in a group only a line with `!` counts.

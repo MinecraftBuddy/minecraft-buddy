@@ -160,6 +160,7 @@ final class Obtain {
 				}
 			}
 			o.addProperty("since", since);
+			ObtainCostly.put(o, ObtainCostly.order());
 			// (order-ui) an asked order stays one after a restart, and its asker by whisper hears its end
 			if (asked) {
 				o.addProperty("asked", true);
@@ -211,7 +212,8 @@ final class Obtain {
 				return;
 			}
 			JsonObject o = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file())).getAsJsonObject();
-			start(o.get("item").getAsString(), o.get("count").getAsInt(), o.has("by") ? o.get("by").getAsString() : null, baseOf(o));
+			start(o.get("item").getAsString(), o.get("count").getAsInt(), o.has("by") ? o.get("by").getAsString() : null, baseOf(o), false,
+				ObtainCostly.own(o).things());
 			boolean packed = o.has("packed") && o.get("packed").getAsBoolean();
 			if (packed) packPending = false;
 			// (the costly things) the leave at home is the pack leg's first step: over once packed
@@ -315,6 +317,8 @@ final class Obtain {
 	}
 
 	private static void ended(String how, String why) {
+		// the order's own choice of the costly things ends with it: the switches hold again
+		ObtainCostly.order(Map.of());
 		// the base's guard is the order's: off with it, and so is the base's portal
 		Alto.guardBase(null, 0, null);
 		Alto.homePortal(null);
@@ -357,6 +361,9 @@ final class Obtain {
 			return;
 		}
 		String who = o.has("by") ? o.get("by").getAsString() : null;
+		ObtainCostly.Own own = ObtainCostly.own(o);
+		// (an asked order said its unknown words in its notes, before the yes)
+		if (!own.known()) { Exchange.emit("error", "msg", "obtain: " + ObtainCostly.unknownNote(own.unknown())); return; }
 		// (steering 212) the order names its base, the bed in the overworld: the base to pack from and to come home to. Kept
 		// with the order only, never in base.json: there it would replace the base a player tapped, and the buddy would keep
 		// and grow it after the order
@@ -370,7 +377,7 @@ final class Obtain {
 			Alto.givePlace(dim, place[0], place[1]);
 			Exchange.emit("obtain", "action", "place", "dim", dim, "x", Math.round(place[0]), "z", Math.round(place[1]));
 		} else if (!Places.giveKnown(it, base)) Alto.clearPlace();
-		start(it, n, who, base, o.has("asked") && o.get("asked").getAsBoolean());
+		start(it, n, who, base, o.has("asked") && o.get("asked").getAsBoolean(), own.things());
 		// (order-ui) an asked order: where its goods go at done (hand); only ObtainAsk sends it
 		if (o.has("asked") && o.get("asked").getAsBoolean() && item != null) {
 			asked = true;
@@ -498,13 +505,16 @@ final class Obtain {
 	 * A new order. {@code askedWords}: a player asked it (ObtainAsk sends {@code asked}), so its estimate is said as a player
 	 * reads it (ObtainChance.Est.line(true)); a plain command's, the practice rig's, as it always was.
 	 */
-	static void start(String it, int n, String who, BlockPos base, boolean askedWords) {
+	static void start(String it, int n, String who, BlockPos base, boolean askedWords) { start(it, n, who, base, askedWords, Map.of()); }
+
+	/** As start, with the order's own choice of the costly things on top of the switches (ObtainCostly.Own). */
+	static void start(String it, int n, String who, BlockPos base, boolean askedWords, Map<ObtainCostly.Thing, Boolean> own) {
 		homeBed = base;
 		// (fly_scout) a new order may scout once again
 		FlyHome.orderBegins();
 		packPending = base != null && Alto.packOn();
 		// (the costly things) the switches to the autopilot's filter; the leave at home only with one switched off
-		ObtainCostly.push();
+		ObtainCostly.order(own);
 		leavePending = packPending && !ObtainCostly.off().isEmpty();
 		leaveSaid = null;
 		Alto.leaveForget();
@@ -547,7 +557,11 @@ final class Obtain {
 		LocalPlayer p = AfkHelperClient.mc().player;
 		// the route through the overworld off until the order's danger is known (deepOrder), and where the order began
 		ObtainRoute.reset(p != null && p.level().dimension().equals(Level.OVERWORLD));
-		if (on()) stop("a new order");
+		if (on()) {
+			stop("a new order");
+			// (the stop cleared the choice of the order before this one, and with it this one's)
+			ObtainCostly.order(own);
+		}
 		// (order_stops_chores, on; a fault fix of 17 Dec 2026) a chest visit, a chore or a furnace round under way when the
 		// order begins would go on beside it: their menus come before the order's in Follow.tick, so the chest the pack or
 		// the store opens was taken over and the goods moved before the store counted them ('done' with nothing stored)

@@ -19,6 +19,8 @@ import java.util.regex.Pattern;
  * ({@code diamond blocks}): a name the planner does not know is tried without its plural ending;</li>
  * <li>{@code for Alex} or {@code to Alex} at the end, or {@code me} first, names who gets it (the name keeps its
  * capitals);</li>
+ * <li>{@code without totems} or {@code with the elytra} after the item: the order's own choice of the costly things
+ * (ObtainCostly.Own), also after a yes;</li>
  * <li>{@code yes}, {@code no}, {@code stop} and no words at all are answers and a question, not orders; a line that starts
  * with a yes-word ("yes please", "ok do it") or a no-word ("no thanks", "never mind") is that answer;</li>
  * <li>trailing fillers and punctuation are dropped ("please", "thanks", "thank you", "?", "!", ",").</li>
@@ -56,8 +58,44 @@ final class ObtainWords {
 	 * The words worked out. {@code item}, {@code count} and {@code to} for an order ({@code to} null when nobody was
 	 * named); {@code rest} the words after a verb, or the name tried for an unknown item.
 	 */
-	record Said(Kind kind, String item, int count, String to, String rest) {
+	record Said(Kind kind, String item, int count, String to, String rest, ObtainCostly.Own own) {
+		Said(Kind kind, String item, int count, String to, String rest) { this(kind, item, count, to, rest, ObtainCostly.Own.NONE); }
+
 		static Said of(Kind k) { return new Said(k, null, 0, null, ""); }
+
+		/** The same with the order's (or the yes's) own choice of the costly things. */
+		Said with(ObtainCostly.Own o) { return new Said(kind, item, count, to, rest, o); }
+	}
+
+	/** A line in two: the words before the first "without" or "with", and what each of those is followed by. */
+	record Cut(String line, List<ObtainCostly.Clause> clauses) {}
+
+	private static final Pattern CLAUSE = Pattern.compile("(?:^|[\\s,]+)(?:(?:but|and)\\s+)*(without|with)\\s+", Pattern.CASE_INSENSITIVE);
+	private static final Pattern RECEIVER = Pattern.compile("\\s+(?:for|to|voor|aan)\\s+\\.?[A-Za-z0-9_]{2,16}$", Pattern.CASE_INSENSITIVE);
+
+	/**
+	 * "9 blaze rods without totems but with the elytra for Alex": the order's words ("9 blaze rods for Alex") and its own
+	 * choice of the costly things. A line that begins with either word is left whole.
+	 */
+	static Cut cut(String text) {
+		var m = CLAUSE.matcher(text);
+		if (!m.find() || text.substring(0, m.start()).isBlank()) return new Cut(text, List.of());
+		String head = text.substring(0, m.start());
+		List<ObtainCostly.Clause> out = new ArrayList<>();
+		boolean more = true;
+		while (more) {
+			boolean with = m.group(1).equalsIgnoreCase("with");
+			int from = m.end();
+			more = m.find();
+			String words = text.substring(from, more ? m.start() : text.length()).trim();
+			var to = RECEIVER.matcher(words);
+			if (to.find()) {
+				head += to.group();
+				words = words.substring(0, to.start());
+			}
+			out.add(new ObtainCostly.Clause(with, words));
+		}
+		return new Cut(head, out);
 	}
 
 	/** The words that start an order in a whisper ("get 4 diamond blocks"); the rest is the order. */
@@ -134,12 +172,13 @@ final class ObtainWords {
 		Verb v = verb(text);
 		if (v != null) {
 			Said s = parse(v.rest(), asker, known);
-			boolean item = s.kind() == Kind.ORDER || s.kind() == Kind.COUNT && singulars(s.item()).stream().anyMatch(known);
+			// (inside a sentence "with" may be anything: "get some bread with me" is an order only when the words after it are known)
+			boolean item = s.kind() == Kind.ORDER && s.own().known() || s.kind() == Kind.COUNT && singulars(s.item()).stream().anyMatch(known);
 			boolean take = v.first() && !v.word().equals("get") || item;
-			if (take) return new Heard(s.kind() == Kind.ORDER && s.to() == null ? new Said(Kind.ORDER, s.item(), s.count(), asker, s.rest()) : s, false);
+			if (take) return new Heard(s.kind() == Kind.ORDER && s.to() == null ? new Said(Kind.ORDER, s.item(), s.count(), asker, s.rest(), s.own()) : s, false);
 		}
 		Kind a = answer(text);
-		return a == null ? null : new Heard(Said.of(a), true);
+		return a == null ? null : new Heard(yesWith(a, text), true);
 	}
 
 	/**
@@ -154,6 +193,11 @@ final class ObtainWords {
 		if (YES.contains(first)) return Kind.YES;
 		if (NO.contains(first) || first.equals("nevermind") || t.startsWith("never mind")) return Kind.NO;
 		return null;
+	}
+
+	/** The answer, a yes with its own choice of the costly things ("yes, but without totems"). */
+	private static Said yesWith(Kind a, String text) {
+		return a == Kind.YES ? Said.of(a).with(ObtainCostly.own(cut(trim(text)).clauses())) : Said.of(a);
 	}
 
 	/** The line without the fillers and punctuation at its end: "4 diamond blocks, please!" is "4 diamond blocks". */
@@ -176,10 +220,16 @@ final class ObtainWords {
 	 * pickaxe", "for me"); null when unknown. {@code known}: the planner knows a way to this item id.
 	 */
 	static Said parse(String text, String asker, Predicate<String> known) {
-		String t = trim(text == null ? "" : text).replace(',', ' ').trim();
-		if (t.isEmpty()) return Said.of(Kind.STATUS);
+		String t = trim(text == null ? "" : text);
+		if (t.replace(',', ' ').isBlank()) return Said.of(Kind.STATUS);
 		Kind a = answer(t);
-		if (a != null) return Said.of(a);
+		if (a != null) return yesWith(a, t);
+		// (exclude and include take their own words, whatever they are)
+		if (!VERBS.containsKey(t.split("[\\s,]+")[0].toLowerCase(Locale.ROOT))) {
+			Cut c = cut(t);
+			if (!c.clauses().isEmpty()) return parse(c.line(), asker, known).with(ObtainCostly.own(c.clauses()));
+		}
+		t = t.replace(',', ' ').trim();
 		List<String> w = new ArrayList<>(Arrays.asList(t.split("\\s+")));
 		Kind verb = VERBS.get(w.get(0).toLowerCase(Locale.ROOT));
 		if (verb != null) return new Said(verb, null, 0, null, String.join(" ", w.subList(1, w.size())));
