@@ -31,7 +31,12 @@ public final class RunKeepAhead {
     public static final double COST = ActionCosts.WALK_ONE_BLOCK_COST * 20;
 
     // the chasers' feet as the main thread saw them (the search thread never touches an entity), and the nearest's distance
-    public record Chase(double[] x, double[] y, double[] z, double nearest) {
+    // pack: an angry pack of zombified piglins is among them (run_pack_no_back)
+    public record Chase(double[] x, double[] y, double[] z, double nearest, boolean pack) {
+        public Chase(double[] x, double[] y, double[] z, double nearest) {
+            this(x, y, z, nearest, false);
+        }
+
         public int size() {
             return x.length;
         }
@@ -61,6 +66,44 @@ public final class RunKeepAhead {
     // the chasers' feet as one snapshot, null for none
     public static Chase chase(double[] x, double[] y, double[] z, double nearest) {
         return x == null || x.length == 0 ? null : new Chase(x, y, z, nearest);
+    }
+
+    // (Tuning run_pack_no_back, a fix of 27 Dec 2026, on) a run from an angry pack of zombified piglins does not lead back past it. three things
+    // let it: those that had not struck yet were no chasers, the search forecast the blows of its way (113 hp for one that went
+    // through nine of them) and did not charge them, and any cell 17 from the pack ended a search, so it felt its way into a pocket
+    // two to four cells at a time, the way out of which led through them. so with three or more after the buddy they are all chasers
+    // (PiglinPackWatch), the forecast is charged (PACK_HP a hp, as run_melee_hp) and the goal looks PACK_CLEAR past them,
+    // as far as they are watched
+    public static final String PACK_KEY = "run_pack_no_back";
+    public static final double PACK_CLEAR = 24;
+    public static final double PACK_HP = 1;
+
+    public static boolean packOn() {
+        return Tuning.get(PACK_KEY, 0) > 0;
+    }
+
+    // the same chasers with the pack's feet {x, y, z} added, those already in it (the same feet) once; no pack: as they were
+    public static Chase withPack(Chase chase, java.util.List<double[]> pack, double px, double py, double pz) {
+        if (pack.isEmpty()) return chase;
+        java.util.List<double[]> all = new java.util.ArrayList<>(pack);
+        double nearest = chase == null ? Double.POSITIVE_INFINITY : chase.nearest();
+        for (double[] p : pack) nearest = Math.min(nearest, Math.sqrt((p[0] - px) * (p[0] - px) + (p[1] - py) * (p[1] - py) + (p[2] - pz) * (p[2] - pz)));
+        for (int i = 0; chase != null && i < chase.size(); i++) {
+            double[] c = {chase.x()[i], chase.y()[i], chase.z()[i]};
+            if (pack.stream().noneMatch(p -> java.util.Arrays.equals(p, c))) all.add(c);
+        }
+        return new Chase(all.stream().mapToDouble(p -> p[0]).toArray(), all.stream().mapToDouble(p -> p[1]).toArray(),
+                all.stream().mapToDouble(p -> p[2]).toArray(), nearest, true);
+    }
+
+    // how far off the crowd a cell has to be to end the run's search
+    public static double clear(Chase chase, double usual) {
+        return chase != null && chase.pack() ? Math.max(usual, PACK_CLEAR) : usual;
+    }
+
+    // the weight of the blows the search forecasts
+    public static double meleeHp(Chase chase, double weight) {
+        return chase == null ? 0 : chase.pack() ? Math.max(weight, PACK_HP) : weight;
     }
 
     // what the search adds to a move from (fx, fy, fz) to (tx, ty, tz) under the rule: COST for a pillar or a move that breaks

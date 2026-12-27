@@ -266,4 +266,44 @@ public class RunKeepAheadTest {
         // a start past the end checks nothing
         assertEquals(-1, RunKeepAhead.stale(pack, xs, ys, zs, 50));
     }
+
+    // ---- run_pack_no_back
+
+    private static final java.util.List<double[]> PIGLINS = java.util.List.of(new double[]{0.5, 64, 20.5}, new double[]{0.5, 64, 22.5},
+            new double[]{0.5, 64, 24.5});
+
+    @Test
+    public void aPackThatHasNotStruckIsChasersToo() {
+        RunKeepAhead.Chase chase = RunKeepAhead.withPack(null, PIGLINS, 0.5, 64, 29.5);
+        assertEquals(3, chase.size());
+        assertEquals(5, chase.nearest(), 1e-9);
+        assertTrue(chase.pack());
+        // no pack: as it was
+        assertEquals(CHASE, RunKeepAhead.withPack(CHASE, java.util.List.of(), 0.5, 64, 29.5));
+        assertFalse(CHASE.pack());
+    }
+
+    @Test
+    public void oneThatHasStruckCountsOnce() {
+        RunKeepAhead.Chase chase = RunKeepAhead.withPack(CHASE, PIGLINS, 0.5, 64, 29.5);
+        // 20.5 and 22.5 are in both, 21.5 only among the foes
+        assertEquals(4, chase.size());
+    }
+
+    @Test
+    public void theRunsGoalLooksFartherPastThePack() {
+        // 19 past the nearest of the crowd at z 22.5, 41 from the origin
+        assertTrue(run(CHASE).isInGoal(0, 64, 41));
+        RunKeepAhead.Chase pack = RunKeepAhead.withPack(CHASE, PIGLINS, 0.5, 64, 29.5);
+        assertFalse(run(pack).isInGoal(0, 64, 41));
+        assertTrue(run(pack).isInGoal(0, 64, 47));
+        assertTrue(run(pack).heuristic(0, 64, 41) > 0);
+    }
+
+    @Test
+    public void onlyAPackPaysForTheBlowsForecast() {
+        assertEquals(0, RunKeepAhead.meleeHp(null, 0), 0);
+        assertEquals(0, RunKeepAhead.meleeHp(CHASE, 0), 0);
+        assertEquals(RunKeepAhead.PACK_HP, RunKeepAhead.meleeHp(RunKeepAhead.withPack(CHASE, PIGLINS, 0.5, 64, 29.5), 0), 0);
+    }
 }

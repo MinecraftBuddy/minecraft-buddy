@@ -42,18 +42,23 @@ public abstract class GoalRunAwayFromCrowd implements Goal, SnapshotGoal {
 
     @Override
     public boolean isInGoal(int x, int y, int z) {
-        return CrowdRepulsion.inGoal(_crowd, _distance, flat(), x, y, z);
+        return CrowdRepulsion.inGoal(_crowd, distance(_distance), flat(), x, y, z);
     }
 
     @Override
     public double heuristic(int x, int y, int z) {
-        return CrowdRepulsion.heuristic(_crowd, _distance, flat(), x, y, z);
+        return CrowdRepulsion.heuristic(_crowd, distance(_distance), flat(), x, y, z);
     }
 
     // the crowd's distance without the height: a pit, a pillar or a drop is no further from them (GoalCommittedRun under
     // Tuning run_keep_ahead). off by default, every block of distance counts
     protected boolean flat() {
         return false;
+    }
+
+    // how far off the crowd a cell has to be; the usual one unless a run says else (GoalCommittedRun, run_pack_no_back)
+    protected double distance(double usual) {
+        return usual;
     }
 
     // the tests' crowd, as refresh would have seen it (no entity without a world)

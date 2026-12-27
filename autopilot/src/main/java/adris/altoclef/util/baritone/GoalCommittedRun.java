@@ -128,6 +128,12 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
         return _chase != null;
     }
 
+    // (run_pack_no_back) an angry pack among them: farther past it than from other mobs
+    @Override
+    protected double distance(double usual) {
+        return RunKeepAhead.clear(_chase, usual);
+    }
+
     // (run_keep_ahead) the chasers a search starting now prices its moves by (AStarPathFinder), null for none
     public RunKeepAhead.Chase chase() {
         return _chase;

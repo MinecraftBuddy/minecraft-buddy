@@ -1778,6 +1778,8 @@ public final class Tuning {
             // r3). over 136 runs from two wither skeletons or more those with a forecast of 10 hp or more (42) lost 8.3 hp in 12 s,
             // the others 3.2 (tools/runhp.py). the value is the weight
             java.util.Map.entry("run_melee_hp", 0.0),
+            // (27 Dec 2026, a fix, on) a run from an angry pack of zombified piglins does not lead back past it (RunKeepAhead.withPack)
+            java.util.Map.entry("run_pack_no_back", 1.0),
             java.util.Map.entry("spawner_wait_cap", 90.0),
             // (fixes of 18 Nov 2026, three live looks at the newest build: stalls of 11 to 40 minutes at full health)
             // the fill where the buddy stands only in a source: in a cave stream the click every 3 s filled nothing and cut the

@@ -1269,6 +1269,14 @@ final class CombatBrain {
                 java.util.Arrays.copyOf(z, k), nearest);
     }
 
+    // (run_pack_no_back) an angry pack after the buddy, struck or not, among the chasers
+    private static adris.altoclef.util.helpers.RunKeepAhead.Chase withPack(LocalPlayer player, adris.altoclef.util.helpers.RunKeepAhead.Chase chase) {
+        if (!adris.altoclef.util.helpers.RunKeepAhead.packOn() || !(player.level() instanceof net.minecraft.client.multiplayer.ClientLevel world)) return chase;
+        List<double[]> feet = new ArrayList<>();
+        for (Mob m : adris.altoclef.util.helpers.PiglinPackWatch.pack(world, player)) feet.add(new double[]{m.getX(), m.getY(), m.getZ()});
+        return adris.altoclef.util.helpers.RunKeepAhead.withPack(chase, feet, player.getX(), player.getY(), player.getZ());
+    }
+
     private List<? extends Mob> _crowdWardens = List.of();
     private List<Mob> _piglinPack = List.of();
 
@@ -1390,7 +1398,7 @@ final class CombatBrain {
             }
         }
         _underFire = adris.altoclef.util.baritone.GoalCommittedRun.lineOn() ? underFire(mobs, foes) : List.of();
-        _chase = dimension == Dimension.NETHER && adris.altoclef.util.helpers.RunKeepAhead.on() ? chase(player, mobs, foes, _commit.shaking()) : null;
+        _chase = dimension == Dimension.NETHER && adris.altoclef.util.helpers.RunKeepAhead.on() ? withPack(player, chase(player, mobs, foes, _commit.shaking())) : null;
         // the hold's re-run source: who threw the last projectile at us, when it is a blaze or a skeleton. the run steers around it
         // like around any foe, the hostile list alone would leave it blind to a thrower it never carried
         Mob shooter = rangedSource(player, now);

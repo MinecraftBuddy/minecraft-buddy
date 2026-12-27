@@ -115,7 +115,7 @@ public final class AStarPathFinder extends AbstractNodeCostSearch {
         // cells beside a chaser cost RunKeepAhead.COST each. the chasers as they were when this search started; null for none
         adris.altoclef.util.helpers.RunKeepAhead.Chase chase = goal instanceof adris.altoclef.util.baritone.GoalCommittedRun run ? run.chase() : null;
         // (run_melee_hp) and the blows forecast for the cell at the tick it is reached, by this weight; 0 for none
-        double meleeHp = chase == null ? 0 : adris.altoclef.util.helpers.Tuning.get("run_melee_hp", 0);
+        double meleeHp = adris.altoclef.util.helpers.RunKeepAhead.meleeHp(chase, adris.altoclef.util.helpers.Tuning.get("run_melee_hp", 0));
         adris.altoclef.util.helpers.RunKeepAhead.Open open = (x, y, z) -> MovementHelper.canWalkThrough(calcContext, x, y, z);
         while (!openSet.isEmpty() && numEmptyChunk < pathingMaxChunkBorderFetch && !cancelRequested) {
             if ((numNodes & (timeCheckInterval - 1)) == 0) { // only call this once every 64 nodes (about half a millisecond)
