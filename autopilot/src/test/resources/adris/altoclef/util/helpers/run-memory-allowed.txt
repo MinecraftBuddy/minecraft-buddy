@@ -175,7 +175,7 @@ adris.altoclef.util.helpers.DangerShadow#bitAt,biting,burnClock,burnFireRes,coun
 adris.altoclef.util.helpers.DownTrail#GLOBAL the trail of the body's own steps, fed every tick; it restarts on a dimension change or a jump of more than 24 blocks
 adris.altoclef.util.helpers.FireRes#routeMeleeAt,routePast,routeSpawner a clock and two values the route writes on every say; read only while the say is fresh, and the distance is for log lines only
 adris.altoclef.util.helpers.FuelPolicy#planPlanks the plan of the task under way, recomputed whenever the bag's fuel is counted (WoodFuel.refresh) and cleared by GamerTask
-adris.altoclef.util.helpers.GhastCover#_ballSeenAt the real time a fireball was seen, compared within a few seconds
+adris.altoclef.util.helpers.GhastCover#_ballSeenAt,riseSaid the real time a fireball was seen, compared within a few seconds, and a log throttle
 adris.altoclef.util.helpers.HomePortal#_portal the base's portal; set when the order's base is worked out and checked against the world before each use
 adris.altoclef.util.helpers.HotbarTools#GUARD,refusedSaid a swap guard that works in windows of 5 and 60 real seconds, and a log throttle
 adris.altoclef.util.helpers.KelpReach#SEEN a verdict per kelp valid for 5 real minutes, and decided again whenever the kelp is in view

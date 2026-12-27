@@ -215,9 +215,14 @@ public final class GhastCover {
         return Math.abs(last[1] - ay) <= Math.max(BACK_RISE, Math.hypot(last[0] - ax, last[2] - az) / 2);
     }
 
-    // the last ground, or null when ghast_ground_rise turns it down (a line each time, so the ledger can count them)
+    private static long riseSaid;
+
+    // the last ground, or null when ghast_ground_rise turns it down (a line once a second: asked each tick, it was 88 lines in 3 minutes)
     private static int[] rise(int[] last, int ax, int ay, int az) {
         if (last == null || !riseOn() || withinRise(last, ax, ay, az)) return last;
+        long real = System.currentTimeMillis();
+        if (real - riseSaid < 1000 && real >= riseSaid) return null;
+        riseSaid = real;
         Debug.logInternal("ghast shelter: the last ground at " + last[0] + "," + last[1] + "," + last[2] + " is " + (last[1] - ay)
                 + " up from the feet, the pillar is no way back (ghast_ground_rise)");
         return null;
