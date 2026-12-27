@@ -46,6 +46,9 @@ public final class PackAway {
     private long since;
     private long packAt;
     private long restUntil = Long.MIN_VALUE;
+    // walks that ran into their cap since the last pack was shaken off: after WALKS of them the full rest
+    static final int WALKS = 2;
+    private int capped;
 
     public static boolean on() {
         return Tuning.get(KEY, 0) > 0;
@@ -109,9 +112,14 @@ public final class PackAway {
         if (now - packAt >= CALM) {
             String why = end(now, "none after the buddy for " + CALM / 20 + " s");
             restUntil = Long.MIN_VALUE;
+            capped = 0;
             return why;
         }
-        return now - since >= CAP ? end(now, "past its cap") : null;
+        if (now - since < CAP) return null;
+        // still angry: soon again, or the task walks back into them within the rest
+        if (pack && ++capped < WALKS) return cut(now, "past its cap, the pack still angry");
+        capped = 0;
+        return end(now, "past its cap");
     }
 
     // over before its cap

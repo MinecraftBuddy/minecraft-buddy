@@ -68,6 +68,23 @@ public class PiglinPackTest {
         assertFalse(walk(2, 14, 0.17, 20, true).isPack());
     }
 
+    // realfort-wegrennen-proef r9: known out of reach while angry, a pack again the moment it is near, forgotten when calm or gone
+    @Test
+    public void aFarOneIsKnownWhileAngry() {
+        PiglinPack p = walk(3, 14, 0.17, 20, true);
+        p.tick(21, List.of(at(1, 30, true), at(2, 31, true), at(3, 32, true)), 0, 64, 0);
+        assertFalse(p.isPack());
+        assertEquals(3, p.known());
+        p.tick(22, List.of(at(1, 22, true), at(2, 22, true), at(3, 23, true)), 0, 64, 0);
+        assertTrue(p.isPack());
+        p.tick(23, List.of(at(1, 30, false), at(2, 31, true)), 0, 64, 0);
+        assertEquals(1, p.known());
+        p.tick(24, List.of(), 0, 64, 0);
+        assertEquals(0, p.known());
+        // never after the buddy: not known either
+        assertEquals(0, walk(5, 40, 0.17, 20, true).known());
+    }
+
     @Test
     public void itHoldsWhileAngryAndEndsWithIt() {
         PiglinPack p = walk(3, 14, 0.17, 20, true);

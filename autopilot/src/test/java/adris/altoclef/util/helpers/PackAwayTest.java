@@ -89,6 +89,11 @@ public class PackAwayTest {
         assertNull(away.over(100 + PackAway.CAP - 1, true, true));
         long end = 100 + PackAway.CAP;
         assertNotNull(away.over(end, true, true));
+        // the pack still angry: soon a second walk, and only after that the full rest
+        assertTrue(away.asks(end + PackAway.REST_SHORT, PACK, 12));
+        away.begin(PackAway.Mode.WALK, end + PackAway.REST_SHORT);
+        end += PackAway.REST_SHORT + PackAway.CAP;
+        assertNotNull(away.over(end, true, true));
         assertFalse(away.asks(end + PackAway.REST - 1, PACK, 12));
         assertTrue(away.asks(end + PackAway.REST, PACK, 12));
         // a new world with an older clock

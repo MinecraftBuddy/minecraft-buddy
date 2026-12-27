@@ -51,6 +51,12 @@ public final class PiglinPack {
 
     private final PackRunEarly.Track track = new PackRunEarly.Track();
     private final Set<Integer> after = new HashSet<>();
+    // (zp_pack_away) those of after and the ones that were in it and are farther than NEAR now, out to KEEP, for as long as they are angry: five stood 21 to
+    // 23 blocks off behind a wall, were forgotten past 24, and the buddy walked back to them, a pack again only at 4.5 blocks
+    // (realfort-wegrennen-proef r9)
+    static final double NEAR = 24;
+    public static final double KEEP = 48;
+    private final Set<Integer> known = new HashSet<>();
     private double nearest = Double.POSITIVE_INFINITY;
     private int nearestId = -1;
 
@@ -63,6 +69,11 @@ public final class PiglinPack {
             if (!s.angry()) continue;
             angry.add(s.id());
             track.note(s.id(), now, s.x(), s.y(), s.z());
+            if (s.distance() > NEAR) {
+                after.remove(s.id());
+                continue;
+            }
+            if (known.contains(s.id())) after.add(s.id());
             if (!after.contains(s.id()) && s.distance() <= RANGE
                     && PackRunEarly.closing(track.then(s.id(), now), s.x(), s.y(), s.z(), px, py, pz) >= CLOSING) {
                 after.add(s.id());
@@ -74,10 +85,17 @@ public final class PiglinPack {
         }
         track.prune(now);
         after.retainAll(angry);
+        known.addAll(after);
+        known.retainAll(angry);
     }
 
     public Set<Integer> after() {
         return after;
+    }
+
+    // the angry ones it has known after the buddy, out to KEEP
+    public int known() {
+        return known.size();
     }
 
     public double nearest() {
@@ -95,6 +113,7 @@ public final class PiglinPack {
     public void clear() {
         track.clear();
         after.clear();
+        known.clear();
         nearest = Double.POSITIVE_INFINITY;
         nearestId = -1;
     }

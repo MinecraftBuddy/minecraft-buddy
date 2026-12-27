@@ -541,7 +541,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
         boolean ledge = away.mode() == adris.altoclef.util.helpers.PackAway.Mode.LEDGE;
         long held = away.held(now);
-        String over = ledge && now % 10 == 0 && shotAt(mod) ? away.cut(now, "a ghast or a blaze has a line") : away.over(now, !pack.isEmpty(), above);
+        String over = ledge && now % 10 == 0 && shotAt(mod) ? away.cut(now, "a ghast or a blaze has a line") : away.over(now, !pack.isEmpty()
+                || !ledge && adris.altoclef.util.helpers.PiglinPackWatch.packKnown(mod.getWorld(), player), above);
         if (over != null) {
             _packWalk = null;
             Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: over after %d s, %s, nearest %.1f (hp %.1f, zp_pack_away)", held / 20, over, nearest, player.getHealth()));

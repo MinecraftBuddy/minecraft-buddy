@@ -20,8 +20,8 @@ public final class PiglinPackWatch {
 
     // ZombifiedPiglin's own name for the speed it gains while angry
     private static final Identifier ATTACKING = Identifier.withDefaultNamespace("attacking");
-    // looked at a little past PiglinPack.RANGE, so one that walks in has its second behind it
-    private static final double LOOK = 24;
+    // looked at past PiglinPack.RANGE, so one that walks in has its second behind it, and one known is not forgotten while it is angry
+    private static final double LOOK = PiglinPack.KEEP;
 
     private static final PiglinPack watch = new PiglinPack();
     private static ClientLevel level;
@@ -127,6 +127,12 @@ public final class PiglinPackWatch {
             way = PackWayOut.find((x, y, z) -> cell(world, x, y, z), player.getBlockX(), player.getBlockY(), player.getBlockZ(), pack);
         }
         return new PiglinPack.Facts(Set.copyOf(watch.after()), watch.nearest(), way, watch.nearestId());
+    }
+
+    // (zp_pack_away) a pack known after the buddy is still angry within PiglinPack.KEEP, near or not
+    public static boolean packKnown(ClientLevel world, LocalPlayer player) {
+        look(world, player);
+        return watch.known() >= PiglinPack.PACK;
     }
 
     public static int count() {
