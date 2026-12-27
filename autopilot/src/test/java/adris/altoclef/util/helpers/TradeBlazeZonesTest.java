@@ -10,20 +10,26 @@ import static org.junit.Assert.assertTrue;
 // search's walks a while, the walker's own zone open; and trade_wastes_grace: wastes in view give the search's bound more time
 public class TradeBlazeZonesTest {
 
-    @org.junit.BeforeClass
-    public static void bootstrap() {
-        net.minecraft.SharedConstants.tryDetectVersion();
-        net.minecraft.server.Bootstrap.bootStrap();
-    }
-
-    // an order for a thing made of rods makes a rods task every tick, only to compare it with the one that runs
+    // an order for a thing made of rods makes a rods task every tick, only to compare it with the one that runs: the making itself
+    // (which needs a running game, so its code is read here) may not start the route over, or each tick wipes the zones
     @Test
-    public void makingAnotherRodsTaskLeavesTheZones() {
-        TradeBlazeZones.INSTANCE.clear();
-        TradeBlazeZones.INSTANCE.note(100, 100, 1000);
-        new adris.altoclef.tasks.resources.CollectBlazeRodsTask(2);
-        assertEquals(1, TradeBlazeZones.INSTANCE.live(1000));
-        TradeBlazeZones.INSTANCE.clear();
+    public void makingARodsTaskLeavesTheZones() throws Exception {
+        java.util.List<String> callers = new java.util.ArrayList<>();
+        int asm = org.objectweb.asm.Opcodes.ASM9;
+        try (java.io.InputStream in = getClass().getClassLoader().getResourceAsStream("adris/altoclef/tasks/resources/CollectBlazeRodsTask.class")) {
+            new org.objectweb.asm.ClassReader(in).accept(new org.objectweb.asm.ClassVisitor(asm) {
+                @Override
+                public org.objectweb.asm.MethodVisitor visitMethod(int access, String method, String desc, String signature, String[] thrown) {
+                    return new org.objectweb.asm.MethodVisitor(asm) {
+                        @Override
+                        public void visitMethodInsn(int op, String owner, String name, String d, boolean itf) {
+                            if (owner.endsWith("/RouteRules") && name.equals("reset")) callers.add(method);
+                        }
+                    };
+                }
+            }, 0);
+        }
+        assertEquals(java.util.List.of("beginOrder"), callers);
     }
 
     @Test
