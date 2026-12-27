@@ -2965,6 +2965,8 @@ public class CollectBlazeRodsTask extends ResourceTask {
     private long _campWalkStall;
     // (camp_stall_gaps) the give-up's own clock, with the chases between the walk's ticks, and the rods at the walk's last tick
     private long _campWalkStallAll;
+    // (camp_stall_shelter) the shelter's count at the last look, and the ticks left out since the walk last came nearer
+    private long _campShelterSeen, _campShelterUsed;
     // (camp_stall_rods) the give-up's clock held at nought for STALL_S after a rod or a kill near the spawner, and whether the
     // line for a spawner it kept that the plain clock would have dropped is said (once until the plain clock starts again)
     private long _campWalkStallRods;
@@ -3285,6 +3287,13 @@ public class CollectBlazeRodsTask extends ResourceTask {
             step = 0;
             stepAll = 0;
         }
+        // (camp_stall_shelter) the ghast shelter's ticks since the last look come off
+        long sheltered = mod.getGhastShelterChain() == null ? 0 : mod.getGhastShelterChain().heldTicks();
+        long off = adris.altoclef.util.helpers.CampStallRules.shelterOff(adris.altoclef.util.helpers.CampStallRules.shelterOn(), stepAll,
+                sheltered - _campShelterSeen, _campShelterUsed);
+        _campShelterSeen = sheltered;
+        _campShelterUsed += off;
+        stepAll -= off;
         _campWalkAt = now;
         int rods = mod.getItemStorage().getItemCount(Items.BLAZE_ROD);
         boolean rodGained = _campWalkRods >= 0 && rods > _campWalkRods;
@@ -3312,6 +3321,7 @@ public class CollectBlazeRodsTask extends ResourceTask {
         } else if (adris.altoclef.util.helpers.RouteRules.campCloser(_campWalkBest, d)) {
             _campWalkBest = d;
             _campWholeWay.closer();
+            _campShelterUsed = 0;
             _campWalkStall = 0;
             _campWalkStallAll = 0;
             _campWalkStallRods = 0;

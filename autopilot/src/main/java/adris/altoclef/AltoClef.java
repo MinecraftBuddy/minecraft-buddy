@@ -66,6 +66,7 @@ public class AltoClef {
     private UserTaskChain _userTaskChain;
     private FoodChain _foodChain;
     private MobDefenseChain _mobDefenseChain;
+    private adris.altoclef.chains.GhastShelterChain _ghastShelterChain;
     private MLGBucketFallChain _mlgBucketChain;
     // Trackers
     private ItemStorageTracker _storageTracker;
@@ -132,7 +133,7 @@ public class AltoClef {
         // things on the way the caller wished for (TakeAlong), 51 while a detour runs: over the user task, under the rest
         new TakeAlongChain(_taskRunner);
         // the buddy's fork: into cover from a ghast that sees us on a rim or over the lava sea (55)
-        new adris.altoclef.chains.GhastShelterChain(_taskRunner);
+        _ghastShelterChain = new adris.altoclef.chains.GhastShelterChain(_taskRunner);
         _mobDefenseChain = new MobDefenseChain(_taskRunner);
         new DeathMenuChain(_taskRunner);
         new PlayerInteractionFixChain(_taskRunner);
@@ -594,6 +595,10 @@ public class AltoClef {
     /**
      * Takes control away to defend against mobs
      */
+    public adris.altoclef.chains.GhastShelterChain getGhastShelterChain() {
+        return _ghastShelterChain;
+    }
+
     public MobDefenseChain getMobDefenseChain() {
         return _mobDefenseChain;
     }

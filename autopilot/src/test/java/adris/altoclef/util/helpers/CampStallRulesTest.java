@@ -169,4 +169,15 @@ public class CampStallRulesTest {
         assertTrue(CampStallRules.lastBackOver(2400, false));
         assertFalse(CampStallRules.lastBackOver(5000, true));
     }
+
+    // (camp_stall_shelter) a wait for a ghast is no failing walk, until two minutes of it are gone
+    @Test
+    public void theSheltersWaitComesOffTheClockTwoMinutesAtMost() {
+        assertEquals(800, CampStallRules.shelterOff(true, 820, 800, 0));
+        assertEquals("never more than the step", 820, CampStallRules.shelterOff(true, 820, 5000, 0));
+        assertEquals(100, CampStallRules.shelterOff(true, 820, 800, 2300));
+        assertEquals(0, CampStallRules.shelterOff(true, 820, 800, 2400));
+        assertEquals("none in it", 0, CampStallRules.shelterOff(true, 20, 0, 0));
+        assertEquals("off", 0, CampStallRules.shelterOff(false, 820, 800, 0));
+    }
 }

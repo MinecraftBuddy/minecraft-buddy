@@ -604,6 +604,19 @@ public class GhastShelterChain extends SingleTaskChain {
         _streak = 0;
     }
 
+    // the ticks this chain has held the wheel, ever counting up: the blaze camp's give-up leaves them out (CampStallRules.shelterOff)
+    private long _heldTicks;
+
+    public long heldTicks() {
+        return _heldTicks;
+    }
+
+    @Override
+    protected void onTick(AltoClef mod) {
+        _heldTicks++;
+        super.onTick(mod);
+    }
+
     @Override
     protected void onTaskFinish(AltoClef mod) {
         // at the cover cell the stay is getPriority's to end

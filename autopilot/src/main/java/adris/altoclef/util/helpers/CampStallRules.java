@@ -55,6 +55,21 @@ public final class CampStallRules {
         return gaps ? Math.min(gap, GAP_MAX) : 0;
     }
 
+    // (Tuning camp_stall_shelter, a fault fix of 27 Dec 2026, on) the ghast shelter's waits are no failing walk: 85 of the 90 s that
+    // dropped a spawner 525 blocks off were spent in cover (realfort-blazepoeder-proef r2), and 89 of the last 92 s of one that ended
+    // a run with 8 rods in hand (omwegkamp r5). They come off the give-up's clock, SHELTER_MAX at most until the walk comes nearer
+    // again, so a camp the ghast keeps the buddy from for good is still given up
+    public static final long SHELTER_MAX = 2400;
+
+    public static boolean shelterOn() {
+        return Tuning.get("camp_stall_shelter", 0) > 0;
+    }
+
+    // the ticks to leave out of a step of that many: those held by the shelter in it, as far as the walk's allowance goes
+    public static long shelterOff(boolean on, long step, long held, long used) {
+        return on ? Math.max(0, Math.min(Math.min(step, held), SHELTER_MAX - used)) : 0;
+    }
+
     // whether that give-up bans the spawner for the run: near enough, or dropped so once before
     public static boolean forRun(double best, boolean droppedBefore) {
         return best <= RUN_RANGE || droppedBefore;
