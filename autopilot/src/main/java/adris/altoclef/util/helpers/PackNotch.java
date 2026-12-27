@@ -39,7 +39,7 @@ public final class PackNotch {
     static final long CAP = 1200;
     static final long QUIET = 60;
     static final long NO_HIT = 200;
-    static final double STAY = 12;
+    static final double STAY = 16;
     // after one that did not work out, and after one that did
     static final long RETRY = 600;
     // the gap is shut to eat and heal under this, and opened again from that, or after so long
@@ -152,7 +152,8 @@ public final class PackNotch {
         if (f == null) return "no facts";
         if (f.failed() != null) return f.failed();
         if (!f.in() && since >= BUILD) return "not in it in " + BUILD / 20 + " s";
-        if (quiet >= QUIET) return "none after the buddy within " + (int) STAY;
+        // (not while it is being made: they were still 14 off then and the slot was given up twice)
+        if (f.in() && quiet >= QUIET) return "none after the buddy within " + (int) STAY;
         if (since >= CAP) return CAP / 20 + " s in it";
         if (f.in() && !f.shut() && f.noHit() >= NO_HIT) return "none of them hit for " + NO_HIT / 20 + " s";
         return null;

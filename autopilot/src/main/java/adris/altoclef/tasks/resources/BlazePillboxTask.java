@@ -545,9 +545,9 @@ public final class BlazePillboxTask extends Task {
     // in the middle of the cell, within slack each way: false; else a step toward it this tick, true. for the box's hiding
     // too (BlazeFight, BlazeLureTask): "in the corner" counts up to 0.8 off its middle, half in the front cell, which the look
     // out shows, and bent-d run 3 healed and burned there
-    static final double HIDE_SLACK = 0.15;
+    public static final double HIDE_SLACK = 0.15;
 
-    static boolean centreIn(AltoClef mod, BlockPos stand, double slack) {
+    public static boolean centreIn(AltoClef mod, BlockPos stand, double slack) {
         return centreAt(mod, stand, 0, 0, slack);
     }
 

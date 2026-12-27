@@ -128,6 +128,9 @@ public final class PackNotchTask extends Task {
             if (mobIn(level, player, sill)) return fail("one in the mouth before the sill");
             if (now - insideAt > PackNotch.SILL && !ready) return fail("the sill not in after " + PackNotch.SILL / 20 + " s");
             setDebugState("The sill of the slot");
+            // (the walk ends at the cell's edge, the body half over the mouth, and the game puts no block in a body: 40 clicks and no sill in the first
+            // four slots, realfort-nis-proef r4)
+            if (BlazePillboxTask.centreIn(mod, cell, BlazePillboxTask.HIDE_SLACK)) return null;
             return put(mod, sill);
         }
         if (!ready) {
@@ -158,6 +161,8 @@ public final class PackNotchTask extends Task {
             return dig(mod, gap);
         }
         setDebugState("Fighting the piglin pack over the sill");
+        // (nearer the mouth a blow over the sill reaches)
+        BlazePillboxTask.centreIn(mod, cell, BlazePillboxTask.HIDE_SLACK);
         swing(mod, player, now);
         return null;
     }

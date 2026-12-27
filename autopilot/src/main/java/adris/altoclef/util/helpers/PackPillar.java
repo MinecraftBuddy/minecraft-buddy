@@ -29,10 +29,14 @@ public final class PackPillar {
         return h > MOST || air < h + 2 || blocks < h || !PerchRules.reaches(h, TALL) ? 0 : h;
     }
 
-    // null when one may begin, else why not (the pack itself: PackNotch.startNo). firm: no lava and no drop beside the feet
-    public static String startNo(int h, double nearest, boolean firm, boolean ghast, boolean spear) {
+    public static boolean lavaBy(WitherGapRules.Grid g, int x, int y, int z) {
+        return WitherGapRules.lavaNear(g, x, y, z);
+    }
+
+    // null when one may begin, else why not (the pack itself: PackNotch.startNo). lava: by the feet (a drop is no harm up there, no blow means no knock)
+    public static String startNo(int h, double nearest, boolean lava, boolean ghast, boolean spear) {
         if (h == 0) return "no room or blocks for a pillar";
-        if (!firm) return "lava or a drop by the feet";
+        if (lava) return "lava by the feet";
         if (ghast) return "a ghast near";
         if (spear) return "a spear among them";
         return nearest - SPARE < (BEGIN_S + h * BLOCK_S) * PackNotch.THEIRS ? "no time for a pillar" : null;

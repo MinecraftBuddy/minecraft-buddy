@@ -88,6 +88,7 @@ public class PackNotchTest {
         assertNotNull(PackNotch.leave(new Facts("struck", false, false, 0, 4), 10, 0));
         assertNotNull(PackNotch.leave(new Facts(null, false, false, 0, 4), PackNotch.BUILD, 0));
         assertNotNull(PackNotch.leave(new Facts(null, true, false, 20, 0), 300, PackNotch.QUIET));
+        assertNull(PackNotch.leave(new Facts(null, false, false, 0, 0), 80, PackNotch.QUIET));
         assertNotNull(PackNotch.leave(new Facts(null, true, false, PackNotch.NO_HIT, 4), 300, 0));
         assertNull(PackNotch.leave(new Facts(null, true, true, PackNotch.NO_HIT, 4), 300, 0));
         assertNotNull(PackNotch.leave(new Facts(null, true, false, 20, 4), PackNotch.CAP, 0));

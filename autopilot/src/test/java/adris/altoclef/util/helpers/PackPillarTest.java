@@ -26,13 +26,13 @@ public class PackPillarTest {
 
     @Test
     public void inTimeOnFirmGroundWithNoSpearAndNoGhast() {
-        assertNull(PackPillar.startNo(2, 7, true, false, false));
-        assertNotNull(PackPillar.startNo(2, 5, true, false, false));
-        assertNotNull(PackPillar.startNo(3, 7, true, false, false));
-        assertNotNull(PackPillar.startNo(0, 12, true, false, false));
-        assertNotNull(PackPillar.startNo(2, 12, false, false, false));
-        assertNotNull(PackPillar.startNo(2, 12, true, true, false));
-        assertNotNull(PackPillar.startNo(2, 12, true, false, true));
+        assertNull(PackPillar.startNo(2, 7, false, false, false));
+        assertNotNull(PackPillar.startNo(2, 5, false, false, false));
+        assertNotNull(PackPillar.startNo(3, 7, false, false, false));
+        assertNotNull(PackPillar.startNo(0, 12, false, false, false));
+        assertNotNull(PackPillar.startNo(2, 12, true, false, false));
+        assertNotNull(PackPillar.startNo(2, 12, false, true, false));
+        assertNotNull(PackPillar.startNo(2, 12, false, false, true));
         assertEquals(0.0, Tuning.DEFAULTS.get(PackPillar.KEY), 0);
     }
 

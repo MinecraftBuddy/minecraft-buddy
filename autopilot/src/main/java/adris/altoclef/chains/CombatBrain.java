@@ -1232,7 +1232,8 @@ final class CombatBrain {
             for (Mob mob : _piglinPack) spear |= typeOf(mob.getMainHandItem()).endsWith("_spear");
             boolean ghast = !mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.monster.Ghast.class,
                     player.getBoundingBox().inflate(adris.altoclef.util.helpers.PackPillar.GHAST), Entity::isAlive).isEmpty();
-            no = adris.altoclef.util.helpers.PackPillar.startNo(h, nearest, _piglins.way() != adris.altoclef.util.helpers.PackWayOut.Answer.EDGE, ghast, spear);
+            no = adris.altoclef.util.helpers.PackPillar.startNo(h, nearest, adris.altoclef.util.helpers.PackPillar.lavaBy(WitherGapTask.grid(mod.getWorld()), player.blockPosition().getX(),
+                            player.blockPosition().getY(), player.blockPosition().getZ()), ghast, spear);
         }
         if (no != null) {
             if (!no.equals(_pillarNo)) Debug.logInternal(String.format(java.util.Locale.ROOT, "combat: pack pillar: none, %s (nearest %.1f, hp %.1f)", no, nearest, player.getHealth()));
