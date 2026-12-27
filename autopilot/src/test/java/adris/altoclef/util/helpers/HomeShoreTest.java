@@ -175,7 +175,9 @@ public class HomeShoreTest {
         assertFalse(HomeShore.trailFirst(new int[]{96, 50, 0}, bed, 63, 63, way));
         assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, null));
         assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, way.subList(0, 2)));
-        assertFalse(HomeShore.trailFirst(new int[]{150, 0, 0}, bed, 63, 63, way));
+        assertFalse(HomeShore.trailFirst(new int[]{0, 0, 60}, bed, 63, 63, way));
+        // far off, but on the way to the bed
+        assertTrue(HomeShore.trailFirst(new int[]{150, 0, 0}, bed, 63, 63, way));
         assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, java.util.Collections.nCopies(121, new int[]{96, 64, 0})));
     }
 }

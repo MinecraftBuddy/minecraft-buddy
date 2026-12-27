@@ -128,7 +128,8 @@ public final class HomeShore {
     }
 
     // the way back up first: from FIRST_DEEP under the bed and under the ground overhead, FIRST_ACROSS or more from the bed, by a
-    // trail of FIRST_CELLS at most whose open end is within FIRST_ACROSS of the feet and not under the sea; FIRST_TICKS at most
+    // trail of FIRST_CELLS at most whose open end is not under the sea, and within FIRST_ACROSS of the feet or nearer the bed than they
+    // are (a mine entered beside the base and followed away from it: realfort-ijszee4 run 1); FIRST_TICKS at most
     static final int FIRST_DEEP = 20;
     static final int FIRST_ACROSS = 48;
     static final int FIRST_CELLS = 120;
@@ -137,8 +138,9 @@ public final class HomeShore {
     public static boolean trailFirst(int[] feet, int[] bed, int surface, int seaLevel, java.util.List<int[]> way) {
         if (way == null || way.isEmpty() || way.size() > FIRST_CELLS || bed[1] - feet[1] < FIRST_DEEP || surface - feet[1] < FIRST_DEEP) return false;
         int[] open = way.get(way.size() - 1);
-        return Math.hypot(feet[0] - bed[0], feet[2] - bed[2]) >= FIRST_ACROSS && open[1] >= seaLevel - 2
-                && Math.hypot(open[0] - feet[0], open[2] - feet[2]) <= FIRST_ACROSS;
+        double across = Math.hypot(feet[0] - bed[0], feet[2] - bed[2]);
+        return across >= FIRST_ACROSS && open[1] >= seaLevel - 2 && (Math.hypot(open[0] - feet[0], open[2] - feet[2]) <= FIRST_ACROSS
+                || Math.hypot(open[0] - bed[0], open[2] - bed[2]) < across);
     }
 
     // the columns looked at for water this far round the feet
