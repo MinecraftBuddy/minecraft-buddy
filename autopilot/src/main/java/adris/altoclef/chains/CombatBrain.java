@@ -195,6 +195,10 @@ final class CombatBrain {
     // (Tuning wither_gap) the gap's task, made with its plan when the gap starts; the wither skeletons it is about (the ones
     // counted at the start and any on us since), the next tick a cell may be looked for, and the run whose "no safe cell" was said
     private WitherGapTask _gapTask;
+    // (zp_pack_notch) the slot's task, the next look for one, and the last reason there was none
+    private adris.altoclef.tasks.speedrun.gamer.tasks.PackNotchTask _notchTask;
+    private long _slotAt = Long.MIN_VALUE / 2;
+    private String _slotNo;
     private final Set<Integer> _gapIds = new HashSet<>();
     private long _gapSearchAt = Long.MIN_VALUE / 2;
     private long _gapNoSaid = Long.MIN_VALUE;
@@ -953,6 +957,7 @@ final class CombatBrain {
         _cover.reset();
         _coverTask = null;
         _seen = SkelCoverTask.Seen.NONE;
+        _notchTask = null;
         _gapTask = null;
         _gapIds.clear();
         _gapSearchAt = Long.MIN_VALUE / 2;
@@ -986,6 +991,11 @@ final class CombatBrain {
                 }
                 // (Tuning wither_gap) the gap's task walks into the cell, digs or roofs it, and swings from it; the commitment
                 // ends it. a chain that cut in and gave the wheel back gets the same task again, the cell is the same
+                if (_commit.notching()) {
+                    if (_notchTask == null) return _splitHold;
+                    if (_notchTask.stopped()) _notchTask.reset();
+                    return _notchTask;
+                }
                 if (_commit.gapping()) {
                     if (_gapTask == null) return _splitHold;
                     if (_gapTask.stopped()) _gapTask.reset();
@@ -1164,6 +1174,77 @@ final class CombatBrain {
             }
         }
         return event;
+    }
+
+    // (Tuning zp_pack_notch) the slot: may one begin, and is there rock for it that is ready before they are here (PackNotch). looked for every fifth
+    // tick; each new reason that there is none has one line
+    private Event notchTry(AltoClef mod, LocalPlayer player, long now, CombatCommit.Tick tick, boolean rim) {
+        if (!_commit.notchMay(now) || !player.onGround() || player.isInLava() || now >= _slotAt && now - _slotAt < 5) return Event.NONE;
+        double others = Double.POSITIVE_INFINITY;
+        for (Mob mob : _crowdBlazes) if (mob.isAlive()) others = Math.min(others, mob.distanceTo(player));
+        double nearest = _piglins.nearest();
+        int count = adris.altoclef.util.helpers.PiglinPackWatch.packCount();
+        String no = adris.altoclef.util.helpers.PackNotch.startNo(count, nearest, adris.altoclef.util.helpers.PiglinPackWatch.closing(),
+                _piglins.way() == adris.altoclef.util.helpers.PackWayOut.Answer.OPEN, _commit.piglinsRan(now),
+                adris.altoclef.util.helpers.PiglinPackWatch.walking(mod.getWorld()), rim, others);
+        if (no == null && (!hasSword(mod) || !hasPickaxe(mod) || adris.altoclef.tasks.resources.BlazePillboxTask.buildingBlocks(mod) < 2)) no = "no sword, pickaxe or blocks";
+        WitherGapRules.Plan plan = null;
+        if (no == null) {
+            _slotAt = now;
+            List<double[]> at = new ArrayList<>();
+            for (Mob mob : _piglinPack) at.add(new double[]{mob.getX(), mob.getZ()});
+            WitherGapRules.Search search = adris.altoclef.util.helpers.PackNotch.search(WitherGapTask.grid(mod.getWorld()), player.getX(), player.getY(), player.getZ(), at, nearest);
+            plan = search.plan();
+            no = search.no();
+        }
+        if (plan == null) {
+            if (!no.equals(_slotNo) && count > 0) {
+                Debug.logInternal(String.format(java.util.Locale.ROOT, "combat: notch: none, %s (nearest %.1f, hp %.1f)", no, nearest, player.getHealth()));
+            }
+            _slotNo = count > 0 ? no : null;
+            return Event.NONE;
+        }
+        Event event = _commit.startNotch(tick, count, nearest, plan);
+        if (event == Event.GAP_START) {
+            _notchTask = new adris.altoclef.tasks.speedrun.gamer.tasks.PackNotchTask(plan);
+            _slotNo = null;
+        }
+        return event;
+    }
+
+    // (Tuning zp_pack_pillar) the pillar: the pack as for the slot, then the spot (PackPillar). each new reason has one line
+    private String _pillarNo;
+
+    private Event pillarTry(AltoClef mod, LocalPlayer player, long now, CombatCommit.Tick tick, boolean rim) {
+        int count = adris.altoclef.util.helpers.PiglinPackWatch.packCount();
+        if (count == 0 || !player.onGround() || player.isInLava() || !_commit.pillarMay(now)) return Event.NONE;
+        double others = Double.POSITIVE_INFINITY;
+        for (Mob mob : _crowdBlazes) if (mob.isAlive()) others = Math.min(others, mob.distanceTo(player));
+        double nearest = _piglins.nearest();
+        String no = adris.altoclef.util.helpers.PackNotch.startNo(count, nearest, adris.altoclef.util.helpers.PiglinPackWatch.closing(),
+                _piglins.way() == adris.altoclef.util.helpers.PackWayOut.Answer.OPEN, _commit.piglinsRan(now),
+                adris.altoclef.util.helpers.PiglinPackWatch.walking(mod.getWorld()), rim, others);
+        int h = 0;
+        if (no == null) {
+            PerchRules.Facts f = perchFacts(mod, player, List.of(), List.of(), now);
+            h = f == null ? 0 : adris.altoclef.util.helpers.PackPillar.height(f.rise(), f.air(), f.blocks());
+            boolean spear = false;
+            for (Mob mob : _piglinPack) spear |= typeOf(mob.getMainHandItem()).endsWith("_spear");
+            boolean ghast = !mod.getWorld().getEntitiesOfClass(net.minecraft.world.entity.monster.Ghast.class,
+                    player.getBoundingBox().inflate(adris.altoclef.util.helpers.PackPillar.GHAST), Entity::isAlive).isEmpty();
+            no = adris.altoclef.util.helpers.PackPillar.startNo(h, nearest, _piglins.way() != adris.altoclef.util.helpers.PackWayOut.Answer.EDGE, ghast, spear);
+        }
+        if (no != null) {
+            if (!no.equals(_pillarNo)) Debug.logInternal(String.format(java.util.Locale.ROOT, "combat: pack pillar: none, %s (nearest %.1f, hp %.1f)", no, nearest, player.getHealth()));
+            _pillarNo = no;
+            return Event.NONE;
+        }
+        _pillarNo = null;
+        return _commit.startPiglinPillar(tick, h, count, nearest);
+    }
+
+    private static String typeOf(ItemStack stack) {
+        return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
     }
 
     // what the commitment needs of a gap each tick: the task's word on the cell, and how many of the gap's wither skeletons
@@ -1355,6 +1436,7 @@ final class CombatBrain {
             _wall = null;
             _cover.reset();
             _coverTask = null;
+            _notchTask = null;
             _gapTask = null;
             _gapIds.clear();
             _stance = CombatRules.Stance.CALM;
@@ -1603,6 +1685,9 @@ final class CombatBrain {
             _commit.witchStrikeNoWay(strike && adris.altoclef.util.helpers.Tuning.get("strike_no_way", 0) > 0 ? refusedWitches(mod, foes) : java.util.Set.of());
             // (Tuning wither_gap) the world's side of a gap that holds, handed over before the step as the perch's is
             if (_commit.gapping()) _commit.gapFacts(gapFacts(player, foes));
+            if (_commit.notching() && _notchTask != null) {
+                _commit.notchFacts(_notchTask.facts(now, adris.altoclef.util.helpers.PiglinPackWatch.within(mod.getWorld(), player)));
+            }
             // (Tuning pack_run_early, a fix of 3 Dec 2026, on: the pack of wither skeletons on our floor, PackRunEarly) the nether only
             _commit.packFacts(dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackRunEarly.on()
                     ? packFacts(player, mobs, foes, now) : null);
@@ -1654,6 +1739,14 @@ final class CombatBrain {
             if (_commit.mode() == Mode.RUN && dimension == Dimension.NETHER && WitherGapRules.on()) {
                 Event gap = gapTry(mod, player, now, tick, foes, event);
                 if (gap != Event.NONE) event = gap;
+            }
+            // (Tuning zp_pack_notch, off) an angry pack on its way with no way out from it: into a slot in the rock
+            if (event == Event.NONE && _commit.mode() == Mode.NONE && dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackNotch.on()) {
+                event = notchTry(mod, player, now, tick, rim);
+            }
+            // (Tuning zp_pack_pillar, off) or up on a pillar
+            if (event == Event.NONE && _commit.mode() == Mode.NONE && dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackPillar.on()) {
+                event = pillarTry(mod, player, now, tick, rim);
             }
             // (skel_cover) the cover holds only with nothing committed; a run or a fight that takes over ends it, and the next
             // stretch with nothing committed asks again
@@ -1776,7 +1869,8 @@ final class CombatBrain {
                 }
             }
             String gapNote = _commit.takeGapNote();
-            if (gapNote != null) Debug.logInternal("combat: wither gap: " + gapNote);
+            if (gapNote != null) Debug.logInternal((_notchTask != null ? "combat: notch: " : "combat: wither gap: ") + gapNote
+                    + (_notchTask != null && event == Event.GAP_END ? ", " + _notchTask.tally() : ""));
             String pairNote = _commit.takePairNote();
             if (pairNote != null) Debug.logInternal("combat: wither pair fight: " + pairNote);
         } else if (_commit.mode() != Mode.NONE) {
@@ -1803,6 +1897,7 @@ final class CombatBrain {
         if (!_commit.walling()) _wall = null;
         if (!_commit.gapping()) {
             _gapTask = null;
+            _notchTask = null;
             _gapIds.clear();
         }
 
@@ -2810,6 +2905,7 @@ final class CombatBrain {
         // (only once the pillar is up: a meal while stacking eats the placement clicks and the pillar gives up)
         if (_commit.perching() && !creeperClose && _perch != null && _perch.onTop()) return CombatRules.Stance.CALM;
         // (Tuning wither_gap) the same in the gap's cell: nothing on our floor reaches in there, the meal is safe
+        if (_commit.notching() && _notchTask != null && _notchTask.safe()) return CombatRules.Stance.CALM;
         if (_commit.gapping() && !creeperClose && _gapTask != null && _gapTask.inCell()) return CombatRules.Stance.CALM;
         // (skel_cover: in cover the meal goes by the heal hold's lines too: none while a skeleton still has a line)
         CombatRules.Stance stance = CombatCommit.stance(_commit.mode(), mod.getPlayer().getHealth(), nearest, creeperClose, gapple, bite,
@@ -2846,7 +2942,7 @@ final class CombatBrain {
 
     // the world's side of the perch for this tick, null when nothing is close enough to matter (and we are not on one already)
     private PerchRules.Facts perchFacts(AltoClef mod, LocalPlayer player, List<Mob> mobs, List<Foe> foes, long now) {
-        boolean near = _commit.perching();
+        boolean near = _commit.perching() || !_piglins.pack().isEmpty() && adris.altoclef.util.helpers.PackPillar.on();
         for (int i = 0; i < foes.size() && !near; i++) {
             near = foes.get(i).distance() <= PerchRules.RANGE;
         }
@@ -2881,6 +2977,12 @@ final class CombatBrain {
             }
         } catch (ConcurrentModificationException ignored) {
             // one tick of stale mobs is fine
+        }
+        // (zp_pack_pillar) the pack at the foot of it, no foe of the list before its first blow
+        for (Mob mob : _commit.perching() && adris.altoclef.util.helpers.PackPillar.on() ? adris.altoclef.util.helpers.PiglinPackWatch.afterMobs(mod.getWorld(), player) : List.<Mob>of()) {
+            double d = mob.distanceTo(player);
+            if (d <= PerchRules.LEAVE_RANGE) near6 = Math.max(near6, 1);
+            if (d <= PerchRules.CAP_RANGE) near4 = Math.max(near4, 1);
         }
         var level = mod.getWorld();
         BlockPos here = player.blockPosition();

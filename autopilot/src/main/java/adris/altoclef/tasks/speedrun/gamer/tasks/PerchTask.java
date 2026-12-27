@@ -133,7 +133,10 @@ public final class PerchTask extends Task {
         Vec3 bestPoint = null;
         double bestDist = Double.POSITIVE_INFINITY;
         try {
-            for (Entity entity : mod.getEntityTracker().getHostiles()) {
+            List<Entity> about = new ArrayList<>(mod.getEntityTracker().getHostiles());
+            // (zp_pack_pillar) an angry pack is on no list of hostiles before its first blow
+            if (adris.altoclef.util.helpers.PackPillar.on()) about.addAll(adris.altoclef.util.helpers.PiglinPackWatch.afterMobs(mod.getWorld(), player));
+            for (Entity entity : about) {
                 if (!(entity instanceof Mob mob) || !mob.isAlive()) {
                     continue;
                 }

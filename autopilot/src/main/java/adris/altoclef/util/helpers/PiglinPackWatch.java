@@ -219,6 +219,26 @@ public final class PiglinPackWatch {
         return watch.after().size();
     }
 
+    public static double nearest() {
+        return watch.nearest();
+    }
+
+    // (zp_pack_pillar) every one after the buddy, a pack or not
+    public static List<Mob> afterMobs(ClientLevel world, LocalPlayer player) {
+        look(world, player);
+        List<Mob> out = new ArrayList<>();
+        for (int id : watch.after()) if (world.getEntity(id) instanceof Mob m && m.isAlive()) out.add(m);
+        return out;
+    }
+
+    // (zp_pack_notch) how many are after the buddy this near
+    public static int within(ClientLevel world, LocalPlayer player) {
+        look(world, player);
+        int n = 0;
+        for (PiglinPack.Seen s : seenNow) if (s.distance() <= PackNotch.STAY && watch.after().contains(s.id())) n++;
+        return n;
+    }
+
     private static FleeWay.Cell cell(ClientLevel world, int x, int y, int z) {
         BlockPos pos = new BlockPos(x, y, z);
         if (!world.hasChunkAt(pos)) return FleeWay.Cell.UNLOADED;

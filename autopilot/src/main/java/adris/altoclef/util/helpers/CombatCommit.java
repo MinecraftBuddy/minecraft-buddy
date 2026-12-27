@@ -2556,6 +2556,9 @@ public final class CombatCommit {
         gapPlan = null;
         gapQuietSince = -1;
         gapAgainAt = Long.MIN_VALUE / 2;
+        notching = false;
+        notchFacts = null;
+        notchAgainAt = Long.MIN_VALUE / 2;
         gapNote = null;
         pairNote = null;
         lobberGaveUpAt = Long.MIN_VALUE / 2;
@@ -3117,6 +3120,16 @@ public final class CombatCommit {
         return Event.PERCH_START;
     }
 
+    // (Tuning zp_pack_pillar, PackPillar) the pillar for an angry pack on its way, none of which is a foe before its first blow
+    public boolean pillarMay(long now) {
+        return mode == Mode.NONE && perch != null && now - perchFailedAt >= PerchRules.REPERCH_TICKS && now - perch.shotAt() > PerchRules.SHOT_QUIET;
+    }
+
+    public Event startPiglinPillar(Tick t, int h, int pack, double nearest) {
+        if (!pillarMay(t.now())) return Event.NONE;
+        return startPerch(t, h, String.format(java.util.Locale.ROOT, "%d angry zombified piglins, nearest %.1f (zp_pack_pillar)", pack, nearest));
+    }
+
     private Event leavePerch(Tick t, String reason, boolean failed) {
         if (failed) perchFailedAt = t.now();
         perchNote = (failed ? "perch fail: " : "perch leave: ") + reason;
@@ -3238,6 +3251,12 @@ public final class CombatCommit {
             if (foe.kind() == Kind.UNTOUCHABLE && foe.danger(t.guardHealth())) return Event.NONE;
         }
         if (run != Event.RUN_START && run != Event.NONE) endedFirst = run;
+        intoGap(t, plan);
+        gapNote = WitherGapRules.startLine(withers, far, t.health(), plan);
+        return Event.GAP_START;
+    }
+
+    private void intoGap(Tick t, WitherGapRules.Plan plan) {
         // it stands in for a run, so ending hurt the hold uses the run's hp line
         runLine = true;
         boxCorner = false;
@@ -3263,8 +3282,58 @@ public final class CombatCommit {
         gapStartedAt = t.now();
         gapQuietSince = -1;
         gapFacts = null;
-        gapNote = WitherGapRules.startLine(withers, far, t.health(), plan);
+        notching = false;
+        notchFacts = null;
+    }
+
+    // ---- the slot against a pack of zombified piglins (Tuning zp_pack_notch, PackNotch): a gap whose facts and leave rule are its own
+    private boolean notching;
+    private PackNotch.Facts notchFacts;
+    private long notchAgainAt = Long.MIN_VALUE / 2;
+
+    public boolean notching() {
+        return gapping() && notching;
+    }
+
+    public void notchFacts(PackNotch.Facts facts) {
+        notchFacts = facts;
+    }
+
+    public boolean notchMay(long now) {
+        return mode == Mode.NONE && (now >= notchAgainAt || now < notchAgainAt - PackNotch.RETRY);
+    }
+
+    // the early run from this pack was begun within its rest
+    public boolean piglinsRan(long now) {
+        return piglinEarly.ranLately(now);
+    }
+
+    public Event startNotch(Tick t, int pack, double nearest, WitherGapRules.Plan plan) {
+        if (plan == null || !notchMay(t.now())) return Event.NONE;
+        for (Foe foe : t.foes()) {
+            if (foe.kind() == Kind.UNTOUCHABLE && foe.danger(t.guardHealth())) return Event.NONE;
+        }
+        intoGap(t, plan);
+        notching = true;
+        gapNote = PackNotch.startLine(pack, nearest, t.health(), plan);
         return Event.GAP_START;
+    }
+
+    private Event notch(Tick t) {
+        if (notchFacts != null && notchFacts.near() > 0) {
+            gapQuietSince = -1;
+        } else if (gapQuietSince < 0) {
+            gapQuietSince = t.now();
+        }
+        String reason = PackNotch.leave(notchFacts, t.now() - gapStartedAt, gapQuietSince < 0 ? 0 : t.now() - gapQuietSince);
+        // (the first step comes before the task's first facts)
+        if (reason == null || notchFacts == null && t.now() - gapStartedAt < 5) return Event.NONE;
+        // (one that ended with none left lets the next pack have its slot at once)
+        if (gapQuietSince < 0 || t.now() - gapQuietSince < PackNotch.QUIET) notchAgainAt = t.now() + PackNotch.RETRY;
+        gapNote = String.format(java.util.Locale.ROOT, "over after %.1f s, %s: %s, hp %.1f", (t.now() - gapStartedAt) / 20.0,
+                notchFacts != null && notchFacts.in() ? "behind the sill" : "never behind the sill", reason, t.health());
+        notchFacts = null;
+        return end(t, Event.GAP_END);
     }
 
     // the whole gap. as the perch, it skips the target bookkeeping and every bail of the fight: in the cell the wither
@@ -3273,6 +3342,7 @@ public final class CombatCommit {
         for (Foe foe : t.foes()) {
             if (foe.kind() == Kind.UNTOUCHABLE && foe.danger(t.guardHealth())) return leaveGap(t, "something we only run from", true);
         }
+        if (notching) return notch(t);
         WitherGapRules.Facts f = gapFacts;
         if (f != null && f.withers() > 0) {
             gapQuietSince = -1;

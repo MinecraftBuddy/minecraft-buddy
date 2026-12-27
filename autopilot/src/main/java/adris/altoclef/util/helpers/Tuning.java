@@ -1358,6 +1358,10 @@ public final class Tuning {
             // (27 Dec 2026, a fault fix, on) a run from such a pack is not broken off for the step out of a fire or the drink for a burn, over 8 hp and out of
             // lava (PiglinPack.runKeepsWheel)
             java.util.Map.entry("zp_pack_run_wheel", 1.0),
+            // (27 Dec 2026, off, for a trial) a pack with no way out from it is fought from a slot in the rock, over a sill (PackNotch)
+            java.util.Map.entry("zp_pack_notch", 0.0),
+            // (27 Dec 2026, off, for a trial) with no slot in the rock either: from a pillar of two begun before they are here (PackPillar)
+            java.util.Map.entry("zp_pack_pillar", 0.0),
             // (off: a test of 19 Dec 2026, RimWither) a run on a rim does not stand still behind the shield for a wither skeleton that
             // hit it, but for one blow whose knock would leave the rim
             java.util.Map.entry("rim_wither_run", 0.0),

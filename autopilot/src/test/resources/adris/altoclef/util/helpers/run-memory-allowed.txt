@@ -165,6 +165,7 @@ adris.altoclef.tasks.speedrun.gamer.phases.NetherPhase#FORTRESS a constant table
 adris.altoclef.tasks.speedrun.gamer.tasks.CornerWallTask#BESIDE_SUPPORT a constant table
 adris.altoclef.tasks.speedrun.gamer.tasks.SkelCoverTask$Seen#NONE a constant empty value
 adris.altoclef.tasks.speedrun.gamer.tasks.WitherGapTask#PICKAXES a constant table
+adris.altoclef.tasks.speedrun.gamer.tasks.PackNotchTask#PICKAXES a constant table
 adris.altoclef.util.helpers.BaseGuard#_box,_give,_grounds,_hung,_hungAt,_useAt,_useAtAir,_useAtOpen,_useNext,_useNextAir,_useNextOpen,WATCH the guard's box is set or cleared at every order's command (Alto sets it from the bed); the rest is rebuilt from the world every few ticks or lives for one click, and the give-way watch works in game tick windows and starts over when the box changes or the buddy leaves it
 adris.altoclef.util.helpers.BiomeLine#given the place given with the order; set or cleared by Alto.givePlace at every order's command
 adris.altoclef.util.helpers.BiomeWant#want,wantAt,wantFor the wanted biome, valid only within FRESH_TICKS of its game tick

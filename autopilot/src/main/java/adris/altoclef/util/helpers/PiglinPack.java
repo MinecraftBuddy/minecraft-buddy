@@ -205,6 +205,10 @@ public final class PiglinPack {
             return ranAt == Long.MIN_VALUE || now < ranAt || now - ranAt >= EARLY_REST;
         }
 
+        public boolean ranLately(long now) {
+            return ranAt != Long.MIN_VALUE && now >= ranAt && now - ranAt < EARLY_REST;
+        }
+
         public void ran(long now) {
             ranAt = now;
         }
