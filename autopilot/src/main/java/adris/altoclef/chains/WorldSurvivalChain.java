@@ -539,6 +539,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         _wayOutWalk = new adris.altoclef.tasks.movement.TrailBackTask(way, "way_out_trail");
         _wayOutSince = now;
         adris.altoclef.util.helpers.PassedPortalTry.trailed(now);
+        adris.altoclef.util.helpers.WayOutProbe.start(mod, end);
         Debug.logInternal(why + " on the way to the portal at " + feet.toShortString() + ": back the way came in, " + way.size()
                 + " points to " + end[0] + ", " + end[1] + ", " + end[2] + " (" + Math.round(Math.sqrt(feet.distSqr(new BlockPos(end[0], end[1], end[2]))))
                 + " blocks straight) (way_out_trail)");
