@@ -46,8 +46,9 @@ public final class PackAway {
     private long since;
     private long packAt;
     private long restUntil = Long.MIN_VALUE;
-    // walks that ran into their cap since the last pack was shaken off: after WALKS of them the full rest
-    static final int WALKS = 2;
+    // walks that ran into their cap or waited in vain since the last pack was shaken off: after WALKS of them the full rest
+    static final int WALKS = 3;
+    static final long FORGET = 2400;
     private int capped;
 
     public static boolean on() {
@@ -106,8 +107,12 @@ public final class PackAway {
         }
         if (now - stillSince < STILL) return null;
         stillSince = -1;
+        String why = "none of them came nearer in " + STILL / 20 + " s of waiting";
+        // they are still angry (calm ones end it sooner, over): the full rest had the task go straight back down into them with no walk away allowed for a
+        // minute, dead 35 and 27 s later without a run (realfort-staan.B r27 and r45, 28 Dec 2026)
+        if (++capped < WALKS) return cut(now, why + ", still angry");
         capped = 0;
-        return end(now, "none of them came nearer in " + STILL / 20 + " s of waiting");
+        return end(now, why);
     }
 
     public boolean asks(long now, List<double[]> pack, double nearest) {
@@ -160,6 +165,8 @@ public final class PackAway {
     }
 
     public void begin(Mode as, long now) {
+        // (another pack, minutes on: the last one's walks do not count)
+        if (restUntil != Long.MIN_VALUE && now - restUntil > FORGET) capped = 0;
         mode = as;
         stillSince = -1;
         since = packAt = now;

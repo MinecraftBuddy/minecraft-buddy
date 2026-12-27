@@ -36,6 +36,17 @@ public class PackWayOutTest {
         assertEquals(Answer.SHUT, from(floor((x, y, z) -> null), List.of(new double[]{4, 0.5})));
     }
 
+    // (zp_pack_others) the only side left leads to calm ones: a way out from the pack alone, none with them in it
+    @Test
+    public void calmOnesDownACorridorShutIt() {
+        Cells corridor = floor((x, y, z) -> y >= 64 && y <= 66 && Math.abs(z) == 3 ? Cell.SOLID : null);
+        assertEquals(Answer.OPEN, from(corridor, EAST));
+        List<double[]> all = new java.util.ArrayList<>(EAST);
+        all.add(new double[]{-10.5, 0.5});
+        all.add(new double[]{-11.5, 1.5});
+        assertEquals(Answer.SHUT, from(corridor, all));
+    }
+
     @Test
     public void aWallStraightAwayIsWalkedRound() {
         // two high, six wide, five blocks to the west: the straight line stops there

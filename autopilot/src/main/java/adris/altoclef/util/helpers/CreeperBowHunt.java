@@ -640,6 +640,13 @@ public final class CreeperBowHunt {
         return anchor && walkedTo && !Double.isNaN(fromY) ? fromY : playerY;
     }
 
+    // (Tuning creeper_seek_anchor, a fix of 27 Dec 2026, on) the walk to a cell with the bow's line holds its creeper's height band from where that walk
+    // began, as creeper_approach_anchor does for the walk up to one. a step up on the way took the creeper out of the band, the next one 60
+    // off was sought, that way stepped down again: 81 turns in 69 s, and each turn began the seek's clocks anew (cascade, mobs40 run 61)
+    public static boolean seekAnchorOn() {
+        return Tuning.get("creeper_seek_anchor", 0) > 0;
+    }
+
     // whether the walk to a creeper has stalled: no gain of a block on best since `since`, for APPROACH_STALL_TICKS
     public static boolean approachStalled(double best, double now, long since, long tick) {
         return now > best - 1 && GameClock.since(since, tick) >= APPROACH_STALL_TICKS;

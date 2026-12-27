@@ -89,11 +89,13 @@ public class PackAwayTest {
         assertNull(away.over(100 + PackAway.CAP - 1, true, true));
         long end = 100 + PackAway.CAP;
         assertNotNull(away.over(end, true, true));
-        // the pack still angry: soon a second walk, and only after that the full rest
-        assertTrue(away.asks(end + PackAway.REST_SHORT, PACK, 12));
-        away.begin(PackAway.Mode.WALK, end + PackAway.REST_SHORT);
-        end += PackAway.REST_SHORT + PackAway.CAP;
-        assertNotNull(away.over(end, true, true));
+        // the pack still angry: soon the next walk, and only after WALKS of them the full rest
+        for (int walk = 2; walk <= PackAway.WALKS; walk++) {
+            assertTrue(away.asks(end + PackAway.REST_SHORT, PACK, 12));
+            away.begin(PackAway.Mode.WALK, end + PackAway.REST_SHORT);
+            end += PackAway.REST_SHORT + PackAway.CAP;
+            assertNotNull(away.over(end, true, true));
+        }
         assertFalse(away.asks(end + PackAway.REST - 1, PACK, 12));
         assertTrue(away.asks(end + PackAway.REST, PACK, 12));
         // a new world with an older clock
@@ -144,7 +146,23 @@ public class PackAwayTest {
         assertNull(a.still(900 + PackAway.STILL - 1, true, 7.9));
         assertNotNull(a.still(900 + PackAway.STILL, true, 7.9));
         assertEquals(PackAway.Mode.NONE, a.mode());
-        assertFalse(a.asks(901 + PackAway.STILL, PACK, 12));
+        // still angry: soon again (staan.B r27 was struck ten seconds into a rest of sixty), and after WALKS of them the full rest
+        long t = 900 + PackAway.STILL;
+        assertFalse(a.asks(t + PackAway.REST_SHORT - 1, PACK, 12));
+        assertTrue(a.asks(t + PackAway.REST_SHORT, PACK, 12));
+        for (int walk = 2; walk <= PackAway.WALKS; walk++) {
+            t += PackAway.REST_SHORT;
+            a.begin(PackAway.Mode.WALK, t);
+            assertNull(a.still(t, true, 7.9));
+            t += PackAway.STILL;
+            assertNotNull(a.still(t, true, 7.9));
+        }
+        assertFalse(a.asks(t + PackAway.REST - 1, PACK, 12));
+        assertTrue(a.asks(t + PackAway.REST, PACK, 12));
+        // another pack minutes later has all its walks
+        t += PackAway.REST + PackAway.FORGET + 1;
+        a.begin(PackAway.Mode.WALK, t);
+        assertTrue(a.over(t + PackAway.CAP, true, false).contains("still angry"));
     }
 
     // realfort-omheen-proef r3: a shaft from y 92 to 83, the five at 78 to 80

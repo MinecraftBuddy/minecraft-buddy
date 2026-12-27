@@ -31,6 +31,11 @@ public final class PiglinPack {
     public static final String BLADE = "zp_pack_blade";
     public static final String STAND = "zp_pack_stand";
     public static final String EARLY = "zp_pack_early";
+    // (off, for a trial, 27 Dec 2026) the way out from a pack wins from the calm ones about as well. an angry one that sees the buddy calls all of them
+    // within 35 blocks and 10 of height (26.3 ZombifiedPiglin.alertOthers), and a run toward those had them come from ahead: after a run the pack grew by four
+    // or more in 15 of 28, without one in 4 of 32
+    public static final String OTHERS = "zp_pack_others";
+    static final double CALLED_DY = 10;
     public static final String NO_PERCH = "zp_pack_no_perch";
     // (zp_pack_price) a path of any task costs this much more within this far of one of a known pack (once for all of them, Favoring.crowd)
     public static final String PRICE = "zp_pack_price";

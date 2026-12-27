@@ -35,6 +35,9 @@ public final class PiglinPackWatch {
     private static PackWayOut.Answer way = PackWayOut.Answer.SHUT;
     private static long wayAt = Long.MIN_VALUE;
     private static final int WAY_EVERY = 4;
+    // the calm ones about when it was looked for, and the way out with them as part of the pack
+    private static int calm;
+    private static PackWayOut.Answer wayPastCalm = PackWayOut.Answer.SHUT;
 
     // the feet of a known pack, near or not, {x, y, z}: replaced whole, a search may be set up between two ticks
     private static volatile List<double[]> knownFeet = List.of();
@@ -144,7 +147,16 @@ public final class PiglinPackWatch {
         // (standing on nothing yet, in a jump or thrown: the answer from the ground stays)
         if (wayAt == Long.MIN_VALUE || at < wayAt || at - wayAt >= WAY_EVERY && player.onGround()) {
             wayAt = at;
-            way = PackWayOut.find((x, y, z) -> cell(world, x, y, z), player.getBlockX(), player.getBlockY(), player.getBlockZ(), pack);
+            FleeWay.Cells cells = (x, y, z) -> cell(world, x, y, z);
+            way = PackWayOut.find(cells, player.getBlockX(), player.getBlockY(), player.getBlockZ(), pack);
+            List<double[]> all = new ArrayList<>(pack);
+            for (PiglinPack.Seen s : seenNow) {
+                if (!watch.after().contains(s.id()) && Math.abs(s.y() - player.getY()) <= PiglinPack.CALLED_DY) all.add(new double[]{s.x(), s.z()});
+            }
+            calm = all.size() - pack.size();
+            wayPastCalm = calm == 0 || way != PackWayOut.Answer.OPEN ? way
+                    : PackWayOut.find(cells, player.getBlockX(), player.getBlockY(), player.getBlockZ(), all);
+            if (Tuning.get(PiglinPack.OTHERS, 0) > 0) way = wayPastCalm;
         }
         return new PiglinPack.Facts(Set.copyOf(watch.after()), watch.nearest(), way, watch.nearestId());
     }
@@ -204,6 +216,11 @@ public final class PiglinPackWatch {
     public static boolean walking(ClientLevel world) {
         long now = world.getGameTime();
         return walkAt != Long.MIN_VALUE && now >= walkAt && now - walkAt <= 2;
+    }
+
+    // (for the pack's first line) how many calm ones are about, and the way out that wins from them too
+    public static String calmLine() {
+        return calm + " calm about, way past them " + wayPastCalm.word();
     }
 
     // the ones after the buddy, none under a pack, and how much nearer the nearest came

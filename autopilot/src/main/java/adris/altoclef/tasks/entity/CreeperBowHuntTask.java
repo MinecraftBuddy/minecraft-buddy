@@ -117,9 +117,11 @@ public class CreeperBowHuntTask extends Task {
                 boolean fusing = lit || c.getSwelling(1) > 0.001f;
                 boolean line = d <= CreeperBowHunt.SCAN && line(mod, eye, c);
                 boolean walkedTo = CreeperBowHunt.approachWatchOn() && c.getId() == _approachFor;
+                // (creeper_seek_anchor) the one whose line cell is walked to is held as the one walked up to is
+                boolean sought = seekOn && CreeperBowHunt.seekAnchorOn() && _seek.live(c.getId(), now);
                 double dyMax = CreeperBowHunt.approachDy(CreeperBowHunt.dayBelowOn(), CreeperBowHunt.day(mod.getWorld().getOverworldClockTime()),
-                        walkedTo);
-                double refY = CreeperBowHunt.approachRefY(CreeperBowHunt.approachAnchorOn(), walkedTo, _approachFromY, player.getY());
+                        walkedTo || sought);
+                double refY = sought ? _seekBandY : CreeperBowHunt.approachRefY(CreeperBowHunt.approachAnchorOn(), walkedTo, _approachFromY, player.getY());
                 boolean approachable = Math.abs(c.getY() - refY) <= dyMax && !aside(c.getId(), now)
                         && mod.getEntityTracker().isEntityReachable(c);
                 // (creeper_line_seek) one below the band, BELOW_MAX under the buddy at most: sought from the buddy's height when a

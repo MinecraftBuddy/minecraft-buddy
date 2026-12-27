@@ -1725,7 +1725,10 @@ final class CombatBrain {
                     adris.altoclef.util.helpers.PiglinPackWatch.walking(mod.getWorld()));
             String piglinLine = _piglinEpisode.tick(now, !piglins.pack().isEmpty(), dimension == Dimension.NETHER ? adris.altoclef.util.helpers.PiglinPackWatch.count() : 0,
                     piglins.nearest(), piglins.way(), player.getHealth(), _commit.mode() == Mode.RUN);
-            if (piglinLine != null) Debug.logInternal("combat: [nether] " + piglinLine);
+            if (piglinLine != null) {
+                Debug.logInternal("combat: [nether] " + piglinLine + (piglinLine.startsWith("piglin pack:")
+                        ? ", " + adris.altoclef.util.helpers.PiglinPackWatch.calmLine() : ""));
+            }
             // (Tuning shield_takeover, a fix of 3 Dec 2026, on: a blow the shield took counts as a hit for the takeover)
             _commit.shieldTakeover(shieldTakeoverOn());
             _commit.witherCornerNext(adris.altoclef.util.helpers.Tuning.get("wither_corner_next", 0) > 0);

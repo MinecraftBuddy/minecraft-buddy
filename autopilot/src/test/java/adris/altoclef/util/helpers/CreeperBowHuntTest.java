@@ -536,6 +536,21 @@ public class CreeperBowHuntTest {
 
     // the seek's clock runs on through a short plan of another kind that looses no arrow (a line that flickers on the walk), and
     // begins anew after an arrow, a long gap or for another creeper
+    // (creeper_seek_anchor: mobs40 run 61) the buddy at 72, a step up on the way to the cell to 73, the creeper 6 under where the walk began
+    @Test
+    public void aStepUpOnTheWayToACellKeepsTheCreeperSought() {
+        SeekClock k = new SeekClock();
+        assertTrue(k.tick(7, 100, 0));
+        double creeper = 66, began = 72, now = 73;
+        double alone = CreeperBowHunt.approachDy(false, false, false), sought = CreeperBowHunt.approachDy(false, false, true);
+        assertTrue(Math.abs(creeper - now) > alone);
+        assertTrue(k.live(7, 114) && Math.abs(creeper - began) <= sought);
+        // the clock goes on, and lets go once the walk has been left
+        assertFalse(k.tick(7, 114, 0));
+        assertFalse(k.live(7, 114 + CreeperBowHunt.SEEK_GAP + 1));
+        assertFalse(k.live(8, 114));
+    }
+
     @Test
     public void theSeekClockSurvivesAShortShoot() {
         SeekClock k = new SeekClock();

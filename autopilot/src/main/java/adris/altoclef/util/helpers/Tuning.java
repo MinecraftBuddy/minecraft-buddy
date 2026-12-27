@@ -1204,6 +1204,8 @@ public final class Tuning {
             // a step up or down no longer flips the walk and the search's wander (CreeperBowHunt.approachRefY): a gunpowder order's
             // walks to creepers on a slope below flipped every 1-3 s and the wander led 50 blocks away (mobs1 run 14)
             java.util.Map.entry("creeper_approach_anchor", 1.0),
+            // (27 Dec 2026, a fix, on) the same for the walk to a cell with the bow's line (CreeperBowHunt.seekAnchorOn): two creepers took turns for 69 s
+            java.util.Map.entry("creeper_seek_anchor", 1.0),
             // (7 Dec 2026, fixes, row E1207-0905.3) the hunt reads a creeper's line by the bow's own test, so the bow is never held
             // at a creeper whose aim point a cave roof blocks (CreeperBowHunt.bowLineOn: mobs2 run 66, 7.8 minutes with no arrow);
             // a creeper set aside again stays aside twice as long, up to 8 minutes (asideGrowOn: mobs2 run 76, one cave group
@@ -1344,6 +1346,8 @@ public final class Tuning {
             // (27 Dec 2026, a fix, on) from such a pack 4 to 12 blocks off and closing, with the way out open, the run begins before the first blow
             // (PiglinPack.Early)
             java.util.Map.entry("zp_pack_early", 1.0),
+            // (27 Dec 2026, off, for a trial) the way out from such a pack has to win from the calm zombified piglins about too (PiglinPackWatch.facts)
+            java.util.Map.entry("zp_pack_others", 0.0),
             // (27 Dec 2026, a fault fix, on) no pillar is begun with one of such a pack within 6 blocks (CombatCommit.perchAt)
             java.util.Map.entry("zp_pack_no_perch", 1.0),
             // (27 Dec 2026, a fix, on) every task's path costs four times as much within 6 blocks of a known pack, so it goes round where it can
