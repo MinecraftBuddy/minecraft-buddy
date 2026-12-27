@@ -14,6 +14,12 @@ public final class DigPace {
     public static final long TICK_MS = 50;
     public static final long SLACK_MS = 75;
 
+    // (27 Dec 2026, a fault fix) the second damage tick, which ends a dig of two (netherrack and nylium with a diamond pickaxe), waits till this
+    // long after the start: with start and finish inside one server tick (50 ms) the server counts 0.67 of the 0.7 it wants, holds the break
+    // and the client puts the block back into the jump begun into its cell: Step C, four times in six hours, breaks 27 to 32 ms after the start
+    // (one up to 90). ticks in pairs have 100 ms there
+    public static final long SECOND_MS = 60;
+
     private DigPace() {
     }
 
@@ -23,6 +29,7 @@ public final class DigPace {
 
     // whether damage tick number `tick` (1 for the first tick after the start) waits, `elapsedNanos` after the dig's start
     public static boolean early(long elapsedNanos, int tick) {
+        if (tick == 2 && elapsedNanos < SECOND_MS * 1_000_000L) return true;
         return tick * TICK_MS * 1_000_000L - elapsedNanos > SLACK_MS * 1_000_000L;
     }
 }

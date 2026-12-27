@@ -39,4 +39,13 @@ public class DigPaceTest {
         assertFalse(DigPace.early(ms(125), 4));
         assertTrue(DigPace.early(ms(124), 4));
     }
+
+    // 27 Dec 2026: netherrack broken 27 to 32 ms after the start came back into the jump
+    @Test
+    public void aDigOfTwoTakesMoreThanAServerTick() {
+        assertTrue(DigPace.early(ms(32), 2));
+        assertTrue(DigPace.early(ms(59), 2));
+        assertFalse(DigPace.early(ms(60), 2));
+        assertFalse(DigPace.early(ms(32), 1));
+    }
 }

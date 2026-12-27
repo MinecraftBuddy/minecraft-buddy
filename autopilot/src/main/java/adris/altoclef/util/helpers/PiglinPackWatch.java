@@ -36,6 +36,9 @@ public final class PiglinPackWatch {
     private static long wayAt = Long.MIN_VALUE;
     private static final int WAY_EVERY = 4;
 
+    // the last tick the buddy was led back over its trail from a pack (PackAway)
+    private static long walkAt = Long.MIN_VALUE;
+
     private PiglinPackWatch() {
     }
 
@@ -46,6 +49,7 @@ public final class PiglinPackWatch {
             watch.clear();
             stand.clear();
             wayAt = Long.MIN_VALUE;
+            walkAt = Long.MIN_VALUE;
         }
         level = world;
         at = now;
@@ -133,6 +137,25 @@ public final class PiglinPackWatch {
     public static boolean packKnown(ClientLevel world, LocalPlayer player) {
         look(world, player);
         return watch.known() >= PiglinPack.PACK;
+    }
+
+    public static void walked(ClientLevel world) {
+        walkAt = world.getGameTime();
+    }
+
+    // (zp_pack_away) a walk back over the trail is under way
+    public static boolean walking(ClientLevel world) {
+        long now = world.getGameTime();
+        return walkAt != Long.MIN_VALUE && now >= walkAt && now - walkAt <= 2;
+    }
+
+    // the ones after the buddy, none under a pack, and how much nearer the nearest came
+    public static int packCount() {
+        return watch.isPack() ? watch.after().size() : 0;
+    }
+
+    public static double closing() {
+        return watch.nearestClosing();
     }
 
     public static int count() {

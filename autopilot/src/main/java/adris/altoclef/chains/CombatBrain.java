@@ -1613,6 +1613,8 @@ final class CombatBrain {
             _piglinPack = dimension == Dimension.NETHER ? adris.altoclef.util.helpers.PiglinPackWatch.pack(mod.getWorld(), player) : List.of();
             _commit.piglinFacts(adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.SEEN, 0) > 0 ? piglins.nearest() : Double.POSITIVE_INFINITY,
                     piglins.way() == adris.altoclef.util.helpers.PackWayOut.Answer.OPEN && !rim && adris.altoclef.util.helpers.Tuning.get(adris.altoclef.util.helpers.PiglinPack.RUN, 0) > 0 ? piglins.pack() : Set.of());
+            _commit.piglinPack(dimension == Dimension.NETHER ? adris.altoclef.util.helpers.PiglinPackWatch.packCount() : 0, adris.altoclef.util.helpers.PiglinPackWatch.closing(),
+                    adris.altoclef.util.helpers.PiglinPackWatch.walking(mod.getWorld()));
             String piglinLine = _piglinEpisode.tick(now, !piglins.pack().isEmpty(), dimension == Dimension.NETHER ? adris.altoclef.util.helpers.PiglinPackWatch.count() : 0,
                     piglins.nearest(), piglins.way(), player.getHealth(), _commit.mode() == Mode.RUN);
             if (piglinLine != null) Debug.logInternal("combat: [nether] " + piglinLine);

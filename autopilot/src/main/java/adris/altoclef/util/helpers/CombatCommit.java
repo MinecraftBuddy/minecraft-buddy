@@ -1265,6 +1265,37 @@ public final class CombatCommit {
         piglinsToRunFrom = runFrom;
     }
 
+    // (Tuning zp_pack_early, zp_pack_no_perch, fixes of 27 Dec 2026, on) size: how many of a pack are after the buddy, 0 for no pack; closing: how much
+    // nearer the nearest came; walking: the buddy is being led away over its own trail (PackAway)
+    private int piglinPackSize;
+    private double piglinsClosing;
+    private boolean piglinsWalked;
+    private final PiglinPack.Early piglinEarly = new PiglinPack.Early();
+
+    public void piglinPack(int size, double closing, boolean walking) {
+        piglinPackSize = size;
+        piglinsClosing = closing;
+        piglinsWalked = walking;
+    }
+
+    // the run from an angry pack before its first blow. it is no foe till then (PiglinPack), so the run begins with no foe of its own: its goal and
+    // its price have the pack (CombatBrain.crowd, withPack), it is clear when none is within RUN_CLEAR. waited for, the first blows came in on
+    // a buddy that then had to turn round: 4 of 22 trial runs lost over 30 hp
+    private boolean piglinsEarly(Tick t) {
+        boolean asks = piglinEarly.asks(t.now(), piglinsToRunFrom.size(), piglinsNearest, piglinsClosing, piglinsWalked);
+        return asks && Tuning.get(PiglinPack.EARLY, 0) > 0 && !t.way().rim();
+    }
+
+    private Event startPiglinRun(Tick t) {
+        piglinEarly.ran(t.now());
+        Event out = startRun(t, Why.CROWD, Event.RUN_START);
+        if (mode == Mode.RUN) {
+            addPackNote(String.format(java.util.Locale.ROOT, "piglin run early: %d angry zombified piglins, nearest %.1f, closing %.1f, hp %.1f (zp_pack_early)",
+                    piglinPackSize, piglinsNearest, piglinsClosing, t.health()));
+        }
+        return out;
+    }
+
     public String takePackNote() {
         String note = packNote;
         packNote = null;
@@ -2466,6 +2497,7 @@ public final class CombatCommit {
         // (lines only) a pack run that ends in a death or a new world still gets its line, taken by the brain
         if (packGap.on() && lastTick != Long.MIN_VALUE) addPackNote(packGap.end(lastTick));
         pack = null;
+        piglinEarly.clear();
         shieldBlocks.clear();
         shieldTurned = -1;
         holdId = -1;
@@ -3023,6 +3055,8 @@ public final class CombatCommit {
         PerchRules.Facts f = perch;
         // (mount_no_perch) no pillar of three with a rider about that reaches up it: speared off it a second later twice, both dead
         if (tallMountNear(t)) return 0;
+        // (zp_pack_no_perch) nor with one of an angry pack about to arrive, struck or not: a run gave way to a pillar after nine ticks and the pack was on it
+        if (piglinPackSize >= PiglinPack.PACK && piglinsNearest < PiglinPack.PERCH_CLEAR && Tuning.get(PiglinPack.NO_PERCH, 0) > 0) return 0;
         if (biteBeforePerch(biteLeft, t.foes())) return 0;
         if (f == null || t.now() - perchFailedAt < PerchRules.REPERCH_TICKS) return 0;
         if (why == Why.REPEAT_CREEPER && mode == Mode.RUN) return 0;
@@ -3471,6 +3505,7 @@ public final class CombatCommit {
         // cooldown, as the rule below
         Foe early = packEarly(t);
         if (early != null) return startPackRun(t, early, Event.RUN_START);
+        if (piglinsEarly(t)) return startPiglinRun(t);
         // a wither skeleton close with a line on us: one target, hit it first. outside the cooldown and past the shooter-sight gate
         // below (a fortress always has a blaze looking at us), because its walk to us is the thing that costs the hp
         Foe wither = witherComing(t);

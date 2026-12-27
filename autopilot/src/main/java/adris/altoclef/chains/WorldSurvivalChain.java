@@ -496,6 +496,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
     private final adris.altoclef.util.helpers.PackAway _packAway = new adris.altoclef.util.helpers.PackAway();
     private adris.altoclef.tasks.movement.TrailBackTask _packWalk;
     private final Task _packStill = new IdleTask();
+    private long _packSaidAt = Long.MIN_VALUE / 2;
 
     private Task packAway(AltoClef mod) {
         var player = mod.getPlayer();
@@ -527,8 +528,10 @@ public class WorldSurvivalChain extends SingleTaskChain {
             java.util.List<int[]> way = packTrail(mod, mobs, pack, feet);
             boolean ledge = way == null && above && !shotAt(mod);
             if (way == null && !ledge) {
-                // (once a second, as long as it holds)
-                if (now % 20 == 0) Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: none, %d angry zombified piglins after the buddy, nearest %.1f: no way back off from them and %s (zp_pack_away)",
+                // (once a second at most, from the last line: on every twentieth tick it stayed silent through a death, a jump or no path on each of them)
+                if (now >= _packSaidAt && now - _packSaidAt < 20) return null;
+                _packSaidAt = now;
+                Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: none, %d angry zombified piglins after the buddy, nearest %.1f: no way back off from them and %s (zp_pack_away)",
                         pack.size(), nearest, above ? "a ghast or a blaze has a line to the ledge" : "not all of them below"));
                 return null;
             }
@@ -538,6 +541,12 @@ public class WorldSurvivalChain extends SingleTaskChain {
             Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: %d angry zombified piglins after the buddy, nearest %.1f, the way on goes nearer to them: %s (hp %.1f, zp_pack_away)",
                     pack.size(), nearest, end == null ? "no way back off from them, the feet stay above them at " + player.blockPosition().toShortString()
                             : "back the way came to " + end[0] + ", " + end[1] + ", " + end[2] + ", " + way.size() + " cells", player.getHealth()));
+        }
+        // (a run from them has the wheel: after it the way back is looked for anew, from where it ended)
+        if (mod.getMobDefenseChain().combatMode() == adris.altoclef.util.helpers.CombatCommit.Mode.RUN) {
+            _packWalk = null;
+            Debug.logInternal("pack away: over after " + away.held(now) / 20 + " s, " + away.cut(now, "a run took over") + " (zp_pack_away)");
+            return null;
         }
         boolean ledge = away.mode() == adris.altoclef.util.helpers.PackAway.Mode.LEDGE;
         long held = away.held(now);
@@ -555,6 +564,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             java.util.List<int[]> way = packTrail(mod, mobs, pack, feet);
             if (way != null) _packWalk = new adris.altoclef.tasks.movement.TrailBackTask(way, "zp_pack_away");
         }
+        if (_packWalk != null) adris.altoclef.util.helpers.PiglinPackWatch.walked(mod.getWorld());
         return _packWalk != null ? _packWalk : _packStill;
     }
 

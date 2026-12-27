@@ -48,6 +48,8 @@ public class PiglinPackTest {
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.GUARD), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.BLADE), 0);
         assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.STAND), 0);
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.EARLY), 0);
+        assertEquals(1.0, Tuning.DEFAULTS.get(PiglinPack.NO_PERCH), 0);
     }
 
     @Test
@@ -152,6 +154,52 @@ public class PiglinPackTest {
         runOut(c, 1, 60, 9);
         assertEquals(Mode.RUN, c.mode());
         assertEquals(Event.RUN_CLEAR, runOut(c, 61, 120, NONE));
+    }
+
+    // ---- the run before the first blow
+
+    // nothing in the foe list, the pack coming on from far
+    private static Event early(CombatCommit c, int size, double nearest, double closing, boolean walking, boolean open, long from, long to) {
+        Event last = Event.NONE;
+        for (long t = from; t <= to && c.mode() == Mode.NONE; t++) {
+            c.piglinFacts(nearest, open ? Set.of(1, 2, 3) : Set.of());
+            c.piglinPack(size, closing, walking);
+            last = c.step(new Tick(t, 20, 0, 0, List.of(), null, Way.NONE, true));
+        }
+        return last;
+    }
+
+    @Test
+    public void theRunBeginsBeforeTheFirstBlow() {
+        CombatCommit c = new CombatCommit();
+        assertEquals(Event.RUN_START, early(c, 3, 8, 2, false, true, 0, 20));
+        assertEquals(Why.CROWD, c.why());
+        assertNotNull(c.takePackNote());
+        // no foe of its own: it goes on while they come, and is clear once they are gone
+        runOut(c, 21, 80, 9);
+        assertEquals(Mode.RUN, c.mode());
+        assertEquals(Event.RUN_CLEAR, runOut(c, 81, 140, NONE));
+        // not again at once
+        assertEquals(Event.NONE, early(c, 3, 8, 2, false, true, 141, 400));
+        assertEquals(Event.RUN_START, early(c, 3, 8, 2, false, true, 401, 700));
+    }
+
+    @Test
+    public void noEarlyRunWithoutAWayAPackOrAReason() {
+        assertEquals(Event.NONE, early(new CombatCommit(), 3, 8, 2, false, false, 0, 40));
+        assertEquals(Event.NONE, early(new CombatCommit(), 3, 3.5, 2, false, true, 0, 40));
+        assertEquals(Event.NONE, early(new CombatCommit(), 3, 12, 2, false, true, 0, 40));
+        assertEquals(Event.NONE, early(new CombatCommit(), 3, 8, 0.5, false, true, 0, 40));
+        // led away over the trail already
+        assertEquals(Event.NONE, early(new CombatCommit(), 3, 8, 2, true, true, 0, 40));
+        // the way open for one look only
+        assertEquals(Event.NONE, early(new CombatCommit(), 3, 8, 2, false, true, 0, 4));
+    }
+
+    @Test
+    public void theNearestOnesClosingIsTold() {
+        assertEquals(3.4, walk(5, 14, 0.17, 20, true).nearestClosing(), 0.2);
+        assertEquals(0, new PiglinPack().nearestClosing(), 0);
     }
 
     // ---- the guard

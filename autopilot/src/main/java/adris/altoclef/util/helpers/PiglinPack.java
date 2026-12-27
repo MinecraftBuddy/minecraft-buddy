@@ -30,6 +30,10 @@ public final class PiglinPack {
     public static final String GUARD = "zp_pack_guard";
     public static final String BLADE = "zp_pack_blade";
     public static final String STAND = "zp_pack_stand";
+    public static final String EARLY = "zp_pack_early";
+    public static final String NO_PERCH = "zp_pack_no_perch";
+    // (zp_pack_no_perch) with one of a pack nearer than this no pillar is begun: it is there in a second, and three blocks take longer
+    public static final double PERCH_CLEAR = 6;
     public static final double RANGE = 16;
     public static final int PACK = 3;
     public static final double CLOSING = PackRunEarly.CLOSING;
@@ -59,12 +63,14 @@ public final class PiglinPack {
     private final Set<Integer> known = new HashSet<>();
     private double nearest = Double.POSITIVE_INFINITY;
     private int nearestId = -1;
+    private double nearestClosing;
 
     // the zombified piglins about, and where the buddy stands
     public void tick(long now, List<Seen> seen, double px, double py, double pz) {
         Set<Integer> angry = new HashSet<>();
         nearest = Double.POSITIVE_INFINITY;
         nearestId = -1;
+        nearestClosing = 0;
         for (Seen s : seen) {
             if (!s.angry()) continue;
             angry.add(s.id());
@@ -81,6 +87,7 @@ public final class PiglinPack {
             if (after.contains(s.id()) && s.distance() < nearest) {
                 nearest = s.distance();
                 nearestId = s.id();
+                nearestClosing = PackRunEarly.closing(track.then(s.id(), now), s.x(), s.y(), s.z(), px, py, pz);
             }
         }
         track.prune(now);
@@ -106,6 +113,11 @@ public final class PiglinPack {
         return nearestId;
     }
 
+    // how many blocks nearer the nearest one came by its own feet within the track's window
+    public double nearestClosing() {
+        return nearestClosing;
+    }
+
     public boolean isPack() {
         return after.size() >= PACK;
     }
@@ -116,6 +128,39 @@ public final class PiglinPack {
         known.clear();
         nearest = Double.POSITIVE_INFINITY;
         nearestId = -1;
+        nearestClosing = 0;
+    }
+
+    // (zp_pack_early) one step of the machine with nothing committed: is it the run from the pack now, before its first blow. from EARLY_FAR on, the nearest
+    // closing, the way out open for LOOKS ticks in a row (it is looked for every fourth), once in EARLY_REST. under EARLY_NEAR the turn costs the lead:
+    // the shield (Guard) and the fight's own rules have it. pure
+    public static final class Early {
+        static final double EARLY_NEAR = 4;
+        static final double EARLY_FAR = 10;
+        static final int LOOKS = 6;
+        static final long EARLY_REST = 600;
+        private long openSince = -1;
+        private long ranAt = Long.MIN_VALUE;
+
+        // pack: how many there is a way out from, 0 with none
+        public boolean asks(long now, int pack, double nearest, double closing, boolean walking) {
+            if (pack < PACK) {
+                openSince = -1;
+                return false;
+            }
+            if (openSince < 0 || now < openSince) openSince = now;
+            if (walking || now - openSince < LOOKS || nearest < EARLY_NEAR || nearest > EARLY_FAR || closing < CLOSING) return false;
+            return ranAt == Long.MIN_VALUE || now < ranAt || now - ranAt >= EARLY_REST;
+        }
+
+        public void ran(long now) {
+            ranAt = now;
+        }
+
+        public void clear() {
+            openSince = -1;
+            ranAt = Long.MIN_VALUE;
+        }
     }
 
     // (zp_pack_stand) in a fight with one of a pack, with rock beside the buddy, the feet stay: no walk out to a target and no step back from one.

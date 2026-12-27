@@ -80,6 +80,33 @@ public class CombatCommitPerchTest {
         return c.step(tick(now, 20, farPack()));
     }
 
+    // realfort-wegrennen-proef r12: the run from an angry pack gave way to a pillar with one of them not struck yet a second off
+    @Test
+    public void noPillarWithAnAngryPackAboutToArrive() {
+        CombatCommit c = new CombatCommit();
+        c.perchFacts(facts(heights(PIGLIN, 1, 2, 3)));
+        c.piglinFacts(5.5, Set.of());
+        c.piglinPack(5, 2, false);
+        assertEquals(Event.NONE, perchStart(c, NOW));
+        // farther off, or no pack, it is the pillar as before
+        CombatCommit far = new CombatCommit();
+        far.perchFacts(facts(heights(PIGLIN, 1, 2, 3)));
+        far.piglinFacts(6.5, Set.of());
+        far.piglinPack(5, 2, false);
+        assertEquals(Mode.FIGHT, stepped(far));
+        CombatCommit two = new CombatCommit();
+        two.perchFacts(facts(heights(PIGLIN, 1, 2, 3)));
+        two.piglinFacts(4, Set.of());
+        two.piglinPack(0, 2, false);
+        assertEquals(Mode.FIGHT, stepped(two));
+    }
+
+    private static Mode stepped(CombatCommit c) {
+        perchStart(c, NOW);
+        assertEquals(Why.PERCH, c.why());
+        return c.mode();
+    }
+
     // ---- the numbers
 
     @Test
