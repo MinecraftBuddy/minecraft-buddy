@@ -1404,6 +1404,7 @@ public class CombatCommitTest {
     @Test
     public void straightDownFromAWardenIsGroundGained() {
         CombatCommit c = withWarden(12, FAR, FAR);
+        c.wardenHeight = true;
         assertEquals(Event.RUN_START, c.step(tick(NOW, 20, null)));
         int i = 1;
         for (; i < 300; i++) {

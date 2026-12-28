@@ -45,7 +45,7 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
     private final double _farDistance;
     private final Supplier<List<Entity>> _crowd;
 
-    // (Tuning warden_boom_goal, a fix of 28 Dec 2026, on; WardenSpot) the wardens after the buddy, {x, y, z} each, null for none: such a run is
+    // (Tuning warden_boom_goal, 28 Dec 2026, off; WardenSpot) the wardens after the buddy, {x, y, z} each, null for none: such a run is
     // done out of their boom's reach, across or in height, and not first 24 from where it began. three booms took a buddy in its own
     // shaft that dug sideways, where four cells further down were out of reach (realfort-woedemet r10)
     private volatile double[][] _boom;

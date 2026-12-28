@@ -1297,6 +1297,8 @@ public final class CombatCommit {
     // this run had a warden after us: its height counts as ground gained, and clear needs no distance from where it began (a way
     // straight down out of the boom's reach is one; warden_boom_goal)
     private boolean wardenRun;
+    // the tests' own answer for that switch, null for the switch
+    Boolean wardenHeight;
     private long wardenRestUntil = Long.MIN_VALUE;
 
     public void wardenFacts(double angry, double agitated, double calm) {
@@ -5009,7 +5011,7 @@ public final class CombatCommit {
         // RUN_CLEAR and the sight count both stop short of a bow: 12 blocks is well inside SHOOTER_RANGE, and a skeleton round a
         // corner is one step from its line again. neither ending counts until it is out of range. the cap still ends the run
         boolean bowRange = inBowRange(t);
-        if (wardenAfterUs(t.now())) wardenRun = Tuning.get(WardenSpot.BOOM_SWITCH, 0) > 0;
+        if (wardenAfterUs(t.now())) wardenRun = wardenHeight != null ? wardenHeight : Tuning.get(WardenSpot.BOOM_SWITCH, 0) > 0;
         // clear means nothing angry within RUN_CLEAR. the clock is on whether or not we are far enough yet, so the moment
         // we are far enough the answer is already in
         // (zp_pack_seen) nor with an angry zombified piglin on its way within it that has not hit us yet
