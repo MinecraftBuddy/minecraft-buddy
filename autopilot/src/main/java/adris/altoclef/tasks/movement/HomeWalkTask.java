@@ -277,12 +277,22 @@ public class HomeWalkTask extends Task {
             Debug.logInternal("home climb: the base stands in the sea, but the night up there holds the buddy: no way back up first (home_trail_first)");
             return;
         }
+        if (wardenOn(mod, way, "home_trail_first")) return;
         int[] open = way.get(way.size() - 1);
         Debug.logInternal(String.format(Locale.ROOT, "home climb: the base stands in the sea: from %s back up the way down first, %d cells to the open at %d, %d, %d (home_trail_first)",
                 at.toShortString(), way.size(), open[0], open[1], open[2]));
         _trailFirst = true;
         _trailSince = now;
         _trail = new TrailBackTask(way, "home_trail_first");
+    }
+
+    // (warden_trail) whether the way back up leads to a warden seen of late, anywhere along it: not begun then
+    private static boolean wardenOn(AltoClef mod, java.util.List<int[]> way, String tag) {
+        int[] there = adris.altoclef.util.helpers.WardenSpot.closes(way, 0, way.size(), mod.getPlayer());
+        if (there == null) return false;
+        Debug.logInternal(String.format(Locale.ROOT, "home climb: no way back up the way down from %s, a warden was seen by it at %d, %d, %d (%s, warden_trail)",
+                mod.getPlayer().blockPosition().toShortString(), there[0], there[1], there[2], tag));
+        return true;
     }
 
     // (home_climb_shore) the walk beside the base stalled again with the sea over the column: the leg to the nearest land, null
@@ -298,8 +308,9 @@ public class HomeWalkTask extends Task {
             Debug.logInternal(String.format(Locale.ROOT, "home climb: the way back up %s after %d s, %d cells left, at %s, walking on (home_trail_back)",
                     _trail.failed() ? "was given up" : _trail.isFinished(mod) ? "is done" : "took too long", Math.max(0, now - _trailSince) / 20,
                     _trail.left(), mod.getPlayer().blockPosition().toShortString()));
+            // (warden_trail) given up for a warden: straight on with what comes after a stall, not the plain way again
+            _stalled = _trail.wardenAhead() && !_trailFirst;
             _trail = null;
-            _stalled = false;
             // (from up there the plain walk's nearest way may go down the shaft again)
             if (_trailFirst && box != null) _beside = true;
             _trailFirst = false;
@@ -327,7 +338,7 @@ public class HomeWalkTask extends Task {
         if (!_trailTried) {
             _trailTried = true;
             java.util.List<int[]> way = adris.altoclef.util.helpers.DownTrail.wayHome();
-            if (way != null) {
+            if (way != null && !wardenOn(mod, way, "home_trail_back")) {
                 int[] open = way.get(way.size() - 1);
                 Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s with the sea over it: back up the way down first, %d cells to the open at %d, %d, %d (home_trail_back)",
                         at.toShortString(), way.size(), open[0], open[1], open[2]));

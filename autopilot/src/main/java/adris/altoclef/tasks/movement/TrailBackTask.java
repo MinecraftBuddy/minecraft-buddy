@@ -31,6 +31,8 @@ public class TrailBackTask extends Task {
     private int _next;
     private int _misses;
     private boolean _failed;
+    // (warden_trail) the walk was given up for a warden on the way: no plain walk after it, that may go the same way
+    private boolean _warden;
     private BlockPos _target;
     private long _since;
     // the nearest the feet have been to the cell, and when they last came NEARER than that
@@ -60,6 +62,10 @@ public class TrailBackTask extends Task {
 
     public boolean failed() {
         return _failed;
+    }
+
+    public boolean wardenAhead() {
+        return _warden;
     }
 
     // the cells still to walk, newest first, count at most
@@ -126,6 +132,15 @@ public class TrailBackTask extends Task {
             }
         }
         if (_next >= _way.size()) return null;
+        // (the ways home alone: the others are for a buddy with no pickaxe, that has no other way up)
+        int[] there = _tag.startsWith("home_") ? adris.altoclef.util.helpers.WardenSpot.closes(_way, _next,
+                adris.altoclef.util.helpers.WardenSpot.TRAIL_AHEAD, mod.getPlayer()) : null;
+        if (there != null) {
+            Debug.logInternal("way back: a warden was seen by the way at " + there[0] + ", " + there[1] + ", " + there[2] + ", from "
+                    + feet.toShortString() + " the way back is given up, " + left() + " cells left (" + _tag + ", warden_trail)");
+            _failed = _warden = true;
+            return null;
+        }
         if (_hop < 0) lookForHop(mod, feet);
         int[] c = _way.get(_hop >= 0 ? _hop : _next);
         BlockPos cell = new BlockPos(c[0], c[1], c[2]);

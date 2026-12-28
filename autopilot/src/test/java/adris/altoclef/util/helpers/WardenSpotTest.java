@@ -54,4 +54,38 @@ public class WardenSpotTest {
         assertFalse(WardenSpot.leavesDrop(true, 3));
         assertFalse(WardenSpot.leavesDrop(false, 22));
     }
+
+    // (warden_trail) the trail back down to a warden is no way home; one that leads off it is walked, however near it begins
+    @Test
+    public void aWayToTheWardenIsNoWay() {
+        java.util.List<double[]> at = java.util.List.of(new double[]{0, 0, 0, 1});
+        java.util.List<int[]> way = new java.util.ArrayList<>();
+        for (int x = 60; x >= -60; x -= 2) way.add(new int[]{x, 0, 0, 0});
+        // from 60 off the first cell within 20 is 20 cells on
+        assertEquals(18, WardenSpot.leadsThere(way, 0, way.size(), 60, 0, 0, at)[0]);
+        assertEquals(null, WardenSpot.leadsThere(way, 0, 10, 60, 0, 0, at));
+        // past the warden already, 6 off it
+        assertEquals(null, WardenSpot.leadsThere(way, 33, way.size(), -6, 0, 0, at));
+        // no warden, and one far under the way
+        assertEquals(null, WardenSpot.leadsThere(way, 0, way.size(), 60, 0, 0, java.util.List.of()));
+        assertEquals(null, WardenSpot.leadsThere(way, 0, way.size(), 60, 0, 0, java.util.List.of(new double[]{0, -30, 0, 1})));
+    }
+
+    @Test
+    public void aPlaceIsRecentForFiveMinutes() {
+        assertTrue(WardenSpot.note(1, "o", 5, -30, 6, 1000, 0));
+        assertEquals(1, WardenSpot.recent("o", 1000 + WardenSpot.RECENT).size());
+        assertEquals(-30, WardenSpot.recent("o", 1000).get(0)[1], 0);
+        assertEquals(0, WardenSpot.recent("o", 1001 + WardenSpot.RECENT).size());
+        assertEquals(0, WardenSpot.recent("n", 1000).size());
+        // the hunt's rule keeps it for the order
+        assertTrue(WardenSpot.near("o", 5, 6));
+    }
+
+    @Test
+    public void angerHasThreeSteps() {
+        assertEquals(0, WardenSpot.mood(39));
+        assertEquals(1, WardenSpot.mood(40));
+        assertEquals(2, WardenSpot.mood(80));
+    }
 }

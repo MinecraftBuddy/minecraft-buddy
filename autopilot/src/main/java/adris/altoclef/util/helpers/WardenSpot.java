@@ -29,8 +29,24 @@ public final class WardenSpot {
     // a drop this near is picked up all the same
     static final double DROP_NEAR = 4;
     static final int MAX = 8;
+    // (Tuning warden_trail, a fix of 28 Dec 2026, on) a way back up the buddy's own trail that leads this near to where a warden
+    // was in the last RECENT ticks is no way: home it goes otherwise. the way down led past a deep dark, the walk home went back
+    // along it with the goods in the bag, ran from the warden and took the same cell up again, twice (realfort-vierjanbmobs r2)
+    public static final String TRAIL_SWITCH = "warden_trail";
+    static final double TRAIL_OFF = 20;
+    // the cells ahead looked at on the walk; and how much nearer to the warden than the feet a cell must be to lead there
+    public static final int TRAIL_AHEAD = 32;
+    static final double LEADS = 3;
+    // a warden digs itself away after a minute with nothing to hear, other mobs can hold it longer
+    static final long RECENT = 6000;
+    // (Tuning warden_path, a fix of 28 Dec 2026, on) the path finder's price round a warden: as wide as its hearing (16) and its
+    // boom (15), and dearer than another mob's (8 wide, twice), so a walk and a run go round it where there is a way round. a
+    // price and no ban: the only way out stays open
+    public static final String PATH_SWITCH = "warden_path";
+    public static final int PATH_RADIUS = 16;
+    public static final double PATH_FACTOR = 8;
 
-    private record Spot(int id, String dimension, double x, double z) {
+    private record Spot(int id, String dimension, double x, double y, double z, long at, int mood) {
     }
 
     private static final List<Spot> SPOTS = new ArrayList<>();
@@ -50,21 +66,88 @@ public final class WardenSpot {
             double distance = w.distanceTo(player);
             if (!w.isAlive() || distance > CROWD) continue;
             near.add(w);
-            if (distance <= SEEN && note(w.getId(), dimension(player.level()), w.getX(), w.getZ())) {
+            if (distance > SEEN) continue;
+            int anger = w.getClientAngerLevel();
+            int was = moodOf(w.getId(), dimension(player.level()));
+            boolean first = note(w.getId(), dimension(player.level()), w.getX(), w.getY(), w.getZ(), player.level().getGameTime(), mood(anger));
+            if (!first && was != mood(anger)) {
+                adris.altoclef.Debug.logInternal(String.format(java.util.Locale.ROOT, "warden_spot: the warden at %d %d %d, %.1f blocks off, is %s now (anger %d)",
+                        w.getBlockX(), w.getBlockY(), w.getBlockZ(), distance, moodName(mood(anger)), anger));
+            }
+            if (first) {
                 adris.altoclef.Debug.logInternal(String.format(java.util.Locale.ROOT,
-                        "warden_spot: a warden at %d %d %d, %.1f blocks off: no mob under the ground within %d of it is hunted for this order",
-                        w.getBlockX(), w.getBlockY(), w.getBlockZ(), distance, (int) KEEP_OFF));
+                        "warden_spot: a warden at %d %d %d, %.1f blocks off, %s (anger %d): no mob under the ground within %d of it is hunted for this order",
+                        w.getBlockX(), w.getBlockY(), w.getBlockZ(), distance, moodName(mood(anger)), anger, (int) KEEP_OFF));
             }
         }
         return near;
     }
 
     /** A warden's place, its last one kept; true when that warden is new. */
-    static synchronized boolean note(int id, String dimension, double x, double z) {
+    static boolean note(int id, String dimension, double x, double z) {
+        return note(id, dimension, x, 0, z, 0, 0);
+    }
+
+    static synchronized boolean note(int id, String dimension, double x, double y, double z, long now, int mood) {
         boolean known = SPOTS.removeIf(s -> s.id() == id && s.dimension().equals(dimension));
         if (SPOTS.size() >= MAX) SPOTS.remove(0);
-        SPOTS.add(new Spot(id, dimension, x, z));
+        SPOTS.add(new Spot(id, dimension, x, y, z, now, mood));
         return !known;
+    }
+
+    /** AngerLevel's steps: calm, agitated from 40, angry from 80 (pure). */
+    static int mood(int anger) {
+        return anger >= 80 ? 2 : anger >= 40 ? 1 : 0;
+    }
+
+    private static String moodName(int mood) {
+        return mood == 2 ? "angry" : mood == 1 ? "agitated" : "calm";
+    }
+
+    private static synchronized int moodOf(int id, String dimension) {
+        for (Spot s : SPOTS) if (s.id() == id && s.dimension().equals(dimension)) return s.mood();
+        return -1;
+    }
+
+    /** The places {x, y, z, id} of the wardens seen in the last RECENT ticks. */
+    static synchronized List<double[]> recent(String dimension, long now) {
+        List<double[]> out = new ArrayList<>();
+        for (Spot s : SPOTS) {
+            if (s.dimension().equals(dimension) && now >= s.at() && now - s.at() <= RECENT) out.add(new double[]{s.x(), s.y(), s.z(), s.id()});
+        }
+        return out;
+    }
+
+    /** The places for the path finder's price, none with the switch off. */
+    public static List<double[]> pathPlaces(Level level) {
+        return size() == 0 || !on() || Tuning.get(PATH_SWITCH, 0) <= 0 ? List.of() : recent(dimension(level), level.getGameTime());
+    }
+
+    /**
+     * The first cell of the way from index from on, count cells at most, that leads to a warden's place: within TRAIL_OFF of it
+     * and LEADS nearer to it than the feet are (a way that leads off it is walked); null when there is none (pure).
+     */
+    static int[] leadsThere(List<int[]> way, int from, int count, double x, double y, double z, List<double[]> places) {
+        for (double[] p : places) {
+            double feet = dist(x, y, z, p);
+            for (int i = Math.max(0, from); i < way.size() && i - from < count; i++) {
+                int[] c = way.get(i);
+                double off = dist(c[0] + 0.5, c[1], c[2] + 0.5, p);
+                if (off <= TRAIL_OFF && off <= feet - LEADS) return c;
+            }
+        }
+        return null;
+    }
+
+    private static double dist(double x, double y, double z, double[] p) {
+        double dx = x - p[0], dy = y - p[1], dz = z - p[2];
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** The cell for which this way home is none, null when it may be walked. */
+    public static int[] closes(List<int[]> way, int from, int count, Player player) {
+        if (size() == 0 || !on() || Tuning.get(TRAIL_SWITCH, 0) <= 0) return null;
+        return leadsThere(way, from, count, player.getX(), player.getY(), player.getZ(), recent(dimension(player.level()), player.level().getGameTime()));
     }
 
     /** Within KEEP_OFF across of a warden's place. */

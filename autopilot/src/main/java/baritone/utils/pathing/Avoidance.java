@@ -114,8 +114,17 @@ public class Avoidance {
             if (blazesFree) {
                 noteBlazesFree(ctx);
             }
+            // (Tuning warden_path, a fix of 28 Dec 2026, on) a warden seen of late is priced wider and dearer than another mob, at the
+            // place it was last seen: one loaded is noted there each tick within 24
+            List<double[]> wardens = adris.altoclef.util.helpers.WardenSpot.pathPlaces(ctx.world());
+            for (double[] w : wardens) {
+                res.add(new Avoidance(BlockPos.containing(w[0], w[1], w[2]), adris.altoclef.util.helpers.WardenSpot.PATH_FACTOR,
+                        adris.altoclef.util.helpers.WardenSpot.PATH_RADIUS));
+            }
             ctx.entitiesStream()
                     .filter(entity -> entity instanceof Mob)
+                    .filter(entity -> !(entity instanceof net.minecraft.world.entity.monster.warden.Warden)
+                            || wardens.stream().noneMatch(w -> (int) w[3] == entity.getId()))
                     .filter(entity -> (!(entity instanceof Spider)) || ctx.player().getLightLevelDependentMagicValue() < 0.5)
                     .filter(entity -> !(entity instanceof ZombifiedPiglin) || ((ZombifiedPiglin) entity).getLastHurtByMob() != null)
                     .filter(entity -> !(entity instanceof Enderman) || ((Enderman) entity).isCreepy())

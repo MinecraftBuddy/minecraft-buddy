@@ -1643,6 +1643,10 @@ public final class Tuning {
             // (22 Dec 2026, a fix) where a warden was seen no mob under the ground is hunted for the rest of the order, and a
             // search there climbs out first (WardenSpot)
             java.util.Map.entry(WardenSpot.SWITCH, 1.0),
+            // (28 Dec 2026, a fix) the walk home does not go back along its own trail to a warden seen in the last five minutes, and
+            // the path finder prices the ground round it (WardenSpot)
+            java.util.Map.entry(WardenSpot.TRAIL_SWITCH, 1.0),
+            java.util.Map.entry(WardenSpot.PATH_SWITCH, 1.0),
             // (22 Dec 2026, a fix) a walk home stalled beside the base with the sea over the cave goes to the nearest land first and
             // home from there (HomeShore)
             java.util.Map.entry(HomeShore.SWITCH, 1.0),
