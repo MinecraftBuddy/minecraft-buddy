@@ -180,4 +180,15 @@ public class HomeShoreTest {
         assertTrue(HomeShore.trailFirst(new int[]{150, 0, 0}, bed, 63, 63, way));
         assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, java.util.Collections.nCopies(121, new int[]{96, 64, 0})));
     }
+
+    // honing7-kaars run 1: the climb ended under the trial chamber at 36018 -6 and 36016 -8, twelve times, the ground at y 116
+    @Test
+    public void aSecondDryStallAtOnePlaceAsksForTheWayDown() {
+        int[] a = {36018, -6, -7980}, b = {36016, -8, -7980};
+        assertFalse(HomeShore.dryAgain(null, a, 116));
+        assertTrue(HomeShore.dryAgain(a, b, 116));
+        // another place, or hardly under the ground
+        assertFalse(HomeShore.dryAgain(a, new int[]{36018, -6, -7960}, 116));
+        assertFalse(HomeShore.dryAgain(a, b, 3));
+    }
 }

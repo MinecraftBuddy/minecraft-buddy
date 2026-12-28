@@ -143,6 +143,19 @@ public final class HomeShore {
                 || Math.hypot(open[0] - bed[0], open[2] - bed[2]) < across);
     }
 
+    // (Tuning home_trail_dry, a fault fix of 28 Dec 2026, on) the walk beside the base stalled again within DRY_SAME of its last stall
+    // (last, null before the first), DRY_DEEP or more under the ground: no water over it, but no way up either, and the way the buddy
+    // came down is asked. A trial chamber's ceiling in the base's grounds, never broken, stopped the climb at one cell in twelve
+    // rounds of ten minutes (cascade, realfort-honing7-kaars run 1)
+    public static final String DRY_SWITCH = "home_trail_dry";
+    static final int DRY_SAME = 8;
+    static final int DRY_DEEP = 12;
+
+    public static boolean dryAgain(int[] last, int[] at, int surface) {
+        return last != null && surface - at[1] >= DRY_DEEP
+                && Math.max(Math.max(Math.abs(last[0] - at[0]), Math.abs(last[1] - at[1])), Math.abs(last[2] - at[2])) <= DRY_SAME;
+    }
+
     // the columns looked at for water this far round the feet
     static final int BESIDE = 2;
 

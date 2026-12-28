@@ -122,7 +122,7 @@ public class CollectHoneycombTask extends ResourceTask {
                 } else if (BeeNest.waitCounts(mod.getWorld().isBrightOutside(), mod.getWorld().isRaining())) {
                     _still++;
                 }
-                if (BeeNest.waitOn() && BeeNest.letGo(_still)) {
+                if (BeeNest.waitOn() && BeeNest.letGo(_still, honey, BeeNest.since(_nest, mod.getWorld().getGameTime()) >= 0)) {
                     Debug.logInternal("honeycomb: the nest at " + _nest.toShortString() + " stayed at honey " + honey + " for " + _still
                             + " ticks of day, let go for another nest or a search (" + BeeNest.WAIT_SWITCH + ")");
                     BeeNest.letGo(_nest, mod.getWorld().getGameTime());

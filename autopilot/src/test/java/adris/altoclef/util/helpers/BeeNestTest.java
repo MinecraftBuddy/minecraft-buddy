@@ -142,8 +142,12 @@ public class BeeNestTest {
     @Test
     public void aNestThatDoesNotFillIsLetGoForAWhile() {
         BeeNest.forgetAll();
-        assertFalse(BeeNest.letGo(BeeNest.STALE - 1));
-        assertTrue(BeeNest.letGo(BeeNest.STALE));
+        assertFalse(BeeNest.letGo(BeeNest.STALE - 1, 1, false));
+        assertTrue(BeeNest.letGo(BeeNest.STALE, 1, false));
+        // an empty one sooner, but not one sheared before: its bees know flowers
+        assertFalse(BeeNest.letGo(BeeNest.STALE_EMPTY - 1, 0, false));
+        assertTrue(BeeNest.letGo(BeeNest.STALE_EMPTY, 0, false));
+        assertFalse(BeeNest.letGo(BeeNest.STALE_EMPTY, 0, true));
         BlockPos nest = new BlockPos(10, 70, 10);
         assertFalse(BeeNest.letGone(nest, 1000));
         BeeNest.letGo(nest, 1000);

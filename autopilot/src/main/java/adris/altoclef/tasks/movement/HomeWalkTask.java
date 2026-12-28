@@ -77,6 +77,9 @@ public class HomeWalkTask extends Task {
     private TrailBackTask _trail;
     private long _trailSince;
     private boolean _trailTried;
+    // (home_trail_dry) where the walk beside the base last stalled with no water over it, null before the first
+    private int[] _dryStall;
+    private boolean _trailDry;
     // (home_trail_first) asked at the walk's first tick in the overworld; whether the way back up under way is that one
     private boolean _firstAsked;
     private boolean _trailFirst;
@@ -302,7 +305,7 @@ public class HomeWalkTask extends Task {
             long now = mod.getWorld().getGameTime();
             if (!TrailBackTask.over(_trail.isFinished(mod), _trailSince, now) && !(_trailFirst && now - _trailSince > HomeShore.FIRST_TICKS)) {
                 climbedAt = now;
-                setDebugState("Back up the way down first, the sea is over the way home");
+                setDebugState(_trailDry ? "Back up the way down first, no way up beside the base" : "Back up the way down first, the sea is over the way home");
                 return _trail;
             }
             Debug.logInternal(String.format(Locale.ROOT, "home climb: the way back up %s after %d s, %d cells left, at %s, walking on (home_trail_back)",
@@ -334,20 +337,29 @@ public class HomeWalkTask extends Task {
         net.minecraft.world.level.Level world = mod.getWorld();
         HomeShore.Columns columns = HomeShore.columns(world, box);
         BlockPos at = mod.getPlayer().blockPosition();
-        if (!HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns)) return null;
+        boolean dry = !HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns);
+        if (dry) {
+            int[] last = _dryStall, here = {at.getX(), at.getY(), at.getZ()};
+            _dryStall = here;
+            int surface = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
+            if (_trailTried || Tuning.get(HomeShore.DRY_SWITCH, 0) <= 0 || !HomeShore.dryAgain(last, here, surface)) return null;
+        }
         if (!_trailTried) {
             _trailTried = true;
             java.util.List<int[]> way = adris.altoclef.util.helpers.DownTrail.wayHome();
             if (way != null && !wardenOn(mod, way, "home_trail_back")) {
                 int[] open = way.get(way.size() - 1);
-                Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s with the sea over it: back up the way down first, %d cells to the open at %d, %d, %d (home_trail_back)",
-                        at.toShortString(), way.size(), open[0], open[1], open[2]));
+                Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s %s: back up the way down first, %d cells to the open at %d, %d, %d (home_trail_back)",
+                        at.toShortString(), dry ? "twice (home_trail_dry)" : "with the sea over it", way.size(), open[0], open[1], open[2]));
                 _stalled = false;
                 _trailSince = mod.getWorld().getGameTime();
+                _trailDry = dry;
                 _trail = new TrailBackTask(way, "home_trail_back");
                 return _trail;
             }
         }
+        // (the legs to land are for the sea alone)
+        if (dry) return null;
         if (_shores.size() >= HomeShore.MAX_LEGS) return null;
         int[] land = HomeShore.nearest(at.getX(), at.getZ(), _bed.getX(), _bed.getZ(), box.r(), world.getSeaLevel(), _shores, columns);
         if (land == null) return null;

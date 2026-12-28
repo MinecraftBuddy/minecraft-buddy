@@ -31,6 +31,9 @@ public final class BeeNest {
     // candle 4). A clear night does not count: the order sleeps through it
     public static final String WAIT_SWITCH = "nest_wait";
     public static final long STALE = 4800;
+    // the same for a nest at no honey that was never sheared: over 83 waits at an empty nest the first honey came within 165 s in
+    // 36 of the 39 that rose, so four minutes at each of five such nests were half an order (cascade, realfort-herkans4 run 11)
+    public static final long STALE_EMPTY = 3300;
     // a nest let go is tried again after this long: after a night slept through its bees may well have found a flower
     public static final long STALE_FOR = 12000;
 
@@ -84,9 +87,10 @@ public final class BeeNest {
         return 2;
     }
 
-    // whether the nest waited at is let go: its honey has not risen in STALE ticks that count
-    public static boolean letGo(long goodTicksSinceRise) {
-        return goodTicksSinceRise >= STALE;
+    // whether the nest waited at is let go: its honey has not risen in STALE ticks that count, STALE_EMPTY at one with no honey
+    // whose bees are not known to bring any
+    public static boolean letGo(long goodTicksSinceRise, int honey, boolean shearedBefore) {
+        return goodTicksSinceRise >= (honey <= 0 && !shearedBefore ? STALE_EMPTY : STALE);
     }
 
     public static void letGo(BlockPos nest, long time) {

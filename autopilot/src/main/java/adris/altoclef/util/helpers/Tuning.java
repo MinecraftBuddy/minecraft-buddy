@@ -1154,7 +1154,7 @@ public final class Tuning {
             // a fault fix of 20 Dec 2026: the tracker knows a bee nest though it may not be broken, so an order of honeycomb
             // goes to one (BeeNest)
             java.util.Map.entry("nest_known", 1.0),
-            // a fault fix of 21 Dec 2026: a nest whose honey does not rise in four minutes of day is let go for another nest
+            // a fault fix of 21 Dec 2026: a nest whose honey does not rise in four minutes of day (under three at an empty one) is let go for another nest
             // or a search for one (BeeNest)
             java.util.Map.entry("nest_wait", 1.0),
             // (1 Dec 2026, a fix) a climb that times out is let off as sway on the rungs twice per cell within 30 s; the next
@@ -1669,6 +1669,9 @@ public final class Tuning {
             // while the buddy sat under the base's floor on an iceberg for half an hour (realfort-ijszee-proef r3), HomeWalkTask; and
             // that floor is no land either (HomeShore.dry)
             java.util.Map.entry("home_trail_back", 1.0),
+            // (28 Dec 2026, a fault fix) that way back up on dry land too, once the climb beside the base stalled twice at one place
+            // (HomeShore.dryAgain)
+            java.util.Map.entry(HomeShore.DRY_SWITCH, 1.0),
             // (27 Dec 2026) the foot of the own shaft is no open ground, so that way goes on up to the surface (DownTrail.inHole)
             java.util.Map.entry("trail_shaft", 1.0),
             // (27 Dec 2026) from a mine to a base that stands in the sea: up the own way down first, then over the water (HomeWalkTask,
