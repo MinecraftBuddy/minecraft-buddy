@@ -282,6 +282,9 @@ final class ObtainPlan {
 			special(c + "_concrete", "set concrete", 5, "+water_bucket", 1, "+tool:pickaxe:0", 1, c + "_concrete_powder", 1);
 		// a water bottle emptied on dirt (the autopilot's CollectMudTask)
 		special("mud", "wet dirt", 8, "+glass_bottle", 1, "dirt", 1);
+		// a wild bee nest sheared over a campfire (the autopilot's CollectHoneycombTask). Without a way to it an order of waxed
+		// copper or a candle had no plan at all, and the pack took none of its copper, chest or string from the base
+		special("honeycomb", "shear a nest", 300, "+shears", 1, "+campfire", 1);
 		// the elytra hangs in an End ship's item frame: the End's outer islands, after the dragon
 		special("elytra", "end ship", 3600, "@end", 1);
 		special("dragon_head", "end ship", 3600, "@end", 1);

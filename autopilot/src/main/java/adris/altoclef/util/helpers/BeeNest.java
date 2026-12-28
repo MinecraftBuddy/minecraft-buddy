@@ -161,8 +161,10 @@ public final class BeeNest {
                             int honey, boolean near) {
         if (loaded && !stands) return Step.FORGET;
         if (fireWanted && !fire && !hasFire) return Step.GET_FIRE;
-        if (fireWanted && !fire) return loaded ? Step.PLACE_FIRE : Step.GO;
+        // the shears before the campfire is put down: fetched after it, the buddy walked home for their iron and back, four
+        // minutes (cascade, realfort-herkans4 run 6)
         if (!hasShears) return Step.GET_SHEARS;
+        if (fireWanted && !fire) return loaded ? Step.PLACE_FIRE : Step.GO;
         if (!loaded) return Step.GO;
         if (honey >= RIPE) return Step.SHEAR;
         return near ? Step.WAIT : Step.GO;

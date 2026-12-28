@@ -65,6 +65,11 @@ public class CollectHoneycombTask extends ResourceTask {
                 setDebugState("Can't find nest, getting campfire first...");
                 return new CataloguedResourceTask(new ItemTarget(Items.CAMPFIRE, 1));
             }
+            // and the shears, at home where their iron is
+            if (!mod.getItemStorage().hasItemInventoryOnly(Items.SHEARS)) {
+                setDebugState("Can't find nest, getting shears first...");
+                return new CataloguedResourceTask(new ItemTarget(Items.SHEARS, 1));
+            }
             setDebugState("Alright, we're searching");
             return new SearchChunkForBlockTask(Blocks.BEE_NEST);
         }

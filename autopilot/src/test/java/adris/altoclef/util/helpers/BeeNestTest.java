@@ -28,11 +28,12 @@ public class BeeNestTest {
         assertFalse(BeeNest.kept(Blocks.OAK_LOG.defaultBlockState(), true));
     }
 
-    // a nest in view, peacefully: campfire, shears, honey, in that order
+    // a nest in view, peacefully: the campfire in the bag, the shears, the campfire put down, honey, in that order
     @Test
     public void inView() {
         assertEquals(Step.GET_FIRE, BeeNest.step(true, true, true, false, false, false, 0, true));
-        assertEquals(Step.PLACE_FIRE, BeeNest.step(true, true, true, false, true, false, 5, true));
+        assertEquals(Step.GET_SHEARS, BeeNest.step(true, true, true, false, true, false, 5, true));
+        assertEquals(Step.PLACE_FIRE, BeeNest.step(true, true, true, false, true, true, 5, true));
         assertEquals(Step.GET_SHEARS, BeeNest.step(true, true, true, true, false, false, 5, true));
         assertEquals(Step.WAIT, BeeNest.step(true, true, true, true, false, true, 4, true));
         assertEquals(Step.GO, BeeNest.step(true, true, true, true, false, true, 4, false));

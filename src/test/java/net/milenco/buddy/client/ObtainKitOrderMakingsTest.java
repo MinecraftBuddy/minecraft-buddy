@@ -83,6 +83,24 @@ class ObtainKitOrderMakingsTest {
 		assertEquals(Map.of("red_concrete_powder", 8), ObtainKit.orderTakes(ObtainPlan.plan("red_concrete", 8, w)));
 	}
 
+	/** Waxed copper: the copper, the chest, the shears and the campfire from the base, the honeycomb from a nest; candles alike. */
+	@Test
+	void waxedCopperTakesItsCopperAndTheNestsToolsFromTheBase() {
+		ObtainPlanTest.World w = new ObtainPlanTest.World();
+		w.stations.add("crafting_table");
+		w.base.put("copper_ingot", 64);
+		w.base.put("chest", 8);
+		w.base.put("shears", 1);
+		w.base.put("campfire", 1);
+		w.base.put("string", 10);
+		assertEquals(Map.of("copper_ingot", 32, "chest", 4, "shears", 1, "campfire", 1),
+			ObtainKit.orderTakes(ObtainPlan.plan("waxed_copper_chest", 4, w)));
+		assertEquals(Map.of("string", 4, "shears", 1, "campfire", 1), ObtainKit.orderTakes(ObtainPlan.plan("candle", 4, w)));
+		// the honeycomb itself before a nest
+		w.base.put("honeycomb", 4);
+		assertEquals(Map.of("string", 4, "honeycomb", 4), ObtainKit.orderTakes(ObtainPlan.plan("candle", 4, w)));
+	}
+
 	/** Mud takes a bottle and dirt along, mud bricks the wheat as well. */
 	@Test
 	void mudTakesItsBottleAndDirtFromTheBase() {
