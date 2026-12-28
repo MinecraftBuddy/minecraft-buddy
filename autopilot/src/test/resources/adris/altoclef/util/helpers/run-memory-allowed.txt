@@ -215,3 +215,4 @@ adris.altoclef.util.helpers.RunShore#_pick,_pickAt the shore a swim goes to now,
 adris.altoclef.util.helpers.PiglinPackWatch#at,calm,knownFeet,level,pack,packMobs,pricedNoted,refusedAt,seenNow,stand,walkAt,watch,way,wayAt,wayPastCalm the angry zombified piglins in view this tick, looked at anew every tick, and cleared when the world changes
 adris.altoclef.util.helpers.PiglinPack$Facts#NONE an immutable constant: no pack, nothing near
 adris.altoclef.util.helpers.HomeShore#RINGS,_sea,_seaBed whether the base of the order stands in the sea, looked at once for each bed; RINGS is a constant
+adris.altoclef.tasks.resources.MineAndCollectTask#LEAF_HOES a constant list

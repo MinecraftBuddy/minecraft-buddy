@@ -98,6 +98,8 @@ public class PackFromBaseTask extends Task {
     private Item _takeItem;
     private String _takeId, _takeKey;
     private int _takeBefore, _takeMax;
+    // (base_give_back) the bag by kind as the take began
+    private Map<GiveBackTask.Kind, Integer> _takeBag = Map.of();
     private long _takeMovedAt, _takeBegan;
     private BasePack.WalkClock _takeRan = new BasePack.WalkClock();
     private boolean _takeOpened;
@@ -161,6 +163,7 @@ public class PackFromBaseTask extends Task {
                 setDebugState("Taking " + _takeId + " from the base");
                 return _take;
             }
+            noteTake(mod);
             if (have > _takeBefore) _took.merge(_takeId, have - _takeBefore, Integer::sum);
             // a take that brought nothing is not asked again; one that brought some is, while the chests hold more
             else if (_takeHere) _triedHere.add(_takeKey);
@@ -290,6 +293,14 @@ public class PackFromBaseTask extends Task {
         }
     }
 
+    // (base_give_back) what this take brought, by the container it came from
+    private void noteTake(AltoClef mod) {
+        if (mod.getPlayer() == null) return;
+        Map<GiveBackTask.Kind, Integer> now = GiveBackTask.bag(mod.getPlayer());
+        GiveBackTask.took(_takeFrom, _takeBag, now);
+        _takeBag = now;
+    }
+
     // the later lines, once: true when there are some, taken from now on with the loadout's
     private boolean askMore(AltoClef mod) {
         _moreAsked = true;
@@ -350,6 +361,7 @@ public class PackFromBaseTask extends Task {
         _takeId = t.id();
         _takeKey = BasePack.key(t.line(), t.id());
         _takeBefore = _takeMax = inBag(mod, t.id(), item);
+        _takeBag = GiveBackTask.bag(mod.getPlayer());
         _takeMovedAt = _takeBegan = now;
         _takeRan = new BasePack.WalkClock();
         _takeOpened = false;
@@ -440,6 +452,8 @@ public class PackFromBaseTask extends Task {
 
     @Override
     protected void onStop(AltoClef mod, Task interruptTask) {
+        // a take cut short (a fight, the night's hole): what came out of the chest was taken all the same
+        if (_take != null) noteTake(mod);
         closeContainer();
         mod.getBehaviour().pop();
     }

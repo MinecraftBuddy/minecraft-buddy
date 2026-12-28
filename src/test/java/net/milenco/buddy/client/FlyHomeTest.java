@@ -72,6 +72,15 @@ class FlyHomeTest {
 		assertFalse(FlyHome.packs("minecraft:firework_rocket"));
 	}
 
+	@Test
+	void onlyAnOrderThatTravelsFarIsFar() {
+		assertTrue(FlyHome.far("cherry_log", false, 0));
+		assertTrue(FlyHome.far("orange_tulip", true, 0));
+		assertTrue(FlyHome.far("diamond", false, 300));
+		assertFalse(FlyHome.far("diamond", false, 299));
+		assertFalse(FlyHome.far("gunpowder", false, 0));
+	}
+
 	// ---------- (fly_scout) ----------
 
 	private static String scout(boolean wander, boolean scouted, boolean day, boolean thunder, int rockets, double bed) {

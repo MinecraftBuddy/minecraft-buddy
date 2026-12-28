@@ -363,7 +363,11 @@ public class MineAndCollectTask extends ResourceTask {
             for (ItemTarget target : _itemTargets) wanted.addAll(java.util.Arrays.asList(target.getMatches()));
             _leafLoot = adris.altoclef.util.helpers.ToolPick.wantsLeafLoot(_blocksToMine, wanted);
         }
-        if (_leafLoot) adris.altoclef.util.helpers.ToolPick.leafLoot(System.currentTimeMillis() + 2000);
+        if (_leafLoot) {
+            adris.altoclef.util.helpers.ToolPick.leafLoot(System.currentTimeMillis() + 2000);
+            Task hoe = leafHoe(mod);
+            if (hoe != null) return hoe;
+        }
         MiningRequirement requirement = _requirement;
         if (_parts != null) {
             refreshShort(mod);
@@ -396,6 +400,23 @@ public class MineAndCollectTask extends ResourceTask {
 
         return _subtask;
     }
+
+    // (Tuning pack_leaf_hoe) a hoe for the leaves, down into the hotbar. one is made only with the iron, the sticks and a table in
+    // the bag: the catalogue would go and mine or chop for them, and the leaves come down by hand too
+    private Task leafHoe(AltoClef mod) {
+        if (adris.altoclef.util.helpers.Tuning.get("pack_leaf_hoe", 0) <= 0) return null;
+        var items = mod.getItemStorage();
+        if (adris.altoclef.util.helpers.ToolPick.makesLeafHoe(items.hasItem(LEAF_HOES), items.getItemCount(net.minecraft.world.item.Items.IRON_INGOT),
+                items.getItemCount(net.minecraft.world.item.Items.STICK), items.hasItem(net.minecraft.world.item.Items.CRAFTING_TABLE))) {
+            setDebugState("Making a hoe for the leaves");
+            return adris.altoclef.TaskCatalogue.getItemTask("iron_hoe", 1);
+        }
+        HotbarTools.bringDown(mod, "hoe");
+        return null;
+    }
+
+    private static final net.minecraft.world.item.Item[] LEAF_HOES = {net.minecraft.world.item.Items.IRON_HOE, net.minecraft.world.item.Items.DIAMOND_HOE,
+            net.minecraft.world.item.Items.NETHERITE_HOE, net.minecraft.world.item.Items.COPPER_HOE, net.minecraft.world.item.Items.STONE_HOE};
 
     // (dimension_first) the forced dimension before any block of it the wrong dimension shows
     static boolean dimensionFirstOn() {

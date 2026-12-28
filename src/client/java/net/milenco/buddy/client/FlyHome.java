@@ -326,6 +326,17 @@ final class FlyHome {
 		return !i.equals("elytra") && !i.equals("firework_rocket");
 	}
 
+	/** A place given with the order this far from the bed is far: the walk there and back is minutes. */
+	static final double FAR_PLACE = 300;
+
+	/**
+	 * (the autopilot's pack_elytra_far) The order travels far: its item is found by its biome (SCOUT_ITEMS, or bound, as in
+	 * rocketsFor), or the place given with it lies FAR_PLACE or more from the bed (0 for none given).
+	 */
+	static boolean far(String item, boolean bound, double placeOff) {
+		return bound || scoutItem(item) || placeOff >= FAR_PLACE;
+	}
+
 	// ---------- what the rest of the buddy asks ----------
 
 	/** The flight home under way: its tick in Follow's chain comes before the wait behind a menu. */

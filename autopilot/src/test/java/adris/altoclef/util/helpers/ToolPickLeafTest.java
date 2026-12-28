@@ -47,6 +47,15 @@ public class ToolPickLeafTest {
     }
 
     @Test
+    public void aHoeIsMadeOnlyFromTheBag() {
+        assertTrue(ToolPick.makesLeafHoe(false, 2, 2, true));
+        assertFalse(ToolPick.makesLeafHoe(true, 2, 2, true));
+        assertFalse(ToolPick.makesLeafHoe(false, 1, 2, true));
+        assertFalse(ToolPick.makesLeafHoe(false, 2, 1, true));
+        assertFalse(ToolPick.makesLeafHoe(false, 2, 2, false));
+    }
+
+    @Test
     public void shearsAreNoToolForALeafOnlyWhileTheOrderMines() {
         net.minecraft.world.item.ItemStack shears;
         try {

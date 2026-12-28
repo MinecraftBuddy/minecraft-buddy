@@ -705,7 +705,7 @@ final class Alto {
 			() -> new adris.altoclef.tasks.movement.DefaultGoToDimensionTask(baritone.api.utils.Dimension.OVERWORLD));
 	}
 
-	static final String PACK = "pack from the base", LEAVE = "leave at the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home",
+	static final String PACK = "pack from the base", LEAVE = "leave at the base", BASE_HOME = "home to the base", BREW_HOME = "brew at home", STORE_HOME = "store at home", GIVE_BACK = "give back at home",
 		GOLD_HOME = "gold from the base", GOLD_WALK = "to the base for gold", BASE_PORTAL = "portal at home",
 		SECOND_ROCKETS = "rockets for the second line", SECOND_WAIT = "the second line's wait", SECOND_WALK = "to the second line's take-off";
 
@@ -1109,6 +1109,38 @@ final class Alto {
 		}
 	}
 
+	/** The order's item is one the autopilot looks for by its biome, beyond FlyHome's own list. */
+	private static boolean biomeBound(String item) {
+		return tulipBound(item) || villageBound(item) || animalBound(item) || nestBound(item);
+	}
+
+	/**
+	 * (the autopilot's pack_elytra_far, on) The elytra and its rockets go along only on an order that travels far: an item found by
+	 * its biome, or a place given with the order that lies far from the bed (FlyHome.far). With the switch off, on any order.
+	 */
+	private static boolean elytraFar(net.minecraft.core.BlockPos bed) {
+		if (adris.altoclef.util.helpers.Tuning.get("pack_elytra_far", 0) <= 0) return true;
+		double[] place = givenPlace();
+		double off = place == null || bed == null ? 0 : Math.hypot(place[0] - bed.getX(), place[1] - bed.getZ());
+		boolean far = FlyHome.far(Obtain.item(), biomeBound(Obtain.item()), off);
+		adris.altoclef.Debug.logInternal("base pack: the elytra " + (far ? "goes along, the order may travel far" : "stays home, the order is near")
+			+ " (pack_elytra_far)");
+		return far;
+	}
+
+	/** (the autopilot's pack_leaf_hoe) a hoe in the pack of an order for apples or saplings; off without the autopilot (or an older one). */
+	private static boolean packLeafHoeOn() {
+		return present() && adris.altoclef.util.helpers.Tuning.get("pack_leaf_hoe", 0) > 0;
+	}
+
+	/** (pack_leaf_hoe) ObtainKit.leafHoe for the order, from what the bag and the base's chests hold together. */
+	private static java.util.List<ObtainKit.Need> leafHoeLines(java.util.function.ToIntFunction<String> bag, java.util.function.ToIntFunction<String> base) {
+		var p = net.minecraft.client.Minecraft.getInstance().player;
+		if (p == null || Obtain.item() == null) return java.util.List.of();
+		ObtainPlan.Plan plan = ObtainPlan.plan(Obtain.item(), Obtain.count(), ObtainPlan.withBase(new Obtain.GameHave(p), base));
+		return ObtainKit.leafHoe(plan, id -> bag.applyAsInt(id) + base.applyAsInt(id));
+	}
+
 	static Run pack(java.util.List<net.minecraft.core.BlockPos> chests, ObtainKit.Danger leg, boolean fire, boolean creepers,
 			net.minecraft.core.BlockPos bed) {
 		java.util.List<adris.altoclef.util.helpers.BasePack.Line> lines = new java.util.ArrayList<>();
@@ -1118,7 +1150,8 @@ final class Alto {
 			// the base holds one: the kit's spare shield is otherwise made on the way, and with no iron smelted in the bag that
 			// is a walk home to the base's furnace (steering 213: nothing is made on the way that could be made at home). An ender
 			// pearl order's shield broke deep in a cave; the walk home for the spare went twice into the cave's group of
-			// creepers and skeletons, the second time to the death (cascade, mobs3 run 47). The nether's bag stays as it was
+			// creepers and skeletons, the second time to the death (cascade, mobs3 run 47). (pack_spare_shield_nether, on) So does an
+			// order into the nether: a pack's 32 blows broke the only shield in 12 seconds, and 13 hp went in the next six
 			if (n.name().equals("shield") && packSpareShield(leg))
 				lines.add(new adris.altoclef.util.helpers.BasePack.Line("spare shield", n.any(), 2));
 		}
@@ -1150,11 +1183,11 @@ final class Alto {
 		// holds them, for the flight home (FlyHome); the elytra stays in the bag until then (Stash.armour). (biome_line) An order
 		// whose wander goes out along a line goes as far as a scout: the scout's rockets; (fly_line) one that flies it takes the base's whole stock
 		// (the costly things) with the elytra switched off, neither the elytra nor its rockets
-		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item())
+		if (flyHomeOn() && !fire && leg.ordinal() < ObtainKit.Danger.NETHER.ordinal() && FlyHome.packs(Obtain.item()) && elytraFar(bed)
 				&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA)) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"),
-				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn(), tulipBound(Obtain.item()) || villageBound(Obtain.item()) || animalBound(Obtain.item()) || nestBound(Obtain.item()))));
+				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn(), biomeBound(Obtain.item()))));
 		}
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;
@@ -1190,6 +1223,9 @@ final class Alto {
 				else if (bag.get().applyAsInt("shears") < 1 && base.applyAsInt("iron_ingot") >= 2)
 					after.add(new adris.altoclef.util.helpers.BasePack.Line("iron for shears", java.util.List.of("iron_ingot"), 2));
 			}
+			// (the autopilot's pack_leaf_hoe) a hoe for an order of apples or saplings, or the makings of one where the base has none
+			if (packLeafHoeOn()) for (ObtainKit.Need n : leafHoeLines(bag.get(), base))
+				after.add(new adris.altoclef.util.helpers.BasePack.Line(n.name(), n.any(), n.count()));
 			return after;
 		});
 		packTask = task;
@@ -1471,6 +1507,32 @@ final class Alto {
 	/** A new order's store: the last one's puts are not this one's. */
 	static void storeForget() {
 		storeTask = null;
+	}
+
+	/** (the autopilot's base_give_back) What the order took and did not use goes back into the base's chests at its end. */
+	static boolean giveBackAny(net.minecraft.client.player.LocalPlayer p, java.util.Set<String> goods) {
+		return present() && adris.altoclef.util.helpers.BaseTaken.on() && adris.altoclef.tasks.container.GiveBackTask.any(p, goods);
+	}
+
+	/** A new order: what the last one took is not this one's. */
+	static void giveBackForget() {
+		if (present()) adris.altoclef.tasks.container.GiveBackTask.forget();
+		giveBackTask = null;
+	}
+
+	/** The give-back under way or last run, for what went in. */
+	private static Object giveBackTask;
+
+	static Run giveBack(java.util.List<net.minecraft.core.BlockPos> chests, net.minecraft.core.BlockPos bed, java.util.Set<String> goods) {
+		var task = new adris.altoclef.tasks.container.GiveBackTask(chests, bed, goods);
+		giveBackTask = task;
+		// (four game minutes: a few chests; the goods are in already, so a wait on a mob ends the order rather than hold it)
+		return new Run(GIVE_BACK, 4 * 60_000L, () -> task);
+	}
+
+	/** What the last give-back put into the base's chests, by item id. */
+	static java.util.Map<String, Integer> gaveBack() {
+		return giveBackTask == null ? java.util.Map.of() : ((adris.altoclef.tasks.container.GiveBackTask) giveBackTask).back();
 	}
 
 	/** One container the store put goods into: where, how many by item id, and in all. */
@@ -2005,10 +2067,14 @@ final class Alto {
 			new adris.altoclef.util.ItemTarget("shield", 2))));
 	}
 
-	/** Whether the stocking pass takes a spare shield: the autopilot's base_pack_spare_shield (on), for an order that stays in the overworld. */
+	/**
+	 * Whether the stocking pass takes a spare shield: the autopilot's base_pack_spare_shield (on), for an order that stays in the
+	 * overworld, and its pack_spare_shield_nether (on) for one into the nether.
+	 */
 	static boolean packSpareShield(ObtainKit.Danger leg) {
 		return present() && adris.altoclef.util.helpers.Tuning.get("base_pack_spare_shield", 0) > 0
-			&& leg.ordinal() < ObtainKit.Danger.NETHER.ordinal();
+			&& (leg.ordinal() < ObtainKit.Danger.NETHER.ordinal()
+				|| adris.altoclef.util.helpers.Tuning.get("pack_spare_shield_nether", 0) > 0);
 	}
 
 	/** The autopilot's spare_shield_deep switch (on since 19 Nov 2026); off without the autopilot. */
@@ -3031,6 +3097,9 @@ final class Alto {
 
 		/** The store at home of an order from a stocked base (Alto.store). */
 		boolean store() { return what.equals(STORE_HOME); }
+
+		/** What the order did not use, back into the base's chests (Alto.giveBack). */
+		boolean giveBack() { return what.equals(GIVE_BACK); }
 
 		/** A turn home for gold at the base: the walk to its bed (goldWalk) or the take from its chests (packGold). */
 		boolean goldWalk() { return what.equals(GOLD_WALK); }

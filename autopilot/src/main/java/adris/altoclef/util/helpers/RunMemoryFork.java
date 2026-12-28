@@ -191,6 +191,9 @@ final class RunMemoryFork {
         RunMemory.register("nests_sheared", () -> BeeNest.shearedNests().size() + BeeNest.fullNests().size(), () -> BeeNest.forgetAll(),
                 P + "util.helpers.BeeNest#SHEARED", P + "util.helpers.BeeNest#LET_GO",
                 P + "util.helpers.BeeNest#FULL", P + "util.helpers.BeeNest#LOOKED");
+        // (base_give_back) what the order took out of the base's containers
+        RunMemory.register("base_taken", () -> adris.altoclef.tasks.container.GiveBackTask.kept(),
+                () -> adris.altoclef.tasks.container.GiveBackTask.forget(), P + "tasks.container.GiveBackTask#TAKEN");
         // how long the light gray dye's order has looked for a flower
         RunMemory.register("dye_search_clock", () -> adris.altoclef.tasks.resources.CollectLightGrayDyeTask.clockKept(),
                 () -> adris.altoclef.tasks.resources.CollectLightGrayDyeTask.forgetClock(), P + "tasks.resources.CollectLightGrayDyeTask#CLOCK");

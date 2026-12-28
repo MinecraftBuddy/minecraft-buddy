@@ -164,6 +164,11 @@ public final class ToolPick {
         return leaves;
     }
 
+    // (Tuning pack_leaf_hoe) a hoe is made for the leaves: none in the bag, and an iron one takes nothing the bag lacks
+    public static boolean makesLeafHoe(boolean hoe, int iron, int sticks, boolean table) {
+        return !hoe && iron >= 2 && sticks >= 2 && table;
+    }
+
     // this stack would spoil the leaf's drop for the order under way
     public static boolean leafKeptOff(ItemStack stack, BlockState state) {
         return !stack.isEmpty() && state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && leafLootOn()

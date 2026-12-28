@@ -29,7 +29,7 @@ class RunMemoriesGuardTest {
 			+ "foodTriedAt,homeTriedAt,goldTriedAt,boatTriedAt,boatLook,holeOffUntil,holeStarted,upFailedAt,dryFailedAt,armourLook,"
 			+ "wasMidFrame,armourFor,fleeFrom,standUntil,beatenAt,junkHeld,thrownId,junkAsk,"
 			+ "packPending,gotSaid,safeWayAsked,brewPending,brewTopUp,portalPending,homeTries,homeOff,lineHome,secondHome,secondAir,"
-			+ "spawnTapSince,storePending,storeKeep,storeFails,storeTotal,storeSaid,storeWaitWhy,storeWaitSaidAt,goldTurns,goldPending,nightWait,"
+			+ "spawnTapSince,storePending,storeKeep,storeFails,storeTotal,storeSaid,storeWaitWhy,storeWaitSaidAt,returnPending,returnDone,goldTurns,goldPending,nightWait,"
 			+ "nightWaitGaveUpAt,deepNightTold,stretchHoleFrom,kitLookAt,slimeWayNext,slimeWays,shelterGaveUpAt,junkThrows,junkBrakeUntil",
 			"reset by Obtain.start for every order"),
 		Map.entry("Obtain#homeBed,chanceLine", "set by Obtain.start for every order"),
@@ -48,6 +48,7 @@ class RunMemoriesGuardTest {
 		Map.entry("Alto#KIT_FAILED,goldEquipAsks,goldEquipToldAt,spareSkipSaidAt,shieldsSeen,shieldLow",
 			"reset by Obtain.start (Alto.kitReset) for every order"),
 		Map.entry("Alto#storeTask", "reset by Obtain.start (Alto.storeForget) for every order"),
+		Map.entry("Alto#giveBackTask", "reset by Obtain.start (Alto.giveBackForget) for every order"),
 		Map.entry("Alto#packTask,brewTask,portalTask",
 			"the autopilot's task of the pass, the brew or the portal at home: set as that step begins, read for its outcome as it ends"),
 		Map.entry("Alto#KEEP", "a constant table (the scan sees an array store beside a read of it)"),

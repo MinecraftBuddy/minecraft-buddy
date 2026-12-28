@@ -151,6 +151,8 @@ final class Obtain {
 				}
 				// (order-ui) the way home first goes on after a restart
 				if (homeFirst) o.addProperty("home_first", true);
+				// (base_give_back) after a restart what was taken is no longer known: the order ends, and is not begun again
+				if (returnPending && lineHome == null) o.addProperty("returning", true);
 				// (base_store_home) a store under way goes on after a restart down to the same bag count
 				if (storePending) {
 					o.addProperty("storing", true);
@@ -232,6 +234,7 @@ final class Obtain {
 				storeFails = o.has("store_fails") ? o.get("store_fails").getAsInt() : 0;
 				storeTotal = o.has("stored") ? o.get("stored").getAsInt() : 0;
 			}
+			returnPending = o.has("returning") && o.get("returning").getAsBoolean();
 			if (o.has("since")) since = o.get("since").getAsLong();
 			if (o.has("gold_turns")) goldTurns = o.get("gold_turns").getAsInt();
 			goldPending = homeBed != null && o.has("gold_pending") && o.get("gold_pending").getAsBoolean();
@@ -268,6 +271,7 @@ final class Obtain {
 			if (r.brewHome()) return "the brew at home";
 			if (r.basePortal()) return "the portal at home";
 			if (r.store()) return "the store at home";
+			if (r.giveBack()) return "the unused kit back into the chests";
 			if (r.baseHome()) return "the walk home to the base";
 			if (r.secondRockets() || r.secondWait() || r.secondWalk()) return "the second line's rockets and wait";
 		}
@@ -491,6 +495,11 @@ final class Obtain {
 	 */
 	private static int goldTurns;
 	private static boolean goldPending;
+	/**
+	 * (the autopilot's base_give_back) What the order took from the base and did not use goes back into its chests, after the goods
+	 * and before the order's end (returnTick); returnDone: it ran on this order, once.
+	 */
+	private static boolean returnPending, returnDone;
 	private static long storeWaitSaidAt;
 	private static String storeWaitWhy;
 	/**
@@ -535,6 +544,8 @@ final class Obtain {
 		storeKeep = storeFails = storeTotal = storeSaid = 0;
 		storeWaitWhy = null;
 		storeWaitSaidAt = 0;
+		returnPending = returnDone = false;
+		Alto.giveBackForget();
 		goldTurns = 0;
 		goldPending = false;
 		homeFirst = false;
@@ -950,6 +961,10 @@ final class Obtain {
 		if (Alto.knows(item)) return whole(mc, p, tk * 50);
 		// (steering 212) the goods in the bag on an order from a base while the autopilot is held (the panel's hands, its gate):
 		// the walk home is its, so the order waits for it rather than the buddy's own planner ending it away from the bed
+		if (returnPending) {
+			if (!Alto.playsWhole(item)) returnEnd(p, "the autopilot is off");
+			return false;
+		}
 		if (homeWalks() && ObtainSteps.count(p, item) >= count) return false;
 		// (base_store_home) and so does the store at home; with the autopilot gone for good the order is done with the goods in the bag
 		if (storePending) {
@@ -1336,6 +1351,8 @@ final class Obtain {
 		// (base_store_home) the order's count back by the bed with nobody to hand it to: into the base's chests before done.
 		// After the night's rules above, which may stop it for the hole; it begins again after them
 		if (storePending) return storeTick(mc, p, now);
+		// (base_give_back) then what the order took and did not use, before its end
+		if (returnPending) return returnTick(mc, p, now);
 		// (fly_line) the order given up on its line: home to the base's bed, then the end
 		if (lineHome != null) return lineHomeTick(mc, p, now);
 		// (fly_second_line) the first line saw nothing: home, the rockets, the wait for the second line
@@ -1979,7 +1996,7 @@ final class Obtain {
 	 */
 	private static boolean finished(LocalPlayer p) {
 		// (base_store_home) the store at home ends the order itself (storeEnd)
-		if (storePending) return false;
+		if (storePending || returnPending) return false;
 		// (base_cream_home) nor while the brew at home runs: a magma cream crafted there for the potions is in the bag until the
 		// stand takes it, and on an order of magma cream it is no goods
 		if (brewingHome()) return false;
@@ -2593,6 +2610,7 @@ final class Obtain {
 	 */
 	private static boolean lineHomeTick(Minecraft mc, LocalPlayer p, long now) {
 		if (atHome(p) || !p.level().dimension().equals(Level.OVERWORLD)) {
+			if (returnBegins(p)) return true;
 			giveUp("the line: " + lineHome);
 			return false;
 		}
@@ -2616,6 +2634,7 @@ final class Obtain {
 		step = null;
 		if (!atHome(p)) Exchange.emit("obtain", "action", "line home ended", "item", item, "dist", Math.round(homeDist(p)),
 			"why", why == null ? "the walk ended away from the bed" : why);
+		if (returnBegins(p)) return true;
 		giveUp("the line: " + lineHome);
 		return false;
 	}
@@ -2768,7 +2787,10 @@ final class Obtain {
 		secondHome = null;
 		secondAir = false;
 		Exchange.emit("obtain", "action", "gives up", "item", item, "why", first + "; no second line: " + why);
-		giveUp("the line: " + first + "; no second line: " + why);
+		// (lineHomeTick would end it with the same reason) by the bed the unused kit goes back first
+		lineHome = first + "; no second line: " + why;
+		if (returnBegins(p)) return true;
+		giveUp("the line: " + lineHome);
 		return false;
 	}
 
@@ -2777,16 +2799,57 @@ final class Obtain {
 	 * the buddy stands by its bed and nobody is there to hand the goods to. True while the order goes on.
 	 */
 	private static boolean finish(LocalPlayer p) {
-		if (storeBegins(p)) return true;
+		if (storeBegins(p) || returnBegins(p)) return true;
 		done(p);
 		return false;
+	}
+
+	/** (base_give_back) Begun by the base's bed at an order's end, once an order, when the bag holds what it took and did not use. */
+	private static boolean returnBegins(LocalPlayer p) {
+		if (returnPending || returnDone || !homeWalks() || !atHome(p) || !Alto.giveBackAny(p, ObtainSteps.kinds(item))) return false;
+		returnPending = true;
+		save();
+		return true;
+	}
+
+	/** The unused kit into the chests it came from (Alto.giveBack); one that ends short leaves the rest in the bag, and the order ends. */
+	private static boolean returnTick(Minecraft mc, LocalPlayer p, long now) {
+		if (exec instanceof Alto.Run r && r.giveBack()) {
+			ObtainSteps.Result rr = exec.tick(mc, p, now);
+			if (rr == ObtainSteps.Result.RUN || rr == ObtainSteps.Result.WAIT) return rr == ObtainSteps.Result.RUN;
+			returnEnd(p, rr == ObtainSteps.Result.FAIL ? exec.why() : null);
+			return false;
+		}
+		double d = homeDist(p);
+		if (d < 0 || d > Base.RADIUS) { returnEnd(p, "away from the base"); return false; }
+		List<BlockPos> chests = Base.containers(p.level(), homeBed, PACK_NEAR);
+		if (chests.isEmpty() || !Alto.giveBackAny(p, ObtainSteps.kinds(item))) { returnEnd(p, null); return false; }
+		if (exec != null) exec.stop();
+		step = new ObtainPlan.Step(ObtainPlan.Act.SPECIAL, "@soprano:give-back", 1, null, 0, List.of(), "give back what was not used");
+		stepSince = System.currentTimeMillis();   // the panel reads it on the wall clock
+		exec = Alto.giveBack(chests, homeBed, ObtainSteps.kinds(item));
+		Exchange.emit("obtain", "action", "step", "step", "what was not used back into the base's chests", "way", "soprano:give-back", "item", item,
+			"chests", chests.size());
+		return true;
+	}
+
+	/** The give-back over: the order ends as it would have, done, or given up on its line. */
+	private static void returnEnd(LocalPlayer p, String why) {
+		if (exec != null) exec.stop();
+		Exchange.emit("obtain", "action", "gave back", "item", item, "items", Alto.gaveBack(), "why", why);
+		exec = null;
+		step = null;
+		returnPending = false;
+		returnDone = true;
+		if (lineHome != null) giveUp("the line: " + lineHome);
+		else done(p);
 	}
 
 	/** Stores that end short before the order is done with the goods in the bag. */
 	private static final int STORE_TRIES = 2;
 
 	/** The store at home under way: the bag's armour stays where it is meanwhile (Stash.wearBest), or a piece of the goods put on leaves the bag. */
-	static boolean storing() { return item != null && storePending; }
+	static boolean storing() { return item != null && (storePending || returnPending); }
 
 	/**
 	 * (base_store_home: the goods end in a chest of the base when there is nobody to hand them to) begun by the base's bed
@@ -2955,7 +3018,7 @@ final class Obtain {
 		storePending = false;
 		if (why != null) Exchange.emit("obtain", "action", "store failed", "item", item, "left", Math.max(0, bagOfGoods(p) - storeKeep),
 			"stored", storeTotal, "tries", storeFails, "why", why);
-		done(p);
+		if (!returnBegins(p)) done(p);
 	}
 
 	private static long armourLook;

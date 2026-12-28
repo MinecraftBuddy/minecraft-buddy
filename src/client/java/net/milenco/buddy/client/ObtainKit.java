@@ -198,6 +198,26 @@ final class ObtainKit {
 	}
 
 	/**
+	 * (the autopilot's pack_leaf_hoe) A hoe for an order whose plan breaks leaves for apples or saplings: an iron one breaks a leaf at
+	 * a touch, the bare hand in most of a second, and an apple falls out of one leaf in two hundred. A hoe of the base's when it or
+	 * the bag has one ({@code held}, the two together), iron first; else the iron and sticks for one, made by the leaves
+	 * (MineAndCollectTask). Empty for any other order, and where the base cannot make one.
+	 */
+	static List<Need> leafHoe(ObtainPlan.Plan plan, java.util.function.ToIntFunction<String> held) {
+		if (plan == null || !plan.ok() || plan.steps() == null || plan.steps().stream().noneMatch(ObtainKit::leafLoot)) return List.of();
+		List<String> hoes = tiers("hoe", "iron", "diamond", "copper", "stone");
+		if (hoes.stream().anyMatch(h -> held.applyAsInt(h) > 0)) return List.of(new Need("hoe", hoes, 1));
+		if (held.applyAsInt("iron_ingot") < 2 || held.applyAsInt("stick") < 2) return List.of();
+		return List.of(new Need("iron for a hoe", List.of("iron_ingot"), 2), new Need("sticks for a hoe", List.of("stick"), 2));
+	}
+
+	private static boolean leafLoot(ObtainPlan.Step s) {
+		String item = s.item().replace("minecraft:", "");
+		return s.act() == ObtainPlan.Act.MINE && (item.equals("apple") || item.endsWith("sapling"))
+			&& s.sources().stream().anyMatch(b -> b.endsWith("_leaves"));
+	}
+
+	/**
 	 * (the autopilot's wool_shears) An order whose wool comes off sheep: wool, a carpet, a bed or a banner. Shears go along: one to
 	 * three wool a sheep and the sheep grows it back, a kill gives one.
 	 */
