@@ -3,6 +3,22 @@
 What is new and what changed in each version. Each section is also the text of that version's
 [release](https://github.com/MinecraftBuddy/minecraft-buddy/releases).
 
+## 0.5.31
+
+- Obtain items comes home more often, and sets off a server's anti-cheat far less: the head turns and
+  the hand digs at a player's pace, also when the game runs at few frames a second.
+- The way home works from a mine under the base, and up to a base high above the ground: the buddy goes up beside the base and
+  fetches the blocks for it first.
+- What an order put down on the way out is taken back: the blocks in the base, the crafting table and the furnace.
+- The pack fits the order better: the order's own tool, what its recipe needs (iron for chains), and a Silk Touch tool last.
+- New things that come home: salmon and cod, stripped logs and stems, bamboo hanging signs. Nether wart is looked for in a fortress.
+- An order for an animal that is nowhere to be found ends after 45 minutes, with the reason.
+- Witches are fought, not waited out. A creeper about to blow up is never ignored.
+- A new order stops what the buddy was doing at a chest or a furnace. Before, the order could be reported done without the
+  goods in the chest.
+- When a bed in the base cannot be reached at night, the buddy tries another one. In a large base the buddy goes to bed from
+  anywhere inside it, and no longer spends the night in a hole.
+
 ## 0.5.30
 
 - **Obtain items**: the buddy fetches what you order and brings it home. Name an item and a count in the panel (the mode
