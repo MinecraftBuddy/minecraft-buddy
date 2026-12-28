@@ -1837,6 +1837,11 @@ public final class CombatCommit {
         return coverFailWhy(t);
     }
 
+    // the same for the cover the buddy is in or digging as a run or a fight ends it. a note, nothing hangs on it
+    public String coverLost(Tick t) {
+        return coverFailWhy(t);
+    }
+
     private String coverFailWhy(Tick t) {
         if (skel == null) return "no cover facts";
         if (!coverTakes(t)) return "the cover does not take the buddy: " + (coverWhyNot == null ? "?" : coverWhyNot);

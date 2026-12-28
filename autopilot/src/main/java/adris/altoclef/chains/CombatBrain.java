@@ -1808,7 +1808,12 @@ final class CombatBrain {
                         mod.getFoodChain().isTryingToEat(), _coverTask == null ? null : _coverTask.failed(), mod.getFoodChain().hasFood(),
                         overRuns && meleeWithin(foes, _seen, CombatCommit.LOW_HP_RANGE));
             } else {
-                _cover.interrupt(now, _commit.mode() == Mode.RUN ? "a run took over" : "a fight took over");
+                // (E1220-2359.1) with the clause that let go of it: a witch cover at 9 hp was dropped a second into its dig and
+                // nothing said why
+                if (_cover.on()) {
+                    _cover.interrupt(now, (_commit.mode() == Mode.RUN ? "a run took over" : "a fight took over")
+                            + " (the cover now: " + _commit.coverLost(tick) + ")");
+                }
             }
             String coverNote = _cover.takeNote();
             if (coverNote != null) Debug.logInternal("combat: " + coverNote);

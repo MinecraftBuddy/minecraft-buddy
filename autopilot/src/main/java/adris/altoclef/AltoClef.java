@@ -182,6 +182,8 @@ public class AltoClef {
     // same spot the old Minecraft.tick HEAD mixin ran from.
     public void onClientTick() {
         runEnqueuedPostInits();
+        // (boat_board_pace) counted here, before anything can skip the rest of the tick
+        adris.altoclef.util.helpers.TickPace.clientTick();
         // (dig_lava_check) the switch for the break avoider, read here on the main thread
         adris.altoclef.util.helpers.LavaBreak.refresh();
 

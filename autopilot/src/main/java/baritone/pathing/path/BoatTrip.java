@@ -861,12 +861,15 @@ public final class BoatTrip implements Helper {
         Vec3 hullHit = boat.getBoundingBox().inflate(boat.getPickRadius()).clip(eye, reachEnd).orElse(null);
         boolean onBoat = hullHit != null && (over == null || over.getType() == HitResult.Type.MISS || over.getLocation().distanceToSqr(eye) > hullHit.distanceToSqr(eye));
         boolean under = wet == adris.altoclef.util.helpers.BoatSink.Board.SWIM_NOW;
-        if (onBoat && under && hitched && !steadySince(System.nanoTime(), hitchNanos) && !underSaid) {
+        // (boat_board_pace) or the last ticks came too quickly together, from a freeze before this trip as well
+        boolean unsteady = adris.altoclef.util.helpers.TickPace.on() ? adris.altoclef.util.helpers.TickPace.tooQuick()
+                : hitched && !steadySince(System.nanoTime(), hitchNanos);
+        if (onBoat && under && unsteady && !underSaid) {
             underSaid = true;
             logDebug("the eyes are under water, boarding now without waiting for steady ticks (boat_board_sink)");
         }
         if (onBoat && !under && steadyWaited < BOARD_STEADY_MAX && adris.altoclef.util.helpers.Tuning.get("boat_board_steady", 1) > 0
-                && hitched && !steadySince(System.nanoTime(), hitchNanos)) {
+                && unsteady) {
             // aimed and ready, but the client froze a moment ago: wait for steady ticks (the timeout does not count it)
             if (steadyWaited++ == 0) logDebug("a client freeze just now, boarding once the ticks are steady");
             return Result.CONTINUE;
