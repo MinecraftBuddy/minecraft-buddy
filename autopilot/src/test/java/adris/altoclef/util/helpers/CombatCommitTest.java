@@ -1351,4 +1351,52 @@ public class CombatCommitTest {
         gaveUp.reset();
         assertFalse(gaveUp.isIgnored(1));
     }
+
+    // (warden_anger) a run from a warden begins and ends by its anger: with no foe listed (the list ends at 16)
+    private static final double FAR = Double.POSITIVE_INFINITY;
+
+    private static CombatCommit withWarden(double angry, double agitated, double calm) {
+        CombatCommit c = new CombatCommit();
+        c.wardenFacts(angry, agitated, calm);
+        return c;
+    }
+
+    @Test
+    public void anAngryWardenIsARunFromFurtherOff() {
+        assertEquals(Event.RUN_START, withWarden(23, FAR, FAR).step(tick(NOW, 20, null)));
+        assertEquals(Event.NONE, withWarden(25, FAR, FAR).step(tick(NOW, 20, null)));
+        assertEquals(Event.RUN_START, withWarden(FAR, 15, FAR).step(tick(NOW, 20, null)));
+        assertEquals(Event.NONE, withWarden(FAR, 17, FAR).step(tick(NOW, 20, null)));
+        assertEquals(Event.NONE, withWarden(FAR, FAR, 9).step(tick(NOW, 20, null)));
+    }
+
+    @Test
+    public void theRunFromAWardenIsClearPastItsReach() {
+        CombatCommit c = withWarden(20, FAR, FAR);
+        assertEquals(Event.RUN_START, c.step(tick(NOW, 20, null)));
+        for (int i = 1; i < 200; i++) assertEquals("tick " + i, Event.NONE, c.step(at(tick(NOW + i, 20, null), i * 0.28, 0)));
+        // calm, but within its hearing: not yet
+        c.wardenFacts(FAR, FAR, 14);
+        for (int i = 200; i < 300; i++) assertEquals("tick " + i, Event.NONE, c.step(at(tick(NOW + i, 20, null), i * 0.28, 0)));
+        c.wardenFacts(FAR, FAR, 18);
+        Event last = Event.NONE;
+        for (int i = 300; i < 300 + CombatCommit.RUN_CLEAR_TICKS + 2 && last == Event.NONE; i++) last = c.step(at(tick(NOW + i, 20, null), i * 0.28, 0));
+        assertEquals(Event.RUN_CLEAR, last);
+    }
+
+    @Test
+    public void noThirdRunFromAnAgitatedWardenWithNoWayOut() {
+        CombatCommit c = withWarden(FAR, 10, FAR);
+        int starts = 0;
+        for (int i = 0; i < 1500; i++) {
+            // to and fro on the spot, so no stuck clock ends it
+            Event e = c.step(at(tick(NOW + i, 20, null), i / 20 % 2 * 6, 0));
+            if (e == Event.RUN_START) starts++;
+        }
+        assertTrue("runs " + starts, starts <= 2);
+        c.wardenFacts(10, FAR, FAR);
+        Event e = Event.NONE;
+        for (int i = 1500; i < 1700 && e == Event.NONE && c.mode() != CombatCommit.Mode.RUN; i++) e = c.step(tick(NOW + i, 20, null));
+        assertEquals("an angry one is run from all the same", CombatCommit.Mode.RUN, c.mode());
+    }
 }

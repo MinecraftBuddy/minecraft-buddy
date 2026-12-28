@@ -1714,6 +1714,9 @@ final class CombatBrain {
             // (Tuning pack_run_early, a fix of 3 Dec 2026, on: the pack of wither skeletons on our floor, PackRunEarly) the nether only
             _commit.packFacts(dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackRunEarly.on()
                     ? packFacts(player, mobs, foes, now) : null);
+            // (Tuning warden_anger, a fix of 28 Dec 2026, on) the wardens about by their anger
+            double[] wardens = adris.altoclef.util.helpers.WardenSpot.byAnger(player, _crowdWardens);
+            _commit.wardenFacts(wardens[2], wardens[1], wardens[0]);
             // (Tuning zp_pack_seen, zp_pack_run, fixes of 26 Dec 2026, on: the angry zombified piglins on their way, PiglinPack; its lines always)
             adris.altoclef.util.helpers.PiglinPack.Facts piglins = dimension == Dimension.NETHER
                     ? adris.altoclef.util.helpers.PiglinPackWatch.facts(mod.getWorld(), player) : adris.altoclef.util.helpers.PiglinPack.Facts.NONE;

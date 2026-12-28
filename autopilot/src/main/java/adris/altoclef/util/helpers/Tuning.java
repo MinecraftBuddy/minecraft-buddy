@@ -1647,6 +1647,8 @@ public final class Tuning {
             // the path finder prices the ground round it (WardenSpot)
             java.util.Map.entry(WardenSpot.TRAIL_SWITCH, 1.0),
             java.util.Map.entry(WardenSpot.PATH_SWITCH, 1.0),
+            // (28 Dec 2026, a fix) a run from a warden begins and ends by its anger (CombatCommit.wardenFacts)
+            java.util.Map.entry(WardenSpot.ANGER_SWITCH, 1.0),
             // (22 Dec 2026, a fix) a walk home stalled beside the base with the sea over the cave goes to the nearest land first and
             // home from there (HomeShore)
             java.util.Map.entry(HomeShore.SWITCH, 1.0),

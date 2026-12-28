@@ -1278,6 +1278,38 @@ public final class CombatCommit {
         piglinsWalked = walking;
     }
 
+    // (Tuning warden_anger, a fix of 28 Dec 2026, on; WardenSpot) the nearest warden by its anger, handed in by the brain before each step,
+    // none in a bare machine or with the key off. an angry one follows as fast as the buddy sprints and booms from 15, through walls: a
+    // run begun at 8 and clear at 12 was overtaken twice in half a minute, dead (realfort-omwegmet r1). so from an angry one the run begins within
+    // WARDEN_ANGRY, from an agitated one within WARDEN_NEAR, and it is over past WARDEN_ANGRY, or past WARDEN_NEAR once it is calm.
+    // a calm one is walked on from, as before: within 8 it is a run
+    static final double WARDEN_ANGRY = 24;
+    static final double WARDEN_NEAR = 16;
+    // two runs in a row that reached their cap this near to where they began (no way out): no run from an agitated one for a minute
+    static final double WARDEN_NOWHERE = 8;
+    static final long WARDEN_REST = 1200;
+    private double wardenAngry = Double.POSITIVE_INFINITY;
+    private double wardenAgitated = Double.POSITIVE_INFINITY;
+    private double wardenCalm = Double.POSITIVE_INFINITY;
+    private int wardenCaps;
+    private long wardenRestUntil = Long.MIN_VALUE;
+
+    public void wardenFacts(double angry, double agitated, double calm) {
+        wardenAngry = angry;
+        wardenAgitated = agitated;
+        wardenCalm = calm;
+    }
+
+    // a warden to run from by its anger
+    private boolean wardenAfterUs(long now) {
+        return wardenAngry <= WARDEN_ANGRY || wardenAgitated <= WARDEN_NEAR && now >= wardenRestUntil;
+    }
+
+    // a run is not clear with this warden about
+    private boolean wardenAbout() {
+        return Math.min(wardenAngry, wardenAgitated) <= WARDEN_ANGRY || why == Why.HEAVY && wardenCalm <= WARDEN_NEAR;
+    }
+
     // the run from an angry pack before its first blow. it is no foe till then (PiglinPack), so the run begins with no foe of its own: its goal and
     // its price have the pack (CombatBrain.crowd, withPack), it is clear when none is within RUN_CLEAR. waited for, the first blows came in on
     // a buddy that then had to turn round: 4 of 22 trial runs lost over 30 hp
@@ -3950,6 +3982,7 @@ public final class CombatCommit {
 
     // onFight: a fight is on even when the target was taken out of the picture (see shooterFight)
     private Why runReason(Tick t, boolean freshOnly, float lowHit, boolean onFight) {
+        if (wardenAfterUs(t.now())) return Why.HEAVY;
         if (meter != null) return meterReason(t);
         Foe target = t.target();
         // (the same "has it got to us" rule as for anything else, the fight target just gets asked too)
@@ -4036,7 +4069,8 @@ public final class CombatCommit {
     }
 
     // something only ever run from (the warden), close enough to matter
-    private static boolean untouchable(Tick t) {
+    private boolean untouchable(Tick t) {
+        if (wardenAfterUs(t.now())) return true;
         if (t.target() != null && t.target().kind() == Kind.UNTOUCHABLE && t.target().danger(t.guardHealth())) return true;
         for (Foe foe : t.foes()) {
             if (foe.kind() == Kind.UNTOUCHABLE && foe.danger(t.guardHealth())) return true;
@@ -4047,7 +4081,7 @@ public final class CombatCommit {
     // "too much to stand and fight now": with the count rules a heavy hitter at its line or the warden (anyDanger); with the
     // meter the warden, or the meter at flee
     private boolean danger(Tick t) {
-        if (meter == null) return anyDanger(t);
+        if (meter == null) return wardenAfterUs(t.now()) || anyDanger(t);
         return untouchable(t) || meterFlee(t);
     }
 
@@ -4973,7 +5007,7 @@ public final class CombatCommit {
         // clear means nothing angry within RUN_CLEAR. the clock is on whether or not we are far enough yet, so the moment
         // we are far enough the answer is already in
         // (zp_pack_seen) nor with an angry zombified piglin on its way within it that has not hit us yet
-        if (Math.min(nearest, piglinsNearest) <= RUN_CLEAR || bowRange) {
+        if (Math.min(nearest, piglinsNearest) <= RUN_CLEAR || bowRange || wardenAbout()) {
             clearSince = -1;
         } else if (clearSince < 0) {
             clearSince = t.now();
@@ -5395,6 +5429,14 @@ public final class CombatCommit {
         // a run from a creeper that keeps coming back that got nowhere: the next time it comes back it is fought (below, idle)
         if (mode == Mode.RUN && why == Why.REPEAT_CREEPER && Math.hypot(t.x() - originX, t.z() - originZ) < CREEPER_RUN_NOWHERE) {
             creeperRunNowhereAt = t.now();
+        }
+        if (mode == Mode.RUN && why == Why.HEAVY) {
+            boolean nowhere = event == Event.RUN_CAP && Math.hypot(t.x() - originX, t.z() - originZ) < WARDEN_NOWHERE;
+            wardenCaps = nowhere ? wardenCaps + 1 : 0;
+            if (wardenCaps >= 2) {
+                wardenCaps = 0;
+                wardenRestUntil = t.now() + WARDEN_REST;
+            }
         }
         if (mode == Mode.RUN) {
             lastRunX = originX;

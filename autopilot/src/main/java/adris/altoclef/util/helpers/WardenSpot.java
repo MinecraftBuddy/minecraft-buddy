@@ -95,6 +95,21 @@ public final class WardenSpot {
         return !known;
     }
 
+    // (Tuning warden_anger, a fix of 28 Dec 2026, on) a run from a warden goes by its anger (CombatCommit.wardenFacts)
+    public static final String ANGER_SWITCH = "warden_anger";
+
+    /** How far the nearest calm, agitated and angry warden is, infinity for none or with the switch off. */
+    public static double[] byAnger(Player player, List<? extends Entity> wardens) {
+        double[] near = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY};
+        if (wardens.isEmpty() || Tuning.get(ANGER_SWITCH, 0) <= 0) return near;
+        for (Entity e : wardens) {
+            if (!(e instanceof Warden w) || !w.isAlive()) continue;
+            int mood = mood(w.getClientAngerLevel());
+            near[mood] = Math.min(near[mood], w.distanceTo(player));
+        }
+        return near;
+    }
+
     /** AngerLevel's steps: calm, agitated from 40, angry from 80 (pure). */
     static int mood(int anger) {
         return anger >= 80 ? 2 : anger >= 40 ? 1 : 0;
