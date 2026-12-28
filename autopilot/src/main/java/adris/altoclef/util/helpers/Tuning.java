@@ -2528,6 +2528,10 @@ public final class Tuning {
             java.util.Map.entry("bed_failed_hole", 1.0),
             // the neutral pick's pickaxe hits no more than 2 less than the weapon: WeaponPick.pickHitsEnough (21 Nov 2026)
             java.util.Map.entry("neutral_pick_floor", 1.0),
+            // (28 Dec 2026, a fault fix) a calm neutral two or more blocks over or under the fight does not count (calm_level), and one
+            // that did still counts for a second (calm_hold): the weapon changed with every knock and hardly a swing went out (SwordSwing)
+            java.util.Map.entry("calm_level", 1.0),
+            java.util.Map.entry("calm_hold", 1.0),
             // a wither skeleton as the fight's target is a melee foe to the bite gate (fight_target_bite), CombatBrain (21 Nov 2026)
             java.util.Map.entry("wither_target_melee", 1.0),
             // a melee mob that hit us in the last 5 s is never "can't reach us": MobReachRules.hitKeeps (21 Nov 2026)

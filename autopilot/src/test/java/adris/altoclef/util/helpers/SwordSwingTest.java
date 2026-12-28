@@ -176,4 +176,25 @@ public class SwordSwingTest {
         assertTrue(SwordSwing.calmByUs((reach - 0.1) * (reach - 0.1)));
         assertFalse(SwordSwing.calmByUs((reach + 0.1) * (reach + 0.1)));
     }
+
+    // the piglin under the fortress floor: box 62 to 63, the fight at 66 and higher. one a step lower or higher counts
+    @Test
+    public void aCalmOneUnderTheFloorDoesNotCount() {
+        AABB target = new AABB(0, 66, 0, 0.7, 68.4, 0.7), us = new AABB(1, 66, 0, 1.6, 67.8, 0.6);
+        assertFalse(SwordSwing.calmLevel(target, us, new AABB(3, 62, 0, 3.3, 63, 0.3)));
+        assertFalse(SwordSwing.calmLevel(target, us, new AABB(3, 71, 0, 3.6, 73, 0.6)));
+        assertTrue(SwordSwing.calmLevel(target, us, new AABB(3, 65, 0, 3.3, 66, 0.3)));
+        assertTrue(SwordSwing.calmLevel(target, us, new AABB(3, 64, 0, 3.6, 65.9, 0.6)));
+        assertTrue(SwordSwing.calmLevel(target, us, new AABB(3, 66, 0, 3.6, 67.9, 0.6)));
+    }
+
+    @Test
+    public void aCalmOneCountsASecondLongerWithTheSameTarget() {
+        assertTrue(SwordSwing.calmHeld(100, 100, true));
+        assertTrue(SwordSwing.calmHeld(120, 100, true));
+        assertFalse(SwordSwing.calmHeld(121, 100, true));
+        assertFalse(SwordSwing.calmHeld(110, 100, false));
+        // (a clock that went back is a new world)
+        assertFalse(SwordSwing.calmHeld(50, 100, true));
+    }
 }

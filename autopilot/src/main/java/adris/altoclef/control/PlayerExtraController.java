@@ -446,7 +446,12 @@ public class PlayerExtraController {
         return _calmBy;
     }
 
+    // the last tick a calm one stood by the fight, and the target it was with (SwordSwing.calmHeld)
+    private long _calmAt = Long.MIN_VALUE / 2;
+    private int _calmTarget = -1;
+
     private boolean calmBeside(LivingEntity target) {
+        boolean level = adris.altoclef.util.helpers.Tuning.get("calm_level", 0) > 0;
         AABB box = target.getBoundingBox();
         // the box around the target alone missed piglins right beside us while the target (a teleporting enderman) stood off a
         // couple of blocks: the client's view of who stands where lags the server's, and they got swept anyway. anything calm
@@ -458,13 +463,17 @@ public class PlayerExtraController {
         for (Mob mob : _mod.getWorld().getEntitiesOfClass(Mob.class, around)) {
             if (mob == target || !EntityHelper.isCalmNeutral(_mod, mob)) continue;
             if (adris.altoclef.util.helpers.PiglinPackWatch.oneFight(target, mob)) continue;
+            if (level && !SwordSwing.calmLevel(box, _mod.getPlayer().getBoundingBox(), mob.getBoundingBox())) continue;
             double d = _mod.getPlayer().distanceToSqr(mob);
             if (SwordSwing.calmNear(box, mob.getBoundingBox(), d) || SwordSwing.calmByUs(d)) {
                 _calmBy = mob.getType().toShortString() + String.format(java.util.Locale.ROOT, " %.1f", Math.sqrt(d));
+                _calmAt = gameTime();
+                _calmTarget = target.getId();
                 return true;
             }
         }
-        return false;
+        return adris.altoclef.util.helpers.Tuning.get("calm_hold", 0) > 0
+                && SwordSwing.calmHeld(gameTime(), _calmAt, _calmTarget == target.getId());
     }
 
     // the shared gate for every sword swing (melee, the stall breaker and the aura all end up here): charged enough, and never a

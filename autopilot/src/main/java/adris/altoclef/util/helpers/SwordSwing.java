@@ -52,6 +52,26 @@ public final class SwordSwing {
         return distanceSqToUs < calmReach() * calmReach();
     }
 
+    // (Tuning calm_level, a fault fix of 28 Dec 2026, on) the sweep's box is a quarter block high at either end, so a calm one well
+    // over or under the fight is never swept: with this much air or floor between its box and both the target's and ours it does
+    // not count. a baby zombified piglin under a fortress floor, four blocks lower, held the pickaxe out against two wither
+    // skeletons (realfort-driejananker-proef r2)
+    public static final double CALM_LEVEL_GAP = 2.0;
+
+    public static boolean calmLevel(AABB target, AABB us, AABB victim) {
+        double low = Math.min(target.minY, us.minY), high = Math.max(target.maxY, us.maxY);
+        return victim.minY <= high + CALM_LEVEL_GAP && victim.maxY >= low - CALM_LEVEL_GAP;
+    }
+
+    // (Tuning calm_hold, the same fix, on) a calm one just past the reach still counts for this long in a fight with the same
+    // target: each knock moved it from 4.4 to 4.8 blocks and back, each time the weapon changed, and every change throws the
+    // charge away: two swings in fifteen seconds
+    public static final long CALM_HOLD_TICKS = 20;
+
+    public static boolean calmHeld(long now, long seenAt, boolean sameTarget) {
+        return sameTarget && now >= seenAt && now - seenAt <= CALM_HOLD_TICKS;
+    }
+
     // the item swap that resets the charge has to be seen by the server too: both packets landing in one server tick is no
     // reset over there and the sweep comes back. the odd item stays in hand through this many ticks past the swap tick
     public static final long RESET_HOLD_TICKS = 3;
