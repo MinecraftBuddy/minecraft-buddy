@@ -140,11 +140,51 @@ public final class ToolPick {
         return best;
     }
 
+    // (Tuning leaf_loot_hand, a fault fix of 28 Dec 2026, on) an order for what falls out of leaves (an apple, a sapling): shears and
+    // Silk Touch give the leaves themselves and never that, and shears come first on leaves. while such an order mines
+    // (MineAndCollectTask, a wall clock time that runs out by itself) they are no tool for a leaf
+    private static volatile long leafLootUntil;
+
+    public static void leafLoot(long untilMillis) {
+        leafLootUntil = untilMillis;
+    }
+
+    public static boolean leafLootOn() {
+        return Tuning.get("leaf_loot_hand", 0) > 0;
+    }
+
+    // the order's blocks hold leaves and none of what it wants is one of those blocks itself
+    public static boolean wantsLeafLoot(net.minecraft.world.level.block.Block[] blocks, java.util.Collection<net.minecraft.world.item.Item> wanted) {
+        boolean leaves = false;
+        for (net.minecraft.world.level.block.Block b : blocks) {
+            if (!(b instanceof net.minecraft.world.level.block.LeavesBlock)) continue;
+            if (wanted.contains(b.asItem())) return false;
+            leaves = true;
+        }
+        return leaves;
+    }
+
+    // this stack would spoil the leaf's drop for the order under way
+    public static boolean leafKeptOff(ItemStack stack, BlockState state) {
+        return !stack.isEmpty() && state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && leafLootOn()
+                && System.currentTimeMillis() <= leafLootUntil && (stack.is(Items.SHEARS) || silk(stack));
+    }
+
+    private static List<Option> leafOff(List<ItemStack> stacks, BlockState state, List<Option> options) {
+        List<Option> out = options;
+        for (int i = 0; i < stacks.size(); i++) {
+            if (!leafKeptOff(stacks.get(i), state)) continue;
+            if (out == options) out = new ArrayList<>(options);
+            out.set(i, NOT_A_TOOL);
+        }
+        return out;
+    }
+
     // the real thing: these stacks against this block
     public static int best(List<ItemStack> stacks, BlockState state) {
         int rock = rockIndex(stacks, state);
         if (rock >= 0) return rock;
-        return best(silkOff(stacks, kitOff(stacks, state, optionsOf(stacks, state))), ToolSet.calculateSpeedVsBlock(ItemStack.EMPTY, state));
+        return best(silkOff(stacks, kitOff(stacks, state, leafOff(stacks, state, optionsOf(stacks, state)))), ToolSet.calculateSpeedVsBlock(ItemStack.EMPTY, state));
     }
 
     // (Tuning tool_silk_last, a fault fix of 16 Dec 2026, on) a Silk Touch tool is kept for the jobs only it does: while another
@@ -306,7 +346,7 @@ public final class ToolPick {
         int rock = rockIndex(stacks, state);
         if (rock >= 0) return rock;
         // (kit_diamond_off_rock) the kit's diamond pickaxe off the rock while another pickaxe digs it
-        List<Option> options = kitOff(stacks, state, optionsOf(stacks, state));
+        List<Option> options = kitOff(stacks, state, leafOff(stacks, state, optionsOf(stacks, state)));
         // shears jump the queue in best(), the chain stays out of their way
         for (Option o : options) {
             if (o.shears()) return -1;

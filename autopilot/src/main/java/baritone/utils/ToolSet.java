@@ -150,6 +150,10 @@ public class ToolSet {
             if (Baritone.settings().itemSaver.value && (itemStack.getDamageValue() + Baritone.settings().itemSaverThreshold.value) >= itemStack.getMaxDamage() && itemStack.getMaxDamage() > 1) {
                 continue;
             }
+            // (leaf_loot_hand) shears and Silk Touch are no tool for a leaf while an order wants what falls out of it
+            if (ToolPick.leafKeptOff(itemStack, blockState)) {
+                continue;
+            }
             chainable.set(i, itemStack);
             // forced tools beat everything, but only for picking the slot. the time it takes still comes from what the tool really does
             boolean forced = forceUseTool != null && shouldForceUseTool(blockState, itemStack);

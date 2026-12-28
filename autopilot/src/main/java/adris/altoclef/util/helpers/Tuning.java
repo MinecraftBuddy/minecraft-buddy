@@ -1682,6 +1682,8 @@ public final class Tuning {
             // (16 Dec 2026, a fault fix, on) a Silk Touch tool only when no other tool in the bag (not a sword) is right for the
             // block (ToolPick.silkOff): the wear chain read no enchantment, and an ore order's ore would come home as its block
             java.util.Map.entry("tool_silk_last", 1.0),
+            // (28 Dec 2026, a fault fix) shears and Silk Touch are no tool for leaves while an order wants an apple or a sapling (ToolPick)
+            java.util.Map.entry("leaf_loot_hand", 1.0),
             // (16 Dec 2026, a fault fix, on; read by the buddy's order) at night within the base's radius (48) of its bed the
             // night is the bed's, no hole (Obtain.holeNight; 16 before): in a large base the hole held the buddy still until
             // the morning after the bed refused its first try at dusk, 10 and 6 minutes of two orders

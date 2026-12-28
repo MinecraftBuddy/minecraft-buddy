@@ -66,6 +66,8 @@ import net.minecraft.world.phys.Vec3;
 public class MineAndCollectTask extends ResourceTask {
 
     private final Block[] _blocksToMine;
+    // the order wants what falls out of leaves (ToolPick.wantsLeafLoot), worked out at the first tick
+    private Boolean _leafLoot;
 
     private final MiningRequirement _requirement;
 
@@ -355,6 +357,13 @@ public class MineAndCollectTask extends ResourceTask {
     protected Task onResourceTick(AltoClef mod) {
         // an axe for wood, a shovel for dirt and sand, out of the bag and into the hotbar where ToolSet can see them
         HotbarTools.forBlocks(mod, _blocksToMine);
+        // (leaf_loot_hand) an apple or a sapling falls out of leaves broken without shears or Silk Touch
+        if (_leafLoot == null) {
+            java.util.Set<net.minecraft.world.item.Item> wanted = new java.util.HashSet<>();
+            for (ItemTarget target : _itemTargets) wanted.addAll(java.util.Arrays.asList(target.getMatches()));
+            _leafLoot = adris.altoclef.util.helpers.ToolPick.wantsLeafLoot(_blocksToMine, wanted);
+        }
+        if (_leafLoot) adris.altoclef.util.helpers.ToolPick.leafLoot(System.currentTimeMillis() + 2000);
         MiningRequirement requirement = _requirement;
         if (_parts != null) {
             refreshShort(mod);

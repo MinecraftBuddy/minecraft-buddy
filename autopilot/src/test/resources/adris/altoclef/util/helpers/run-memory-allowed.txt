@@ -192,7 +192,7 @@ adris.altoclef.util.helpers.RouteRules#famAt,famX,famY,famZ where and when a big
 adris.altoclef.util.helpers.SlimeHunt#ORDER the order's hunt, begun anew by RunMemory.orderStart
 adris.altoclef.util.helpers.StandBan#RECENT,until,ux,uy,uz a one minute window of recent stands and a 30 second ban, both compared with the game tick
 adris.altoclef.util.helpers.TaskGoal#goal,seenAt,wheelAt,world the pathfinder's goal read once a tick; valid within a few ticks of its stamp and only for the same world object
-adris.altoclef.util.helpers.ToolPick#kitOffUntil,rockFree,rockUntil,stonePick two real time deadlines that expire by themselves, a cached stack for the stone pickaxe test (a pure result)
+adris.altoclef.util.helpers.ToolPick#kitOffUntil,leafLootUntil,rockFree,rockUntil,stonePick three real time deadlines that expire by themselves, a cached stack for the stone pickaxe test (a pure result)
 adris.altoclef.util.helpers.TradeBlazeZones#INSTANCE walk-off zones that live 3 game minutes after their last renewal and are compared with the game tick
 adris.altoclef.util.helpers.WheatField#ORDER,ROWS,WAYS a constant table, and the order's field, begun anew by RunMemory.orderStart
 adris.altoclef.util.helpers.WoodFuel#nearAnswer,nearTick,shieldKeep an answer cached for one game tick, and a value Alto writes every tick

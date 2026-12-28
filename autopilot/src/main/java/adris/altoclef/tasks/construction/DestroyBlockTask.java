@@ -1090,7 +1090,8 @@ public class DestroyBlockTask extends Task implements ITaskRequiresGrounded {
             // a block that goes in one swing doesn't care what is in the hand
             if (bestToolSlot.isPresent() && !crackedAlready && !breaksInstantly(mod, swingAt)) {
                 ItemStack best = StorageHelper.getItemStackInSlot(bestToolSlot.get());
-                double heldSpeed = ToolSet.calculateSpeedVsBlock(held, state);
+                // (leaf_loot_hand) shears in the hand are fast on a leaf and give no apple: worth nothing here
+                double heldSpeed = ToolPick.leafKeptOff(held, state) ? 0 : ToolSet.calculateSpeedVsBlock(held, state);
                 double bestSpeed = ToolSet.calculateSpeedVsBlock(best, state);
                 // by item and by speed, not by slot: the slot object is new every tick, and two tools that are equally
                 // fast would trade places forever (see ToolSwap). a best that is only the fastest wrong tool (iron on
