@@ -1343,6 +1343,8 @@ public final class Tuning {
             // (27 Dec 2026, a fix, on) with such a pack after the buddy and no blow yet the task under way does not walk nearer to it: back over the
             // own trail out of their sight, or still on a ledge above them (PackAway)
             java.util.Map.entry("zp_pack_away", 1.0),
+            // (28 Dec 2026, a fix, on) not over a trail that passes a zombified piglin not counted in the pack, and no farther once one comes to it (PackAway.passes)
+            java.util.Map.entry("zp_pack_trail_clear", 1.0),
             // (27 Dec 2026, a fix, on) from such a pack 4 to 12 blocks off and closing, with the way out open, the run begins before the first blow
             // (PiglinPack.Early)
             java.util.Map.entry("zp_pack_early", 1.0),

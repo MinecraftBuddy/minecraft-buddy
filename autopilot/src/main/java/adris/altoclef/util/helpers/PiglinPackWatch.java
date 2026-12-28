@@ -218,6 +218,15 @@ public final class PiglinPackWatch {
         return walkAt != Long.MIN_VALUE && now >= walkAt && now - walkAt <= 2;
     }
 
+    // (zp_pack_trail_clear) the feet of those in view that are not after the buddy, at a height the pack's call reaches
+    public static List<double[]> others(LocalPlayer player) {
+        List<double[]> feet = new ArrayList<>();
+        for (PiglinPack.Seen s : seenNow) {
+            if (!watch.after().contains(s.id()) && Math.abs(s.y() - player.getY()) <= PiglinPack.CALLED_DY) feet.add(new double[]{s.x(), s.y(), s.z()});
+        }
+        return feet;
+    }
+
     // (for the pack's first line) how many calm ones are about, and the way out that wins from them too
     public static String calmLine() {
         return calm + " calm about, way past them " + wayPastCalm.word();

@@ -62,6 +62,12 @@ public class TrailBackTask extends Task {
         return _failed;
     }
 
+    // the cells still to walk, newest first, count at most
+    public List<int[]> ahead(int count) {
+        int from = Math.min(Math.max(0, _next), _way.size());
+        return _way.subList(from, Math.min(_way.size(), from + count));
+    }
+
     // the cells of the way still to go
     public int left() {
         return Math.max(0, _way.size() - _next);

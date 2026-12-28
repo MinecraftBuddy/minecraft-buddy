@@ -554,6 +554,12 @@ public class WorldSurvivalChain extends SingleTaskChain {
         String over = ledge && now % 10 == 0 && shotAt(mod) ? away.cut(now, "a ghast or a blaze has a line") : away.over(now, !pack.isEmpty()
                 || !ledge && adris.altoclef.util.helpers.PiglinPackWatch.packKnown(mod.getWorld(), player), above);
         if (over == null) over = away.still(now, _packWalk == null, nearest);
+        // (zp_pack_trail_clear) another one has come to the way back: the walk is over, and the run from them may begin
+        if (over == null && _packWalk != null && now % 10 == 0 && adris.altoclef.util.helpers.PackAway.clearOn()
+                && adris.altoclef.util.helpers.PackAway.passes(_packWalk.ahead(adris.altoclef.util.helpers.PackAway.COMING), adris.altoclef.util.helpers.PackAway.COMING, feet,
+                adris.altoclef.util.helpers.PiglinPackWatch.others(player))) {
+            over = away.cut(now, "another zombified piglin on the way back");
+        }
         if (over != null) {
             _packWalk = null;
             Debug.logInternal(String.format(java.util.Locale.ROOT, "pack away: over after %d s, %s, nearest %.1f (hp %.1f, zp_pack_away)", held / 20, over, nearest, player.getHealth()));
@@ -597,6 +603,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
         return free && (refusal == adris.altoclef.util.helpers.PackAway.Refusal.BEGUN || refusal == adris.altoclef.util.helpers.PackAway.Refusal.ON);
     }
 
+    private static boolean packPasses(AltoClef mod, java.util.List<int[]> way, double[] feet) {
+        return adris.altoclef.util.helpers.PackAway.clearOn() && adris.altoclef.util.helpers.PackAway.passes(way, way.size(), feet,
+                adris.altoclef.util.helpers.PiglinPackWatch.others(mod.getPlayer()));
+    }
+
     // the trail back to its newest cell far from them all and out of their sight, null when there is none or it leads past them
     private static java.util.List<int[]> packTrail(AltoClef mod, java.util.List<net.minecraft.world.entity.Mob> mobs, java.util.List<double[]> pack, double[] feet) {
         var far = packTrailFar(mod, mobs, pack, feet);
@@ -605,7 +616,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         double least = Math.max(adris.altoclef.util.helpers.PackAway.FAIR, adris.altoclef.util.helpers.PackAway.nearest(pack, feet[0], feet[1], feet[2]) + 2);
         var way = mod.getClientBaritone().getPathingBehavior().trailWayBackFit(4, adris.altoclef.util.helpers.PackAway.TRAIL_AGE,
                 p -> adris.altoclef.util.helpers.PackAway.nearest(pack, p.x() + 0.5, p.y(), p.z() + 0.5) >= least);
-        return adris.altoclef.util.helpers.PackAway.wayFits(way, feet, pack) ? way : null;
+        return adris.altoclef.util.helpers.PackAway.wayFits(way, feet, pack) && !packPasses(mod, way, feet) ? way : null;
     }
 
     private static java.util.List<int[]> packTrailFar(AltoClef mod, java.util.List<net.minecraft.world.entity.Mob> mobs, java.util.List<double[]> pack, double[] feet) {
@@ -620,7 +631,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             }
             return true;
         });
-        return adris.altoclef.util.helpers.PackAway.wayFits(way, feet, pack) ? way : null;
+        return adris.altoclef.util.helpers.PackAway.wayFits(way, feet, pack) && !packPasses(mod, way, feet) ? way : null;
     }
 
     // a ghast or a blaze that sees the buddy

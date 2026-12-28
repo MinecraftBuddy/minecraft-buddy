@@ -165,6 +165,21 @@ public class PackAwayTest {
         assertTrue(a.over(t + PackAway.CAP, true, false).contains("still angry"));
     }
 
+    // (zp_pack_trail_clear) realfort-opnieuw-proef r8: the pack to the east, the way back west along one that was not counted
+    @Test
+    public void aWayBackPastAnotherOneIsNone() {
+        double[] feet = {28, 42, 0.5};
+        List<int[]> way = new ArrayList<>();
+        for (int x = 27; x >= 0; x--) way.add(new int[]{x, 42, 0});
+        assertTrue(PackAway.passes(way, way.size(), feet, List.of(new double[]{17, 42, 2.5})));
+        // well to the side, or behind with the way leading off from it
+        assertFalse(PackAway.passes(way, way.size(), feet, List.of(new double[]{17, 42, 12})));
+        assertFalse(PackAway.passes(way, way.size(), feet, List.of(new double[]{31, 42, 0.5})));
+        // only the cells coming up count while the walk is under way
+        assertFalse(PackAway.passes(way, PackAway.COMING, feet, List.of(new double[]{5, 42, 0.5})));
+        assertFalse(PackAway.passes(way, way.size(), feet, List.of()));
+    }
+
     // realfort-omheen-proef r3: a shaft from y 92 to 83, the five at 78 to 80
     @Test
     public void aShaftOntoThePackIsSeen() {

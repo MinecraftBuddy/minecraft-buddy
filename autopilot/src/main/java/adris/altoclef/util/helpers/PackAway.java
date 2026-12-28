@@ -74,6 +74,30 @@ public final class PackAway {
         return way != null && !way.isEmpty() && !nearer(way, WAY_AHEAD, WAY_NEARER, feet, pack);
     }
 
+    // (Tuning zp_pack_trail_clear, a fix of 28 Dec 2026, on) whether the way back passes one of the zombified piglins that were not counted after the buddy: the
+    // pack calls them all, and one that walked in along the trail struck first, 2.9 s into the walk back, with no early run allowed during a walk
+    // (realfort-opnieuw-proef r8, dead). one the feet are by already is no reason, unless the way goes nearer to it
+    public static final String CLEAR = "zp_pack_trail_clear";
+    static final double PASS = 5;
+    // the cells ahead looked at while the walk is under way
+    public static final int COMING = 8;
+
+    public static boolean clearOn() {
+        return Tuning.get(CLEAR, 0) > 0;
+    }
+
+    public static boolean passes(List<int[]> way, int count, double[] feet, List<double[]> others) {
+        for (double[] o : others) {
+            double now = nearest(List.of(o), feet[0], feet[1], feet[2]);
+            for (int i = 0; i < Math.min(count, way.size()); i++) {
+                int[] c = way.get(i);
+                double off = nearest(List.of(o), c[0] + 0.5, c[1], c[2] + 0.5);
+                if (off <= PASS && off < now - 1) return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean nearer(List<int[]> cells, int count, double by, double[] feet, List<double[]> pack) {
         double now = nearest(pack, feet[0], feet[1], feet[2]);
         for (int i = 0; i < Math.min(count, cells.size()); i++) {
