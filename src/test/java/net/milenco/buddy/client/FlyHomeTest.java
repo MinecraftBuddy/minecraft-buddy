@@ -134,6 +134,8 @@ class FlyHomeTest {
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("lily_pad", true, true));
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("spruce_hanging_sign", true, true));
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("birch_hanging_sign", true, true));
+		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("golden_apple", true, true));
+		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("oak_log", true, true));
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("cooked_cod", true, true));
 		// a made thing whose making grows in one biome alone
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("cookie", true, true));

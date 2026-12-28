@@ -47,6 +47,17 @@ public class BiomeWantTest {
         assertFalse(BiomeWant.walksOn(BiomeWant.of("cherry_log")));
     }
 
+    // oak by its leaves alone (apples, saplings): the logs are every run's first wood and never fly
+    @Test
+    public void oakLeavesFlyAndWalkOnAndOakLogsDoNot() {
+        BiomeWant.Where w = BiomeWant.of("minecraft:oak_leaves");
+        assertTrue(w.biomes().contains("forest"));
+        assertFalse(w.biomes().contains("plains"));
+        assertTrue(BiomeWant.walksOn(w));
+        assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(w));
+        assertNull(BiomeWant.of("oak_log"));
+    }
+
     // birch the same: the woods it grows in, not the meadow with its odd tree
     @Test
     public void birchFliesAndWalksOn() {

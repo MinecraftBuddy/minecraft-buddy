@@ -61,6 +61,10 @@ public final class BiomeWant {
     // under its roof. Left out until then as widespread: an order from a base between badlands, desert and savanna walked its 40
     // minutes with none in sight (realfort-wide5 r15)
     static final Where BIRCH = where(List.of("birch_forest", "old_growth_birch_forest", "forest"), "birch_leaves", "birch_log");
+    // (28 Dec 2026, as minecraft-critic changed it) oak by its leaves alone, for apples and saplings: the forests, at least two trees in
+    // three an oak. Never the log, every run's first wood. Not plains (an odd tree, and a landing on bare grass), nor the dark
+    // forest's roof. An order for golden apples from a cold base walked half an hour to its first oak (realfort-trekzo4 r32)
+    static final Where OAK = where(List.of("forest", "flower_forest"), "oak_leaves");
     private static final Where PALE_OAK = where(List.of("pale_garden"), "pale_oak_leaves", "pale_oak_log");
 
     private static final Where DRY_GRASS = where(DESERT_BADLANDS, "short_dry_grass", "tall_dry_grass");
@@ -106,6 +110,7 @@ public final class BiomeWant {
             Map.entry("spruce_leaves", SPRUCE),
             Map.entry("birch_log", BIRCH),
             Map.entry("birch_leaves", BIRCH),
+            Map.entry("oak_leaves", OAK),
             Map.entry("poplar_log", POPLAR),
             Map.entry("orange_poplar_leaves", POPLAR),
             Map.entry("red_poplar_leaves", POPLAR),
@@ -172,11 +177,11 @@ public final class BiomeWant {
     }
 
     /**
-     * A line for hay, an animal, spruce or birch that saw none does not give the order up: on foot it may still turn up (three of nine spruce
+     * A line for hay, an animal, spruce, birch or oak leaves that saw none does not give the order up: on foot it may still turn up (three of nine spruce
      * orders came home after half an hour's walk). Spruce and birch by the whole want: the search for any log or sapling holds it too.
      */
     public static boolean walksOn(Where w) {
-        return forHay(w) || animalIn(w) != null || SPRUCE.equals(w) || BIRCH.equals(w);
+        return forHay(w) || animalIn(w) != null || SPRUCE.equals(w) || BIRCH.equals(w) || OAK.equals(w);
     }
 
     /**

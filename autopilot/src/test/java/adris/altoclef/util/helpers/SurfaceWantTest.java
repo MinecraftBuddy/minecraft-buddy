@@ -41,12 +41,20 @@ public class SurfaceWantTest {
         }
     }
 
-    // lush caves have grass, ferns and azalea; oak is every run's first wood, which the log climbs see to;
+    // apples and saplings come out of oak leaves, which no cave has; the logs stay out (below)
+    @Test
+    public void oakLeavesAreAndTheAnyLogSearchIsNot() {
+        assertTrue(SurfaceWant.surfaceOnly("minecraft:oak_leaves"));
+        assertTrue(SurfaceWant.surfaceOnly("oak_sapling"));
+        assertNull(SurfaceWant.firstIfAll("oak_log", "birch_log"));
+    }
+
+    // lush caves have grass, ferns and azalea; oak wood is every run's first wood, which the log climbs see to;
     // the rest also generates under the ground, or is no plant
     @Test
     public void whatCavesHaveTooAndTheCommonTreesAreNot() {
         for (String id : new String[]{"short_grass", "tall_grass", "fern", "large_fern", "azalea", "flowering_azalea", "azalea_leaves",
-                "oak_log", "oak_leaves", "oak_sapling", "minecraft:oak_log",
+                "oak_log", "oak_wood", "stripped_oak_log", "minecraft:oak_log",
                 "glow_berries", "cave_vines", "moss_block", "moss_carpet", "pointed_dripstone", "dripstone_block", "red_mushroom",
                 "brown_mushroom", "spore_blossom", "big_dripleaf", "small_dripleaf", "iron_ore", "stone", "rotten_flesh", "crimson_stem",
                 "warped_stem", "red_sand", "wheat_seeds", "nether_wart"}) {

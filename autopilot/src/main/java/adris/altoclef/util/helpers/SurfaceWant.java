@@ -24,7 +24,7 @@ import java.util.Set;
  * Surface only: the small and tall flowers, sugar cane, cactus, pumpkin, melon, bamboo, sweet berries, cocoa, the fields' crops
  * and hay, and the logs,
  * wood, leaves and saplings of the trees that grow in some biomes only (BiomeWant: acacia, cherry, jungle, mangrove, dark oak,
- * pale oak, poplar, spruce, birch). Not grass, ferns or azalea (lush caves have them), not oak (every run's first wood: LogReach,
+ * pale oak, poplar, spruce, birch), and oak leaves and saplings. Not grass, ferns or azalea (lush caves have them), not oak logs (every run's first wood: LogReach,
  * log_far_surface and next_pick_more already climb for logs, and two climbs would fight), not what also generates under the
  * ground (glow berries, moss, dripstone, mushrooms, spore blossoms, dripleaves) and not ores, stone or mob drops.
  */
@@ -51,6 +51,8 @@ public final class SurfaceWant {
     static final Set<String> PLANTS = Set.of(
             "sugar_cane", "cactus", "pumpkin", "melon", "melon_slice", "bamboo", "bamboo_sapling", "sweet_berry_bush", "sweet_berries", "cocoa",
             "cocoa_beans", "lily_pad", "bush", "firefly_bush", "red_shrub", "short_dry_grass", "tall_dry_grass", "snow", "snow_block", "snowball",
+            // (28 Dec 2026) for apples and saplings, with their want (BiomeWant.OAK): 47 of 52 searches of such an order began in caves
+            "oak_leaves", "oak_sapling",
             // the poplar has leaves in three autumn colours and none plain
             "orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves");
     // (19 Dec 2026) the fields' crops and hay: villages and outposts, never under the ground. a search for wheat spent at least
