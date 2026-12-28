@@ -1315,6 +1315,17 @@ public final class CombatCommit {
         return wardenAngry <= WARDEN_ANGRY || wardenAgitated <= WARDEN_NEAR && now >= wardenRestUntil;
     }
 
+    // (Tuning warden_run_on, a fix of 28 Dec 2026, on) an angry warden after us, or an agitated one close by, is what the buddy runs from: a
+    // lesser mob that blocks the run gets two blows and the run goes on. a cornered fight never ended for it: a zombie was walked up
+    // to with the warden at 2 (realfort-wardendiep r2), a spider held the run up in the own tunnel (r10), both dead of the next blow
+    static final double WARDEN_CLOSE = 8;
+    static final long WARDEN_FIGHT_TICKS = 26;
+
+    private boolean wardenEndsFight(Tick t) {
+        return cornered && !t.boxed() && t.now() - startTick >= WARDEN_FIGHT_TICKS
+                && (wardenAngry <= WARDEN_ANGRY || wardenAgitated <= WARDEN_CLOSE) && Tuning.get(WardenSpot.RUN_ON_SWITCH, 0) > 0;
+    }
+
     // a run is not clear with this warden about
     private boolean wardenAbout() {
         return Math.min(wardenAngry, wardenAgitated) <= WARDEN_ANGRY || why == Why.HEAVY && wardenCalm <= WARDEN_NEAR;
@@ -4243,6 +4254,7 @@ public final class CombatCommit {
             Foe early = packEarly(t);
             if (early != null) return startPackRun(t, early, Event.FIGHT_TO_RUN);
         }
+        if (wardenEndsFight(t)) return startRun(t, Why.HEAVY, Event.FIGHT_TO_RUN);
         if (bail != Why.NONE) {
             // (before the stay below: a fast mob that hit us makes the fight stay, and up on a pillar there is nothing to stay for)
             int perchHeight = perchAt(t);

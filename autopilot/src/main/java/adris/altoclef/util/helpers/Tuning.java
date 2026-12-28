@@ -1649,6 +1649,9 @@ public final class Tuning {
             java.util.Map.entry(WardenSpot.PATH_SWITCH, 1.0),
             // (28 Dec 2026, a fix) and wider round one that was after the buddy of late (WardenSpot.pathRadius)
             java.util.Map.entry(WardenSpot.WIDE_SWITCH, 1.0),
+            java.util.Map.entry(WardenSpot.INNER_SWITCH, 1.0),
+            // (28 Dec 2026, a fix) a lesser mob in the way of a run from an angry warden gets two blows, no more (CombatCommit.wardenEndsFight)
+            java.util.Map.entry(WardenSpot.RUN_ON_SWITCH, 1.0),
             // (28 Dec 2026, a fix) a run from a warden begins and ends by its anger (CombatCommit.wardenFacts)
             java.util.Map.entry(WardenSpot.ANGER_SWITCH, 1.0),
             // (28 Dec 2026, off) such a run ends out of the boom's reach, down or up as well as across (WardenSpot.boomShort): two of seven runs

@@ -116,4 +116,15 @@ public class WardenSpotTest {
         assertEquals(WardenSpot.PATH_RADIUS, WardenSpot.pathRadius(WardenSpot.recent("o", 1101 + WardenSpot.RECENT).get(0)));
         WardenSpot.clear();
     }
+
+    // (warden_inner) only round one that was after the buddy
+    @Test
+    public void theInnerPriceIsForARousedWarden() {
+        WardenSpot.clear();
+        WardenSpot.note(1, "o", 0, -30, 0, 1000, 0);
+        assertEquals(false, WardenSpot.inner(WardenSpot.recent("o", 1000).get(0)));
+        WardenSpot.note(1, "o", 0, -30, 0, 1001, 2);
+        assertEquals(true, WardenSpot.inner(WardenSpot.recent("o", 1001).get(0)));
+        WardenSpot.clear();
+    }
 }

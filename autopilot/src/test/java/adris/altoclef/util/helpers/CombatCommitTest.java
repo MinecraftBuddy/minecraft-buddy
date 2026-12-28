@@ -1439,4 +1439,26 @@ public class CombatCommitTest {
         assertEquals(Event.RUN_STUCK, c.endedFirst());
         assertTrue("after " + n, n >= CombatCommit.RUN_STUCK_TICKS - 25);
     }
+
+    // (warden_run_on) cornered on a zombie with an angry warden after us: two blows, then the run goes on. without the warden it is fought out
+    @Test
+    public void aCorneredFightEndsForAnAngryWarden() {
+        for (double angry : new double[]{12, FAR}) {
+            CombatCommit c = corneredOn(6, 1.5);
+            long began = NOW + 1 + CombatCommit.CORNER_TICKS;
+            Foe z = zombie(6, 1.5);
+            c.wardenFacts(angry, FAR, FAR);
+            Event last = Event.NONE;
+            long now = began + 1;
+            for (; now <= began + 60 && last == Event.NONE; now++) last = c.step(tick(now, 3f, z, z));
+            if (angry < 24) {
+                assertEquals(Event.FIGHT_TO_RUN, last);
+                assertEquals(began + CombatCommit.WARDEN_FIGHT_TICKS, now - 1);
+                assertEquals(Mode.RUN, c.mode());
+            } else {
+                assertEquals(Event.NONE, last);
+                assertEquals(Mode.FIGHT, c.mode());
+            }
+        }
+    }
 }

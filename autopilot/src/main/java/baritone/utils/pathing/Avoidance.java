@@ -120,6 +120,10 @@ public class Avoidance {
             for (double[] w : wardens) {
                 res.add(new Avoidance(BlockPos.containing(w[0], w[1], w[2]), adris.altoclef.util.helpers.WardenSpot.PATH_FACTOR,
                         adris.altoclef.util.helpers.WardenSpot.pathRadius(w)));
+                if (adris.altoclef.util.helpers.WardenSpot.inner(w)) {
+                    res.add(new Avoidance(BlockPos.containing(w[0], w[1], w[2]), adris.altoclef.util.helpers.WardenSpot.PATH_FACTOR,
+                            adris.altoclef.util.helpers.WardenSpot.INNER_RADIUS));
+                }
             }
             ctx.entitiesStream()
                     .filter(entity -> entity instanceof Mob)

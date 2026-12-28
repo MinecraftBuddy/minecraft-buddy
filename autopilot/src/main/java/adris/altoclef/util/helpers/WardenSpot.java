@@ -51,6 +51,11 @@ public final class WardenSpot {
     // run from, clear and taken again, 90 runs in 20 minutes (realfort-wardendiep r6)
     public static final String WIDE_SWITCH = "warden_wide";
     static final int WIDE_RADIUS = 26;
+    // (Tuning warden_inner, a fix of 28 Dec 2026, on) and PATH_FACTOR once more this near to one: a flat price costs no more at one block than at
+    // 25, so inside it a way past the warden was as cheap as one off (realfort-wardendiep r10). still no ban
+    public static final String INNER_SWITCH = "warden_inner";
+    public static final int INNER_RADIUS = 5;
+    public static final String RUN_ON_SWITCH = "warden_run_on";
 
     private record Spot(int id, String dimension, double x, double y, double z, long at, int mood, long roused) {
     }
@@ -185,6 +190,11 @@ public final class WardenSpot {
             }
         }
         return out;
+    }
+
+    /** Whether the second price lies round one of recent()'s places. */
+    public static boolean inner(double[] place) {
+        return place[4] > 0 && Tuning.get(INNER_SWITCH, 0) > 0;
     }
 
     /** How wide the path finder's price lies round one of recent()'s places. */
