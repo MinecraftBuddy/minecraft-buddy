@@ -64,7 +64,7 @@ public final class WhatIfContext extends CalculationContext {
         return unpaused(() -> new CalculationContext(baritone, true, false));
     }
 
-    private static <T> T unpaused(Supplier<T> build) {
+    public static <T> T unpaused(Supplier<T> build) {
         AltoClefSettings alto = AltoClefSettings.getInstance();
         boolean paused = alto.isInteractionPaused();
         alto.setInteractionPaused(false);

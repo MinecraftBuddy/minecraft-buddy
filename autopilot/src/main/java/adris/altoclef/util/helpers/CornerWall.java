@@ -20,6 +20,12 @@ public final class CornerWall {
     public static final int DEPTH = 2;
     public static final int MAX_DEPTH = 3;
 
+    // whether a path of this many cells to the bottom of a dig this deep leaves the column: straight down it is depth + 1 of
+    // them, one more from the cell beside it
+    public static boolean goesRound(int cells, int depth) {
+        return cells > depth + 2;
+    }
+
     // the cells between the buddy and a mob dx/dz off (mob minus buddy), as {x, y, z} offsets from the buddy's feet cell, in the
     // order they go up: the head's height first, then the feet's, on the axis the mob is most along; then the same on the other
     // axis when the mob stands SIDE or more off it

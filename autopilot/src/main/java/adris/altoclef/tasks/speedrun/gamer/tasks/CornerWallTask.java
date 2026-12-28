@@ -5,10 +5,12 @@ import adris.altoclef.AltoSettings;
 import adris.altoclef.Debug;
 import adris.altoclef.tasks.movement.GetDownColumnTask;
 import adris.altoclef.tasksystem.Task;
+import adris.altoclef.util.baritone.GoalColumnDown;
 import adris.altoclef.util.helpers.CombatCommit;
 import adris.altoclef.util.helpers.CornerWall;
 import adris.altoclef.util.helpers.LookHelper;
 import adris.altoclef.util.helpers.StorageHelper;
+import adris.altoclef.util.helpers.Tuning;
 import baritone.api.utils.RayTraceUtils;
 import baritone.api.utils.input.Input;
 import net.minecraft.client.Minecraft;
@@ -339,6 +341,14 @@ public final class CornerWallTask extends Task {
                 return null;
             }
             enter(Stage.ROOF, now);
+            return null;
+        }
+        // (dig_down_unpaused) a path that goes round is no dig: none of those ever got the buddy into the ground, and it walked off
+        // in the open for the six seconds
+        var path = mod.getClientBaritone().getPathingBehavior().getPath();
+        if (path.isPresent() && Tuning.get("dig_down_unpaused", 0) > 0 && path.get().getGoal() instanceof GoalColumnDown
+                && CornerWall.goesRound(path.get().positions().size(), depth)) {
+            fail("the way down goes round, " + path.get().positions().size() + " cells, at " + column.toShortString(), now);
             return null;
         }
         // straight down the column, never a side cell to dig from (ShelterTask's way)

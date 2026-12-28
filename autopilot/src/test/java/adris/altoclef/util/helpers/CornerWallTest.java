@@ -71,4 +71,14 @@ public class CornerWallTest {
         String[] all = {"blackstone", "nether_bricks"};
         assertSame(all, CornerWall.proofFirst(all, proof));
     }
+
+    // mobs41 run 44: two down was planned as twenty cells round through a cave
+    @Test
+    public void aDigThatGoesRoundIsNone() {
+        assertFalse(CornerWall.goesRound(3, 2));
+        assertFalse(CornerWall.goesRound(4, 2));
+        assertTrue(CornerWall.goesRound(5, 2));
+        assertTrue(CornerWall.goesRound(20, 2));
+        assertFalse(CornerWall.goesRound(4, 3));
+    }
 }

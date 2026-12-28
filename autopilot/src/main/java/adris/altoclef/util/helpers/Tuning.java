@@ -2258,6 +2258,9 @@ public final class Tuning {
             // a dug-in cover holds only with the feet in its column: knocked 7 blocks off, the cave roof over the new cell read as the
             // hole's top and the cover stood without a swing under two zombies, CornerWallTask (19 Nov 2026)
             java.util.Map.entry("cover_in_column", 1.0),
+            // a fault fix of 28 Dec 2026: a dig straight down is planned as if the hands were free (PathingBehavior.contextFor), and a
+            // cover's dig whose path goes round fails at once (CornerWall.goesRound)
+            java.util.Map.entry("dig_down_unpaused", 1.0),
             // a run from a crowd with a trident drowned, under the open sky, goes inland along the driest ray: the rerun from the
             // same shore origin went back along the water, CommittedRunTask (19 Nov 2026, F3)
             java.util.Map.entry("trident_run_inland", 1.0),

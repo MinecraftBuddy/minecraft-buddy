@@ -18,6 +18,8 @@
 package baritone.behavior;
 
 import baritone.Baritone;
+import baritone.altoclef.AltoClefSettings;
+import baritone.behavior.trip.WhatIfContext;
 import baritone.api.behavior.IPathingBehavior;
 import baritone.api.event.events.*;
 import baritone.api.pathing.calc.IPath;
@@ -446,7 +448,7 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
                     if (hanging && !customContext) {
                         // this tick's context snapshotted the failed moves before the bail recorded the bridge, and the
                         // replan would happily pick the same bridge again. a fresh one has it priced in
-                        context = new CalculationContext(baritone, true);
+                        context = contextFor(goal);
                     }
                     findPathInNewThread(expectedSegmentStart, true, context);
                 }
@@ -545,13 +547,29 @@ public final class PathingBehavior extends Behavior implements IPathingBehavior,
         this.goal = goal;
     }
 
+    // (Tuning dig_down_unpaused, a fault fix of 28 Dec 2026, on) a dig straight down is planned as if the hands were free: planned
+    // while a shield or a bite held them it may break nothing, so the way "down" went round through a cave or was not there. over
+    // 535 covers dug in a fight none of the 65 with such a path was ever in the ground, 417 of the other 470 were (cascade, mobs41
+    // run 44: walked off by a witch's potions). the break itself still waits for the hands
+    private CalculationContext contextFor(Goal goal) {
+        if (goal instanceof adris.altoclef.util.baritone.GoalColumnDown
+                && adris.altoclef.util.helpers.Tuning.get("dig_down_unpaused", 0) > 0
+                && AltoClefSettings.getInstance().isInteractionPaused()) {
+            if (inProgress == null && current == null) {
+                adris.altoclef.Debug.logInternal("search: a dig straight down planned with the hands paused, as if they were free (dig_down_unpaused)");
+            }
+            return WhatIfContext.unpaused(() -> new CalculationContext(baritone, true));
+        }
+        return new CalculationContext(baritone, true);
+    }
+
     public boolean secretInternalSetGoalAndPath(PathingCommand command) {
         secretInternalSetGoal(command.goal);
         if (command instanceof PathingCommandContext) {
             context = ((PathingCommandContext) command).desiredCalcContext;
             customContext = true;
         } else {
-            context = new CalculationContext(baritone, true);
+            context = contextFor(command.goal);
             customContext = false;
         }
         if (goal == null) {
