@@ -63,13 +63,14 @@ public final class SwordSwing {
         return victim.minY <= high + CALM_LEVEL_GAP && victim.maxY >= low - CALM_LEVEL_GAP;
     }
 
-    // (Tuning calm_hold, the same fix, on) a calm one just past the reach still counts for this long in a fight with the same
-    // target: each knock moved it from 4.4 to 4.8 blocks and back, each time the weapon changed, and every change throws the
-    // charge away: two swings in fifteen seconds
+    // (Tuning calm_hold, the same fix, on) a calm one that counted still counts for this long, whoever the target is: each knock
+    // moved it from 4.4 to 4.8 blocks and back, each time the weapon changed, and every change throws the charge away: two
+    // swings in fifteen seconds. whoever, because the aura and the kill task may each have a blaze of their own in one tick, and
+    // with the piglin level with one of the two only the weapon changed twice a tick (realfort-wapenvast-proef, 36 changes)
     public static final long CALM_HOLD_TICKS = 20;
 
-    public static boolean calmHeld(long now, long seenAt, boolean sameTarget) {
-        return sameTarget && now >= seenAt && now - seenAt <= CALM_HOLD_TICKS;
+    public static boolean calmHeld(long now, long seenAt) {
+        return now >= seenAt && now - seenAt <= CALM_HOLD_TICKS;
     }
 
     // the item swap that resets the charge has to be seen by the server too: both packets landing in one server tick is no

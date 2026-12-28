@@ -189,12 +189,11 @@ public class SwordSwingTest {
     }
 
     @Test
-    public void aCalmOneCountsASecondLongerWithTheSameTarget() {
-        assertTrue(SwordSwing.calmHeld(100, 100, true));
-        assertTrue(SwordSwing.calmHeld(120, 100, true));
-        assertFalse(SwordSwing.calmHeld(121, 100, true));
-        assertFalse(SwordSwing.calmHeld(110, 100, false));
+    public void aCalmOneCountsASecondLonger() {
+        assertTrue(SwordSwing.calmHeld(100, 100));
+        assertTrue(SwordSwing.calmHeld(120, 100));
+        assertFalse(SwordSwing.calmHeld(121, 100));
         // (a clock that went back is a new world)
-        assertFalse(SwordSwing.calmHeld(50, 100, true));
+        assertFalse(SwordSwing.calmHeld(50, 100));
     }
 }

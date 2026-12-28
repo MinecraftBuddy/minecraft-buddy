@@ -446,9 +446,8 @@ public class PlayerExtraController {
         return _calmBy;
     }
 
-    // the last tick a calm one stood by the fight, and the target it was with (SwordSwing.calmHeld)
+    // the last tick a calm one stood by the fight, whoever the target was (SwordSwing.calmHeld)
     private long _calmAt = Long.MIN_VALUE / 2;
-    private int _calmTarget = -1;
 
     private boolean calmBeside(LivingEntity target) {
         boolean level = adris.altoclef.util.helpers.Tuning.get("calm_level", 0) > 0;
@@ -468,12 +467,11 @@ public class PlayerExtraController {
             if (SwordSwing.calmNear(box, mob.getBoundingBox(), d) || SwordSwing.calmByUs(d)) {
                 _calmBy = mob.getType().toShortString() + String.format(java.util.Locale.ROOT, " %.1f", Math.sqrt(d));
                 _calmAt = gameTime();
-                _calmTarget = target.getId();
                 return true;
             }
         }
         return adris.altoclef.util.helpers.Tuning.get("calm_hold", 0) > 0
-                && SwordSwing.calmHeld(gameTime(), _calmAt, _calmTarget == target.getId());
+                && SwordSwing.calmHeld(gameTime(), _calmAt);
     }
 
     // the shared gate for every sword swing (melee, the stall breaker and the aura all end up here): charged enough, and never a
