@@ -1558,6 +1558,9 @@ public final class Tuning {
             // for the beds it tracks at every scan, not only baritone's chunk cache (BaseBed, BlockTracker): at dusk the night's
             // build said "no bed known" with the base's bed 15 blocks off, placed after its chunk had loaded
             java.util.Map.entry("base_bed_known", 1.0),
+            // (28 Dec 2026, a fix) the base's furnaces and crafting tables are known to the block tracker, though the guard lets
+            // nobody break them: before, the buddy put its own beside them and smelted in one (BaseStations, BlockTracker)
+            java.util.Map.entry("base_stations_known", 1.0),
             // (29 Nov 2026, a fix) the click that opens a container aims at a point of its faces the game's own crosshair meets
             // clear of every entity in front of it (an item frame, a painting, an armour stand, a mob), and waits while that
             // crosshair is on an entity; the base's walk takes a stand only with such a point in reach (ClearClick, ClearAim,

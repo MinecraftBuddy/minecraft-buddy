@@ -10,7 +10,9 @@ import baritone.api.utils.Dimension;
 import adris.altoclef.util.helpers.AntiXray;
 import adris.altoclef.util.helpers.BaritoneHelper;
 import adris.altoclef.util.helpers.BaseBed;
+import adris.altoclef.util.helpers.BaseGuard;
 import adris.altoclef.util.helpers.BasePortal;
+import adris.altoclef.util.helpers.BaseStations;
 import adris.altoclef.util.helpers.ConfigHelper;
 import adris.altoclef.util.helpers.FluidSources;
 import adris.altoclef.util.helpers.PlacedByUs;
@@ -51,6 +53,9 @@ public class BlockTracker extends Tracker {
     private static final boolean ASYNC_SCANNING = true;
     // seconds. the first scan after a task tracks something new is the one it will wander off without, so it can't wait 7
     private static final double FIRST_LOOK_GAP = 0.5;
+    // the stations of a base the scan asks the loaded chunks for as well (BaseStations)
+    private static final java.util.Set<Block> BASE_STATIONS = java.util.Set.of(Blocks.FURNACE, Blocks.BLAST_FURNACE, Blocks.SMOKER,
+            Blocks.CRAFTING_TABLE);
     // same reach as MineProcess.searchWorld's scan
     public static final int FLUID_SCAN_CHUNK_RADIUS = 32;
     // the exposed-ore scan's rings of chunks (ore_scan_exposed): 11 by 11 chunks, about 80 blocks each way. every fake ore of
@@ -662,6 +667,23 @@ public class BlockTracker extends Tracker {
                         null);
                 found.putAll(BaseBed.mergeByKind(loaded, blockAt, beds,
                         ctx.getBaritone().getPlayerContext().playerFeet(), _config.maxCacheSizePerBlockType));
+            }
+        }
+        BaseGuard.Box base = BaseStations.on() && scanDimension == Dimension.OVERWORLD ? BaseGuard.box() : null;
+        List<Block> stations = base == null ? List.of() : BaseStations.wanted(solids, BASE_STATIONS);
+        BlockPos scanFeet = ctx.getBaritone().getPlayerContext().playerFeet();
+        if (!stations.isEmpty() && BaseStations.inSight(base, scanFeet.getX(), scanFeet.getZ())) {
+            // (Tuning base_stations_known, a fix of 28 Dec 2026, on) the base's own furnaces and tables, which the scan above drops
+            // as blocks that may not be broken (BaseStations)
+            List<BlockPos> loaded = FasterWorldScanner.INSTANCE.scanNearest(
+                    ctx.getBaritone().getPlayerContext(),
+                    new BlockOptionalMetaLookup(stations.toArray(new Block[0])),
+                    _config.maxCacheSizePerBlockType,
+                    BaseStations.SCAN_CHUNK_RADIUS,
+                    (chunk, x, y, z) -> base.contains(x, y, z));
+            for (Block station : stations) {
+                found.put(station, BaseStations.merge(station, base, loaded, blockAt, found.getOrDefault(station, List.of()),
+                        scanFeet, _config.maxCacheSizePerBlockType));
             }
         }
         if (!legitOres.isEmpty()) {
