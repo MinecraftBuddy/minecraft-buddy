@@ -530,4 +530,20 @@ public class BiomeLineTest {
         while (line.ticks() < BiomeLine.COD_TICKS) line.tick(cod, t++, 0, 500, null, false);
         assertNotNull(line.flight(cod));
     }
+
+    // (nest_line) three minutes with no nest that fills in view are enough, straight outward though a cherry grove is among its biomes
+    @Test
+    public void theFlightForABeeNestLeavesAfterThreeMinutes() {
+        assertEquals(BiomeLine.Aim.OUTWARD, BiomeLine.aim(BiomeWant.NEST));
+        BiomeLine.Line line = new BiomeLine.Line();
+        long t = 0;
+        line.tick(BiomeWant.NEST, t++, 0, 0, null, false);
+        for (int i = 0; i < 90; i++) line.see("plains", i, 300);
+        while (line.ticks() < BiomeLine.COD_TICKS - 1) line.tick(BiomeWant.NEST, t++, 0, 500, null, false);
+        assertNull(line.flight(BiomeWant.NEST));
+        line.tick(BiomeWant.NEST, t, 0, 500, null, false);
+        BiomeLine.Heading h = line.flight(BiomeWant.NEST);
+        assertNotNull(h);
+        assertTrue(h.dz() > 0.9);
+    }
 }

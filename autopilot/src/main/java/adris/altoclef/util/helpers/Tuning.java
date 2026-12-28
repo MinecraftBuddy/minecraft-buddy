@@ -1159,6 +1159,9 @@ public final class Tuning {
             java.util.Map.entry("nest_wait", 1.0),
             // a fault fix of 28 Dec 2026: a nest at no honey with no flower near or its exit shut is passed over at once (BeeNest)
             java.util.Map.entry(BeeNest.FLOWER_SWITCH, 1.0),
+            // (28 Dec 2026, off, under test) an order of honeycomb with no nest that fills in view for three minutes flies its line for
+            // one (BiomeWant.NEST), and walks on after a line that saw none
+            java.util.Map.entry(BiomeWant.NEST_SWITCH, 0.0),
             // (1 Dec 2026, a fix) a climb that times out is let off as sway on the rungs twice per cell within 30 s; the next
             // counts as a third failed move and the path goes round it (FailedMoves.forgiveClimb). Standing in a vine
             // on a ledge 7 blocks from the arrival portal, an ascend that had to place its block pressed nothing, and its 78

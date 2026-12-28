@@ -161,9 +161,9 @@ public final class BiomeLine {
         return Aim.OUTWARD;
     }
 
-    /** The aim of a want: an animal's land lies on every side (BiomeWant.ANIMALS), so straight outward; else by its biomes. */
+    /** The aim of a want: an animal's land lies on every side (BiomeWant.ANIMALS), a nest's too, so straight outward; else by its biomes. */
     static Aim aim(BiomeWant.Where w) {
-        return BiomeWant.animalIn(w) != null ? Aim.OUTWARD : aim(w.biomes());
+        return BiomeWant.animalIn(w) != null || BiomeWant.forNest(w) ? Aim.OUTWARD : aim(w.biomes());
     }
 
     /** (animal_line) The rings' time after which the flight for an animal may leave where the land seen holds none of it... */
@@ -475,6 +475,8 @@ public final class BiomeLine {
             // (animal_line) snow, sea or sand all round: no sheep comes of more rings
             if (BiomeWant.animalIn(want) != null && ticks >= BARREN_TICKS && columns >= MIN_COLUMNS && wanted < BARREN_SHARE * columns)
                 return BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true);
+            // (nest_line) the rings run only while no nest that fills is in view, and the day is short (COD_TICKS)
+            if (BiomeWant.forNest(want) && ticks >= COD_TICKS) return BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true);
             // (cod_line_early) no water with cod in it seen: none comes of more rings
             if (codEarly(Tuning.get(COD_SWITCH, 0) > 0, BiomeWant.FISH.get("cod").equals(want), ticks, columns, codColumns))
                 return BiomeLine.heading(aim, baseX, baseZ, atX, atZ, seen, true);

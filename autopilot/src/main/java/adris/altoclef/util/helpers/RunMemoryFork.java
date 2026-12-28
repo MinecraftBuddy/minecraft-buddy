@@ -190,7 +190,7 @@ final class RunMemoryFork {
         // (nest_known) the bee nests sheared, whose bees know flowers, those let go and those seen full
         RunMemory.register("nests_sheared", () -> BeeNest.shearedNests().size() + BeeNest.fullNests().size(), () -> BeeNest.forgetAll(),
                 P + "util.helpers.BeeNest#SHEARED", P + "util.helpers.BeeNest#LET_GO",
-                P + "util.helpers.BeeNest#FULL");
+                P + "util.helpers.BeeNest#FULL", P + "util.helpers.BeeNest#LOOKED");
         // how long the light gray dye's order has looked for a flower
         RunMemory.register("dye_search_clock", () -> adris.altoclef.tasks.resources.CollectLightGrayDyeTask.clockKept(),
                 () -> adris.altoclef.tasks.resources.CollectLightGrayDyeTask.forgetClock(), P + "tasks.resources.CollectLightGrayDyeTask#CLOCK");

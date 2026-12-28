@@ -11,14 +11,16 @@ import adris.altoclef.tasks.squashed.CataloguedResourceTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.BeeNest;
+import adris.altoclef.util.helpers.BiomeWant;
+import adris.altoclef.util.helpers.SurfaceWant;
 import adris.altoclef.util.helpers.Tuning;
 import adris.altoclef.util.helpers.WorldHelper;
+import baritone.api.utils.Dimension;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
@@ -182,30 +184,14 @@ public class CollectHoneycombTask extends ResourceTask {
     // (nest_flower) whether the nest in view never fills. while part of the ground round it is out of view its flowers are not known
     private boolean hopeless(AltoClef mod, BlockPos nest, BlockState state) {
         if (nest.equals(_judged) || Tuning.get(BeeNest.FLOWER_SWITCH, 0) <= 0) return false;
-        int honey = state.getValue(BlockStateProperties.LEVEL_HONEY);
-        boolean sheared = BeeNest.since(nest, mod.getWorld().getGameTime()) >= 0;
-        // (the scan below only for a nest it may tell something of)
-        if (!BeeNest.hopeless(honey, sheared, true, true)) return false;
-        int r = BeeNest.FLOWERS;
-        for (int cx = nest.getX() - r >> 4; cx <= nest.getX() + r >> 4; cx++)
-            for (int cz = nest.getZ() - r >> 4; cz <= nest.getZ() + r >> 4; cz++)
-                if (!mod.getChunkTracker().isChunkLoaded(new ChunkPos(cx, cz))) return false;
-        BlockPos exit = nest.relative(state.getValue(BlockStateProperties.HORIZONTAL_FACING));
-        boolean shut = !mod.getWorld().getBlockState(exit).getCollisionShape(mod.getWorld(), exit).isEmpty();
-        boolean flower = false;
-        if (!shut) {
-            for (BlockPos p : BlockPos.betweenClosed(nest.offset(-r, -r, -r), nest.offset(r, r, r))) {
-                if (mod.getWorld().getBlockState(p).is(BlockTags.BEE_ATTRACTIVE)) {
-                    flower = true;
-                    break;
-                }
-            }
-        }
-        _judged = nest;
-        if (!BeeNest.hopeless(honey, sheared, shut, flower)) return false;
+        BeeNest.Look look = BeeNest.look(mod.getWorld(), mod.getChunkTracker()::isChunkLoaded, nest, state,
+                BeeNest.since(nest, mod.getWorld().getGameTime()) >= 0);
+        // (one with some honey is asked again: it may be at none once it is sheared elsewhere)
+        if (look == BeeNest.Look.FILLS && state.getValue(BlockStateProperties.LEVEL_HONEY) <= 0) _judged = nest;
+        if (look != BeeNest.Look.NEVER) return false;
         _judged = null;
-        Debug.logInternal("honeycomb: the nest at " + nest.toShortString() + " has no honey and " + (shut ? "its exit is shut"
-                : "no flower within " + r) + ", passed over (" + BeeNest.FLOWER_SWITCH + ")");
+        Debug.logInternal("honeycomb: the nest at " + nest.toShortString() + " has no honey and " + (BeeNest.exitShut(mod.getWorld(), nest, state)
+                ? "its exit is shut" : "no flower within " + BeeNest.FLOWERS) + ", passed over (" + BeeNest.FLOWER_SWITCH + ")");
         return true;
     }
 
@@ -213,6 +199,18 @@ public class CollectHoneycombTask extends ResourceTask {
     private static class NestSearch extends SearchChunkForBlockTask {
         NestSearch() {
             super(Blocks.BEE_NEST);
+        }
+
+        // (nest_line) with no nest in view the wander is said to the order's line, whose flight looks for one (BiomeWant.NEST), and
+        // keeps to the surface
+        @Override
+        protected Task getWanderTask(AltoClef mod) {
+            if (BiomeWant.nestLine() && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) {
+                long now = mod.getWorld().getGameTime();
+                BiomeWant.wander(new String[]{"bee_nest"}, now);
+                SurfaceWant.want("bee_nest", now);
+            }
+            return super.getWanderTask(mod);
         }
 
         @Override

@@ -1,11 +1,17 @@
 package adris.altoclef.util.helpers;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
+import java.util.function.Predicate;
 
 // (Tuning nest_known, a fault fix of 20 Dec 2026, on) the bee nest an order of honeycomb shears. Breaking one is forbidden
 // (Settings.blocksToDisallowBreaking), and the tracker's scan drops whatever cannot be broken, so the order never had a nest:
@@ -56,7 +62,43 @@ public final class BeeNest {
     // off (cascade, realfort-honing-proef run 1)
     private static final Map<BlockPos, Long> SHEARED = new HashMap<>();
 
+    // (Tuning nest_line) what a look from afar said of a nest at no honey: true when it fills (look), so each is scanned once an order
+    private static final Map<BlockPos, Boolean> LOOKED = new HashMap<>();
+
     private BeeNest() {
+    }
+
+    public enum Look {UNKNOWN, FILLS, NEVER}
+
+    // whether bees ever fill this nest (nest_flower): some honey or sheared before, or its exit open with a flower within FLOWERS.
+    // unknown while part of the ground round it is out of view
+    public static Look look(Level level, Predicate<ChunkPos> inView, BlockPos nest, BlockState state, boolean sheared) {
+        int honey = state.getValue(BlockStateProperties.LEVEL_HONEY);
+        if (Tuning.get(FLOWER_SWITCH, 0) <= 0 || !hopeless(honey, sheared, true, true)) return Look.FILLS;
+        int r = FLOWERS;
+        for (int cx = nest.getX() - r >> 4; cx <= nest.getX() + r >> 4; cx++)
+            for (int cz = nest.getZ() - r >> 4; cz <= nest.getZ() + r >> 4; cz++)
+                if (!inView.test(new ChunkPos(cx, cz))) return Look.UNKNOWN;
+        if (exitShut(level, nest, state)) return Look.NEVER;
+        for (BlockPos p : BlockPos.betweenClosed(nest.offset(-r, -r, -r), nest.offset(r, r, r)))
+            if (level.getBlockState(p).is(BlockTags.BEE_ATTRACTIVE)) return Look.FILLS;
+        return Look.NEVER;
+    }
+
+    public static boolean exitShut(Level level, BlockPos nest, BlockState state) {
+        BlockPos exit = nest.relative(state.getValue(BlockStateProperties.HORIZONTAL_FACING));
+        return !level.getBlockState(exit).getCollisionShape(level, exit).isEmpty();
+    }
+
+    // (nest_line) whether the order's flight may land for this nest: not let go, and it fills. a look that knew is kept
+    public static boolean worth(Level level, Predicate<ChunkPos> inView, BlockPos nest, BlockState state) {
+        long now = level.getGameTime();
+        if (letGone(nest, now) && !seenFull(nest)) return false;
+        Boolean known = LOOKED.get(nest);
+        if (known != null && (known || state.getValue(BlockStateProperties.LEVEL_HONEY) <= 0)) return known;
+        Look l = look(level, inView, nest, state, since(nest, now) >= 0);
+        if (l != Look.UNKNOWN) LOOKED.put(nest.immutable(), l == Look.FILLS);
+        return l == Look.FILLS;
     }
 
     public static void sheared(BlockPos nest, long time) {
@@ -140,6 +182,7 @@ public final class BeeNest {
         SHEARED.clear();
         LET_GO.clear();
         FULL.clear();
+        LOOKED.clear();
     }
 
     public static List<BlockPos> shearedNests() {

@@ -237,4 +237,17 @@ public class BiomeWantTest {
         assertFalse(BiomeWant.forCod(BiomeWant.TULIPS.get("red_tulip")));
         assertFalse(BiomeWant.forCod(null));
     }
+
+    // (nest_line) the orders that fly for a bee nest; its want walks on, lands by the nest alone and is no place to remember
+    @Test
+    public void ordersThatWantABeeNest() {
+        for (String id : new String[]{"honeycomb", "minecraft:honeycomb_block", "candle", "blue_candle", "beehive", "waxed_copper_chest", "waxed_cut_copper_stairs"})
+            assertTrue(id, BiomeWant.ofHoneycomb(id));
+        for (String id : new String[]{"copper_chest", "honey_bottle", "bee_nest", "diamond", null}) assertFalse(id, BiomeWant.ofHoneycomb(id));
+        assertTrue(BiomeWant.forNest(BiomeWant.NEST));
+        assertFalse(BiomeWant.forNest(null));
+        assertTrue(BiomeWant.walksOn(BiomeWant.NEST));
+        assertNull(BiomeWant.animalIn(BiomeWant.NEST));
+        assertFalse(BiomeWant.biomesByBlock().containsKey("bee_nest"));
+    }
 }

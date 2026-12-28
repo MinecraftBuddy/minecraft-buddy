@@ -177,11 +177,11 @@ public final class BiomeWant {
     }
 
     /**
-     * A line for hay, an animal, spruce, birch or oak leaves that saw none does not give the order up: on foot it may still turn up (three of nine spruce
+     * A line for hay, an animal, a bee nest, spruce, birch or oak leaves that saw none does not give the order up: on foot it may still turn up (three of nine spruce
      * orders came home after half an hour's walk). Spruce and birch by the whole want: the search for any log or sapling holds it too.
      */
     public static boolean walksOn(Where w) {
-        return forHay(w) || animalIn(w) != null || SPRUCE.equals(w) || BIRCH.equals(w) || OAK.equals(w);
+        return forHay(w) || forNest(w) || animalIn(w) != null || SPRUCE.equals(w) || BIRCH.equals(w) || OAK.equals(w);
     }
 
     /**
@@ -278,6 +278,59 @@ public final class BiomeWant {
         return best;
     }
 
+    /**
+     * (Tuning nest_line, off: 28 Dec 2026, as minecraft-critic changed it) A wild bee nest, for an order of honeycomb: the biomes whose
+     * trees grow one. The sign is the nest itself (nestNear), and only one that fills: a line flown over most of these passes many
+     * without a flower near. Counted in 229,700 chunks of two worlds: 87 nests a thousand chunks of flower forest, 61 of cherry
+     * grove, 7 to 18 of the swamp, the birch and other forests and the meadow, under 2 of the plains. Three of eight such orders
+     * walked half an hour and met none that fills. Out of biomesByBlock, as hay: the biome alone is no place to go to.
+     */
+    public static final String NEST_SWITCH = "nest_line";
+    static final Where NEST = where(List.of("flower_forest", "cherry_grove", "mangrove_swamp", "old_growth_birch_forest", "birch_forest",
+            "forest", "meadow", "plains", "sunflower_plains"), "bee_nest");
+
+    public static boolean nestLine() {
+        return Tuning.get(NEST_SWITCH, 0) > 0;
+    }
+
+    static boolean forNest(Where w) {
+        return NEST.equals(w);
+    }
+
+    /** What is made with honeycomb, and what holds it, by item id: these orders may fly for a nest. Pure. */
+    public static boolean ofHoneycomb(String item) {
+        if (item == null) return false;
+        String i = item.startsWith("minecraft:") ? item.substring("minecraft:".length()) : item;
+        return i.startsWith("honeycomb") || i.startsWith("waxed_") || i.equals("candle") || i.endsWith("_candle") || i.equals("beehive");
+    }
+
+    /**
+     * (nest_line) The nearest nest that fills (BeeNest.worth), minDist or more across, in any loaded chunk: the top of its column, a
+     * tree's crown as a rule, where a flight looks for its landing. Not on the base's ground. Null with none.
+     */
+    static BlockPos nestNear(Level level, Iterable<ChunkPos> loaded, double fromX, double fromZ, double minDist) {
+        BaseGuard.Box base = BaseGuard.box();
+        java.util.function.Predicate<ChunkPos> inView = c -> level.getChunkSource().hasChunk(c.x(), c.z());
+        BlockPos best = null;
+        double bestD = Double.POSITIVE_INFINITY;
+        for (ChunkPos c : loaded) {
+            if (!inView.test(c)) continue;
+            // a nest is a block entity: no scan of the sections
+            for (Map.Entry<BlockPos, net.minecraft.world.level.block.entity.BlockEntity> e : level.getChunk(c.x(), c.z()).getBlockEntities().entrySet()) {
+                BlockPos at = e.getKey();
+                net.minecraft.world.level.block.state.BlockState state = e.getValue().getBlockState();
+                if (!state.is(net.minecraft.world.level.block.Blocks.BEE_NEST)) continue;
+                double d = Math.hypot(at.getX() + 0.5 - fromX, at.getZ() + 0.5 - fromZ);
+                if (d < minDist || d >= bestD) continue;
+                if (base != null && (base.contains(at.getX(), at.getY(), at.getZ()) || base.inGrounds(at.getX(), at.getY(), at.getZ()))) continue;
+                if (!BeeNest.worth(level, inView, at, level.getBlockState(at))) continue;
+                best = at;
+                bestD = d;
+            }
+        }
+        return best == null ? null : best.atY(Math.max(best.getY(), level.getHeight(Heightmap.Types.MOTION_BLOCKING, best.getX(), best.getZ()) - 1));
+    }
+
     /** The order for this fish has a line to its shore: FISH holds it and fish_swim is on. */
     static boolean fishLine(String fish) {
         return FishSwim.on() && FISH.containsKey(fish);
@@ -288,6 +341,7 @@ public final class BiomeWant {
         if (w == null && FishSwim.on()) w = FISH.get(id);
         if (w == null && tulipLine()) w = TULIPS.get(id);
         if (w == null && villageLine()) w = VILLAGE.get(id);
+        if (w == null && id.equals("bee_nest") && nestLine()) w = NEST;
         return w;
     }
 
@@ -405,6 +459,7 @@ public final class BiomeWant {
      */
     public static BlockPos signNear(Level level, Iterable<ChunkPos> loaded, Where w, double fromX, double fromZ, double minDist) {
         if (forHay(w)) return hayNear(level, loaded, fromX, fromZ, minDist);
+        if (forNest(w)) return nestNear(level, loaded, fromX, fromZ, minDist);
         String animal = animalIn(w);
         if (animal != null) return animalNear(level, animal, fromX, fromZ, minDist);
         boolean biomeWillDo = !forFlowers(w);
