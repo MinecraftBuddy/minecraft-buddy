@@ -1294,9 +1294,12 @@ public final class CombatCommit {
     private double wardenAgitated = Double.POSITIVE_INFINITY;
     private double wardenCalm = Double.POSITIVE_INFINITY;
     private int wardenCaps;
-    // this run had a warden after us: its height counts as ground gained, and clear needs no distance from where it began (a way
-    // straight down out of the boom's reach is one; warden_boom_goal)
+    // this run had a warden after us: clear needs no distance from where it began (warden_boom_goal)
     private boolean wardenRun;
+    // this run had a warden after us: its height counts as ground gained. a run down the own shaft was "stuck" after five seconds, 10 blocks
+    // lower, and the walk went back up to the warden, five times over (warden_dig, realfort-woedezonder 28 Dec 2026)
+    private boolean wardenDig;
+    private double originY;
     // the tests' own answer for that switch, null for the switch
     Boolean wardenHeight;
     private long wardenRestUntil = Long.MIN_VALUE;
@@ -4787,6 +4790,7 @@ public final class CombatCommit {
             runLegs = 1;
             runDistance = RUN_DISTANCE;
         }
+        originY = t.way() == null ? 0 : t.way().y();
         startTick = t.now();
         turnStrike = 0;
         turnCover = 0;
@@ -5011,7 +5015,10 @@ public final class CombatCommit {
         // RUN_CLEAR and the sight count both stop short of a bow: 12 blocks is well inside SHOOTER_RANGE, and a skeleton round a
         // corner is one step from its line again. neither ending counts until it is out of range. the cap still ends the run
         boolean bowRange = inBowRange(t);
-        if (wardenAfterUs(t.now())) wardenRun = wardenHeight != null ? wardenHeight : Tuning.get(WardenSpot.BOOM_SWITCH, 0) > 0;
+        if (wardenAfterUs(t.now())) {
+            wardenRun = wardenHeight != null ? wardenHeight : Tuning.get(WardenSpot.BOOM_SWITCH, 0) > 0;
+            wardenDig = Tuning.get(WardenSpot.DIG_SWITCH, 0) > 0;
+        }
         // clear means nothing angry within RUN_CLEAR. the clock is on whether or not we are far enough yet, so the moment
         // we are far enough the answer is already in
         // (zp_pack_seen) nor with an angry zombified piglin on its way within it that has not hit us yet
@@ -5081,7 +5088,7 @@ public final class CombatCommit {
         }
         // something is close, the corner window below is the one that counts and this one starts over when it leaves
         stuckSince = -1;
-        if (cornerSince < 0 || Math.hypot(t.x() - cornerX, t.z() - cornerZ) >= CORNER_PROGRESS || wardenRun && Math.abs(t.way().y() - cornerY) >= CORNER_PROGRESS) {
+        if (cornerSince < 0 || Math.hypot(t.x() - cornerX, t.z() - cornerZ) >= CORNER_PROGRESS || wardenDig && Math.abs(t.way().y() - cornerY) >= CORNER_PROGRESS) {
             cornerY = t.way().y();
             cornerSince = t.now();
             cornerX = t.x();
@@ -5422,7 +5429,7 @@ public final class CombatCommit {
     // nothing angry within CORNER_WATCH and no ground gained for RUN_STUCK_TICKS: the pathfinder has nowhere to take us (a lava
     // lake, the edge of the loaded world, an island)
     private Event stuck(Tick t) {
-        if (stuckSince < 0 || Math.hypot(t.x() - stuckX, t.z() - stuckZ) >= CORNER_PROGRESS || wardenRun && Math.abs(t.way().y() - stuckY) >= CORNER_PROGRESS) {
+        if (stuckSince < 0 || Math.hypot(t.x() - stuckX, t.z() - stuckZ) >= CORNER_PROGRESS || wardenDig && Math.abs(t.way().y() - stuckY) >= CORNER_PROGRESS) {
             stuckY = t.way().y();
             stuckSince = t.now();
             stuckX = t.x();
@@ -5441,7 +5448,8 @@ public final class CombatCommit {
             creeperRunNowhereAt = t.now();
         }
         if (mode == Mode.RUN && why == Why.HEAVY) {
-            boolean nowhere = event == Event.RUN_CAP && Math.hypot(t.x() - originX, t.z() - originZ) < WARDEN_NOWHERE;
+            boolean nowhere = event == Event.RUN_CAP && Math.hypot(t.x() - originX, t.z() - originZ) < WARDEN_NOWHERE
+                    && !(wardenDig && Math.abs(t.way().y() - originY) >= WARDEN_NOWHERE);
             wardenCaps = nowhere ? wardenCaps + 1 : 0;
             if (wardenCaps >= 2) {
                 wardenCaps = 0;
@@ -5449,6 +5457,7 @@ public final class CombatCommit {
             }
         }
         wardenRun = false;
+        wardenDig = false;
         if (mode == Mode.RUN) {
             lastRunX = originX;
             lastRunZ = originZ;

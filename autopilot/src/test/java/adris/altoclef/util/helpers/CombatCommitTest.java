@@ -1418,4 +1418,25 @@ public class CombatCommitTest {
         }
         assertEquals(Event.RUN_CLEAR, last);
     }
+
+    // (warden_dig) the same way down with the boom's rule off: no stuck run, and still not clear without the distance across
+    @Test
+    public void diggingDownFromAWardenIsNoStuckRun() {
+        CombatCommit c = withWarden(12, FAR, FAR);
+        assertEquals(Event.RUN_START, c.step(tick(NOW, 20, null)));
+        int i = 1;
+        for (; i < 300; i++) {
+            Tick down = new Tick(NOW + i, 20, 0, 0, List.of(), null, new CombatCommit.Way(java.util.Set.of(), true, 60 - i / 16.0));
+            assertEquals("tick " + i, Event.NONE, c.step(down));
+        }
+        // standing still at the bottom is stuck as before, never clear: a new run begins in the same step, the warden is still there
+        Event last = Event.NONE;
+        int n = 0;
+        for (; n < CombatCommit.RUN_STUCK_TICKS + 40 && last == Event.NONE; n++, i++) {
+            last = c.step(new Tick(NOW + i, 20, 0, 0, List.of(), null, new CombatCommit.Way(java.util.Set.of(), true, 41)));
+        }
+        assertEquals(Event.RUN_START, last);
+        assertEquals(Event.RUN_STUCK, c.endedFirst());
+        assertTrue("after " + n, n >= CombatCommit.RUN_STUCK_TICKS - 25);
+    }
 }

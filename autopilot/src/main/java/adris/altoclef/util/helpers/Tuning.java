@@ -1649,9 +1649,11 @@ public final class Tuning {
             java.util.Map.entry(WardenSpot.PATH_SWITCH, 1.0),
             // (28 Dec 2026, a fix) a run from a warden begins and ends by its anger (CombatCommit.wardenFacts)
             java.util.Map.entry(WardenSpot.ANGER_SWITCH, 1.0),
-            // (28 Dec 2026, off) such a run ends out of the boom's reach, down or up as well as across (WardenSpot.boomShort): two of four runs
+            // (28 Dec 2026, off) such a run ends out of the boom's reach, down or up as well as across (WardenSpot.boomShort): two of seven runs
             // with it died, the buddy stood still 22 under an angry warden that came down after it
             java.util.Map.entry(WardenSpot.BOOM_SWITCH, 0.0),
+            // (28 Dec 2026, a fix) and digging down in such a run is no stuck run (CombatCommit.wardenDig)
+            java.util.Map.entry(WardenSpot.DIG_SWITCH, 1.0),
             // (22 Dec 2026, a fix) a walk home stalled beside the base with the sea over the cave goes to the nearest land first and
             // home from there (HomeShore)
             java.util.Map.entry(HomeShore.SWITCH, 1.0),

@@ -112,6 +112,9 @@ public final class WardenSpot {
         return near;
     }
 
+    // (Tuning warden_dig, a fix of 28 Dec 2026, on) a run from a warden that digs down gains ground (CombatCommit.wardenDig)
+    public static final String DIG_SWITCH = "warden_dig";
+
     // (Tuning warden_boom_goal, 28 Dec 2026, off) the boom reaches under 15 across and under 20 up or down, through rock (SonicBoom's
     // closerThan, asked as it starts and as it hits): a run is done two past either
     public static final String BOOM_SWITCH = "warden_boom_goal";
