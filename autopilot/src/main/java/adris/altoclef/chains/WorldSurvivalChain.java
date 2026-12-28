@@ -316,6 +316,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
 
         // (Tuning sea_stuck_retreat) stuck over the lava sea with no way on: back to firm ground, over whatever task holds the path
         Task seaBack = seaStuckBack(mod);
+        if (seaBack == null) seaBack = iceHoleOut(mod);
         // (zp_pack_away) an angry pack of zombified piglins after the buddy, and the task under way walks nearer to it: away over the own trail
         Task packAway = packAway(mod);
         if (packAway != null) {
@@ -490,6 +491,41 @@ public class WorldSurvivalChain extends SingleTaskChain {
                 + adris.altoclef.util.helpers.SeaStuck.STUCK_TICKS / 20 + over + player.blockPosition().toShortString()
                 + ": " + _seaRim.what() + " (sea_stuck_retreat)");
         return back;
+    }
+
+    // (Tuning ice_hole_out, IceHole) in the water of a hole in the ice with no way on, whatever task asked for the searches: out over its rim.
+    // null when none is due
+    private final adris.altoclef.util.helpers.SeaStuck _iceStuck = new adris.altoclef.util.helpers.SeaStuck();
+    private adris.altoclef.tasks.movement.IceHoleTask _iceOut;
+    private long _wetAt = Long.MIN_VALUE / 2;
+
+    private Task iceHoleOut(AltoClef mod) {
+        var player = mod.getPlayer();
+        if (player == null || !adris.altoclef.util.helpers.IceHole.on() || WorldHelper.getCurrentDimension() != Dimension.OVERWORLD) {
+            _iceOut = null;
+            _iceStuck.startOver();
+            return null;
+        }
+        long now = mod.getWorld().getGameTime();
+        if (_iceOut != null) {
+            if (!_iceOut.isFinished(mod)) return _iceOut;
+            Debug.logInternal("ice hole: " + (_iceOut.out() ? "out after " : "given up after ") + _iceOut.ticks() / 20 + " s at "
+                    + player.blockPosition().toShortString() + " (ice_hole_out)");
+            _iceOut = null;
+            _iceStuck.startOver();
+            return null;
+        }
+        // (afloat the feet bob in and out of the water)
+        if (player.isInWater() || now < _wetAt) _wetAt = now;
+        if (!_iceStuck.tick(now, now - _wetAt <= 40 && !player.onGround(), walkFailures(mod))) return null;
+        BlockPos feet = player.blockPosition();
+        var way = adris.altoclef.util.helpers.IceHole.find(adris.altoclef.tasks.movement.IceHoleTask.cells(mod.getWorld()),
+                feet.getX(), feet.getY(), feet.getZ());
+        if (way == null) return null;
+        Debug.logInternal("ice hole: no way on in 10 s in the water at " + feet.toShortString() + ", out by the ice at " + way.iceX() + " "
+                + way.y() + " " + way.iceZ() + " (ice_hole_out)");
+        _iceOut = new adris.altoclef.tasks.movement.IceHoleTask(way);
+        return _iceOut;
     }
 
     // (zp_pack_away, PackAway) the walk away from an angry pack, or the wait above it; null for none

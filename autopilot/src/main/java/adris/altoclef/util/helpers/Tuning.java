@@ -1715,6 +1715,8 @@ public final class Tuning {
             // (SeaStuck, RimRetreat): the camp's walk and the fortress search shuttled four minutes on the tip of the buddy's own
             // bridge over the deltas' sea until a ghast's ball put it into the lava
             java.util.Map.entry("sea_stuck_retreat", 1.0),
+            // (28 Dec 2026, a fault fix) in the water of a hole in sea ice with no way on: one block of the rim broken, and out (IceHole)
+            java.util.Map.entry(IceHole.SWITCH, 1.0),
             // (29 Nov 2026, a fix, his rule 55) under fire resistance the lava escape's exit is no shore within 3 of a magma cube
             // nor in a dead-end pocket (no dry way on 6 blocks off), for half a minute an escape, and may swim back through the
             // lava to a clear one; a size-1 magma cube in a blow's reach gets the fight's blow during the escape, and is no part
