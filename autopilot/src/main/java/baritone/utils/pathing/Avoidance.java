@@ -119,7 +119,7 @@ public class Avoidance {
             List<double[]> wardens = adris.altoclef.util.helpers.WardenSpot.pathPlaces(ctx.world());
             for (double[] w : wardens) {
                 res.add(new Avoidance(BlockPos.containing(w[0], w[1], w[2]), adris.altoclef.util.helpers.WardenSpot.PATH_FACTOR,
-                        adris.altoclef.util.helpers.WardenSpot.PATH_RADIUS));
+                        adris.altoclef.util.helpers.WardenSpot.pathRadius(w)));
             }
             ctx.entitiesStream()
                     .filter(entity -> entity instanceof Mob)

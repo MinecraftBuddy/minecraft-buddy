@@ -101,4 +101,19 @@ public class WardenSpotTest {
         // out of the one, in reach of the other
         assertEquals(17, WardenSpot.boomShort(new double[][]{{0, 0, 0}, {30, 0, 0}}, 30, 0, 0), 0);
     }
+
+    // (warden_wide) one that was after the buddy stays wide for five minutes, calm again or not
+    @Test
+    public void aRousedWardenIsPricedWiderForAWhile() {
+        WardenSpot.clear();
+        WardenSpot.note(1, "o", 0, -30, 0, 1000, 0);
+        assertEquals(WardenSpot.PATH_RADIUS, WardenSpot.pathRadius(WardenSpot.recent("o", 1000).get(0)));
+        WardenSpot.note(1, "o", 0, -30, 0, 1100, 1);
+        WardenSpot.note(1, "o", 0, -30, 0, 1200, 0);
+        assertEquals(WardenSpot.WIDE_RADIUS, WardenSpot.pathRadius(WardenSpot.recent("o", 1200).get(0)));
+        // seen calm all the while, five minutes on
+        WardenSpot.note(1, "o", 0, -30, 0, 1101 + WardenSpot.RECENT, 0);
+        assertEquals(WardenSpot.PATH_RADIUS, WardenSpot.pathRadius(WardenSpot.recent("o", 1101 + WardenSpot.RECENT).get(0)));
+        WardenSpot.clear();
+    }
 }

@@ -46,8 +46,16 @@ public final class WardenSpot {
     public static final int PATH_RADIUS = 16;
     public static final double PATH_FACTOR = 8;
 
-    private record Spot(int id, String dimension, double x, double y, double z, long at, int mood) {
+    // (Tuning warden_wide, a fix of 28 Dec 2026, on) and round one that was agitated or angry in the last RECENT ticks as wide as its anger
+    // makes the buddy run (CombatCommit.WARDEN_ANGRY, 24) and two more: the way home went up 17 from it, outside the price, was heard,
+    // run from, clear and taken again, 90 runs in 20 minutes (realfort-wardendiep r6)
+    public static final String WIDE_SWITCH = "warden_wide";
+    static final int WIDE_RADIUS = 26;
+
+    private record Spot(int id, String dimension, double x, double y, double z, long at, int mood, long roused) {
     }
+
+    private static final long NEVER = Long.MIN_VALUE / 2;
 
     private static final List<Spot> SPOTS = new ArrayList<>();
 
@@ -89,9 +97,11 @@ public final class WardenSpot {
     }
 
     static synchronized boolean note(int id, String dimension, double x, double y, double z, long now, int mood) {
+        long roused = mood > 0 ? now : NEVER;
+        for (Spot s : SPOTS) if (s.id() == id && s.dimension().equals(dimension)) roused = Math.max(roused, s.roused());
         boolean known = SPOTS.removeIf(s -> s.id() == id && s.dimension().equals(dimension));
         if (SPOTS.size() >= MAX) SPOTS.remove(0);
-        SPOTS.add(new Spot(id, dimension, x, y, z, now, mood));
+        SPOTS.add(new Spot(id, dimension, x, y, z, now, mood, roused));
         return !known;
     }
 
@@ -166,13 +176,20 @@ public final class WardenSpot {
         return -1;
     }
 
-    /** The places {x, y, z, id} of the wardens seen in the last RECENT ticks. */
+    /** The places {x, y, z, id, 1 when it was roused of late or 0} of the wardens seen in the last RECENT ticks. */
     static synchronized List<double[]> recent(String dimension, long now) {
         List<double[]> out = new ArrayList<>();
         for (Spot s : SPOTS) {
-            if (s.dimension().equals(dimension) && now >= s.at() && now - s.at() <= RECENT) out.add(new double[]{s.x(), s.y(), s.z(), s.id()});
+            if (s.dimension().equals(dimension) && now >= s.at() && now - s.at() <= RECENT) {
+                out.add(new double[]{s.x(), s.y(), s.z(), s.id(), now - s.roused() <= RECENT ? 1 : 0});
+            }
         }
         return out;
+    }
+
+    /** How wide the path finder's price lies round one of recent()'s places. */
+    public static int pathRadius(double[] place) {
+        return place[4] > 0 && Tuning.get(WIDE_SWITCH, 0) > 0 ? WIDE_RADIUS : PATH_RADIUS;
     }
 
     /** The places for the path finder's price, none with the switch off. */
