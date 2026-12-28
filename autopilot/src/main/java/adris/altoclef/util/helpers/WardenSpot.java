@@ -104,10 +104,49 @@ public final class WardenSpot {
         if (wardens.isEmpty() || Tuning.get(ANGER_SWITCH, 0) <= 0) return near;
         for (Entity e : wardens) {
             if (!(e instanceof Warden w) || !w.isAlive()) continue;
+            // (warden_boom_goal) out of its boom's reach in height is out of reach
+            if (Tuning.get(BOOM_SWITCH, 0) > 0 && Math.abs(w.getY() - player.getY()) >= BOOM_UP + 1) continue;
             int mood = mood(w.getClientAngerLevel());
             near[mood] = Math.min(near[mood], w.distanceTo(player));
         }
         return near;
+    }
+
+    // (Tuning warden_boom_goal, a fix of 28 Dec 2026, on) the boom reaches under 15 across and under 20 up or down, through rock (SonicBoom's
+    // closerThan, asked as it starts and as it hits): a run is done two past either
+    public static final String BOOM_SWITCH = "warden_boom_goal";
+    static final double BOOM_ACROSS = 15;
+    static final double BOOM_UP = 20;
+    static final double BOOM_SPARE = 2;
+
+    /** A live warden that is agitated or angry. */
+    public static boolean booms(Entity e) {
+        return e instanceof Warden w && w.isAlive() && mood(w.getClientAngerLevel()) > 0;
+    }
+
+    /** The places of the crowd's wardens after the buddy, null for none or with the switch off. */
+    public static double[][] booming(List<? extends Entity> crowd) {
+        if (crowd == null || Tuning.get(BOOM_SWITCH, 0) <= 0) return null;
+        List<double[]> at = new ArrayList<>();
+        for (Entity e : crowd) if (booms(e)) at.add(new double[]{e.getX(), e.getY(), e.getZ()});
+        return at.isEmpty() ? null : at.toArray(new double[0][]);
+    }
+
+    /** The blocks a cell is short of being out of every boom's reach, the nearer way of across and height; 0 when it is out (pure). */
+    public static double boomShort(double[][] wardens, double x, double y, double z) {
+        double most = 0;
+        for (double[] w : wardens) {
+            double across = BOOM_ACROSS + BOOM_SPARE - Math.hypot(x - w[0], z - w[2]);
+            double up = BOOM_UP + BOOM_SPARE - Math.abs(y - w[1]);
+            most = Math.max(most, Math.min(across, up));
+        }
+        return most;
+    }
+
+    /** Whether a boom reaches the player now: no meal is begun there. */
+    public static boolean inBoom(Player player, List<? extends Entity> wardens) {
+        double[][] at = wardens.isEmpty() ? null : booming(wardens);
+        return at != null && boomShort(at, player.getX(), player.getY(), player.getZ()) > 0;
     }
 
     /** AngerLevel's steps: calm, agitated from 40, angry from 80 (pure). */

@@ -1649,6 +1649,8 @@ public final class Tuning {
             java.util.Map.entry(WardenSpot.PATH_SWITCH, 1.0),
             // (28 Dec 2026, a fix) a run from a warden begins and ends by its anger (CombatCommit.wardenFacts)
             java.util.Map.entry(WardenSpot.ANGER_SWITCH, 1.0),
+            // (28 Dec 2026, a fix) and such a run goes out of the boom's reach, down or up as well as across (WardenSpot.boomShort)
+            java.util.Map.entry(WardenSpot.BOOM_SWITCH, 1.0),
             // (22 Dec 2026, a fix) a walk home stalled beside the base with the sea over the cave goes to the nearest land first and
             // home from there (HomeShore)
             java.util.Map.entry(HomeShore.SWITCH, 1.0),

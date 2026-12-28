@@ -88,4 +88,17 @@ public class WardenSpotTest {
         assertEquals(1, WardenSpot.mood(40));
         assertEquals(2, WardenSpot.mood(80));
     }
+
+    // (warden_boom_goal) under 15 across and under 20 in height, two to spare
+    @Test
+    public void theBoomReachesAcrossAndUp() {
+        double[][] one = {{0, 0, 0}};
+        assertEquals(17, WardenSpot.boomShort(one, 0, 0, 0), 0);
+        assertEquals(7, WardenSpot.boomShort(one, 0, -15, 0), 0);
+        assertEquals(1, WardenSpot.boomShort(one, 16, 3, 0), 0);
+        assertEquals(0, WardenSpot.boomShort(one, 17, 0, 0), 0);
+        assertEquals(0, WardenSpot.boomShort(one, 0, 22, 0), 0);
+        // out of the one, in reach of the other
+        assertEquals(17, WardenSpot.boomShort(new double[][]{{0, 0, 0}, {30, 0, 0}}, 30, 0, 0), 0);
+    }
 }

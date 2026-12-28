@@ -118,4 +118,19 @@ public class GoalCommittedRunTest {
         assertTrue(goal.isInGoal(100, 64, 234));
         assertTrue(goal.heuristic(100, 64, 210) > 0);
     }
+
+    // (warden_boom_goal) with a warden after the buddy: done out of its boom's reach across or in height, wherever the run began
+    @Test
+    public void aRunFromAWardenEndsOutOfItsBoom() {
+        GoalCommittedRun goal = quietRun();
+        goal.boomAt(new double[][]{{100.5, 64, 200.5}});
+        // still in reach: 14 across, 18 down
+        assertFalse(goal.isInGoal(114, 64, 200));
+        assertFalse(goal.isInGoal(100, 46, 200));
+        assertTrue(goal.isInGoal(117, 64, 200));
+        assertTrue(goal.isInGoal(100, 42, 200));
+        // straight down gets nearer the end with each block
+        assertTrue(goal.heuristic(100, 50, 200) < goal.heuristic(100, 51, 200));
+        assertEquals(0, goal.heuristic(100, 42, 200), 0);
+    }
 }

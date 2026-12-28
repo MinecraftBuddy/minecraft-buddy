@@ -1399,4 +1399,22 @@ public class CombatCommitTest {
         for (int i = 1500; i < 1700 && e == Event.NONE && c.mode() != CombatCommit.Mode.RUN; i++) e = c.step(tick(NOW + i, 20, null));
         assertEquals("an angry one is run from all the same", CombatCommit.Mode.RUN, c.mode());
     }
+
+    // (warden_boom_goal) down the own shaft is a way out: no stuck run, and clear without 24 blocks across
+    @Test
+    public void straightDownFromAWardenIsGroundGained() {
+        CombatCommit c = withWarden(12, FAR, FAR);
+        assertEquals(Event.RUN_START, c.step(tick(NOW, 20, null)));
+        int i = 1;
+        for (; i < 300; i++) {
+            Tick down = new Tick(NOW + i, 20, 0, 0, List.of(), null, new CombatCommit.Way(java.util.Set.of(), true, 60 - i / 16.0));
+            assertEquals("tick " + i, Event.NONE, c.step(down));
+        }
+        c.wardenFacts(FAR, FAR, FAR);
+        Event last = Event.NONE;
+        for (int n = 0; n < CombatCommit.RUN_CLEAR_TICKS + 2 && last == Event.NONE; n++, i++) {
+            last = c.step(new Tick(NOW + i, 20, 0, 0, List.of(), null, new CombatCommit.Way(java.util.Set.of(), true, 40)));
+        }
+        assertEquals(Event.RUN_CLEAR, last);
+    }
 }

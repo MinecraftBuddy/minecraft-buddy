@@ -1118,6 +1118,8 @@ public final class CombatCommit {
     private final Map<Integer, Long> runHitAt = new HashMap<>();
     private long cornerSince = -1;
     private double cornerX;
+    private double cornerY;
+    private double stuckY;
     private double cornerZ;
     private long stuckSince = -1;
     private double stuckX;
@@ -1292,6 +1294,9 @@ public final class CombatCommit {
     private double wardenAgitated = Double.POSITIVE_INFINITY;
     private double wardenCalm = Double.POSITIVE_INFINITY;
     private int wardenCaps;
+    // this run had a warden after us: its height counts as ground gained, and clear needs no distance from where it began (a way
+    // straight down out of the boom's reach is one; warden_boom_goal)
+    private boolean wardenRun;
     private long wardenRestUntil = Long.MIN_VALUE;
 
     public void wardenFacts(double angry, double agitated, double calm) {
@@ -5004,6 +5009,7 @@ public final class CombatCommit {
         // RUN_CLEAR and the sight count both stop short of a bow: 12 blocks is well inside SHOOTER_RANGE, and a skeleton round a
         // corner is one step from its line again. neither ending counts until it is out of range. the cap still ends the run
         boolean bowRange = inBowRange(t);
+        if (wardenAfterUs(t.now())) wardenRun = Tuning.get(WardenSpot.BOOM_SWITCH, 0) > 0;
         // clear means nothing angry within RUN_CLEAR. the clock is on whether or not we are far enough yet, so the moment
         // we are far enough the answer is already in
         // (zp_pack_seen) nor with an angry zombified piglin on its way within it that has not hit us yet
@@ -5043,7 +5049,7 @@ public final class CombatCommit {
             } else if (t.now() - noSightSince >= LOS_CLEAR_TICKS) {
                 return end(t, Event.RUN_CLEAR);
             }
-        } else if (fromOrigin >= runDistance && clearSince >= 0 && t.now() - clearSince >= RUN_CLEAR_TICKS && !shakes(t)) {
+        } else if ((fromOrigin >= runDistance || wardenRun) && clearSince >= 0 && t.now() - clearSince >= RUN_CLEAR_TICKS && !shakes(t)) {
             return end(t, Event.RUN_CLEAR);
         }
 
@@ -5073,7 +5079,8 @@ public final class CombatCommit {
         }
         // something is close, the corner window below is the one that counts and this one starts over when it leaves
         stuckSince = -1;
-        if (cornerSince < 0 || Math.hypot(t.x() - cornerX, t.z() - cornerZ) >= CORNER_PROGRESS) {
+        if (cornerSince < 0 || Math.hypot(t.x() - cornerX, t.z() - cornerZ) >= CORNER_PROGRESS || wardenRun && Math.abs(t.way().y() - cornerY) >= CORNER_PROGRESS) {
+            cornerY = t.way().y();
             cornerSince = t.now();
             cornerX = t.x();
             cornerZ = t.z();
@@ -5413,7 +5420,8 @@ public final class CombatCommit {
     // nothing angry within CORNER_WATCH and no ground gained for RUN_STUCK_TICKS: the pathfinder has nowhere to take us (a lava
     // lake, the edge of the loaded world, an island)
     private Event stuck(Tick t) {
-        if (stuckSince < 0 || Math.hypot(t.x() - stuckX, t.z() - stuckZ) >= CORNER_PROGRESS) {
+        if (stuckSince < 0 || Math.hypot(t.x() - stuckX, t.z() - stuckZ) >= CORNER_PROGRESS || wardenRun && Math.abs(t.way().y() - stuckY) >= CORNER_PROGRESS) {
+            stuckY = t.way().y();
             stuckSince = t.now();
             stuckX = t.x();
             stuckZ = t.z();
@@ -5438,6 +5446,7 @@ public final class CombatCommit {
                 wardenRestUntil = t.now() + WARDEN_REST;
             }
         }
+        wardenRun = false;
         if (mode == Mode.RUN) {
             lastRunX = originX;
             lastRunZ = originZ;

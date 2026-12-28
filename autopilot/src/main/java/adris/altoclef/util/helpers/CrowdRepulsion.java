@@ -6,7 +6,7 @@ public final class CrowdRepulsion {
 
     // ticks of walking per block we are still short of the safe distance. around a sprint, it only has to point the
     // right way, the search does the rest
-    private static final double COST_PER_BLOCK = 4;
+    public static final double COST_PER_BLOCK = 4;
     // a creeper is worth this many zombies when deciding which way is away
     public static final double CREEPER_WEIGHT = 3;
 

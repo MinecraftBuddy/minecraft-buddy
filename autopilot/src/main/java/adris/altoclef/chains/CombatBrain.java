@@ -2010,6 +2010,8 @@ final class CombatBrain {
             if (foe.distance() <= CombatCommit.CONTACT) meleeNear++;
             if (foe.distance() <= CombatRules.SWARM_RANGE) meleeAround++;
         }
+        // (warden_boom_goal) nor is a bite begun where a warden's boom reaches: 2.8 s of beef cost the last cells of the way out
+        if (!shotAt && adris.altoclef.util.helpers.WardenSpot.inBoom(player, _crowdWardens)) shotAt = true;
         if (_commit.mode() == Mode.FIGHT && !_commit.perching() && !_commit.gapping()) _swingAt.add(_commit.targetId());
         // (the target can be missing from a hostile pass, and losing the shield for that restarts its 5 ticks)
         Foe fightFoe = target;
