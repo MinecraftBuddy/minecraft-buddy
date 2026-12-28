@@ -1154,9 +1154,11 @@ public final class Tuning {
             // a fault fix of 20 Dec 2026: the tracker knows a bee nest though it may not be broken, so an order of honeycomb
             // goes to one (BeeNest)
             java.util.Map.entry("nest_known", 1.0),
-            // a fault fix of 21 Dec 2026: a nest whose honey does not rise in four minutes of day (under three at an empty one) is let go for another nest
+            // a fault fix of 21 Dec 2026: a nest whose honey does not rise in four minutes of day is let go for another nest
             // or a search for one (BeeNest)
             java.util.Map.entry("nest_wait", 1.0),
+            // a fault fix of 28 Dec 2026: a nest at no honey with no flower near or its exit shut is passed over at once (BeeNest)
+            java.util.Map.entry(BeeNest.FLOWER_SWITCH, 1.0),
             // (1 Dec 2026, a fix) a climb that times out is let off as sway on the rungs twice per cell within 30 s; the next
             // counts as a third failed move and the path goes round it (FailedMoves.forgiveClimb). Standing in a vine
             // on a ledge 7 blocks from the arrival portal, an ascend that had to place its block pressed nothing, and its 78

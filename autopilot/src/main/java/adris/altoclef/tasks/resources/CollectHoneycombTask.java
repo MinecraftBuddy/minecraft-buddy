@@ -11,13 +11,16 @@ import adris.altoclef.tasks.squashed.CataloguedResourceTask;
 import adris.altoclef.tasksystem.Task;
 import adris.altoclef.util.ItemTarget;
 import adris.altoclef.util.helpers.BeeNest;
+import adris.altoclef.util.helpers.Tuning;
 import adris.altoclef.util.helpers.WorldHelper;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -32,6 +35,8 @@ public class CollectHoneycombTask extends ResourceTask {
     private boolean _full;
     // (nest_wait) the highest honey seen at the nest waited at, and the ticks of day (rain too) since it last rose
     private int _honey = -1;
+    // (nest_flower) the nest last found to have a flower near and an open exit
+    private BlockPos _judged;
     private long _still;
 
     public CollectHoneycombTask(int targetCount) {
@@ -71,11 +76,17 @@ public class CollectHoneycombTask extends ResourceTask {
                 return new CataloguedResourceTask(new ItemTarget(Items.SHEARS, 1));
             }
             setDebugState("Alright, we're searching");
-            return new SearchChunkForBlockTask(Blocks.BEE_NEST);
+            return new NestSearch();
         }
         boolean loaded = mod.getChunkTracker().isChunkLoaded(_nest);
         BlockState state = mod.getWorld().getBlockState(_nest);
         boolean stands = loaded && state.is(Blocks.BEE_NEST);
+        // (not in the tick after the shears: WAIT notes that nest as sheared first)
+        if (stands && !_full && hopeless(mod, _nest, state)) {
+            BeeNest.letGo(_nest, mod.getWorld().getGameTime(), true);
+            _nest = null;
+            return null;
+        }
         // out of view the campfire seen under it last still counts
         if (loaded) _fire = isCampfireUnderNest(mod, _nest);
         switch (BeeNest.step(loaded, stands, _campfire, _fire, mod.getItemStorage().hasItemInventoryOnly(Items.CAMPFIRE),
@@ -122,10 +133,11 @@ public class CollectHoneycombTask extends ResourceTask {
                 } else if (BeeNest.waitCounts(mod.getWorld().isBrightOutside(), mod.getWorld().isRaining())) {
                     _still++;
                 }
-                if (BeeNest.waitOn() && BeeNest.letGo(_still, honey, BeeNest.since(_nest, mod.getWorld().getGameTime()) >= 0)) {
+                if (BeeNest.waitOn() && BeeNest.letGo(_still)) {
                     Debug.logInternal("honeycomb: the nest at " + _nest.toShortString() + " stayed at honey " + honey + " for " + _still
                             + " ticks of day, let go for another nest or a search (" + BeeNest.WAIT_SWITCH + ")");
-                    BeeNest.letGo(_nest, mod.getWorld().getGameTime());
+                    long at = mod.getWorld().getGameTime();
+                    BeeNest.letGo(_nest, at, honey <= 0 && BeeNest.since(_nest, at) < 0);
                     _nest = null;
                     return null;
                 }
@@ -148,6 +160,8 @@ public class CollectHoneycombTask extends ResourceTask {
         Set<BlockPos> at = new LinkedHashSet<>();
         for (BlockPos p : mod.getBlockTracker().getKnownLocations(Blocks.BEE_NEST))
             if (mod.getBlockTracker().blockIsValid(p, Blocks.BEE_NEST)) at.add(p.immutable());
+        for (BlockPos p : BeeNest.fullNests())
+            if (p.closerToCenterThan(mod.getPlayer().position(), BeeNest.BACK_RANGE)) at.add(p);
         for (BlockPos p : BeeNest.shearedNests())
             if (p.closerToCenterThan(mod.getPlayer().position(), BeeNest.BACK_RANGE)) at.add(p);
         long now = mod.getWorld().getGameTime();
@@ -155,12 +169,64 @@ public class CollectHoneycombTask extends ResourceTask {
         for (BlockPos p : at) {
             boolean seen = mod.getChunkTracker().isChunkLoaded(p);
             BlockState s = mod.getWorld().getBlockState(p);
+            if (seen) BeeNest.seen(p, s.is(Blocks.BEE_NEST) && s.getValue(BlockStateProperties.LEVEL_HONEY) >= BeeNest.RIPE);
             if (seen && !s.is(Blocks.BEE_NEST)) continue;
-            if (BeeNest.waitOn() && BeeNest.letGone(p, now)) continue;
+            // (one let go and full after all is as good as any)
+            if (BeeNest.waitOn() && BeeNest.letGone(p, now) && !BeeNest.seenFull(p)) continue;
             out.add(new BeeNest.Nest(p, Math.sqrt(p.distToCenterSqr(mod.getPlayer().position())),
-                    BeeNest.rank(seen ? s.getValue(BlockStateProperties.LEVEL_HONEY) : -1, BeeNest.since(p, now))));
+                    BeeNest.rank(seen ? s.getValue(BlockStateProperties.LEVEL_HONEY) : BeeNest.seenFull(p) ? BeeNest.RIPE : -1, BeeNest.since(p, now))));
         }
         return out;
+    }
+
+    // (nest_flower) whether the nest in view never fills. while part of the ground round it is out of view its flowers are not known
+    private boolean hopeless(AltoClef mod, BlockPos nest, BlockState state) {
+        if (nest.equals(_judged) || Tuning.get(BeeNest.FLOWER_SWITCH, 0) <= 0) return false;
+        int honey = state.getValue(BlockStateProperties.LEVEL_HONEY);
+        boolean sheared = BeeNest.since(nest, mod.getWorld().getGameTime()) >= 0;
+        // (the scan below only for a nest it may tell something of)
+        if (!BeeNest.hopeless(honey, sheared, true, true)) return false;
+        int r = BeeNest.FLOWERS;
+        for (int cx = nest.getX() - r >> 4; cx <= nest.getX() + r >> 4; cx++)
+            for (int cz = nest.getZ() - r >> 4; cz <= nest.getZ() + r >> 4; cz++)
+                if (!mod.getChunkTracker().isChunkLoaded(new ChunkPos(cx, cz))) return false;
+        BlockPos exit = nest.relative(state.getValue(BlockStateProperties.HORIZONTAL_FACING));
+        boolean shut = !mod.getWorld().getBlockState(exit).getCollisionShape(mod.getWorld(), exit).isEmpty();
+        boolean flower = false;
+        if (!shut) {
+            for (BlockPos p : BlockPos.betweenClosed(nest.offset(-r, -r, -r), nest.offset(r, r, r))) {
+                if (mod.getWorld().getBlockState(p).is(BlockTags.BEE_ATTRACTIVE)) {
+                    flower = true;
+                    break;
+                }
+            }
+        }
+        _judged = nest;
+        if (!BeeNest.hopeless(honey, sheared, shut, flower)) return false;
+        _judged = null;
+        Debug.logInternal("honeycomb: the nest at " + nest.toShortString() + " has no honey and " + (shut ? "its exit is shut"
+                : "no flower within " + r) + ", passed over (" + BeeNest.FLOWER_SWITCH + ")");
+        return true;
+    }
+
+    // the search for a nest, past the chunks whose nests were all let go
+    private static class NestSearch extends SearchChunkForBlockTask {
+        NestSearch() {
+            super(Blocks.BEE_NEST);
+        }
+
+        @Override
+        protected boolean isChunkWithinSearchSpace(AltoClef mod, ChunkPos pos) {
+            if (!super.isChunkWithinSearchSpace(mod, pos)) return false;
+            boolean any = false;
+            long now = mod.getWorld().getGameTime();
+            for (BlockPos p : mod.getBlockTracker().getKnownLocations(Blocks.BEE_NEST)) {
+                if (p.getX() >> 4 != pos.x() || p.getZ() >> 4 != pos.z()) continue;
+                if (!BeeNest.letGone(p, now)) return true;
+                any = true;
+            }
+            return !any;
+        }
     }
 
     private void take(BeeNest.Nest nest) {

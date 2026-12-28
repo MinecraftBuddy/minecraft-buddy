@@ -142,23 +142,55 @@ public class BeeNestTest {
     @Test
     public void aNestThatDoesNotFillIsLetGoForAWhile() {
         BeeNest.forgetAll();
-        assertFalse(BeeNest.letGo(BeeNest.STALE - 1, 1, false));
-        assertTrue(BeeNest.letGo(BeeNest.STALE, 1, false));
-        // an empty one sooner, but not one sheared before: its bees know flowers
-        assertFalse(BeeNest.letGo(BeeNest.STALE_EMPTY - 1, 0, false));
-        assertTrue(BeeNest.letGo(BeeNest.STALE_EMPTY, 0, false));
-        assertFalse(BeeNest.letGo(BeeNest.STALE_EMPTY, 0, true));
+        assertFalse(BeeNest.letGo(BeeNest.STALE - 1));
+        assertTrue(BeeNest.letGo(BeeNest.STALE));
         BlockPos nest = new BlockPos(10, 70, 10);
         assertFalse(BeeNest.letGone(nest, 1000));
-        BeeNest.letGo(nest, 1000);
+        BeeNest.letGo(nest, 1000, false);
         assertTrue(BeeNest.letGone(nest, 1000));
         assertTrue(BeeNest.letGone(nest, 1000 + BeeNest.STALE_FOR - 1));
         assertFalse(BeeNest.letGone(nest, 1000 + BeeNest.STALE_FOR));
         // another nest is not touched; a clock gone back (another world) holds nothing; a fresh run forgets
         assertFalse(BeeNest.letGone(new BlockPos(11, 70, 10), 1000));
-        assertFalse(BeeNest.letGone(nest, 500));
+        assertFalse(BeeNest.letGone(nest, 1000 - BeeNest.EMPTY_FOR));
         BeeNest.forgetAll();
         assertFalse(BeeNest.letGone(nest, 1000));
+    }
+
+    // honing7-trap run 1: three nests at no honey, each back in the running before the last was let go
+    @Test
+    public void anEmptyNestStaysLetGoForTheOrder() {
+        BeeNest.forgetAll();
+        BlockPos nest = new BlockPos(10, 70, 10);
+        BeeNest.letGo(nest, 1000, true);
+        assertTrue(BeeNest.letGone(nest, 1000 + BeeNest.STALE_FOR));
+        assertTrue(BeeNest.letGone(nest, 1000 + 40 * 1200));
+        BeeNest.forgetAll();
+    }
+
+    @Test
+    public void onlyANestAtNoHoneyNeverShearedIsPassedOverOnSight() {
+        assertTrue(BeeNest.hopeless(0, false, false, false));
+        assertTrue(BeeNest.hopeless(0, false, true, true));
+        assertFalse(BeeNest.hopeless(0, false, false, true));
+        assertFalse(BeeNest.hopeless(1, false, true, false));
+        assertFalse(BeeNest.hopeless(0, true, false, false));
+    }
+
+    // herkans4 run 11: a nest seen full stays one until it is seen otherwise
+    @Test
+    public void aNestSeenFullIsRemembered() {
+        BeeNest.forgetAll();
+        BlockPos nest = new BlockPos(10, 70, 10);
+        assertFalse(BeeNest.seenFull(nest));
+        BeeNest.seen(nest, true);
+        assertTrue(BeeNest.seenFull(nest));
+        assertEquals(List.of(nest), BeeNest.fullNests());
+        BeeNest.seen(nest, false);
+        assertFalse(BeeNest.seenFull(nest));
+        BeeNest.seen(nest, true);
+        BeeNest.forgetAll();
+        assertFalse(BeeNest.seenFull(nest));
     }
 
     @Test

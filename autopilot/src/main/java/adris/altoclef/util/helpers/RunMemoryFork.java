@@ -185,11 +185,12 @@ final class RunMemoryFork {
         // mine_no_path_tunnel)
         RunMemory.register("own_tunnel", () -> OwnTunnel.KEPT.size(), () -> OwnTunnel.KEPT.clear(),
                 P + "util.helpers.OwnTunnel#KEPT");
-        // (nest_known) the bee nests sheared, whose bees know flowers
         // (warden_spot) where wardens were seen
         RunMemory.register("warden_spot", () -> WardenSpot.size(), () -> WardenSpot.clear(), P + "util.helpers.WardenSpot#SPOTS");
-        RunMemory.register("nests_sheared", () -> BeeNest.shearedNests().size(), () -> BeeNest.forgetAll(),
-                P + "util.helpers.BeeNest#SHEARED", P + "util.helpers.BeeNest#LET_GO");
+        // (nest_known) the bee nests sheared, whose bees know flowers, those let go and those seen full
+        RunMemory.register("nests_sheared", () -> BeeNest.shearedNests().size() + BeeNest.fullNests().size(), () -> BeeNest.forgetAll(),
+                P + "util.helpers.BeeNest#SHEARED", P + "util.helpers.BeeNest#LET_GO",
+                P + "util.helpers.BeeNest#FULL");
         // how long the light gray dye's order has looked for a flower
         RunMemory.register("dye_search_clock", () -> adris.altoclef.tasks.resources.CollectLightGrayDyeTask.clockKept(),
                 () -> adris.altoclef.tasks.resources.CollectLightGrayDyeTask.forgetClock(), P + "tasks.resources.CollectLightGrayDyeTask#CLOCK");

@@ -31,13 +31,24 @@ public final class BeeNest {
     // candle 4). A clear night does not count: the order sleeps through it
     public static final String WAIT_SWITCH = "nest_wait";
     public static final long STALE = 4800;
-    // the same for a nest at no honey that was never sheared: over 83 waits at an empty nest the first honey came within 165 s in
-    // 36 of the 39 that rose, so four minutes at each of five such nests were half an order (cascade, realfort-herkans4 run 11)
-    public static final long STALE_EMPTY = 3300;
     // a nest let go is tried again after this long: after a night slept through its bees may well have found a flower
     public static final long STALE_FOR = 12000;
 
-    // the nests let go, with the game time
+    // one let go at no honey stays let go for the whole order: with three empty nests in reach the first came back before the last
+    // was let go, and the order went round them for 38 minutes and never searched (cascade, realfort-honing7-trap run 1)
+    public static final long EMPTY_FOR = 96000;
+
+    // (Tuning nest_flower, a fault fix of 28 Dec 2026, on) a nest at no honey, never sheared, with no flower within FLOWERS of it or
+    // with its exit shut is passed over on sight. of 24 nests with bees and an open exit on two servers all 16 with a flower that near
+    // were full, and one of the 8 without. a nest with some honey is waited at as before: its bees bring it from somewhere
+    public static final String FLOWER_SWITCH = "nest_flower";
+    public static final int FLOWERS = 22;
+
+    // the nests last seen full: out of view such a nest counted as one nothing is known of, and the order waited at another while
+    // it stood full 184 blocks off (cascade, realfort-herkans4 run 11)
+    private static final java.util.Set<BlockPos> FULL = new java.util.HashSet<>();
+
+    // the nests let go, with the game time it lasts until
     private static final Map<BlockPos, Long> LET_GO = new HashMap<>();
 
     // the nests sheared, with the game time: their bees know flowers. static: the order is begun anew after a break (a boat, a
@@ -87,27 +98,48 @@ public final class BeeNest {
         return 2;
     }
 
-    // whether the nest waited at is let go: its honey has not risen in STALE ticks that count, STALE_EMPTY at one with no honey
-    // whose bees are not known to bring any
-    public static boolean letGo(long goodTicksSinceRise, int honey, boolean shearedBefore) {
-        return goodTicksSinceRise >= (honey <= 0 && !shearedBefore ? STALE_EMPTY : STALE);
+    // whether the nest waited at is let go: its honey has not risen in STALE ticks that count
+    public static boolean letGo(long goodTicksSinceRise) {
+        return goodTicksSinceRise >= STALE;
     }
 
-    public static void letGo(BlockPos nest, long time) {
-        LET_GO.values().removeIf(t -> t > time);
-        LET_GO.put(nest.immutable(), time);
+    // for how long: a nest at no honey that was never sheared for the order, another until it may have filled
+    public static void letGo(BlockPos nest, long time, boolean empty) {
+        // the clock went back: another world
+        LET_GO.values().removeIf(t -> t - time > EMPTY_FOR);
+        LET_GO.put(nest.immutable(), time + (empty ? EMPTY_FOR : STALE_FOR));
+    }
+
+    // whether no honey is to be waited for here (nest_flower)
+    public static boolean hopeless(int honey, boolean shearedBefore, boolean exitShut, boolean flowerNear) {
+        return honey <= 0 && !shearedBefore && (exitShut || !flowerNear);
+    }
+
+    // what a look at a nest in view says of it
+    public static void seen(BlockPos nest, boolean full) {
+        if (full) FULL.add(nest.immutable());
+        else FULL.remove(nest);
+    }
+
+    public static boolean seenFull(BlockPos nest) {
+        return FULL.contains(nest);
+    }
+
+    public static List<BlockPos> fullNests() {
+        return List.copyOf(FULL);
     }
 
     // a nest let go not long ago, passed over when the order picks one
     public static boolean letGone(BlockPos nest, long time) {
         Long t = LET_GO.get(nest);
-        return t != null && t <= time && time - t < STALE_FOR;
+        return t != null && time < t && t - time <= EMPTY_FOR;
     }
 
     // a fresh run (RunMemory)
     public static void forgetAll() {
         SHEARED.clear();
         LET_GO.clear();
+        FULL.clear();
     }
 
     public static List<BlockPos> shearedNests() {
