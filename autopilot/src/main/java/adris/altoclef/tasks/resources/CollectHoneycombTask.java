@@ -254,6 +254,11 @@ public class CollectHoneycombTask extends ResourceTask {
     }
 
     @Override
+    protected double dropBudget(AltoClef mod) {
+        return adris.altoclef.util.helpers.Tuning.get("nest_drop", 0) > 0 ? adris.altoclef.util.helpers.WalkCost.DROP_BUDGET_COMB : super.dropBudget(mod);
+    }
+
+    @Override
     protected boolean shouldAvoidPickingUp(AltoClef mod) {
         return false;
     }

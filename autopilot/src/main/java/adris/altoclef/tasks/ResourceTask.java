@@ -237,7 +237,7 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
                 // we can craft right now is not worth leaving the hole for). asking for the closest of the OK ones also
                 // means the pickup task stops chasing once the near drops are gone
                 Vec3 me = mod.getPlayer().position();
-                boolean craftable = craftableFromHeld(mod);
+                double budget = dropBudget(mod);
                 // a miner below us sweeps its own drops (tree first, then the floor). grabbing those from up here stopped it,
                 // and its restart forgot the tree, so every cobble that fell was a new path search. only the items it collects
                 // though: the sticks a dead bush drops are not the bush miner's business, those are still ours. the price:
@@ -247,7 +247,7 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
                 Optional<ItemEntity> closest = mod.getEntityTracker().getClosestItemDrop(me,
                         drop -> !contains(owned, drop.getItem().getItem()) && !landsByItself(mod, me, drop)
                                 && !adris.altoclef.util.helpers.WardenSpot.refusesDrop(drop, mod.getPlayer())
-                                && WalkCost.dropWorthWalking(drop.getX() - me.x, drop.getY() - me.y, drop.getZ() - me.z, craftable), _itemTargets);
+                                && WalkCost.dropWorthWalking(drop.getX() - me.x, drop.getY() - me.y, drop.getZ() - me.z, budget), _itemTargets);
                 if (closest.isPresent() && (range < 0 || closest.get().closerThan(mod.getPlayer(), range) || (_pickupTask.isActive() && !_pickupTask.isFinished(mod)))) {
                     setDebugState("Picking up");
                     return _pickupTask;
@@ -433,6 +433,11 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
     // (WalkCost.dropWorthWalking). crafting tasks say yes when the materials are held
     protected boolean craftableFromHeld(AltoClef mod) {
         return false;
+    }
+
+    // how much walk a drop of ours is worth (WalkCost.dropWorthWalking)
+    protected double dropBudget(AltoClef mod) {
+        return WalkCost.dropBudget(craftableFromHeld(mod));
     }
 
     // this task sweeps up its own drops, so the resource tasks above it keep their hands off them while it runs. not the

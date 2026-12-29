@@ -70,6 +70,18 @@ public class HomeClimbTest {
     }
 
     // on its pillar under the base's floor the buddy is within three blocks of the bed, and not home
+    // (home_climb_under) the top of a vine four under the bed and five aside is no nearer than the foot of a pillar beside the box
+    @Test
+    public void theLastBlocksUnderTheFloorAreTheLongWayToo() {
+        assertEquals(0, HomeClimb.detour(-5, -4, -2, 16, false));
+        assertEquals(24, HomeClimb.detour(-5, -4, -2, 16, true));
+        assertEquals(24, HomeClimb.detour(-5, -2, -2, 16, true));
+        assertEquals(24, HomeClimb.detour(-5, -28, -2, 16, true));
+        assertEquals(0, HomeClimb.detour(-5, -1, -2, 16, true));
+        assertEquals(0, HomeClimb.detour(17, -4, 0, 16, true));
+        assertEquals(HomeClimb.aside(-5, -28, -2, 16), HomeClimb.detour(-5, -28, -2, 16, false));
+    }
+
     @Test
     public void underTheFloorIsNotHome() {
         HomeClimbGoal goal = new HomeClimbGoal(new net.minecraft.core.BlockPos(100, 122, -40), HomeClimb.NEAR, 16);

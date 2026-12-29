@@ -129,4 +129,13 @@ public class WalkCostTest {
         assertFalse(WalkCost.within(3, 34, 0, WalkCost.DROP_BUDGET));
         assertTrue(WalkCost.estimate(3, 34, 0) > 100);
     }
+
+    // (nest_drop) combs that fell from a nest up a tree: 7 down and 5 aside is over the budget of any drop, not over theirs
+    @Test
+    public void combsAtTheFootOfTheTreeAreFetched() {
+        assertFalse(WalkCost.dropWorthWalking(5, -7, 0, WalkCost.DROP_BUDGET));
+        assertTrue(WalkCost.dropWorthWalking(5, -7, 0, WalkCost.DROP_BUDGET_COMB));
+        assertTrue(WalkCost.dropWorthWalking(8, -15, 0, WalkCost.DROP_BUDGET_COMB));
+        assertFalse(WalkCost.dropWorthWalking(80, 0, 0, WalkCost.DROP_BUDGET_COMB));
+    }
 }

@@ -61,7 +61,8 @@ on a server it does not play on, an order is not asked.
   and logs in the bag count as blocks for the climb, the logs cut into planks first; the order's own are kept
   (`home_climb_wood`, on by default). To a base in the sea, the buddy leaves a deep mine by its own way down first, then
   crosses the water (`home_trail_first`, on by default). Out of a mine too: after 15 seconds under the base
-  without getting nearer, the buddy comes up beside it (`home_under_base`, on by default). Deep in a cave and 200 blocks or
+  without getting nearer, the buddy comes up beside it (`home_under_base`, on by default). The climb keeps out from under
+  the base up to the bed's height, also along a vine that ends right under the floor (`home_climb_under`, on by default). Deep in a cave and 200 blocks or
   more from the base, the buddy climbs to the open sky first and goes home from there, which is faster than through the
   caves (`home_surface_first`, on by default). After three tries, or four minutes without getting
   nearer, the order is given up before it starts: without the base's kit it could bring nothing home. The asker hears

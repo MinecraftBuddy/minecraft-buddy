@@ -1264,6 +1264,11 @@ public final class Tuning {
             // (29 Dec 2026, a fix to it, on) an order from a base given up on a hunt (creepers, a wheat field, slimes, an animal) goes home
             // first, as one given up on its line does, and gives the unused kit back there (the mod's Obtain.givesUpHome)
             java.util.Map.entry("base_giveup_home", 1.0),
+            // (29 Dec 2026, a fault fix, on) the climb beside the base counts the way out from under it up to the bed's level
+            // (HomeClimb.detour): the last four blocks under the floor looked free, and a vine there held a run for 38 minutes
+            java.util.Map.entry("home_climb_under", 1.0),
+            // (29 Dec 2026, a fault fix, on) honeycombs shorn off a nest are fetched from the foot of its tree (WalkCost.DROP_BUDGET_COMB)
+            java.util.Map.entry("nest_drop", 1.0),
             // (8 Dec 2026, a fix, row E1207-0905.3) gunpowder in water is swum for like the kit's pieces (ItemPickupRules.worthSwimming):
             // mobs3 runs 55 and 86 left 3 of 8 drops in the water, skipped by the pickup and the hunt's fetch alike
             java.util.Map.entry("swim_gunpowder", 1.0),

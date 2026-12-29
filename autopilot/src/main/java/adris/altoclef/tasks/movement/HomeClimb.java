@@ -87,6 +87,16 @@ public final class HomeClimb {
         return 2 * (r + 1 - off);
     }
 
+    // (Tuning home_climb_under, a fault fix of 29 Dec 2026, on) the same for the climb's search, up to the bed's level: from BELOW
+    // cells under the bed the way out and in again fell out of the sum, so the top of a vine right under the floor looked
+    // nearer than the way up beside the base. mobs41 run 84 went up and down that vine a hundred times, 38 minutes, with the
+    // order's goods in the bag. aside itself stays: a cellar is not under the base
+    public static final String CLIMB_UNDER = "home_climb_under";
+
+    public static int detour(int dx, int dy, int dz, int r, boolean toLevel) {
+        return toLevel && !onLevel(dy) ? aside(dx, Math.min(dy, -BELOW - 1), dz, r) : aside(dx, dy, dz, r);
+    }
+
     // (Tuning home_under_base) ticks under the base that bring the walk home no nearer to the bed, all together, before it goes
     // up beside the base, and how much nearer counts
     public static final String UNDER_SWITCH = "home_under_base";

@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 final class HomeClimbGoal extends GoalNear implements adris.altoclef.util.baritone.LongSearchGoal {
     private final BlockPos _bed;
     private final int _r;
+    private final boolean _toLevel = adris.altoclef.util.helpers.Tuning.get(HomeClimb.CLIMB_UNDER, 0) > 0;
 
     HomeClimbGoal(BlockPos bed, int range, int r) {
         super(bed, range);
@@ -25,7 +26,7 @@ final class HomeClimbGoal extends GoalNear implements adris.altoclef.util.barito
 
     @Override
     public double heuristic(int x, int y, int z) {
-        return super.heuristic(x, y, z) + GoalXZ.calculate(HomeClimb.aside(x - _bed.getX(), y - _bed.getY(), z - _bed.getZ(), _r), 0);
+        return super.heuristic(x, y, z) + GoalXZ.calculate(HomeClimb.detour(x - _bed.getX(), y - _bed.getY(), z - _bed.getZ(), _r, _toLevel), 0);
     }
 
     @Override

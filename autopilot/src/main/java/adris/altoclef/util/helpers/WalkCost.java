@@ -19,6 +19,9 @@ public final class WalkCost {
     public static final double DROP_BUDGET_CRAFTABLE = 8.0;
     // and when we cannot make it, still not "anywhere the tracker has ever seen one". about 32 flat blocks
     public static final double DROP_BUDGET = 32.0;
+    // (Tuning nest_drop) a honeycomb shorn from a nest up a tree: three of them are one filling, some five minutes of daylight.
+    // they lay 7 under the buddy, right on the edge of 32, and three were left there (nestvlucht run 23)
+    public static final double DROP_BUDGET_COMB = 72.0;
 
     private WalkCost() {
     }
@@ -30,6 +33,10 @@ public final class WalkCost {
     // is a drop at this offset worth a walk. our own mining drops are a block or four away and always pass
     public static boolean dropWorthWalking(double dx, double dy, double dz, boolean craftableNow) {
         return within(dx, dy, dz, dropBudget(craftableNow));
+    }
+
+    public static boolean dropWorthWalking(double dx, double dy, double dz, double budget) {
+        return within(dx, dy, dz, budget);
     }
 
     // horizontal distance plus 4 per block of height, either direction. offsets are target minus us
