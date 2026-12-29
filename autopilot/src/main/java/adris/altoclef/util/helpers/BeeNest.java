@@ -145,7 +145,14 @@ public final class BeeNest {
         return goodTicksSinceRise >= STALE;
     }
 
-    // for how long: a nest at no honey that was never sheared for the order, another until it may have filled
+    // whether a nest let go stays so for the order: at no honey, and never sheared, or a whole wait of clear daylight went by since
+    // the shears (nest_shorn_empty, a fault fix of 29 Dec 2026, on): its bees are gone. A shorn nest without bees was gone back to
+    // twice, from 700 and 900 blocks off, and took the order's second day (realfort-herkans5 run 20)
+    public static boolean empty(int honey, boolean shearedBefore, long clearTicksSinceRise) {
+        return honey <= 0 && (!shearedBefore || clearTicksSinceRise >= STALE && Tuning.get("nest_shorn_empty", 0) > 0);
+    }
+
+    // for how long: an empty one for the order, another until it may have filled
     public static void letGo(BlockPos nest, long time, boolean empty) {
         // the clock went back: another world
         LET_GO.values().removeIf(t -> t - time > EMPTY_FOR);

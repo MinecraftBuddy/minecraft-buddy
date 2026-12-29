@@ -40,6 +40,8 @@ public class CollectHoneycombTask extends ResourceTask {
     // (nest_flower) the nest last found to have a flower near and an open exit
     private BlockPos _judged;
     private long _still;
+    // those of them without rain
+    private long _clear;
 
     public CollectHoneycombTask(int targetCount) {
         super(Items.HONEYCOMB, targetCount);
@@ -132,14 +134,16 @@ public class CollectHoneycombTask extends ResourceTask {
                 if (honey > _honey) {
                     _honey = honey;
                     _still = 0;
+                    _clear = 0;
                 } else if (BeeNest.waitCounts(mod.getWorld().isBrightOutside(), mod.getWorld().isRaining())) {
                     _still++;
+                    if (!mod.getWorld().isRaining()) _clear++;
                 }
                 if (BeeNest.waitOn() && BeeNest.letGo(_still)) {
                     Debug.logInternal("honeycomb: the nest at " + _nest.toShortString() + " stayed at honey " + honey + " for " + _still
                             + " ticks of day, let go for another nest or a search (" + BeeNest.WAIT_SWITCH + ")");
                     long at = mod.getWorld().getGameTime();
-                    BeeNest.letGo(_nest, at, honey <= 0 && BeeNest.since(_nest, at) < 0);
+                    BeeNest.letGo(_nest, at, BeeNest.empty(honey, BeeNest.since(_nest, at) >= 0, _clear));
                     _nest = null;
                     return null;
                 }
@@ -151,6 +155,7 @@ public class CollectHoneycombTask extends ResourceTask {
                 // the wait after the shears counts from empty
                 _honey = -1;
                 _still = 0;
+                _clear = 0;
                 setDebugState("Shearing the nest");
                 return new InteractWithBlockTask(Items.SHEARS, _nest);
             }
@@ -233,6 +238,7 @@ public class CollectHoneycombTask extends ResourceTask {
         _full = false;
         _honey = -1;
         _still = 0;
+        _clear = 0;
         Debug.logInternal("honeycomb: a nest at " + _nest.toShortString() + ", " + Math.round(nest.distance()) + " off, rank "
                 + nest.rank() + " (" + BeeNest.SWITCH + ")");
     }

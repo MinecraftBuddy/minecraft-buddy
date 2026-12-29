@@ -200,4 +200,13 @@ public class BeeNestTest {
         assertTrue(BeeNest.waitCounts(false, true));
         assertFalse(BeeNest.waitCounts(false, false));
     }
+
+    // (nest_shorn_empty) shorn, and a whole wait of clear day without honey: its bees are gone. Rain in the wait says nothing
+    @Test
+    public void aShornNestWithoutHoneyThroughAClearDayIsEmpty() {
+        assertTrue(BeeNest.empty(0, true, BeeNest.STALE));
+        assertFalse(BeeNest.empty(0, true, BeeNest.STALE - 1));
+        assertFalse(BeeNest.empty(3, true, BeeNest.STALE));
+        assertTrue(BeeNest.empty(0, false, 0));
+    }
 }

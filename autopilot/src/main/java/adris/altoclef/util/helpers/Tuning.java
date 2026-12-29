@@ -1273,6 +1273,8 @@ public final class Tuning {
             java.util.Map.entry("swim_comb", 1.0),
             // (29 Dec 2026, a fault fix, on) a hunt for drops leaves young animals be, they drop nothing (KillAndLootTask.givesLoot)
             java.util.Map.entry("loot_no_baby", 1.0),
+            // (29 Dec 2026, a fault fix, on) a shorn nest that gives no honey through a whole wait of clear day is let go for the order (BeeNest.empty)
+            java.util.Map.entry("nest_shorn_empty", 1.0),
             // (29 Dec 2026, on) cut copper, its stairs, slabs, grate and chiseled block, waxed or not, are made at a stonecutter: four
             // waxed stairs take 9 copper and one honeycomb there, 72 and four at the table (Stonecut)
             java.util.Map.entry("copper_stonecut", 1.0),
