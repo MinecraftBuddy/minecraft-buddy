@@ -90,15 +90,18 @@ public class GiveBackTask extends Task {
 
     /** Something of what the pass took is still in the bag, the order's goods aside. */
     public static boolean any(LocalPlayer p, Set<String> goods) {
-        for (int i = 0; p != null && i < 36; i++) if (goesBack(p, p.getInventory().getItem(i), goods, null)) return true;
+        for (int i = 0; p != null && i < 36; i++) if (goesBack(p, p.getInventory().getItem(i), goods, null, Map.of())) return true;
         return false;
     }
 
-    private static boolean goesBack(LocalPlayer p, ItemStack st, Set<String> goods, BlockPos origin) {
+    // before: the bag as the store under way began. What it has put away since is off what goes back: it is taken off TAKEN only at
+    // the store's end, and four stacks of cobblestone went in for the one that was taken
+    private static boolean goesBack(LocalPlayer p, ItemStack st, Set<String> goods, BlockPos origin, Map<Kind, Integer> before) {
         if (p == null || st.isEmpty() || goods.contains(id(st))) return false;
         Kind k = new Kind(st);
         if (origin != null && !TAKEN.from(origin, k)) return false;
-        return BaseTaken.fits(st.getCount(), TAKEN.back(k, bag(p).getOrDefault(k, 0)));
+        int held = bag(p).getOrDefault(k, 0);
+        return BaseTaken.fits(st.getCount(), TAKEN.back(k, held, before.getOrDefault(k, held) - held));
     }
 
     private static String id(ItemStack st) {
@@ -126,7 +129,7 @@ public class GiveBackTask extends Task {
             _next++;
             if (!anyFor(p, origin)) continue;
             _before = bag(p);
-            _store = StoreAtBaseTask.of(origin == null ? _containers : List.of(origin), _bed, st -> goesBack(mod.getPlayer(), st, _goods, origin));
+            _store = StoreAtBaseTask.of(origin == null ? _containers : List.of(origin), _bed, st -> goesBack(mod.getPlayer(), st, _goods, origin, _before));
             setDebugState("Giving back what was not used");
             return _store;
         }
@@ -137,7 +140,7 @@ public class GiveBackTask extends Task {
     }
 
     private boolean anyFor(LocalPlayer p, BlockPos origin) {
-        for (int i = 0; i < 36; i++) if (goesBack(p, p.getInventory().getItem(i), _goods, origin)) return true;
+        for (int i = 0; i < 36; i++) if (goesBack(p, p.getInventory().getItem(i), _goods, origin, Map.of())) return true;
         return false;
     }
 

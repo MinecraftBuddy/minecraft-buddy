@@ -29,7 +29,12 @@ public final class BaseTaken<P, K> {
 
     // how many of a kind go back, with this many in the bag: no more than was taken, and never the buddy's own
     public int back(K kind, int held) {
-        int taken = 0;
+        return back(kind, held, 0);
+    }
+
+    // the same while a store is under way that has put `given` of it away and is not settled yet (gave)
+    public int back(K kind, int held, int given) {
+        int taken = -Math.max(0, given);
         for (Map<K, Integer> m : _taken.values()) taken += m.getOrDefault(kind, 0);
         return Math.max(0, Math.min(taken, held - _own.getOrDefault(kind, 0)));
     }

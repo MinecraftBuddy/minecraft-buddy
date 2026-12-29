@@ -192,7 +192,8 @@ hostile mob is within 8 blocks, or under 10 health, the buddy shuts the chest an
 `base_store_home` (on by default) turns the store off.
 What the buddy took from the base for the order and did not use goes back into the chest it came from, or another one of
 the base when that is full. A tool that was used, and what the buddy wears or holds in the off hand, stay with the buddy (the
-switch `base_give_back`, on by default).
+switch `base_give_back`, on by default). An order given up in the overworld goes home first too, whether a search flight or a
+hunt found nothing (`base_giveup_home`, on by default).
 Food or blocks of the order used
 on the way are got again. After three walks home that end without it (away from the bed, short of the count, or the
 goods lost), the order ends where the count is in the bag. A death ends an order from a base: after the respawn the

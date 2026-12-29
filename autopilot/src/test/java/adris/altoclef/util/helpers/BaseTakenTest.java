@@ -52,6 +52,20 @@ public class BaseTakenTest {
         assertEquals(0, t.back("arrow", 40));
     }
 
+    // one stack of cobblestone taken, 217 in the bag at the end: all four stacks went into the chest, each of them fitting by itself
+    @Test
+    public void aStoreUnderWayCountsWhatItPutAway() {
+        BaseTaken<String, String> t = new BaseTaken<>();
+        t.took("a", Map.of(), Map.of("cobblestone", 64));
+        assertEquals(64, t.back("cobblestone", 217, 0));
+        assertEquals(0, t.back("cobblestone", 153, 64));
+        // two stacks taken, the first one in: the second still goes
+        t.took("b", Map.of("cobblestone", 64), Map.of("cobblestone", 128));
+        assertEquals(64, t.back("cobblestone", 66, 64));
+        // picked up more since the store began
+        assertEquals(128, t.back("cobblestone", 230, -13));
+    }
+
     @Test
     public void aStackGoesWholeOrNotAtAll() {
         assertTrue(BaseTaken.fits(32, 32));

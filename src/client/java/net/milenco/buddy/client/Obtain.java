@@ -471,6 +471,9 @@ final class Obtain {
 	 * to the base's bed first, and the order ends there as given up (lineHomeTick). Null for none.
 	 */
 	private static String lineHome;
+	/** What gave the order up, before lineHome in the end's reason (ObtainAsk.ended reads it): the line, or a hunt (givesUpHome). */
+	private static final String LINE_LABEL = "the line: ";
+	private static String homeLabel = LINE_LABEL;
 	/**
 	 * (fly_second_line, off) The order's first line got going and saw nothing (FlyHome.secondDue), its reason: home to the
 	 * base's bed, the rockets restocked from its chests, and the wait there until the second line takes off (secondTick).
@@ -537,6 +540,7 @@ final class Obtain {
 		homeTries = 0;
 		homeOff = false;
 		lineHome = null;
+		homeLabel = LINE_LABEL;
 		secondHome = null;
 		secondAir = false;
 		storePending = false;
@@ -876,36 +880,32 @@ final class Obtain {
 		// (the autopilot's creeper_bow_hunt) the order's creeper hunt gave up alive: the order ends here, given up with its reason.
 		// a give-up while another chain of the autopilot held the wheel (a run from a creeper) waits for this tick: the order is
 		// not ended in the middle of the run, which would turn the autopilot and its run down with it
-		String hunt = Alto.creeperHuntGaveUp();
+		String hunt = lineHome != null ? null : Alto.creeperHuntGaveUp();
 		if (hunt != null) {
 			Exchange.emit("obtain", "action", "gives up", "item", item, "why", hunt);
-			giveUp("the creeper hunt: " + hunt);
-			return false;
+			if (!givesUpHome(p, "the creeper hunt: ", hunt)) return false;
 		}
 		// (the autopilot's wheat_field) the order's wheat field gave up alive: the order ends here, given up with its reason
-		String field = Alto.wheatFieldGaveUp();
+		String field = lineHome != null ? null : Alto.wheatFieldGaveUp();
 		if (field != null) {
 			Exchange.emit("obtain", "action", "gives up", "item", item, "why", field);
-			giveUp("the wheat field: " + field);
-			return false;
+			if (!givesUpHome(p, "the wheat field: ", field)) return false;
 		}
 		// (the autopilot's slime_hunt_giveup) a slime ball order's hunt went twenty game minutes with no slime in reach: the order
 		// ends here, given up alive with its reason (the hunt had no end of its own and mined on until stopped from outside)
 		if (item != null && item.replace("minecraft:", "").equals("slime_ball")) {
-			String slime = Alto.slimeHuntGaveUp();
+			String slime = lineHome != null ? null : Alto.slimeHuntGaveUp();
 			if (slime != null) {
 				Exchange.emit("obtain", "action", "gives up", "item", item, "why", slime);
-				giveUp("the slime hunt: " + slime);
-				return false;
+				if (!givesUpHome(p, "the slime hunt: ", slime)) return false;
 			}
 		}
 		// (the autopilot's mob_search_giveup) the order's search for a wild animal's drop went its limit with none of the kind in
 		// sight: the order ends here, given up alive with its reason (the search was a wander with no end of its own)
-		String search = Alto.mobSearchGaveUp();
+		String search = lineHome != null ? null : Alto.mobSearchGaveUp();
 		if (search != null) {
 			Exchange.emit("obtain", "action", "gives up", "item", item, "why", search);
-			giveUp("the animal search: " + search);
-			return false;
+			if (!givesUpHome(p, "the animal search: ", search)) return false;
 		}
 		// (fly_line, off) the order's line got going and saw nothing: given up with its reason, said now (the rig ends the
 		// attempt on it); the order then only takes the buddy home to the base's bed (lineHomeTick) and ends there
@@ -929,6 +929,7 @@ final class Obtain {
 			if (line != null) {
 				Exchange.emit("obtain", "action", "gives up", "item", item, "why", line);
 				lineHome = line;
+				homeLabel = LINE_LABEL;
 				if (homeBed == null || !Alto.knows(item)) {
 					giveUp("the line: " + line);
 					return false;
@@ -2603,7 +2604,24 @@ final class Obtain {
 	}
 
 	/**
-	 * (fly_line) Home to the base's bed after the order was given up on its line (FlyHome.lineGaveUp): by elytra where the
+	 * (the autopilot's base_giveup_home) An order from a base given up on a hunt (creepers, a wheat field, slimes, an animal) goes home
+	 * first, as one given up on its line does (lineHomeTick), so that the unused kit goes back into the chests: before, the
+	 * buddy stood where the hunt ended, for slimes deep in a mine, with the base's things in the bag. Else the order ends here.
+	 * True while the order goes on, home.
+	 */
+	private static boolean givesUpHome(LocalPlayer p, String label, String why) {
+		if (homeWalks() && Alto.giveUpHomeOn() && p.level().dimension().equals(Level.OVERWORLD)) {
+			lineHome = why;
+			homeLabel = label;
+			return true;
+		}
+		giveUp(label + why);
+		return false;
+	}
+
+	/**
+	 * (fly_line, base_giveup_home) Home to the base's bed after the order was given up on its line (FlyHome.lineGaveUp) or a hunt
+	 * (givesUpHome): by elytra where the
 	 * rockets keep the reserve for the bed's distance and the buddy stands in the open (FlyHome.begins, givenUp), else on foot
 	 * as the walk home with the goods. By the bed, or once the walk ends anywhere else, the order ends as given up with the
 	 * line's reason. A walk after the line went on with no direction: 52 minutes to the stall on the rig.
@@ -2611,7 +2629,7 @@ final class Obtain {
 	private static boolean lineHomeTick(Minecraft mc, LocalPlayer p, long now) {
 		if (atHome(p) || !p.level().dimension().equals(Level.OVERWORLD)) {
 			if (returnBegins(p)) return true;
-			giveUp("the line: " + lineHome);
+			giveUp(homeLabel + lineHome);
 			return false;
 		}
 		if (!(exec instanceof Alto.Run r && r.baseHome())) {
@@ -2621,7 +2639,7 @@ final class Obtain {
 			exec = Alto.baseHome(homeBed, true);
 			double d = homeDist(p);
 			int rockets = Glide.rockets(p);
-			Exchange.emit("obtain", "action", "step", "step", "home to the base, the order given up on its line", "way", "soprano:base",
+			Exchange.emit("obtain", "action", "step", "step", "home to the base, the order given up", "way", "soprano:base",
 				"dist", Math.round(d), "rockets", rockets, "reserve", FlyHome.reserve(d), "by_air", FlyLine.homeByAir(rockets, d));
 			return true;
 		}
@@ -2635,7 +2653,7 @@ final class Obtain {
 		if (!atHome(p)) Exchange.emit("obtain", "action", "line home ended", "item", item, "dist", Math.round(homeDist(p)),
 			"why", why == null ? "the walk ended away from the bed" : why);
 		if (returnBegins(p)) return true;
-		giveUp("the line: " + lineHome);
+		giveUp(homeLabel + lineHome);
 		return false;
 	}
 
@@ -2789,8 +2807,9 @@ final class Obtain {
 		Exchange.emit("obtain", "action", "gives up", "item", item, "why", first + "; no second line: " + why);
 		// (lineHomeTick would end it with the same reason) by the bed the unused kit goes back first
 		lineHome = first + "; no second line: " + why;
+		homeLabel = LINE_LABEL;
 		if (returnBegins(p)) return true;
-		giveUp("the line: " + lineHome);
+		giveUp(homeLabel + lineHome);
 		return false;
 	}
 
@@ -2841,7 +2860,7 @@ final class Obtain {
 		step = null;
 		returnPending = false;
 		returnDone = true;
-		if (lineHome != null) giveUp("the line: " + lineHome);
+		if (lineHome != null) giveUp(homeLabel + lineHome);
 		else done(p);
 	}
 

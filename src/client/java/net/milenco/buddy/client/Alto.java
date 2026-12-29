@@ -1514,6 +1514,11 @@ final class Alto {
 		return present() && adris.altoclef.util.helpers.BaseTaken.on() && adris.altoclef.tasks.container.GiveBackTask.any(p, goods);
 	}
 
+	/** (the autopilot's base_giveup_home) An order given up on a hunt goes home to its base first (Obtain.givesUpHome); off without the autopilot. */
+	static boolean giveUpHomeOn() {
+		return present() && adris.altoclef.util.helpers.Tuning.get("base_giveup_home", 0) > 0;
+	}
+
 	/** A new order: what the last one took is not this one's. */
 	static void giveBackForget() {
 		if (present()) adris.altoclef.tasks.container.GiveBackTask.forget();

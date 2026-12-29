@@ -28,7 +28,7 @@ class RunMemoriesGuardTest {
 		Map.entry("Obtain#blocked,tooDeep,fails,placed,kitNoted,kitUnmet,kitRetryAt,furnaceFull,badStations,sopranoEnds,deep,foodAfterHome,"
 			+ "foodTriedAt,homeTriedAt,goldTriedAt,boatTriedAt,boatLook,holeOffUntil,holeStarted,upFailedAt,dryFailedAt,armourLook,"
 			+ "wasMidFrame,armourFor,fleeFrom,standUntil,beatenAt,junkHeld,thrownId,junkAsk,"
-			+ "packPending,gotSaid,safeWayAsked,brewPending,brewTopUp,portalPending,homeTries,homeOff,lineHome,secondHome,secondAir,"
+			+ "packPending,gotSaid,safeWayAsked,brewPending,brewTopUp,portalPending,homeTries,homeOff,lineHome,homeLabel,secondHome,secondAir,"
 			+ "spawnTapSince,storePending,storeKeep,storeFails,storeTotal,storeSaid,storeWaitWhy,storeWaitSaidAt,returnPending,returnDone,goldTurns,goldPending,nightWait,"
 			+ "nightWaitGaveUpAt,deepNightTold,stretchHoleFrom,kitLookAt,slimeWayNext,slimeWays,shelterGaveUpAt,junkThrows,junkBrakeUntil",
 			"reset by Obtain.start for every order"),
