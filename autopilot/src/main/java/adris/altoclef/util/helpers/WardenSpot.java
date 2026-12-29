@@ -57,7 +57,7 @@ public final class WardenSpot {
     public static final int INNER_RADIUS = 5;
     public static final String RUN_ON_SWITCH = "warden_run_on";
     // (Tuning warden_way, a fix of 29 Dec 2026, on) prey under the ground is refused by the way to it too: the straight line across from the
-    // buddy to it within KEEP_OFF of a warden's place. the spider beside a warden was dropped, the next one, 52 from it, hunted at once down
+    // buddy to it leads by a warden's place (byWarden). the spider beside a warden was dropped, the next one, 52 from it, hunted at once down
     // the same shaft past two of them (realfort-mobs42 r51)
     public static final String WAY_SWITCH = "warden_way";
 
@@ -246,20 +246,39 @@ public final class WardenSpot {
         return false;
     }
 
-    /** The straight line across from (ax, az) to (bx, bz) comes within KEEP_OFF of a warden's place. */
-    static synchronized boolean nearLine(String dimension, double ax, double az, double bx, double bz) {
+    // (29 Dec 2026) prey once refused stays so till its way clears every ring by this much: a buddy 48 from the warden had an enderman
+    // refused at one block and allowed at the next, hunt and climb in turn, for three minutes (realfort-prooiparel-proef r2)
+    static final double HELD_SPARE = 8;
+    private static final int MAX_HELD = 64;
+    private static final java.util.LinkedHashSet<Integer> HELD = new java.util.LinkedHashSet<>();
+
+    /**
+     * Whether prey under the ground at (bx, bz) is off for a buddy at (ax, az), held when it was off the last time (pure). Its own
+     * place in the ring round a warden's, as before; or the straight line across to it leads through the ring: LEADS nearer to the
+     * warden than the buddy stands, or any way at all from within SEEN of it. Prey that lies away from the warden is hunted from farther off.
+     */
+    static boolean byWarden(double wx, double wz, double ax, double az, double bx, double bz, boolean held) {
+        double spare = held ? HELD_SPARE : 0;
+        if (Math.hypot(wx - bx, wz - bz) <= KEEP_OFF + spare) return true;
         double dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
-        for (Spot s : SPOTS) {
-            if (!s.dimension().equals(dimension)) continue;
-            double t = len == 0 ? 0 : Math.clamp(((s.x() - ax) * dx + (s.z() - az) * dz) / len, 0, 1);
-            if (Math.hypot(s.x() - ax - t * dx, s.z() - az - t * dz) <= KEEP_OFF) return true;
-        }
-        return false;
+        double t = len == 0 ? 0 : Math.clamp(((wx - ax) * dx + (wz - az) * dz) / len, 0, 1);
+        double nearest = Math.hypot(wx - ax - t * dx, wz - az - t * dz), own = Math.hypot(wx - ax, wz - az);
+        return nearest <= KEEP_OFF + spare && (own <= SEEN + spare || nearest < own - (held ? 0 : LEADS));
     }
 
-    /** Prey under the ground whose way from (fromX, fromZ) leads by a warden's place, its own end too. */
-    static boolean refusesWay(String dimension, double fromX, double fromZ, double x, int feetY, double z, int surfaceY) {
-        return SurfaceWant.deep(feetY, surfaceY) && nearLine(dimension, fromX, fromZ, x, z);
+    /** Prey (its entity's id) under the ground by a warden's place, or the way to it from (fromX, fromZ) leads by there. */
+    static synchronized boolean refusesWay(int id, String dimension, double fromX, double fromZ, double x, int feetY, double z, int surfaceY) {
+        boolean held = HELD.contains(id), off = false;
+        if (SurfaceWant.deep(feetY, surfaceY)) {
+            for (Spot s : SPOTS) off |= s.dimension().equals(dimension) && byWarden(s.x(), s.z(), fromX, fromZ, x, z, held);
+        }
+        if (off && !held) {
+            if (HELD.size() >= MAX_HELD) HELD.remove(HELD.iterator().next());
+            HELD.add(id);
+        } else if (!off && held) {
+            HELD.remove(id);
+        }
+        return off;
     }
 
     /**
@@ -280,7 +299,7 @@ public final class WardenSpot {
         if (size() == 0 || !on()) return false;
         Player p = Tuning.get(WAY_SWITCH, 0) > 0 ? Minecraft.getInstance().player : null;
         if (p == null || p.level() != e.level()) return refusesPlace(e);
-        return refusesWay(dimension(e.level()), p.getX(), p.getZ(), e.getX(), e.getBlockY(), e.getZ(), surface(e));
+        return refusesWay(e.getId(), dimension(e.level()), p.getX(), p.getZ(), e.getX(), e.getBlockY(), e.getZ(), surface(e));
     }
 
     /** Under the ground near where a warden was seen, wherever the buddy is: a drop's test (loot on the far side is walked to). */
@@ -319,5 +338,6 @@ public final class WardenSpot {
 
     public static synchronized void clear() {
         SPOTS.clear();
+        HELD.clear();
     }
 }

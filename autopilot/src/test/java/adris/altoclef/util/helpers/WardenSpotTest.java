@@ -128,23 +128,57 @@ public class WardenSpotTest {
         WardenSpot.clear();
     }
 
+    private static boolean off(int id, double ax, double az, double bx, double bz) {
+        return WardenSpot.refusesWay(id, "o", ax, az, bx, 1, bz, 60);
+    }
+
     @Test
     public void preyWhoseWayLeadsByAWarden() {
         WardenSpot.clear();
         WardenSpot.note(1, "o", 0, 0);
-        // the buddy 24 off, the spider 52 off on the other side (realfort-mobs42 r51)
-        assertTrue(WardenSpot.refusesWay("o", -24, 0, 52, 1, 0, 60));
+        // the buddy 24 off, the spider 52 off on the other side (realfort-mobs42 r51), and 13 off to the side of the line
+        assertTrue(off(10, -24, 0, 52, 0));
+        assertTrue(off(11, -10, -8, 53, -11));
         // from the surface past the ring, the prey past it on the far side
-        assertTrue(WardenSpot.refusesWay("o", -50, 0, 52, 1, 0, 60));
-        // both past it on one side, and prey on the surface
-        assertFalse(WardenSpot.refusesWay("o", 50, 0, 80, 1, 0, 60));
-        assertFalse(WardenSpot.refusesWay("o", -24, 0, 52, 60, 0, 60));
-        // the line's own ends count, not the line drawn on: the warden lies behind the buddy
-        assertFalse(WardenSpot.refusesWay("o", 49, 0, 49, 1, 60, 60));
-        assertTrue(WardenSpot.refusesWay("o", 20, 0, 20, 1, 0, 60));
+        assertTrue(off(12, -50, 0, 52, 0));
+        // both past it on one side; and prey on the surface
+        assertFalse(off(13, 50, 0, 80, 0));
+        assertFalse(WardenSpot.refusesWay(14, "o", -24, 0, 52, 60, 0, 60));
+        // in the ring but not close, the prey away from the warden: hunted. from close by: not
+        assertFalse(off(15, 40, 0, 80, 0));
+        assertTrue(off(16, 20, 0, 80, 0));
+        // its own place in the ring, as before
+        assertTrue(off(17, 90, 0, 40, 0));
         // a drop outside the ring is judged by its own place alone
         assertFalse(WardenSpot.refuses("o", 52, 1, 0, 60));
         WardenSpot.clear();
-        assertFalse(WardenSpot.refusesWay("o", -24, 0, 52, 1, 0, 60));
+        assertFalse(off(10, -24, 0, 52, 0));
+        assertEquals(0, WardenSpot.size());
+    }
+
+    @Test
+    public void aStepAcrossTheRingChangesNothing() {
+        WardenSpot.clear();
+        // (realfort-prooiparel-proef r2) the warden at 90079 -3171, the buddy at 90107 or 90108 -3132, 47.9 and 48.7 off
+        WardenSpot.note(1, "o", 90079, -3171);
+        for (int[] prey : new int[][]{{90200, -3100}, {90100, -3040}, {90040, -3110}, {90140, -3190}, {90128, -3172}, {90000, -3100}}) {
+            int id = prey[0] * 31 + prey[1], changes = 0;
+            boolean was = off(id, 90107, -3131.5, prey[0], prey[1]);
+            for (int i = 1; i < 40; i++) {
+                boolean now = off(id, 90107 + i % 2, -3131.5, prey[0], prey[1]);
+                if (now != was) changes++;
+                was = now;
+            }
+            assertTrue(changes <= 1);
+        }
+        // refused once, let go only well clear of it
+        WardenSpot.clear();
+        WardenSpot.note(1, "o", 0, 0);
+        assertFalse(off(5, 0, 50, 60, 50));
+        assertTrue(off(6, -60, 47, 60, 47));
+        assertTrue(off(6, -60, 50, 60, 50));
+        assertFalse(off(6, -60, 57, 60, 57));
+        assertFalse(off(6, -60, 50, 60, 50));
+        WardenSpot.clear();
     }
 }
