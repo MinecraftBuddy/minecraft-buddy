@@ -10,6 +10,7 @@ import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.client.gui.screens.inventory.FurnaceScreen;
 import net.minecraft.client.gui.screens.inventory.SmithingScreen;
 import net.minecraft.client.gui.screens.inventory.SmokerScreen;
+import net.minecraft.client.gui.screens.inventory.StonecutterScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
@@ -56,6 +57,8 @@ public abstract class Slot {
                 return new FurnaceSlot(slot, inventory);
             case SMITHING:
                 return new SmithingTableSlot(slot, inventory);
+            case STONECUTTER:
+                return new StonecutterSlot(slot, inventory);
             case BREWING_STAND:
                 return new BrewingStandSlot(slot, inventory);
             case CHEST_LARGE:
@@ -84,6 +87,9 @@ public abstract class Slot {
         // not a furnace: one more slot in front of the player inventory
         if (screen instanceof SmithingScreen) {
             return ContainerType.SMITHING;
+        }
+        if (screen instanceof StonecutterScreen) {
+            return ContainerType.STONECUTTER;
         }
         if (screen instanceof ContainerScreen) {
             ChestMenu handler = ((ContainerScreen) screen).getMenu();
@@ -195,6 +201,7 @@ public abstract class Slot {
         CHEST_LARGE,
         FURNACE_OR_SMITH_OR_SMOKER_OR_BLAST,
         SMITHING,
+        STONECUTTER,
         BREWING_STAND
     }
 }

@@ -5,7 +5,9 @@ import adris.altoclef.tasks.CraftInInventoryTask;
 import adris.altoclef.tasks.ResourceTask;
 import adris.altoclef.tasks.container.CraftInTableTask;
 import adris.altoclef.tasks.container.SmeltInFurnaceTask;
+import adris.altoclef.tasks.container.StonecutTask;
 import adris.altoclef.tasks.container.UpgradeInSmithingTableTask;
+import adris.altoclef.util.helpers.Stonecut;
 import adris.altoclef.tasks.resources.*;
 import adris.altoclef.tasks.resources.wood.*;
 import adris.altoclef.tasks.squashed.CataloguedResourceTask;
@@ -965,13 +967,19 @@ mine("pale_oak_sapling", Blocks.PALE_OAK_LEAVES, Items.PALE_OAK_SAPLING);
     private static CataloguedResource shapedRecipe2x2(String name, Item match, int outputCount, String s0, String s1, String s2, String s3) {
         CraftingRecipe recipe = CraftingRecipe.newShapedRecipe(name, new ItemTarget[]{t(s0), t(s1), t(s2), t(s3)}, outputCount);
         _craftedRecipes.put(name, new RecipeTarget(match, 1, recipe));
-        return put(name, new Item[]{match}, count -> new CraftInInventoryTask(new RecipeTarget(match, count, recipe)));
+        return put(name, new Item[]{match}, count -> cutOr(name, match, count, recipe, () -> new CraftInInventoryTask(new RecipeTarget(match, count, recipe))));
+    }
+
+    // (Tuning copper_stonecut) copper's cut kinds go through a stonecutter, for a small part of the copper and the wax (Stonecut)
+    private static ResourceTask cutOr(String name, Item match, int count, CraftingRecipe recipe, java.util.function.Supplier<ResourceTask> table) {
+        Stonecut.Cut cut = Stonecut.of(name);
+        return cut == null || !Stonecut.on() ? table.get() : new StonecutTask(match, count, cut, new RecipeTarget(match, count, recipe), table);
     }
 
     private static CataloguedResource shapedRecipe3x3(String name, Item match, int outputCount, String s0, String s1, String s2, String s3, String s4, String s5, String s6, String s7, String s8) {
         CraftingRecipe recipe = CraftingRecipe.newShapedRecipe(name, new ItemTarget[]{t(s0), t(s1), t(s2), t(s3), t(s4), t(s5), t(s6), t(s7), t(s8)}, outputCount);
         _craftedRecipes.put(name, new RecipeTarget(match, 1, recipe));
-        return put(name, new Item[]{match}, count -> new CraftInTableTask(new RecipeTarget(match, count, recipe)));
+        return put(name, new Item[]{match}, count -> cutOr(name, match, count, recipe, () -> new CraftInTableTask(new RecipeTarget(match, count, recipe))));
     }
 
     private static CataloguedResource shapedRecipe2x2Block(String name, Item match, String material) {

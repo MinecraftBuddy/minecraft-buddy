@@ -1271,6 +1271,9 @@ public final class Tuning {
             java.util.Map.entry("nest_drop", 1.0),
             // (29 Dec 2026, a fault fix, on) honeycombs in water are swum for, like gunpowder (ItemPickupRules.worthSwimming)
             java.util.Map.entry("swim_comb", 1.0),
+            // (29 Dec 2026, on) cut copper, its stairs, slabs, grate and chiseled block, waxed or not, are made at a stonecutter: four
+            // waxed stairs take 9 copper and one honeycomb there, 72 and four at the table (Stonecut)
+            java.util.Map.entry("copper_stonecut", 1.0),
             // (8 Dec 2026, a fix, row E1207-0905.3) gunpowder in water is swum for like the kit's pieces (ItemPickupRules.worthSwimming):
             // mobs3 runs 55 and 86 left 3 of 8 drops in the water, skipped by the pickup and the hunt's fetch alike
             java.util.Map.entry("swim_gunpowder", 1.0),
