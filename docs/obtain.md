@@ -106,7 +106,7 @@ Only when that line sees nothing too is the order given up, with both reasons.
 
 **Animals**: with `animal_line` (on by default) an order that needs sheep, cows, pigs, chickens or rabbits (wool,
 leather, feathers, meat) flies out the same way, after 5 minutes of looking when the land round the base has hardly any
-place where that animal lives, else after 12. Nothing seen, the buddy lands and looks on from there on foot.
+place where that animal lives, else after 12. Nothing seen, the buddy lands and looks on from there on foot. Young animals are left alone: they drop nothing.
 
 **Honeycomb**: with `nest_line` (on by default) an order that needs honeycomb (candles, beehives, waxed copper) flies
 out by day when no bee nest that fills with honey is in view after three minutes: one with bees that can get out and a

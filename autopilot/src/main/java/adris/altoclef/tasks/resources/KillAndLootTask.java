@@ -38,7 +38,7 @@ public class KillAndLootTask extends ResourceTask {
         super(itemTargets.clone());
         _toKill = toKill;
         _onlyId = -1;
-        _killTask = new KillEntitiesTask(shouldKill, _toKill);
+        _killTask = new KillEntitiesTask(shouldKill.and(KillAndLootTask::givesLoot), _toKill);
     }
 
     // shouldKill is also asked about the one we are already chasing, so a target that wanders somewhere bad is dropped
@@ -46,7 +46,8 @@ public class KillAndLootTask extends ResourceTask {
         super(itemTargets.clone());
         _toKill = toKill;
         _onlyId = -1;
-        _killTask = dropWhenFalse ? new KillEntitiesTask(shouldKill, shouldKill, _toKill) : new KillEntitiesTask(shouldKill, _toKill);
+        Predicate<Entity> kill = shouldKill.and(KillAndLootTask::givesLoot);
+        _killTask = dropWhenFalse ? new KillEntitiesTask(kill, kill, _toKill) : new KillEntitiesTask(kill, _toKill);
     }
 
     // picking and keeping can differ (a looser line for the one we are already on, so a target on the edge does not flip)
@@ -54,7 +55,7 @@ public class KillAndLootTask extends ResourceTask {
         super(itemTargets.clone());
         _toKill = toKill;
         _onlyId = -1;
-        _killTask = new KillEntitiesTask(shouldKill, keepChasing, _toKill);
+        _killTask = new KillEntitiesTask(shouldKill.and(KillAndLootTask::givesLoot), keepChasing, _toKill);
     }
 
     // this animal and no other
@@ -71,7 +72,25 @@ public class KillAndLootTask extends ResourceTask {
         _toKill = toKill;
         _onlyId = -1;
         _killTask = adris.altoclef.tasks.entity.FishHuntTask.hunts(_toKill) ? new KillEntitiesTask(this::fishAllowed, this::fishAllowed, _toKill)
-                : new KillEntitiesTask(_toKill);
+                : new KillEntitiesTask(KillAndLootTask::givesLoot, _toKill);
+    }
+
+    // (Tuning loot_no_baby, a fault fix of 29 Dec 2026, on) a young animal drops nothing (LivingEntity.shouldDropLoot), and in a fresh
+    // group of rabbits all but the first are young: an order for 16 hides had 2 after twelve kills (realfort-herkans5 run 8). Slimes
+    // and magma cubes are of this class too but never young; a baby zombie does drop and is not of it
+    static boolean givesLoot(Entity entity) {
+        return !youngWithoutLoot(entity instanceof net.minecraft.world.entity.AgeableMob,
+                entity instanceof net.minecraft.world.entity.LivingEntity living && living.isBaby(),
+                adris.altoclef.util.helpers.Tuning.get("loot_no_baby", 0) > 0);
+    }
+
+    static boolean youngWithoutLoot(boolean ageable, boolean baby, boolean on) {
+        return on && ageable && baby;
+    }
+
+    // one of the kind in sight counts as found: a given animal always, else one that drops something
+    private boolean huntable(Entity entity) {
+        return _onlyId >= 0 || givesLoot(entity);
     }
 
     // the id of the one the kill walk is after right now, -1 for none. a dead or unloaded one is none: the kill walk only lets
@@ -123,7 +142,7 @@ public class KillAndLootTask extends ResourceTask {
             if (_onlyId >= 0) {
                 next = mod.getWorld().getEntity(_onlyId);
             } else {
-                Optional<Entity> closest = mod.getEntityTracker().getClosestEntity(_toKill);
+                Optional<Entity> closest = mod.getEntityTracker().getClosestEntity(KillAndLootTask::givesLoot, _toKill);
                 next = closest.orElse(null);
             }
             if (next != null && next.isAlive() && next.distanceTo(mod.getPlayer()) <= WATCH_RANGE) {
@@ -152,7 +171,7 @@ public class KillAndLootTask extends ResourceTask {
             setDebugState("Waiting for the loot to show up");
             return null;
         }
-        boolean chase = mod.getEntityTracker().entityFound(_toKill) && slimeChaseWanted(mod);
+        boolean chase = mod.getEntityTracker().entityFound(this::huntable, _toKill) && slimeChaseWanted(mod);
         slimeDryTick(mod, chase);
         if (mobSearchTick(mod, chase)) {
             setDebugState("Given up: no " + adris.altoclef.util.helpers.MobSearch.kindName(_toKill) + " in sight, the order ends");

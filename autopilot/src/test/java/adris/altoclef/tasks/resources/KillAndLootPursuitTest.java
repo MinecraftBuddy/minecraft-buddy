@@ -77,4 +77,13 @@ public class KillAndLootPursuitTest {
         assertEquals(-17, KillAndLootTask.slimeDigHeight(false, -17));
         assertEquals(-16, KillAndLootTask.slimeDigHeight(false, -16.4));
     }
+
+    // (loot_no_baby) a young animal is left be; a baby zombie, which is not of the ageable kind, still drops its loot
+    @Test
+    public void youngAnimalsAreNotHuntedForLoot() {
+        assertTrue(KillAndLootTask.youngWithoutLoot(true, true, true));
+        assertFalse(KillAndLootTask.youngWithoutLoot(true, false, true));
+        assertFalse(KillAndLootTask.youngWithoutLoot(false, true, true));
+        assertFalse(KillAndLootTask.youngWithoutLoot(true, true, false));
+    }
 }
