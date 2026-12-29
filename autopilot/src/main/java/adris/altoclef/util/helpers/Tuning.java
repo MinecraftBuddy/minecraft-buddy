@@ -1683,6 +1683,8 @@ public final class Tuning {
             // (28 Dec 2026, a fix) the walk home does not go back along its own trail to a warden seen in the last five minutes, and
             // the path finder prices the ground round it (WardenSpot)
             java.util.Map.entry(WardenSpot.TRAIL_SWITCH, 1.0),
+            // (29 Dec 2026, a fix) nor is a mob hunted whose way leads by there (WardenSpot.refusesWay)
+            java.util.Map.entry(WardenSpot.WAY_SWITCH, 1.0),
             java.util.Map.entry(WardenSpot.PATH_SWITCH, 1.0),
             // (28 Dec 2026, a fix) and wider round one that was after the buddy of late (WardenSpot.pathRadius)
             java.util.Map.entry(WardenSpot.WIDE_SWITCH, 1.0),

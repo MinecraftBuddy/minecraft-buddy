@@ -56,6 +56,10 @@ public final class WardenSpot {
     public static final String INNER_SWITCH = "warden_inner";
     public static final int INNER_RADIUS = 5;
     public static final String RUN_ON_SWITCH = "warden_run_on";
+    // (Tuning warden_way, a fix of 29 Dec 2026, on) prey under the ground is refused by the way to it too: the straight line across from the
+    // buddy to it within KEEP_OFF of a warden's place. the spider beside a warden was dropped, the next one, 52 from it, hunted at once down
+    // the same shaft past two of them (realfort-mobs42 r51)
+    public static final String WAY_SWITCH = "warden_way";
 
     private record Spot(int id, String dimension, double x, double y, double z, long at, int mood, long roused) {
     }
@@ -242,17 +246,50 @@ public final class WardenSpot {
         return false;
     }
 
+    /** The straight line across from (ax, az) to (bx, bz) comes within KEEP_OFF of a warden's place. */
+    static synchronized boolean nearLine(String dimension, double ax, double az, double bx, double bz) {
+        double dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
+        for (Spot s : SPOTS) {
+            if (!s.dimension().equals(dimension)) continue;
+            double t = len == 0 ? 0 : Math.clamp(((s.x() - ax) * dx + (s.z() - az) * dz) / len, 0, 1);
+            if (Math.hypot(s.x() - ax - t * dx, s.z() - az - t * dz) <= KEEP_OFF) return true;
+        }
+        return false;
+    }
+
+    /** Prey under the ground whose way from (fromX, fromZ) leads by a warden's place, its own end too. */
+    static boolean refusesWay(String dimension, double fromX, double fromZ, double x, int feetY, double z, int surfaceY) {
+        return SurfaceWant.deep(feetY, surfaceY) && nearLine(dimension, fromX, fromZ, x, z);
+    }
+
+    /**
+     * Whether a climb out begins here though the sky is in view: under the ground near a warden's place. The foot of the buddy's own
+     * open shaft counts as sky, and the search went on down there.
+     */
+    public static boolean climbsOut(Player player) {
+        return size() > 0 && on() && Tuning.get(WAY_SWITCH, 0) > 0 && near(dimension(player.level()), player.getX(), player.getZ());
+    }
+
     /** Near a warden's place and under the ground (SurfaceWant.DEEP under the column's surface). */
     static boolean refuses(String dimension, double x, int feetY, double z, int surfaceY) {
         return SurfaceWant.deep(feetY, surfaceY) && near(dimension, x, z);
     }
 
-    /** This mob is not hunted: it is under the ground near where a warden was seen. */
+    /** This mob is not hunted: it is under the ground near where a warden was seen, or the way to it leads by there (warden_way). */
     public static boolean refuses(Entity e) {
         if (size() == 0 || !on()) return false;
-        Level level = e.level();
-        int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, e.getBlockX(), e.getBlockZ());
-        return refuses(dimension(level), e.getX(), e.getBlockY(), e.getZ(), surface);
+        Player p = Tuning.get(WAY_SWITCH, 0) > 0 ? Minecraft.getInstance().player : null;
+        if (p == null || p.level() != e.level()) return refusesPlace(e);
+        return refusesWay(dimension(e.level()), p.getX(), p.getZ(), e.getX(), e.getBlockY(), e.getZ(), surface(e));
+    }
+
+    /** Under the ground near where a warden was seen, wherever the buddy is: a drop's test (loot on the far side is walked to). */
+    private static boolean refusesPlace(Entity e) {
+        return size() > 0 && on() && refuses(dimension(e.level()), e.getX(), e.getBlockY(), e.getZ(), surface(e));
+    }
+
+    private static int surface(Entity e) {
+        return e.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, e.getBlockX(), e.getBlockZ());
     }
 
     /** Whether a refused drop so far off is left lying: one at the feet is taken, that is no walk back (pure). */
@@ -262,7 +299,7 @@ public final class WardenSpot {
 
     /** This drop is not walked to: under the ground near where a warden was seen, and not at the buddy's feet. */
     public static boolean refusesDrop(net.minecraft.world.entity.item.ItemEntity drop, Player player) {
-        return leavesDrop(refuses(drop), drop.distanceTo(player));
+        return leavesDrop(refusesPlace(drop), drop.distanceTo(player));
     }
 
     /** A tick of a search for a mob near a warden's place: the search is for the surface, so the wander climbs out first. */

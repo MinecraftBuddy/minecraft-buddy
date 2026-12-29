@@ -381,7 +381,9 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
             return null;
         }
         BlockPos feet = player.blockPosition();
-        if (mod.getWorld().canSeeSky(feet.above())) {
+        // (warden_way) an open shaft by a warden is climbed out of too: the climb ends with the sky in view and no longer deep
+        boolean sky = mod.getWorld().canSeeSky(feet.above());
+        if (sky && !adris.altoclef.util.helpers.WardenSpot.climbsOut(player)) {
             return null;
         }
         int surface = mod.getWorld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ());
@@ -389,7 +391,7 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
             return null;
         }
         Debug.logInternal("surface_wander: climb begins for " + what + ": feet y " + feet.getY() + ", surface y " + surface
-                + ", sky closed");
+                + (sky ? ", sky open, a warden near" : ", sky closed"));
         _climb = new SurfaceClimbTask(SurfaceWant.SWITCH, now, feet.getY());
         return _climb;
     }

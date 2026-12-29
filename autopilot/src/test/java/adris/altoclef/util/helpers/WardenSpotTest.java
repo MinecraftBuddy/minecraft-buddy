@@ -127,4 +127,24 @@ public class WardenSpotTest {
         assertEquals(true, WardenSpot.inner(WardenSpot.recent("o", 1001).get(0)));
         WardenSpot.clear();
     }
+
+    @Test
+    public void preyWhoseWayLeadsByAWarden() {
+        WardenSpot.clear();
+        WardenSpot.note(1, "o", 0, 0);
+        // the buddy 24 off, the spider 52 off on the other side (realfort-mobs42 r51)
+        assertTrue(WardenSpot.refusesWay("o", -24, 0, 52, 1, 0, 60));
+        // from the surface past the ring, the prey past it on the far side
+        assertTrue(WardenSpot.refusesWay("o", -50, 0, 52, 1, 0, 60));
+        // both past it on one side, and prey on the surface
+        assertFalse(WardenSpot.refusesWay("o", 50, 0, 80, 1, 0, 60));
+        assertFalse(WardenSpot.refusesWay("o", -24, 0, 52, 60, 0, 60));
+        // the line's own ends count, not the line drawn on: the warden lies behind the buddy
+        assertFalse(WardenSpot.refusesWay("o", 49, 0, 49, 1, 60, 60));
+        assertTrue(WardenSpot.refusesWay("o", 20, 0, 20, 1, 0, 60));
+        // a drop outside the ring is judged by its own place alone
+        assertFalse(WardenSpot.refuses("o", 52, 1, 0, 60));
+        WardenSpot.clear();
+        assertFalse(WardenSpot.refusesWay("o", -24, 0, 52, 1, 0, 60));
+    }
 }
