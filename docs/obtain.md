@@ -144,7 +144,11 @@ best armour, sword and pickaxes the chests hold, a shield, food, blocks, torches
 flint and steel, and for the nether also golden boots, obsidian, a bed, sticks, a slime ball and up to four potions of
 fire resistance (drunk, splash or lingering, the long ones first; water bottles and other potions are not taken for them). Once every chest is looked into, it also takes what the
 order's own recipes need that the base holds, as much as they need: for 4 warped hanging signs the chains, or the iron
-for them (the autopilot's switch `pack_order_makings`, on by default). An item the autopilot fetches in the nether (glowstone dust, quartz, soul sand, nether
+for them (the autopilot's switch `pack_order_makings`, on by default). The elytra and rockets come along only when the order may
+travel far: for something found by its biome (**Far biomes**), or at a place 300 blocks or more from the bed
+(`pack_elytra_far`). An order into the nether takes a second shield, for when the first one breaks
+(`pack_spare_shield_nether`). An order for apples or saplings takes a hoe, or the iron and sticks to make one: leaves fall
+much faster with it (`pack_leaf_hoe`). All three are on by default. An item the autopilot fetches in the nether (glowstone dust, quartz, soul sand, nether
 wart, magma cream, blaze rods, netherrack, nether bricks, basalt, blackstone, the nether woods, shroomlight, ancient
 debris, and what is made of them) counts as a nether order, whatever other way there is to it. When none of those is fire resistance, it also takes a magma cream, a nether wart, a blaze powder,
 redstone and glass bottles, and brews up to three potions of fire resistance at a brewing stand within 16 blocks of the
@@ -185,7 +189,11 @@ kind of a general name such as `log`, into the chests and barrels within 16 bloc
 room first, more than one when one is full. A chest whose contents are not known yet is opened and looked into. While a
 hostile mob is within 8 blocks, or under 10 health, the buddy shuts the chest and waits. After two stores that end short
 (no room, a chest that will not open or cannot be reached) the order is done with the rest in the bag. The switch
-`base_store_home` (on by default) turns the store off. Food or blocks of the order used
+`base_store_home` (on by default) turns the store off.
+What the buddy took from the base for the order and did not use goes back into the chest it came from, or another one of
+the base when that is full. A tool that was used, and what the buddy wears or holds in the off hand, stay with the buddy (the
+switch `base_give_back`, on by default).
+Food or blocks of the order used
 on the way are got again. After three walks home that end without it (away from the bed, short of the count, or the
 goods lost), the order ends where the count is in the bag. A death ends an order from a base: after the respawn the
 buddy gives it up (event `died`, with the item, the count and where the things lie) and does not go back for them; a
@@ -698,8 +706,8 @@ buddy does nothing with them, and what was seen is forgotten with the run's othe
   it (the switch `trample_cost`). With no other way the path still crosses, and a landing can trample a crop.
 - A base the buddy cannot walk back to (high above the ground, behind a door it cannot open): the way home can fail. Home
   first gives up after a few minutes and says so; an order under way ends with the goods in the bag.
-- The pack takes more than a small order needs, the elytra and rockets among it. What you would not lose, switch off under
-  Costly things.
+- The pack can take more than a small order needs. What is not used goes back into the chests, but a death on the way loses
+  it: what you would not lose, switch off under Costly things.
 - A server's anti-cheat can flag how the autopilot turns and digs.
 - Not made yet: a way to fight wither skeletons that does not trade blows, healing during a fight, and a risk slider
   that lets an order choose a faster and riskier way where there is one (until then always the safe way).
