@@ -214,6 +214,8 @@ public class ItemPickupRulesTest {
         assertTrue(ItemPickupRules.worthSwimming("glow_ink_sac"));
         assertTrue(ItemPickupRules.worthSwimming("ink_sac"));
         assertTrue(ItemPickupRules.worthSwimming("gunpowder"));
+        assertTrue(ItemPickupRules.worthSwimming("honeycomb"));
+        assertFalse(ItemPickupRules.worthSwimming("honeycomb_block"));
         assertFalse(ItemPickupRules.worthSwimming("glow_berries"));
     }
 

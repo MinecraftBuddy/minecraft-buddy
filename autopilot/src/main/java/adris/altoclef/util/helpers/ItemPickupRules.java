@@ -157,9 +157,12 @@ public final class ItemPickupRules {
     // (Tuning swim_ink, a fix of 12 Dec 2026, on) and ink sacs: a squid lives in water, so every drop of one lands there, and
     // the pickup skipped them all but the few that drifted to a wadeable edge (cascade, wide3 run 52, glow_ink_sac 16: 16 drops
     // seen in 77 minutes, 10 left in the water, 11 sacs picked up)
+    // (Tuning swim_comb, a fix of 29 Dec 2026, on) and honeycombs: a nest over a river drops them in, and three are five minutes
+    // of bees (nestvlucht pair 26: both sides sheared the same nest three times and left combs in the water each time)
     public static boolean worthSwimming(String itemPath) {
         return SWIM_FOR.contains(itemPath) || itemPath.equals("gunpowder") && Tuning.get("swim_gunpowder", 0) > 0
-                || (itemPath.equals("ink_sac") || itemPath.equals("glow_ink_sac")) && Tuning.get("swim_ink", 0) > 0;
+                || (itemPath.equals("ink_sac") || itemPath.equals("glow_ink_sac")) && Tuning.get("swim_ink", 0) > 0
+                || itemPath.equals("honeycomb") && Tuning.get("swim_comb", 0) > 0;
     }
 
     // (Tuning kelp_surface, on) and kelp floating at the water's top, where its break from the surface leaves it (KelpReach)
