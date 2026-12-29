@@ -264,7 +264,9 @@ final class FlyHome {
 
 	static boolean scoutItem(String item) {
 		if (item == null) return false;
-		for (String k : SCOUT_ITEMS) if (item.contains(k)) return true;
+		// from the start of a word: "lime_" is in slime_ball too, and that hunt under the ground took the elytra and 192 rockets
+		String words = "_" + item.replace("minecraft:", "");
+		for (String k : SCOUT_ITEMS) if (words.contains("_" + k)) return true;
 		return false;
 	}
 

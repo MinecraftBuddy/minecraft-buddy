@@ -79,6 +79,11 @@ class FlyHomeTest {
 		assertTrue(FlyHome.far("diamond", false, 300));
 		assertFalse(FlyHome.far("diamond", false, 299));
 		assertFalse(FlyHome.far("gunpowder", false, 0));
+		assertFalse(FlyHome.far("slime_ball", false, 0), "lime_ is in slime_ball too");
+		assertTrue(FlyHome.far("minecraft:lime_bed", false, 0));
+		assertTrue(FlyHome.far("stripped_jungle_log", false, 0));
+		assertTrue(FlyHome.far("golden_apple", false, 0));
+		assertTrue(FlyHome.far("snowball", false, 0));
 	}
 
 	// ---------- (fly_scout) ----------
