@@ -108,6 +108,14 @@ Only when that line sees nothing too is the order given up, with both reasons.
 leather, feathers, meat) flies out the same way, after 5 minutes of looking when the land round the base has hardly any
 place where that animal lives, else after 12. Nothing seen, the buddy lands and looks on from there on foot.
 
+**Honeycomb**: with `nest_line` (on by default) an order that needs honeycomb (candles, beehives, waxed copper) flies
+out by day when no bee nest that fills with honey is in view after three minutes: one with bees that can get out and a
+flower near. The buddy lands by the nest, shears it and waits there for more honey. Honeycombs that fall into water are
+fetched too.
+
+**Copper**: cut copper, its stairs and slabs, chiseled copper and grates, waxed or not, are made at a stonecutter: four
+waxed stairs take 9 copper ingots and one honeycomb there, 72 and four at a crafting table.
+
 **Places**: going to a far biome together once is enough. Whatever it is doing, the buddy remembers the biome of the land
 it sees, per server. An order for something of a far biome then skips the search (the switch `places_known` in the
 autopilot's `tuning.properties`, on by default): it heads straight for the nearest place the buddy knows of a biome where

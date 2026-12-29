@@ -279,7 +279,7 @@ public final class BiomeWant {
     }
 
     /**
-     * (Tuning nest_line, off: 28 Dec 2026, as minecraft-critic changed it) A wild bee nest, for an order of honeycomb: the biomes whose
+     * (Tuning nest_line, on since 29 Dec 2026: 29 of 36 such orders home against 21 on foot) A wild bee nest, for an order of honeycomb: the biomes whose
      * trees grow one. The sign is the nest itself (nestNear), and only one that fills: a line flown over most of these passes many
      * without a flower near. Counted in 229,700 chunks of two worlds: 87 nests a thousand chunks of flower forest, 61 of cherry
      * grove, 7 to 18 of the swamp, the birch and other forests and the meadow, under 2 of the plains. Three of eight such orders
