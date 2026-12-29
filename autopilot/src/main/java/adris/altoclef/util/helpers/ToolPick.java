@@ -164,9 +164,13 @@ public final class ToolPick {
         return leaves;
     }
 
-    // (Tuning pack_leaf_hoe) a hoe is made for the leaves: none in the bag, and an iron one takes nothing the bag lacks
-    public static boolean makesLeafHoe(boolean hoe, int iron, int sticks, boolean table) {
-        return !hoe && iron >= 2 && sticks >= 2 && table;
+    // (Tuning pack_leaf_hoe) the hoe made for the leaves, null for none: only with no hoe in the bag and nothing the bag lacks. iron
+    // breaks a leaf in one tick, stone in two, a bare hand in six. an iron hoe is worn out after 250 leaves and an apple falls out
+    // of one in two hundred: with the iron gone the next one is stone (realfort-hak2-proef run 2 went on by hand, 29 Dec 2026)
+    public static String leafHoeToMake(boolean hoe, int iron, int rock, int sticks, boolean table) {
+        if (hoe || sticks < 2 || !table) return null;
+        if (iron >= 2) return "iron_hoe";
+        return rock >= 2 ? "stone_hoe" : null;
     }
 
     // this stack would spoil the leaf's drop for the order under way

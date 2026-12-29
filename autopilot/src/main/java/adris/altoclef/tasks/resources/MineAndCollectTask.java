@@ -401,19 +401,46 @@ public class MineAndCollectTask extends ResourceTask {
         return _subtask;
     }
 
-    // (Tuning pack_leaf_hoe) a hoe for the leaves, down into the hotbar. one is made only with the iron, the sticks and a table in
-    // the bag: the catalogue would go and mine or chop for them, and the leaves come down by hand too
+    // (Tuning pack_leaf_hoe) a hoe for the leaves, down into the hotbar. one is made only with the iron or the rock, the sticks and a
+    // table in the bag: the catalogue would go and mine or chop for them, and the leaves come down by hand too
     private Task leafHoe(AltoClef mod) {
         if (adris.altoclef.util.helpers.Tuning.get("pack_leaf_hoe", 0) <= 0) return null;
         var items = mod.getItemStorage();
-        if (adris.altoclef.util.helpers.ToolPick.makesLeafHoe(items.hasItem(LEAF_HOES), items.getItemCount(net.minecraft.world.item.Items.IRON_INGOT),
-                items.getItemCount(net.minecraft.world.item.Items.STICK), items.hasItem(net.minecraft.world.item.Items.CRAFTING_TABLE))) {
+        if (_hoeTask != null) {
+            // one begun is made: the table stands in the world by then and the iron lies in its grid, so the bag says no. asking it
+            // again cut the craft the moment the table was down and left the table there (realfort-hak1-proef run 3, 29 Dec 2026)
+            if (!items.hasItem(LEAF_HOES) && !_hoeTimer.elapsed()) {
+                setDebugState("Making a hoe for the leaves");
+                return _hoeTask;
+            }
+            if (!items.hasItem(LEAF_HOES)) {
+                _hoeGivenUp = true;
+                Debug.logInternal("no hoe for the leaves after " + HOE_SECONDS + " s, on with what is in the bag");
+            }
+            _hoeTask = null;
+        }
+        if (_hoeGivenUp) {
+            HotbarTools.bringDown(mod, "hoe");
+            return null;
+        }
+        String make = adris.altoclef.util.helpers.ToolPick.leafHoeToMake(items.hasItem(LEAF_HOES), items.getItemCount(net.minecraft.world.item.Items.IRON_INGOT),
+                items.getItemCount(net.minecraft.world.item.Items.COBBLESTONE), items.getItemCount(net.minecraft.world.item.Items.STICK),
+                items.hasItem(net.minecraft.world.item.Items.CRAFTING_TABLE));
+        if (make != null) {
             setDebugState("Making a hoe for the leaves");
-            return adris.altoclef.TaskCatalogue.getItemTask("iron_hoe", 1);
+            _hoeTask = adris.altoclef.TaskCatalogue.getItemTask(make, 1);
+            _hoeTimer.reset();
+            return _hoeTask;
         }
         HotbarTools.bringDown(mod, "hoe");
         return null;
     }
+
+    // the hoe being made for the leaves, and no other try in this task once one took longer than a minute
+    private static final int HOE_SECONDS = 60;
+    private final adris.altoclef.util.time.TimerGame _hoeTimer = new adris.altoclef.util.time.TimerGame(HOE_SECONDS);
+    private Task _hoeTask;
+    private boolean _hoeGivenUp;
 
     private static final net.minecraft.world.item.Item[] LEAF_HOES = {net.minecraft.world.item.Items.IRON_HOE, net.minecraft.world.item.Items.DIAMOND_HOE,
             net.minecraft.world.item.Items.NETHERITE_HOE, net.minecraft.world.item.Items.COPPER_HOE, net.minecraft.world.item.Items.STONE_HOE};

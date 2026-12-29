@@ -11,7 +11,9 @@ import org.junit.Test;
 
 import java.util.Set;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 // (leaf_loot_hand) an order for an apple or a sapling breaks leaves without shears, an order for the leaves with them
@@ -48,11 +50,13 @@ public class ToolPickLeafTest {
 
     @Test
     public void aHoeIsMadeOnlyFromTheBag() {
-        assertTrue(ToolPick.makesLeafHoe(false, 2, 2, true));
-        assertFalse(ToolPick.makesLeafHoe(true, 2, 2, true));
-        assertFalse(ToolPick.makesLeafHoe(false, 1, 2, true));
-        assertFalse(ToolPick.makesLeafHoe(false, 2, 1, true));
-        assertFalse(ToolPick.makesLeafHoe(false, 2, 2, false));
+        assertEquals("iron_hoe", ToolPick.leafHoeToMake(false, 2, 64, 2, true));
+        // the iron is gone, or there was none
+        assertEquals("stone_hoe", ToolPick.leafHoeToMake(false, 1, 2, 2, true));
+        assertNull(ToolPick.leafHoeToMake(false, 1, 1, 2, true));
+        assertNull(ToolPick.leafHoeToMake(true, 2, 64, 2, true));
+        assertNull(ToolPick.leafHoeToMake(false, 2, 64, 1, true));
+        assertNull(ToolPick.leafHoeToMake(false, 2, 64, 2, false));
     }
 
     @Test

@@ -1255,7 +1255,8 @@ public final class Tuning {
             // its biome, or a place given 300 blocks or more from the bed (Alto.elytraFar)
             java.util.Map.entry("pack_elytra_far", 1.0),
             // (28 Dec 2026, the player's word, on) an order for apples or saplings takes a hoe from the base, or the iron and sticks
-            // for one (the mod's pack), made by the leaves (MineAndCollectTask): two apples took about 400 leaves by hand
+            // for one (the mod's pack), made by the leaves (MineAndCollectTask): two apples took about 400 leaves by hand. once it
+            // is worn out, one of stone after another
             java.util.Map.entry("pack_leaf_hoe", 1.0),
             // (28 Dec 2026, the player's word, on) at the end of an order from a base, by its bed, what the pass took and the order did
             // not use goes back into the chest it came from (GiveBackTask); a worn tool and what is worn or in the off hand stay
