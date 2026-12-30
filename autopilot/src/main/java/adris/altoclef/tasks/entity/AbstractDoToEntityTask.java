@@ -128,6 +128,8 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         _rimLive = false;
         _groundCell = null;
         _groundTicks = 0;
+        _groundAgain = 0;
+        _approachedSince = false;
         _trailCell = null;
         _trailTicks = 0;
         _rimFailed.clear();
@@ -409,6 +411,7 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                     }
                     // a kill task walks in to hop range, not to the edge of reach: the swing plan kicks in at the kill
                     // reach anyway and the crit walk-up closes the rest, this is for when it doesn't (no clear shot yet)
+                    _approachedSince = true;
                     return approach(mod, entity, isKillTask() ? ReachRules.KILL_APPROACH : maintainDistance);
                 case KEEP_CHILD:
                     // the approach that is already walking is what walks off a bridge: over lava it ends, the foe comes to us
@@ -583,6 +586,9 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
     // up to it and a walk back forever. a six cell walk is about 30 ticks
     private static final int GROUND_WALK_TICKS = 100;
     private int _groundTicks;
+    // (shore_walk_again) walks off the shore begun after a new approach to this foe, and whether one has begun since the last walk
+    private int _groundAgain;
+    private boolean _approachedSince;
 
     // a blaze in melee contact knocks us off an edge as well as a zombie does, so it counts here (a blaze that close is not
     // shooting, it is hitting). ghasts and the real ranged kinds still do not
@@ -674,6 +680,15 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         Cells cells = CliffAvoidance.of(mod.getClientBaritone().bsi);
         if (_groundTicks >= GROUND_WALK_TICKS || !rimFoe(mod, entity, Double.MAX_VALUE)
                 || !LavaShore.lavaDeepNear(cells, us.getX(), us.getY(), us.getZ(), LavaShore.GROUND_CLEAR)) {
+            _groundCell = null;
+            return null;
+        }
+        if (_approachedSince) {
+            _approachedSince = false;
+            _groundAgain++;
+        }
+        if (LavaShore.walksSpent(_groundAgain, entity.distanceTo(us), RIM_FOE_RANGE)
+                && adris.altoclef.util.helpers.Tuning.get(LavaShore.WALK_AGAIN_SWITCH, 0) > 0) {
             _groundCell = null;
             return null;
         }

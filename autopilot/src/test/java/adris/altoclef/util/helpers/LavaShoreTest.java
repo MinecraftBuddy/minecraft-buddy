@@ -809,4 +809,12 @@ public class LavaShoreTest {
             SafeStand.forced = null;
         }
     }
+
+    // (shore_walk_again) the walk off and the approach took turns, two ticks each: the count of walks ends that, not the ticks
+    @Test
+    public void walkingOffAfterEveryNewApproachEnds() {
+        assertFalse("the first walks are the point of it", LavaShore.walksSpent(LavaShore.WALKS_AGAIN, 12, 3.5));
+        assertTrue(LavaShore.walksSpent(LavaShore.WALKS_AGAIN + 1, 12, 3.5));
+        assertFalse("a foe on us is walked away from the lava with", LavaShore.walksSpent(LavaShore.WALKS_AGAIN + 1, 3, 3.5));
+    }
 }

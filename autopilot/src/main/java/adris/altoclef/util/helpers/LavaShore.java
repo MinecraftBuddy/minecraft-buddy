@@ -15,6 +15,18 @@ import java.util.Set;
 // on a shore puts us in the lava or leaves us on the rim for the next hit. so no approach walks near lava, and when the way
 // behind us is a drop we press toward the foe instead of standing there to be thrown
 public final class LavaShore {
+    // (Tuning shore_walk_again, a fault fix of 30 Dec 2026, on) a walk off the shore ends where the lava is out of the way, the approach
+    // begins again from there and is back on the shore two ticks later. the cap on the walk counts its ticks, so the two took turns once
+    // a second for minutes (up to 66 times a minute, on every lane of the rig). so many walks off after a new approach to the same foe and
+    // it is waited for where the buddy stands: the wait's own cap then takes the next foe, or leaves the spot. a foe close by
+    // is another matter, off the shore is where to fight it
+    public static final String WALK_AGAIN_SWITCH = "shore_walk_again";
+    public static final int WALKS_AGAIN = 4;
+
+    public static boolean walksSpent(int again, double foeDist, double foeRange) {
+        return again > WALKS_AGAIN && foeDist > foeRange;
+    }
+
     // how close lava has to be (horizontally) for a spot to count as a shore
     public static final int NEAR = 2;
     // a knock is about two blocks, three is the margin
