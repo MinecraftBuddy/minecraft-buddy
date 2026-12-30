@@ -153,7 +153,8 @@ public final class HomeShore {
     // five minutes, counted as tried: the three legs to land ran out one after another, and the one dry way up was never asked
     // for again (realfort-trekzo5 run 2, 40 minutes under a base in a frozen sea with the goods). so a refusal does not spend it,
     // and a walk on it given up for a warden spends it only the third time.
-    // and a leg to land asks every second, and ends for it: the way had been open for twenty minutes there
+    // no leg to land is broken off for it: a warden's minute of quiet runs only with a player near, so far from it nobody knows that it
+    // is gone, and a leg was dropped after 184 s for a warden that sat there still (realfort-gangweer2-proef run 7)
     public static final String AGAIN_SWITCH = "home_trail_again";
     static final int WARDEN_WALKS = 3;
 
