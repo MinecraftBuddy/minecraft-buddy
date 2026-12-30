@@ -400,6 +400,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
     // (Tuning sea_stuck_retreat, SeaStuck) over the user task (50), under the ghast shelter (55) and the mob defense
     static final float SEA_STUCK_PRIORITY = 52;
     private final adris.altoclef.util.helpers.SeaStuck _seaStuck = new adris.altoclef.util.helpers.SeaStuck();
+    // (portal_drop) the same watch for a stand right above the portal
+    private final adris.altoclef.util.helpers.SeaStuck _portalStuck = new adris.altoclef.util.helpers.SeaStuck();
     private final adris.altoclef.util.helpers.RimRetreat _seaRim = new adris.altoclef.util.helpers.RimRetreat();
     private boolean _seaBackOn;
     private boolean _overSea;
@@ -426,6 +428,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (!adris.altoclef.util.helpers.SeaStuck.on() || !nether || player == null) {
             _seaBackOn = false;
             _seaStuck.startOver();
+            _portalStuck.startOver();
             return null;
         }
         long now = mod.getWorld().getGameTime();
@@ -458,6 +461,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
             Debug.logInternal("sea stuck: the walk back over at " + player.blockPosition().toShortString());
             return null;
         }
+        // (portal_drop) stuck right above the portal on rock, not over the sea: the buddy's own tunnel in the nether's roof, one layer of
+        // rock under it, seven blocks of air and the frame (portaalval r2, 30 Dec 2026)
+        BlockPos stand = player.blockPosition();
+        boolean above = toOverworld(mod) && adris.altoclef.util.helpers.LastCross.above(stand.getX(), stand.getY(), stand.getZ());
+        if (_portalStuck.tick(now, above, walkFails) && lastCross(mod, now)) return null;
         if (now % SEA_LOOK_EVERY == 0) {
             BlockPos feet = player.blockPosition();
             var cells = baritone.pathing.movement.CliffAvoidance.of(new baritone.utils.BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true));
@@ -713,7 +721,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         int spare = mod.getClientBaritone().getInventoryBehavior().spareThrowawayCount();
         if (!adris.altoclef.util.helpers.LastCross.begin(now, spare, feet.getX(), feet.getY(), feet.getZ())) return false;
         int[] end = adris.altoclef.util.helpers.WayOut.first();
-        Debug.logInternal("last cross: stuck over the sea at " + feet.toShortString() + ", the portal at " + end[0] + ", " + end[1] + ", " + end[2]
+        Debug.logInternal("last cross: stuck over the sea or above the portal at " + feet.toShortString() + ", the portal at " + end[0] + ", " + end[1] + ", " + end[2]
                 + ", " + spare + " blocks in the bag: straight over the sea (last_sea_cross)");
         return true;
     }

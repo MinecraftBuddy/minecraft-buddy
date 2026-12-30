@@ -512,4 +512,49 @@ public class CliffAvoidanceTest {
         BetterBlockPos bare = dropWay(10, 20, false);
         assertTrue("a frame with no floor beside it: " + bare, bare == null || bare.y > 100);
     }
+
+    // the ground of 30 Dec 2026 as the server's world holds it: the nether's roof from y 108 up with the buddy's own tunnel in it, seven
+    // blocks of air, the portal it came in by free over the sea, and its own bridge along the frame's south side
+    private static BetterBlockPos roofWay(int drop, boolean bridge) {
+        MapWorld w = new MapWorld();
+        for (int x = -40; x <= 40; x++) {
+            for (int z = -40; z <= 40; z++) {
+                w.set(x, 30, z, Blocks.LAVA.defaultBlockState());
+                for (int y = 108; y <= 116; y++) w.set(x, y, z, Blocks.NETHERRACK.defaultBlockState());
+            }
+        }
+        for (int y = 109; y <= 110; y++) {
+            w.set(0, y, 0, Blocks.AIR.defaultBlockState());
+            w.set(0, y, -1, Blocks.AIR.defaultBlockState());
+            for (int z = -5; z <= -1; z++) w.set(-1, y, z, Blocks.AIR.defaultBlockState());
+        }
+        for (int x = -1; x <= 2; x++) {
+            for (int y = 95; y <= 99; y++) w.set(x, y, 0, Blocks.OBSIDIAN.defaultBlockState());
+        }
+        for (int x = 0; x <= 1; x++) {
+            for (int y = 96; y <= 98; y++) w.set(x, y, 0, Blocks.NETHER_PORTAL.defaultBlockState());
+        }
+        if (bridge) for (int x = -30; x <= 0; x++) w.set(x, 95, 1, Blocks.COBBLESTONE.defaultBlockState());
+        Ctx ctx = new Ctx(w, true, true);
+        ctx.seaPlain = true;
+        ctx.portalDrop = drop;
+        BetterBlockPos start = new BetterBlockPos(0, 109, 0);
+        AStarPathFinder pf = new AStarPathFinder(start, start.x, start.y, start.z, new GoalBlock(0, 96, 0), new Favoring(null, ctx), ctx);
+        pf.quiet();
+        try {
+            ctx.claimSearchCaches();
+            return pf.calculate0(500, 2000).map(IPath::getDest).orElse(null);
+        } finally {
+            ctx.releaseSearchCaches();
+        }
+    }
+
+    @Test
+    public void fromATunnelInTheRoofAboveThePortalTheFallIsFound() {
+        assertEquals(new BetterBlockPos(0, 96, 0), roofWay(10, true));
+        BetterBlockPos without = roofWay(0, true);
+        assertTrue("without the fall: " + without, without == null || without.y > 100);
+        BetterBlockPos bare = roofWay(10, false);
+        assertTrue("no bridge beside the frame: " + bare, bare == null || bare.y > 100);
+    }
 }

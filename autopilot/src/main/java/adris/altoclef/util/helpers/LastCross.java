@@ -60,6 +60,12 @@ public final class LastCross {
         return down >= DROP_LOW && down <= DROP_HIGH && Math.sqrt(dx * dx + dz * dz) <= DROP_SIDE;
     }
 
+    // whether the feet are above the portal's end of the way for a fall, with the rule on
+    public static boolean above(int x, int y, int z) {
+        int[] end = WayOut.first();
+        return on() && Tuning.get("portal_drop", 0) > 0 && end != null && below(end, x, y, z);
+    }
+
     // every tick while crossing; foe: one about the landing that would hit. true on the tick the fall is first allowed
     public static synchronized boolean askDrop(float hp, boolean foe, int x, int y, int z) {
         if (!crossing || dropping || foe || hp < DROP_HP || Tuning.get("portal_drop", 0) <= 0 || !below(portal, x, y, z)) return false;
