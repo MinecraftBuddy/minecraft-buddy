@@ -61,6 +61,16 @@ public final class WardenSpot {
     // the same shaft past two of them (realfort-mobs42 r51)
     public static final String WAY_SWITCH = "warden_way";
 
+    // (Tuning warden_ore, a fix of 31 Dec 2026, on) no ore is mined this near to where a warden was in the last RECENT ticks, whatever its
+    // mood, and a branch mine there first walks AWAY blocks off. calm ones 10 to 20 off were mined and fought beside until three noises
+    // had them angry: three dead of eight (realfort-gangweer2-proef r1, r4, r9). it hears 16 off and smells 24
+    public static final String ORE_SWITCH = "warden_ore";
+    static final double ORE_OFF = 24;
+    public static final int AWAY = 48;
+    // (Tuning warden_no_perch, a fix of 31 Dec 2026, on) no pillar with an angry warden about, and one held is left: ten seconds up there
+    // against zombies were two booms (r1)
+    public static final String PERCH_SWITCH = "warden_no_perch";
+
     private record Spot(int id, String dimension, double x, double y, double z, long at, int mood, long roused) {
     }
 
@@ -238,6 +248,39 @@ public final class WardenSpot {
         return leadsThere(way, from, count, player.getX(), player.getY(), player.getZ(), recent(dimension(player.level()), player.level().getGameTime()));
     }
 
+    /** The place {x, y, z} of a warden seen of late that is too near to this cell to mine there, null for none. */
+    public static double[] byOre(Player player, double x, double y, double z) {
+        if (size() == 0 || !on() || Tuning.get(ORE_SWITCH, 0) <= 0) return null;
+        return byOre(recent(dimension(player.level()), player.level().getGameTime()), x, y, z);
+    }
+
+    static double[] byOre(List<double[]> places, double x, double y, double z) {
+        double[] nearest = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (double[] p : places) {
+            double across = Math.hypot(p[0] - x, p[2] - z);
+            if (across > ORE_OFF || Math.abs(p[1] - y) > ORE_OFF || across >= best) continue;
+            best = across;
+            nearest = p;
+        }
+        return nearest;
+    }
+
+    private static long _oreSaid = NEVER;
+
+    /** Whether this ore is left alone for a warden; said at most once a minute. */
+    public static boolean refusesOre(Player player, net.minecraft.core.BlockPos ore) {
+        double[] by = byOre(player, ore.getX() + 0.5, ore.getY(), ore.getZ() + 0.5);
+        if (by == null) return false;
+        long now = player.level().getGameTime();
+        if (now < _oreSaid || now - _oreSaid >= 1200) {
+            _oreSaid = now;
+            adris.altoclef.Debug.logInternal(String.format(java.util.Locale.ROOT, "warden_ore: the ore at %s is left, a warden was seen at %.0f %.0f %.0f",
+                    ore.toShortString(), by[0], by[1], by[2]));
+        }
+        return true;
+    }
+
     /** Within KEEP_OFF across of a warden's place. */
     static synchronized boolean near(String dimension, double x, double z) {
         for (Spot s : SPOTS) {
@@ -339,5 +382,6 @@ public final class WardenSpot {
     public static synchronized void clear() {
         SPOTS.clear();
         HELD.clear();
+        _oreSaid = NEVER;
     }
 }

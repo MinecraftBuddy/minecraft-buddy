@@ -919,6 +919,7 @@ public class MineAndCollectTask extends ResourceTask {
             if (mod.getBlockTracker().unreachable(check)) return false;
             // (Tuning city_wool_hard) an ancient city's wool is never mined, banned yet or not (DeepDarkRules.cityWool)
             if (cityWool(mod, check)) return false;
+            if (byWarden(mod, check)) return false;
             // (Tuning base_grounds) an order's wool blocks anywhere, and leaves round its base, are no target
             if (adris.altoclef.util.helpers.BaseGuard.refusesTarget(mod.getWorld(), check)) return false;
             // (Tuning home_climb_blocks) the blocks for the climb home come from the ground: not from the pillar it left hanging,
@@ -932,6 +933,13 @@ public class MineAndCollectTask extends ResourceTask {
             if (buriedLog(mod, check)) return false;
             if (builtLog(mod, check)) return false;
             return WorldHelper.canBreak(mod, check) && _only.test(check) && (!sparing || worthTheTrip(mod, check));
+        }
+
+        // (Tuning warden_ore) an ore near where a warden was seen of late; stone and wood are free, the climb home needs them
+        private static boolean byWarden(AltoClef mod, BlockPos pos) {
+            if (adris.altoclef.util.helpers.WardenSpot.size() == 0) return false;
+            return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(mod.getWorld().getBlockState(pos).getBlock()).getPath().endsWith("_ore")
+                    && adris.altoclef.util.helpers.WardenSpot.refusesOre(mod.getPlayer(), pos);
         }
 
         // (city_wool_hard) a city's wool: for a task of wool alone any cell low down or in the deep dark, its chunk loaded or not
@@ -2610,7 +2618,7 @@ public class MineAndCollectTask extends ResourceTask {
                 // a block we gave up on is not valid anymore, or the "new target must be twice as close" rule would
                 // keep us on it (it used to be swapped out for any other nearest block, which is how it got away with this)
                 return !mod.getBlockTracker().unreachable(b) && !hangsInTheNether(mod, b) && !buriedLog(mod, b)
-                        && !cityWool(mod, b)
+                        && !cityWool(mod, b) && !byWarden(mod, b)
                         && mod.getBlockTracker().blockIsValid(b, _blocks) && WorldHelper.canBreak(mod, b);
             }
             if (obj instanceof ItemEntity drop) {

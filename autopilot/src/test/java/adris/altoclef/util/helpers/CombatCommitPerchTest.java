@@ -170,6 +170,25 @@ public class CombatCommitPerchTest {
         assertEquals(-1, c.targetId());
     }
 
+    // (warden_no_perch) gangweer2 r1: ten seconds on a pillar against zombies, two booms
+    @Test
+    public void anAngryWardenMeansNoPillar() {
+        double far = Double.POSITIVE_INFINITY;
+        CombatCommit c = new CombatCommit();
+        c.perchFacts(facts(heights(PIGLIN, 1, 2, 3)));
+        c.wardenFacts(20, far, far);
+        assertTrue(perchStart(c, NOW) != Event.PERCH_START);
+        // one held is left when an angry one comes, not for a calm one
+        CombatCommit held = new CombatCommit();
+        held.perchFacts(facts(heights(PIGLIN, 1, 2, 3)));
+        assertEquals(Event.PERCH_START, perchStart(held, NOW));
+        held.wardenFacts(far, far, 20);
+        assertTrue(held.step(tick(NOW + 60, 20, pack())) != Event.PERCH_END);
+        held.wardenFacts(20, far, far);
+        Event e = held.step(tick(NOW + 61, 20, pack()));
+        assertTrue("left: " + e + ", " + held.endedFirst(), e == Event.PERCH_END || held.endedFirst() == Event.PERCH_END);
+    }
+
     @Test
     public void withoutFactsItIsTheOldRun() {
         CombatCommit c = new CombatCommit();

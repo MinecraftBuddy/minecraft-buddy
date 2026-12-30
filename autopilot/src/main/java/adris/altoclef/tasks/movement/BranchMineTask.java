@@ -60,6 +60,8 @@ public class BranchMineTask extends Task {
     // wandered off into a cave (the runner, 1 Nov 2026)
     private Integer _mineY;
     private long _sculkLook, _awaySince;
+    // (warden_ore) when a warden seen of late is asked for next
+    private long _wardenLook = Long.MIN_VALUE;
     private int _awaySteps;
     // (away_step_turn) the quarter turns since the walk along last reached a step
     private int _awayTurns;
@@ -716,6 +718,22 @@ public class BranchMineTask extends Task {
                 _awayWhy = "Away from the deep dark's sculk";
                 _awayStep = null;
                 stopMine(mod);
+            }
+        }
+        // (Tuning warden_ore) the same walk off a warden seen by here of late: with its ore refused the mine began right beside it. one
+        // that ended early is not begun again for a minute
+        if (_awaySteps == 0 && now >= _wardenLook) {
+            double[] by = adris.altoclef.util.helpers.WardenSpot.byOre(mod.getPlayer(), feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5);
+            _wardenLook = now + (by == null ? 20 : 1200);
+            if (by != null) {
+                double ax = feet.getX() + 0.5 - by[0], az = feet.getZ() + 0.5 - by[2];
+                if (Math.abs(ax) >= Math.abs(az)) { _dx = ax >= 0 ? 1 : -1; _dz = 0; } else { _dx = 0; _dz = az >= 0 ? 1 : -1; }
+                _awaySteps = adris.altoclef.util.helpers.WardenSpot.AWAY;
+                _awayWhy = "Away from a warden seen by here";
+                _awayStep = null;
+                stopMine(mod);
+                adris.altoclef.Debug.logInternal(String.format(java.util.Locale.ROOT, "warden_ore: the mine at %s walks %d off first, a warden was seen at %.0f %.0f %.0f",
+                        feet.toShortString(), _awaySteps, by[0], by[1], by[2]));
             }
         }
         if (_awaySteps > 0) {

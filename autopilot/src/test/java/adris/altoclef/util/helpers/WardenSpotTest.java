@@ -181,4 +181,18 @@ public class WardenSpotTest {
         assertFalse(off(6, -60, 50, 60, 50));
         WardenSpot.clear();
     }
+
+    // (warden_ore) gangweer2 r4 and r9: ore at 10 to 23 from a calm warden was mined till it was angry
+    @Test
+    public void oreByAWardenIsLeft() {
+        WardenSpot.note(1, "o", 0, -30, 0, 100, 0);
+        WardenSpot.note(2, "o", 30, -30, 0, 100, 0);
+        java.util.List<double[]> seen = WardenSpot.recent("o", 200);
+        assertEquals(0, WardenSpot.byOre(seen, 10, -20, 0)[0], 0);
+        assertEquals(30, WardenSpot.byOre(seen, 20, -20, 0)[0], 0);
+        assertTrue(WardenSpot.byOre(seen, -25, -30, 0) == null);
+        assertTrue(WardenSpot.byOre(seen, 0, -5, 0) == null);
+        // five minutes on it may be gone
+        assertTrue(WardenSpot.byOre(WardenSpot.recent("o", 100 + WardenSpot.RECENT + 1), 0, -30, 0) == null);
+    }
 }

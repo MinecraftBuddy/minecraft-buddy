@@ -1326,6 +1326,11 @@ public final class CombatCommit {
                 && (wardenAngry <= WARDEN_ANGRY || wardenAgitated <= WARDEN_CLOSE) && Tuning.get(WardenSpot.RUN_ON_SWITCH, 0) > 0;
     }
 
+    // (warden_no_perch) its boom reaches up a pillar, and up there the buddy stands still
+    private boolean wardenNoPerch() {
+        return wardenAngry <= WARDEN_ANGRY && Tuning.get(WardenSpot.PERCH_SWITCH, 0) > 0;
+    }
+
     // a run is not clear with this warden about
     private boolean wardenAbout() {
         return Math.min(wardenAngry, wardenAgitated) <= WARDEN_ANGRY || why == Why.HEAVY && wardenCalm <= WARDEN_NEAR;
@@ -3123,6 +3128,7 @@ public final class CombatCommit {
         PerchRules.Facts f = perch;
         // (mount_no_perch) no pillar of three with a rider about that reaches up it: speared off it a second later twice, both dead
         if (tallMountNear(t)) return 0;
+        if (wardenNoPerch()) return 0;
         // (zp_pack_no_perch) nor with one of an angry pack about to arrive, struck or not: a run gave way to a pillar after nine ticks and the pack was on it
         if (piglinPackSize >= PiglinPack.PACK && piglinsNearest < PiglinPack.PERCH_CLEAR && Tuning.get(PiglinPack.NO_PERCH, 0) > 0) return 0;
         if (biteBeforePerch(biteLeft, t.foes())) return 0;
@@ -3207,6 +3213,7 @@ public final class CombatCommit {
         PerchRules.Facts f = perch;
         if (f == null) return leavePerch(t, "no facts", true);
         if (f.pillarFailed()) return leavePerch(t, "pillar went nowhere", true);
+        if (wardenNoPerch()) return leavePerch(t, "an angry warden about (warden_no_perch)", true);
         for (Foe foe : t.foes()) {
             if (foe.kind() == Kind.UNTOUCHABLE && foe.danger(t.guardHealth())) return leavePerch(t, "something we only run from", true);
         }
