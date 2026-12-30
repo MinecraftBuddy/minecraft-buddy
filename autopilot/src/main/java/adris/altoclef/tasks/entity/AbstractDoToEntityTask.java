@@ -372,6 +372,8 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
             switch (plan) {
                 case INTERACT:
                     _progress.reset();
+                    // it came: the next wait on it is a new one
+                    if (lavaRangeOn(mod)) LAVA_WAITS.remove(entity.getId());
                     _blocker = null;
                     // on a rim the cooldown ticks between swings are for getting off it, the swing itself still comes first
                     if ((rimWide || shore) && !underFire && mod.getPlayer().getAttackStrengthScale(0.5f) < 0.9f) {
@@ -384,7 +386,20 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
                 case APPROACH:
                     // lava on the foe, under us or between us (just the foe, for an animal): it comes to us. the walk in is what put us in the lava, and a
                     // foe that never comes just stalls out. returning null also lets go of an approach already walking
-                    if (isKillTask() && lavaHold(mod, entity)) {
+                    boolean lavaFar = isKillTask() && lavaFar(mod, entity);
+                    if (lavaFar && lavaInTheWay(mod, entity)) {
+                        if (_lavaFarNoted != entity.getId()) {
+                            _lavaFarNoted = entity.getId();
+                            Debug.logInternal(String.format(java.util.Locale.ROOT, "kill: lava in the way of %s #%d, %.0f blocks off: walking on (lava_hold_range)",
+                                    EntityTracker.describe(entity), entity.getId(), entity.distanceTo(mod.getPlayer())));
+                        }
+                        if (!underFire && stareDown(mod, entity)) {
+                            _progress.reset();
+                            _blocker = null;
+                            return null;
+                        }
+                    }
+                    if (isKillTask() && !lavaFar && lavaHold(mod, entity)) {
                         _progress.reset();
                         _blocker = null;
                         Task off = underFire ? null : rimStep(mod, entity);
@@ -488,8 +503,17 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
     // the count is per mob id and static: callers rebuild this task whenever their pick changes, and two foes swapping places
     // as the closest would restart a count that lives in the task forever
     private static final java.util.Map<Integer, int[]> LAVA_WAITS = new java.util.HashMap<>();
-    // a gap this long between two holds on one mob is a different wait
-    private static final int LAVA_WAIT_GAP = 100;
+    // the foe whose far walk past lava was logged
+    private int _lavaFarNoted = Integer.MIN_VALUE;
+
+    private static boolean lavaRangeOn(AltoClef mod) {
+        return adris.altoclef.util.helpers.Tuning.get(LavaShore.HOLD_RANGE_SWITCH, 0) > 0
+                && mod.getWorld().dimension() == net.minecraft.world.level.Level.OVERWORLD;
+    }
+
+    private boolean lavaFar(AltoClef mod, Entity entity) {
+        return LavaShore.holdFar(lavaRangeOn(mod), true, isAnimal(mod, entity), entity.distanceTo(mod.getPlayer()));
+    }
 
     // across every mob, for the ones that watch the whole pool and not one foe (the pearl hunt's lava spot)
     private static final LavaHoldClock LAVA_HOLDS = new LavaHoldClock();
@@ -547,13 +571,8 @@ public abstract class AbstractDoToEntityTask extends Task implements ITaskRequir
         if (LAVA_WAITS.size() > 64) {
             LAVA_WAITS.clear();
         }
-        int[] wait = LAVA_WAITS.computeIfAbsent(entity.getId(), k -> new int[]{0, now});
-        if (now < wait[1] || now - wait[1] > LAVA_WAIT_GAP) {
-            wait[0] = 0;
-        }
-        wait[0]++;
-        wait[1] = now;
-        if (LavaShore.giveUp(isAnimal(mod, entity), wait[0])) {
+        int[] wait = LAVA_WAITS.computeIfAbsent(entity.getId(), k -> new int[]{0, now, now});
+        if (LavaShore.giveUp(isAnimal(mod, entity), LavaShore.waited(wait, now, lavaRangeOn(mod)))) {
             BanPolicy.lavaShore(mod.getBans(), entity.getId(), EntityTracker.describe(entity));
             LAVA_WAITS.remove(entity.getId());
         }

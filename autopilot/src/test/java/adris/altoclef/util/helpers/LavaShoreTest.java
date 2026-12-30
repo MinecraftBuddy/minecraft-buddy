@@ -817,4 +817,27 @@ public class LavaShoreTest {
         assertTrue(LavaShore.walksSpent(LavaShore.WALKS_AGAIN + 1, 12, 3.5));
         assertFalse("a foe on us is walked away from the lava with", LavaShore.walksSpent(LavaShore.WALKS_AGAIN + 1, 3, 3.5));
     }
+
+    // (lava_hold_range) lava on a long walk is the path's to go round, the hold is for a foe near enough to knock us in
+    @Test
+    public void theHoldIsForAFoeNearby() {
+        assertTrue(LavaShore.holdFar(true, true, false, 12.1));
+        assertFalse(LavaShore.holdFar(true, true, false, 11.9));
+        assertFalse("the nether keeps it at any distance", LavaShore.holdFar(true, false, false, 30));
+        assertFalse("an animal's drop burns wherever we are", LavaShore.holdFar(true, true, true, 30));
+        assertFalse(LavaShore.holdFar(false, true, false, 30));
+    }
+
+    @Test
+    public void shortHoldsOnOneFoeAreOneWaitByTheClock() {
+        int[] wait = {0, 1000, 1000};
+        int now = 1000;
+        int got = LavaShore.waited(wait, now, true);
+        while (!LavaShore.giveUp(false, got)) got = LavaShore.waited(wait, now += 50, true);
+        assertEquals("the cap and at most one gap more", 1200, now);
+        assertEquals("a longer gap is another wait", 1, LavaShore.waited(wait, now + LavaShore.WAIT_GAP + 1, true));
+        int[] ticks = {0, 1000, 1000};
+        for (int i = 0; i < 5; i++) got = LavaShore.waited(ticks, 1000 + 50 * i, false);
+        assertEquals("without the clock only the ticks held", 5, got);
+    }
 }

@@ -20,6 +20,32 @@ public final class LavaShore {
     // a second for minutes (up to 66 times a minute, on every lane of the rig). so many walks off after a new approach to the same foe and
     // it is waited for where the buddy stands: the wait's own cap then takes the next foe, or leaves the spot. a foe close by
     // is another matter, off the shore is where to fight it
+    // (Tuning lava_hold_range, a fault fix of 30 Dec 2026, on) the hold is there for a foe whose knock lands the buddy in the lava. a
+    // spider 30 blocks down a cave does not come to be hit (a mob notices from 16), and every lava pool the long walk to it
+    // passed stopped that walk and began it anew, 325 times in a quarter of an hour. so beyond this the walk goes on, the path
+    // goes round the lava by itself. a calm enderman out there is still stared at first, that one does come. in the overworld
+    // only: over the nether's lava sea the hold is also what keeps a walk to a far foe from becoming a bridge
+    public static final String HOLD_RANGE_SWITCH = "lava_hold_range";
+    public static final double HOLD_RANGE = 12;
+
+    public static boolean holdFar(boolean on, boolean overworld, boolean passive, double foeDist) {
+        return on && overworld && !passive && foeDist > HOLD_RANGE;
+    }
+
+    // the wait on one foe, {ticks held, last tick held, first tick held}: by the clock (with lava_hold_range) it is the time since
+    // the first hold, holds of a tick with an approach between them are one wait. a longer gap than this is another wait
+    public static final int WAIT_GAP = 100;
+
+    public static int waited(int[] wait, int now, boolean clock) {
+        if (now < wait[1] || now - wait[1] > WAIT_GAP) {
+            wait[0] = 0;
+            wait[2] = now;
+        }
+        wait[0]++;
+        wait[1] = now;
+        return clock ? now - wait[2] + 1 : wait[0];
+    }
+
     public static final String WALK_AGAIN_SWITCH = "shore_walk_again";
     public static final int WALKS_AGAIN = 4;
 
