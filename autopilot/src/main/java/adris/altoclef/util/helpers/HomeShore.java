@@ -17,8 +17,8 @@ public final class HomeShore {
     // (Tuning home_shore_solid, a fix of 25 Dec 2026, on) and none this far under the sea's level, nor air between the top and that level:
     // a base's pad 9 over the open sea passed for land, and three legs of four minutes each went there or to a cell beside it
     static final int UNDER_SEA = 12;
-    // a leg takes this long at most, and a walk makes so many
-    public static final int LEG_TICKS = 4 * 1200;
+    // a leg takes this long at most, and a walk makes so many (the ones that got there took 92 to 133 s, 17 others 240 for nothing)
+    public static final int LEG_TICKS = 150 * 20;
     public static final int MAX_LEGS = 3;
     // a place tried before is not near the next
     static final int APART = 24;
@@ -152,7 +152,8 @@ public final class HomeShore {
     // (Tuning home_trail_again, a fault fix of 30 Dec 2026, on) the way back up the way down, refused for a warden seen by it in the last
     // five minutes, counted as tried: the three legs to land ran out one after another, and the one dry way up was never asked
     // for again (realfort-trekzo5 run 2, 40 minutes under a base in a frozen sea with the goods). so a refusal does not spend it,
-    // and a walk on it given up for a warden spends it only the third time
+    // and a walk on it given up for a warden spends it only the third time.
+    // and a leg to land asks every second, and ends for it: the way had been open for twenty minutes there
     public static final String AGAIN_SWITCH = "home_trail_again";
     static final int WARDEN_WALKS = 3;
 

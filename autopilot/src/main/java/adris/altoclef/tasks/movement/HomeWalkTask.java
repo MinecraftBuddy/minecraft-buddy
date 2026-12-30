@@ -324,6 +324,14 @@ public class HomeWalkTask extends Task {
             return null;
         }
         if (_shore != null) {
+            if (!_shore.isFinished(mod) && !_trailTried && _shoreTicks % 20 == 19 && trailFree(mod)) {
+                Debug.logInternal(String.format(Locale.ROOT, "home climb: the leg to land dropped after %d s, at %s: no warden seen by the way back up of late, that way now (home_trail_again)",
+                        _shoreTicks / 20, mod.getPlayer().blockPosition().toShortString()));
+                _shore = null;
+                // (not walked to its end, so it may be picked again)
+                _shores.remove(_shores.size() - 1);
+                return trailBack(mod, adris.altoclef.util.helpers.DownTrail.wayHome(), false, "on the leg to land");
+            }
             if (!_shore.isFinished(mod) && ++_shoreTicks < HomeShore.LEG_TICKS) {
                 setDebugState("To land first, the sea is over the way home");
                 return _shore;
@@ -353,16 +361,7 @@ public class HomeWalkTask extends Task {
             boolean warden = way != null && wardenOn(mod, way, "home_trail_back");
             // (home_trail_again) not walked, so not tried: asked again at the next stall, the warden may have dug itself away
             if (warden && HomeShore.askAgain(_trailWardens)) _trailTried = false;
-            if (way != null && !warden) {
-                int[] open = way.get(way.size() - 1);
-                Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s %s: back up the way down first, %d cells to the open at %d, %d, %d (home_trail_back)",
-                        at.toShortString(), dry ? "twice (home_trail_dry)" : "with the sea over it", way.size(), open[0], open[1], open[2]));
-                _stalled = false;
-                _trailSince = mod.getWorld().getGameTime();
-                _trailDry = dry;
-                _trail = new TrailBackTask(way, "home_trail_back");
-                return _trail;
-            }
+            if (way != null && !warden) return trailBack(mod, way, dry, dry ? "twice (home_trail_dry)" : "with the sea over it");
         }
         // (the legs to land are for the sea alone)
         if (dry) return null;
@@ -377,6 +376,25 @@ public class HomeWalkTask extends Task {
                 at.toShortString(), to.toShortString(), Math.hypot(land[0] - at.getX(), land[2] - at.getZ()), _shores.size()));
         _shore = new GetWithinRangeOfBlockTask(to, 2);
         return _shore;
+    }
+
+    // (home_trail_again) a way back up, and no warden seen by it of late: asked on a leg to land, that was refused it
+    private static boolean trailFree(AltoClef mod) {
+        if (!HomeShore.askAgain(0)) return false;
+        java.util.List<int[]> way = adris.altoclef.util.helpers.DownTrail.wayHome();
+        return way != null && adris.altoclef.util.helpers.WardenSpot.closes(way, 0, way.size(), mod.getPlayer()) == null;
+    }
+
+    private Task trailBack(AltoClef mod, java.util.List<int[]> way, boolean dry, String why) {
+        int[] open = way.get(way.size() - 1);
+        Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s %s: back up the way down first, %d cells to the open at %d, %d, %d (home_trail_back)",
+                mod.getPlayer().blockPosition().toShortString(), why, way.size(), open[0], open[1], open[2]));
+        _trailTried = true;
+        _stalled = false;
+        _trailSince = mod.getWorld().getGameTime();
+        _trailDry = dry;
+        _trail = new TrailBackTask(way, "home_trail_back");
+        return _trail;
     }
 
     // (Tuning home_surface_first) the climb to the open sky before a long walk home out of the deep, null when there is none to
