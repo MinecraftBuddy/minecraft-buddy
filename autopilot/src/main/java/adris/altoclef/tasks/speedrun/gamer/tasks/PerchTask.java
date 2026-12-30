@@ -41,6 +41,8 @@ public final class PerchTask extends Task {
     private int repillars;
     private boolean failed;
     private boolean onTop;
+    // (perch_settle) the tick the run's speed began to be let go of, -1 once the column is chosen
+    private long settling = -1;
     private int swings;
     private String hud = "Pillaring up to get out of reach";
 
@@ -64,6 +66,7 @@ public final class PerchTask extends Task {
         // a restart after a pause keeps the column it had, but the 30 tick clock starts over
         if (column == null) {
             restart(mod);
+            if (adris.altoclef.util.helpers.Tuning.get(PerchRules.SETTLE_SWITCH, 0) > 0) settling = mod.getWorld().getGameTime();
         }
         lastGain = mod.getWorld().getGameTime();
     }
@@ -93,6 +96,16 @@ public final class PerchTask extends Task {
         LocalPlayer player = mod.getPlayer();
         long now = mod.getWorld().getGameTime();
         boolean grounded = player.onGround();
+        if (settling >= 0) {
+            Vec3 v = player.getDeltaMovement();
+            if (!PerchRules.settled(v.x, v.z, grounded, now - settling)) {
+                hud = "Stopping to pillar up";
+                return null;
+            }
+            settling = -1;
+            topY = Double.NaN;
+            restart(mod);
+        }
         boolean top = grounded && player.getY() >= topY - TOP_SLACK;
         onTop = top;
         BlockPos here = player.blockPosition();
@@ -108,6 +121,8 @@ public final class PerchTask extends Task {
             top = false;
         }
         if (top) {
+            // (a blow that lifts it off the top is no pillar that stands still)
+            lastGain = now;
             hud = "Hitting from the top of a perch";
             hit(mod, player);
             return null;

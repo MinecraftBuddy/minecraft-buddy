@@ -911,6 +911,7 @@ public final class Tuning {
             // way down, the ghast shelter lets the climb go on: r44's shelter dug its own pillar down 16 under the portal
             // (PerchBall.climbShorter, GhastShelterChain.perchClimb)
             java.util.Map.entry("perch_climb_on", 1.0),
+            java.util.Map.entry(PerchRules.SETTLE_SWITCH, 1.0),
             // (13 Dec 2026, same) the edge brake holds whoever has the wheel and whether a path runs, while no move key of ours or
             // Baritone's is down: a fight's paused path kept it off and a cube's leftover push slid the body off a one-wide
             // bridge (realfort-t2d r81; EdgeBrake)

@@ -38,6 +38,17 @@ public final class PerchRules {
     public static final int REPERCH_MAX = 1;
     // the pillar went nowhere for this long (no height gained)
     public static final long PILLAR_TICKS = 30;
+    // (Tuning perch_settle, a fault fix of 30 Dec 2026, on) a perch begins out of a run, and its column was the block under the feet in that
+    // tick: the run's speed carried the buddy over one block border, then the next, and the pillar was given up as "left the column
+    // twice" within a second (18 of 56 perches in four days of the rig). So the keys go up first and the column is where it stops
+    public static final String SETTLE_SWITCH = "perch_settle";
+    // slower than this (blocks a tick) it slides under a tenth of a block more; and never longer than SETTLE_TICKS, a knock may keep it moving
+    public static final double SETTLE_SPEED = 0.05;
+    public static final long SETTLE_TICKS = 8;
+
+    public static boolean settled(double vx, double vz, boolean grounded, long ticks) {
+        return ticks >= SETTLE_TICKS || grounded && vx * vx + vz * vz < SETTLE_SPEED * SETTLE_SPEED;
+    }
     // projectile hits while perched that end it
     public static final int SHOTS_LEAVE = 2;
 
