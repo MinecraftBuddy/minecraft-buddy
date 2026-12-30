@@ -131,7 +131,7 @@ final class RunMemoryFork {
         // (way_out_trail) the way walked in the nether since the portal
         // (last_sea_cross) the last way over the sea to the portal under way, and the tip it began from
         RunMemory.register("last_cross", () -> LastCross.size(), () -> LastCross.forget(),
-                P + "util.helpers.LastCross#crossing", P + "util.helpers.LastCross#portal", P + "util.helpers.LastCross#tip",
+                P + "util.helpers.LastCross#crossing", P + "util.helpers.LastCross#dropping", P + "util.helpers.LastCross#portal", P + "util.helpers.LastCross#tip",
                 P + "util.helpers.LastCross#since", P + "util.helpers.LastCross#nearAt", P + "util.helpers.LastCross#best");
         RunMemory.register("way_out", () -> WayOut.size(), () -> WayOut.forget(),
                 P + "util.helpers.WayOut#POINTS", P + "util.helpers.WayOut#inNether", P + "util.helpers.WayOut#homeward");

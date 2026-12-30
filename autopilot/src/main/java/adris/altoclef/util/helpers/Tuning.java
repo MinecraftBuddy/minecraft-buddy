@@ -1551,6 +1551,9 @@ public final class Tuning {
             // (27 Dec 2026) stuck over the lava sea within 24 of the portal on the way out, with the blocks for it: the sea at a plain
             // edge's price until across (LastCross)
             java.util.Map.entry("last_sea_cross", 1.0),
+            // (30 Dec 2026, a fault fix, on) on that last way with the portal straight below: a fall of up to 10 onto its frame or
+            // platform, leaving 12 hp or more (LastCross.askDrop, MovementDescend.portalDrop)
+            java.util.Map.entry("portal_drop", 1.0),
             // (23 Dec 2026, a fault fix, on) the way out keeps the points over the lava sea too, the buddy's own bridge, and a miss on
             // it goes on to its far bank (WayOut, TrailBackTask.after)
             java.util.Map.entry("way_out_bridge", 1.0),

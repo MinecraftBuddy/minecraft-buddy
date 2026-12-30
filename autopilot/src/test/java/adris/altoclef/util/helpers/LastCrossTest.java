@@ -48,4 +48,30 @@ public class LastCrossTest {
         // a clock gone back, another world
         assertEquals(End.CAP, LastCross.tick(10, 6, 70, 2));
     }
+
+    // (portal_drop) the ledge of 30 Dec 2026, 13 above the portal
+    @Test
+    public void aFallIsAllowedOnlyOnACrossingAboveThePortal() {
+        assertFalse(LastCross.askDrop(20, false, 16, 83, 16));
+        LastCross.begin(PORTAL, 1000, 60, 14, 83, 14);
+        assertEquals(0, LastCross.drop());
+        assertFalse("a foe about", LastCross.askDrop(20, true, 14, 83, 14));
+        assertFalse("hp", LastCross.askDrop(17, false, 14, 83, 14));
+        assertTrue(LastCross.askDrop(20, false, 14, 83, 14));
+        assertEquals(LastCross.DROP_FALL, LastCross.drop());
+        // said once, and kept after the first fall has cost its hp
+        assertFalse(LastCross.askDrop(14, false, 16, 74, 16));
+        assertEquals(LastCross.DROP_FALL, LastCross.drop());
+        LastCross.forget();
+        assertEquals(0, LastCross.drop());
+    }
+
+    @Test
+    public void belowIsBetweenFourAndFourteenAndNearLevel() {
+        assertTrue(LastCross.below(PORTAL, 16, 74, 16));
+        assertTrue(LastCross.below(PORTAL, 16, 84, 22));
+        assertFalse(LastCross.below(PORTAL, 16, 73, 16));
+        assertFalse(LastCross.below(PORTAL, 16, 85, 16));
+        assertFalse(LastCross.below(PORTAL, 16, 80, 23));
+    }
 }

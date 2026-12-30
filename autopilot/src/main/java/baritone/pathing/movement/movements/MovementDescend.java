@@ -276,6 +276,10 @@ public class MovementDescend extends Movement {
                 res.cost = tentativeCost + context.placeBucketCost();
                 return true;
             }
+            if (!inPlainLimit && !context.hurtingFallsOk && context.portalDrop > 0) {
+                portalDrop(context, x, z, destX, destZ, newY, unprotectedFallHeight - 1, tentativeCost, ontoBlock, res);
+                return false;
+            }
             hurtingFall(context, destX, destZ, newY, unprotectedFallHeight - 1, tentativeCost, ontoBlock, res, inPlainLimit);
             return false;
         }
@@ -304,6 +308,56 @@ public class MovementDescend extends Movement {
         res.damage = damage;
         res.hurtFloor = floor;
     }
+
+    // (Tuning portal_drop, LastCross) the portal of the way out straight below with only air between: no movement builds a step down in
+    // the open, so a fall of up to context.portalDrop is taken when it leaves PORTAL_DROP_FLOOR hp and the landing holds a buddy that
+    // slides: floor or a wall beyond it along the fall and on both sides of it. The top of the portal's frame is one block wide, there
+    // one side is enough, for the way down beside the portal. The step off the frame, its height or less, needs none: the platform is
+    // one block wide on each side
+    private static void portalDrop(CalculationContext context, int x, int z, int destX, int destZ, int newY, int blocks, double tentativeCost, BlockState onto, MutableMoveResult res) {
+        int damage = ExperimentalMovement.fallDamage(blocks);
+        if (blocks > context.portalDrop || !ExperimentalMovement.canAffordFall(context.health, damage, CalculationContext.PORTAL_DROP_FLOOR)) {
+            return;
+        }
+        if (MovementHelper.avoidWalkingInto(onto) || onto.is(Blocks.MAGMA_BLOCK) || MovementHelper.isLava(context.get(destX, newY + 1, destZ))) {
+            return;
+        }
+        int dx = destX - x;
+        int dz = destZ - z;
+        boolean frame = onto.is(Blocks.OBSIDIAN) && context.getBlock(destX, newY - 1, destZ) == Blocks.NETHER_PORTAL;
+        boolean high = blocks > PORTAL_FRAME;
+        if (high && !holds(context, destX + dx, newY, destZ + dz)) {
+            return;
+        }
+        boolean left = high && holds(context, destX + dz, newY, destZ + dx);
+        boolean right = high && holds(context, destX - dz, newY, destZ - dx);
+        if (high && !(frame ? left || right : left && right)) {
+            return;
+        }
+        res.x = destX;
+        res.y = newY + 1;
+        res.z = destZ;
+        res.cost = tentativeCost + damage * context.fallDamageCost;
+        res.damage = damage;
+        res.hurtFloor = CalculationContext.PORTAL_DROP_FLOOR;
+    }
+
+    // whether a slide off a landing (its block at y) into this column ends on ground: a wall at the feet, or floor at most the frame's
+    // height below, no lava before it
+    private static boolean holds(CalculationContext context, int x, int y, int z) {
+        for (int down = -1; down <= PORTAL_FRAME; down++) {
+            BlockState state = context.get(x, y - down, z);
+            if (MovementHelper.isLava(state) || state.is(Blocks.MAGMA_BLOCK)) {
+                return false;
+            }
+            if (MovementHelper.canWalkOn(context, x, y - down, z, state)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final int PORTAL_FRAME = 4;
 
     // a clutch that misses at low hp is lethal, so below fastModeMinHealth it's not on the menu (see canAffordClutch).
     // only the clutch: the bucket and the plain falls don't care

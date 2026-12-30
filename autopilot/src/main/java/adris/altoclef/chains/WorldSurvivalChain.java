@@ -435,7 +435,12 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (adris.altoclef.util.helpers.LastCross.crossing()) {
             BlockPos at = player.blockPosition();
             var end = adris.altoclef.util.helpers.LastCross.tick(now, at.getX(), at.getY(), at.getZ());
-            if (end == adris.altoclef.util.helpers.LastCross.End.ON) return null;
+            if (end == adris.altoclef.util.helpers.LastCross.End.ON) {
+                if (adris.altoclef.util.helpers.LastCross.askDrop(player.getHealth(), foeAtPortal(mod), at.getX(), at.getY(), at.getZ())) {
+                    Debug.logInternal("last cross: the portal is below " + at.toShortString() + ", a fall onto it may cost hp (portal_drop)");
+                }
+                return null;
+            }
             _seaStuck.startOver();
             Debug.logInternal("last cross: over at " + at.toShortString() + ", " + switch (end) {
                 case THERE -> "at the portal";
@@ -676,6 +681,20 @@ public class WorldSurvivalChain extends SingleTaskChain {
             boolean shoots = e instanceof net.minecraft.world.entity.monster.Ghast && e.distanceTo(mod.getPlayer()) < 64
                     || e instanceof net.minecraft.world.entity.monster.Blaze && e.distanceTo(mod.getPlayer()) < 32;
             if (shoots && e.isAlive() && mod.getPlayer().hasLineOfSight(e)) return true;
+        }
+        return false;
+    }
+
+    // (portal_drop) a hostile about the portal's end of the way, calm zombified piglins left out
+    private static final double DROP_FOE = 10;
+
+    private boolean foeAtPortal(AltoClef mod) {
+        int[] end = adris.altoclef.util.helpers.WayOut.first();
+        if (end == null) return true;
+        for (var e : mod.getWorld().entitiesForRendering()) {
+            if (!(e instanceof net.minecraft.world.entity.monster.Enemy) || !e.isAlive()) continue;
+            if (e instanceof net.minecraft.world.entity.monster.zombie.ZombifiedPiglin z && !z.isAggressive()) continue;
+            if (e.distanceToSqr(end[0] + 0.5, end[1], end[2] + 0.5) <= DROP_FOE * DROP_FOE) return true;
         }
         return false;
     }

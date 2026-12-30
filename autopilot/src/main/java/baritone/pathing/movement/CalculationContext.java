@@ -157,6 +157,10 @@ public class CalculationContext {
     // (Tuning last_sea_cross) the last way over the sea to the portal is under way (LastCross): a sea node costs a plain edge's NODE_COST.
     // read once here, on the tick thread; not final so a test can set it
     public boolean seaPlain;
+    // (Tuning portal_drop, LastCross) how far a fall that hurts may go on that last way when the portal lies below, 0 for none, and
+    // the hp it must leave (MovementDescend.hurtingFall). read once here, on the tick thread; not final so a test can set it
+    public int portalDrop;
+    public static final double PORTAL_DROP_FLOOR = 12;
     // (Tuning camp_ceiling, off) every nether node with the feet above this y costs CliffAvoidance.CEILING_NODE_COST more: a
     // blaze camp walk that began near its spawner's level asks for it (CampCeiling). Integer.MAX_VALUE when none does. read
     // once here, on the tick thread; not final so a test can set it
@@ -354,6 +358,7 @@ public class CalculationContext {
         long now = world == null ? 0 : world.getGameTime();
         this.seaDearAbove = adris.altoclef.util.helpers.CampRouteLevel.seaDearAbove(now);
         this.seaPlain = adris.altoclef.util.helpers.LastCross.crossing();
+        this.portalDrop = adris.altoclef.util.helpers.LastCross.drop();
         this.campCeiling = adris.altoclef.util.helpers.CampCeiling.ceilingAt(now);
         this.flowEscape = world != null && FlowEscape.on() ? FlowEscape.current(now) : null;
         this.allowParkour =ExperimentalMovement.jumpMoveAllowed(nether, fastMode, Baritone.settings().allowParkour.value, jumpsOffUntil, now);

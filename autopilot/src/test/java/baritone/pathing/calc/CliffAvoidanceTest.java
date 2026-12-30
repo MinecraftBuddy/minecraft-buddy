@@ -73,13 +73,17 @@ public class CliffAvoidanceTest {
 
         // bag: blocks to bridge with
         Ctx(BlockStateInterface bsi, boolean nether, boolean bag) {
+            this(bsi, nether, bag, 20.0);
+        }
+
+        Ctx(BlockStateInterface bsi, boolean nether, boolean bag, double hp) {
             super(null, true, null, null, bsi, new ToolSet(null) {
                 @Override
                 public double getStrVsBlock(BlockState state) {
                     float hardness = state.getBlock().defaultDestroyTime();
                     return hardness < 0 ? -1 : hardness == 0 ? 1 : 8.0 / (hardness * 30);
                 }
-            }, bag, false, true, 0, 1.0f, 20.0, false);
+            }, bag, false, true, 0, 1.0f, hp, false);
             // no world to ask which dimension this is, so the test says
             this.cliffEdges = nether;
         }
@@ -467,5 +471,45 @@ public class CliffAvoidanceTest {
         // the case it is for: at 45 degrees no step of a bridge pays the sea's price, along an axis it does
         org.junit.Assert.assertNull(lastWay(16, 16, false, false));
         assertNotNull(lastWay(23, 0, false, false));
+    }
+
+    // (portal_drop) the buddy's bridge at y 108 over the lava sea along x, right above the portal it came in by: frame of obsidian in
+    // the x plane at z 0, its portal cells at y 96 to 98, a platform of 4 by 3 under it. where a standing search of two seconds ends
+    private static BetterBlockPos dropWay(int drop, double hp, boolean platform) {
+        MapWorld w = new MapWorld();
+        for (int x = -40; x <= 40; x++) {
+            for (int z = -40; z <= 40; z++) w.set(x, 30, z, Blocks.LAVA.defaultBlockState());
+        }
+        for (int x = -12; x <= 0; x++) w.set(x, 108, 1, Blocks.NETHERRACK.defaultBlockState());
+        for (int x = -1; x <= 2; x++) {
+            for (int y = 95; y <= 99; y++) w.set(x, y, 0, Blocks.OBSIDIAN.defaultBlockState());
+            if (platform) for (int z = -1; z <= 1; z++) w.set(x, 95, z, Blocks.OBSIDIAN.defaultBlockState());
+        }
+        for (int x = 0; x <= 1; x++) {
+            for (int y = 96; y <= 98; y++) w.set(x, y, 0, Blocks.NETHER_PORTAL.defaultBlockState());
+        }
+        Ctx ctx = new Ctx(w, true, true, hp);
+        ctx.seaPlain = true;
+        ctx.portalDrop = drop;
+        BetterBlockPos start = new BetterBlockPos(0, 109, 1);
+        AStarPathFinder pf = new AStarPathFinder(start, start.x, start.y, start.z, new GoalBlock(0, 96, 0), new Favoring(null, ctx), ctx);
+        pf.quiet();
+        try {
+            ctx.claimSearchCaches();
+            return pf.calculate0(500, 2000).map(IPath::getDest).orElse(null);
+        } finally {
+            ctx.releaseSearchCaches();
+        }
+    }
+
+    @Test
+    public void aPortalStraightBelowIsReachedByAFallOntoItsFrame() {
+        assertEquals(new BetterBlockPos(0, 96, 0), dropWay(10, 20, true));
+        BetterBlockPos without = dropWay(0, 20, true);
+        assertTrue("without the fall: " + without, without == null || without.y > 100);
+        BetterBlockPos weak = dropWay(10, 15, true);
+        assertTrue("9 blocks cost 6, 15 hp leaves 9: " + weak, weak == null || weak.y > 100);
+        BetterBlockPos bare = dropWay(10, 20, false);
+        assertTrue("a frame with no floor beside it: " + bare, bare == null || bare.y > 100);
     }
 }
