@@ -50,6 +50,9 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
     // shaft that dug sideways, where four cells further down were out of reach (realfort-woedemet r10)
     private volatile double[][] _boom;
 
+    // (Tuning warden_run_far, off; WardenSpot) the angry and agitated wardens after the buddy, {x, y, z} each, null for none
+    private volatile double[][] _roused;
+
     // null maker = no world to ask, nothing is rejected (the tests, mostly). the cells are a chunk copy for the pathfinder
     // thread, so refresh swaps in a fresh one now and then or a long run would judge new ground by an old snapshot
     private static final int CELLS_EVERY = 20;
@@ -112,6 +115,11 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
     @Override
     public void refresh() {
         _boom = adris.altoclef.util.helpers.WardenSpot.booming(_crowd.get());
+        double[][] had = _roused;
+        _roused = adris.altoclef.util.helpers.WardenSpot.roused(_crowd.get());
+        if (_roused != null && had == null) {
+            adris.altoclef.Debug.logInternal("warden_run_far: this run's legs end " + (int) adris.altoclef.util.helpers.WardenSpot.CROWD + " across from the warden");
+        }
         super.refresh();
         ++_refreshes;
         if (_cellsMaker != null && _refreshes % CELLS_EVERY == 0) _cells = _cellsMaker.get();
@@ -157,7 +165,7 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
         double[][] boom = _boom;
         boolean far = boom != null ? adris.altoclef.util.helpers.WardenSpot.boomShort(boom, x + 0.5, y, z + 0.5) <= 0
                 : CrowdRepulsion.farFromOrigin(_originX, _originZ, _farDistance, x + 0.5, z + 0.5);
-        return far && super.isInGoal(x, y, z)
+        return far && adris.altoclef.util.helpers.WardenSpot.farShort(_roused, x + 0.5, z + 0.5) <= 0 && super.isInGoal(x, y, z)
                 && !lavaAround(x, y, z) && !onTheRim(x, y, z);
     }
 
@@ -180,6 +188,8 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
         double h = super.heuristic(x, y, z) + (boom != null
                 ? adris.altoclef.util.helpers.WardenSpot.boomShort(boom, x + 0.5, y, z + 0.5) * CrowdRepulsion.COST_PER_BLOCK
                 : CrowdRepulsion.originHeuristic(_originX, _originZ, _farDistance, x + 0.5, z + 0.5));
+        double[][] roused = _roused;
+        if (roused != null) h += adris.altoclef.util.helpers.WardenSpot.farCost(roused, x + 0.5, z + 0.5);
         if (!_lineBound) return h;
         Line line = _line.get();
         return line == null ? h : h + line.cost(x, y, z);
@@ -306,5 +316,9 @@ public class GoalCommittedRun extends GoalRunAwayFromCrowd implements SearchSnap
     // the tests' wardens, as refresh would have seen them
     void boomAt(double[][] wardens) {
         _boom = wardens;
+    }
+
+    void rousedAt(double[][] wardens) {
+        _roused = wardens;
     }
 }

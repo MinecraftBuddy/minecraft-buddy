@@ -164,6 +164,34 @@ public final class WardenSpot {
         return at.isEmpty() ? null : at.toArray(new double[0][]);
     }
 
+    // (Tuning warden_run_far, 31 Dec 2026, off) a run's legs end RUN_FAR across from an angry or agitated warden, not where they end from
+    // other mobs (17): the run is over at 24 only, and between the two the buddy stood or went a cell at a time till the warden was
+    // within its boom's 15 again (realfort-gangweer2-proef r1, r4, r9). as far as one is still listed (CROWD); no other end of the run
+    public static final String FAR_SWITCH = "warden_run_far";
+    static final double RUN_FAR = CROWD;
+    // its pull beside the crowd's, which is a mean over all of it: four zombies cut the warden's to a fifth
+    static final double FAR_PULL = 4;
+
+    /** The places of the crowd's angry and agitated wardens, null for none or with the switch off. */
+    public static double[][] roused(List<? extends Entity> crowd) {
+        if (crowd == null || Tuning.get(FAR_SWITCH, 0) <= 0) return null;
+        List<double[]> at = new ArrayList<>();
+        for (Entity e : crowd) if (booms(e)) at.add(new double[]{e.getX(), e.getY(), e.getZ()});
+        return at.isEmpty() ? null : at.toArray(new double[0][]);
+    }
+
+    /** The blocks a cell is short of RUN_FAR across from the nearest of them; the height counts for nothing (pure). */
+    public static double farShort(double[][] wardens, double x, double z) {
+        double most = 0;
+        if (wardens != null) for (double[] w : wardens) most = Math.max(most, RUN_FAR - Math.hypot(x - w[0], z - w[2]));
+        return most;
+    }
+
+    /** What that costs a run's search, in ticks (pure). */
+    public static double farCost(double[][] wardens, double x, double z) {
+        return farShort(wardens, x, z) * FAR_PULL * CrowdRepulsion.COST_PER_BLOCK;
+    }
+
     /** The blocks a cell is short of being out of every boom's reach, the nearer way of across and height; 0 when it is out (pure). */
     public static double boomShort(double[][] wardens, double x, double y, double z) {
         double most = 0;

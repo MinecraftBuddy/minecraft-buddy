@@ -1702,6 +1702,8 @@ public final class Tuning {
             // with an angry one about (CombatCommit.wardenNoPerch)
             java.util.Map.entry(WardenSpot.ORE_SWITCH, 1.0),
             java.util.Map.entry(WardenSpot.PERCH_SWITCH, 1.0),
+            // (31 Dec 2026, off till its own smoke) the legs of a run end 32 across from a roused warden
+            java.util.Map.entry(WardenSpot.FAR_SWITCH, 0.0),
             java.util.Map.entry(WardenSpot.PATH_SWITCH, 1.0),
             // (28 Dec 2026, a fix) and wider round one that was after the buddy of late (WardenSpot.pathRadius)
             java.util.Map.entry(WardenSpot.WIDE_SWITCH, 1.0),

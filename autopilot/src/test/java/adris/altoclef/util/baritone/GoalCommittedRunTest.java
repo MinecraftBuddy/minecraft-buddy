@@ -133,4 +133,18 @@ public class GoalCommittedRunTest {
         assertTrue(goal.heuristic(100, 50, 200) < goal.heuristic(100, 51, 200));
         assertEquals(0, goal.heuristic(100, 42, 200), 0);
     }
+
+    // (warden_run_far) the leg's end lay at 17 from an angry warden and the run's at 24: in between it stood (gangweer2 r1, r4, r9)
+    @Test
+    public void aRunsLegFromAnAngryWardenEndsFurtherOff() {
+        GoalCommittedRun goal = quietRun();
+        assertTrue(goal.isInGoal(100, 64, 234));
+        goal.rousedAt(new double[][]{{100.5, 64, 210.5}});
+        assertFalse(goal.isInGoal(100, 64, 234));
+        assertTrue(goal.isInGoal(100, 64, 243));
+        // no end in height, and each block further off is worth more
+        assertFalse(goal.isInGoal(100, 30, 234));
+        assertTrue(goal.heuristic(100, 64, 235) < goal.heuristic(100, 64, 234));
+        assertEquals(0, goal.heuristic(100, 64, 243), 0);
+    }
 }
