@@ -28,8 +28,13 @@ public final class BeeNest {
     public static final long REFILL = 6000;
     // a nest sheared is gone back to from this far
     public static final double BACK_RANGE = 300;
-    // the server's usual simulation distance, ten chunks: a nest farther off stands still
+    // the usual simulation distance, ten chunks: a nest farther off stands still
     public static final double REACH = 160;
+
+    // how far a nest still fills on this server, which tells its simulation distance in chunks; REACH when it is not told
+    public static double reach(int simulationChunks) {
+        return simulationChunks > 0 ? Math.min(REACH, simulationChunks * 16.0) : REACH;
+    }
 
     // (Tuning nest_wait, a fault fix of 21 Dec 2026, on) a nest waited at whose honey has not risen in this many ticks of day
     // or rain (waitCounts) is let go, for another nest or a search for one: two orders waited out their half hour at one nest that
@@ -223,10 +228,14 @@ public final class BeeNest {
     }
 
     // leave the nest waited at for this one: for one seen full; for one that may well be full from a nest nothing is known of,
-    // or when it stands within REACH. Out of the server's reach a nest gets no honey while its clock runs on: two nests sheared
+    // or when it stands within reach. Out of the server's reach a nest gets no honey while its clock runs on: two nests sheared
     // before, 290 blocks apart, sent the order to and fro for its last 19 minutes (cascade, realfort-honing4-blok run 1)
     public static boolean rather(Nest other, int rankHere) {
-        return other != null && other.rank() < rankHere && (other.rank() == 0 || other.rank() == 1 && (rankHere == 3 || other.distance() <= REACH));
+        return rather(other, rankHere, REACH);
+    }
+
+    public static boolean rather(Nest other, int rankHere, double reach) {
+        return other != null && other.rank() < rankHere && (other.rank() == 0 || other.rank() == 1 && (rankHere == 3 || other.distance() <= reach));
     }
 
     public static boolean on() {

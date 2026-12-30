@@ -83,6 +83,11 @@ public class BeeNestTest {
         // a maybe out of the server's reach: only from a nest nothing is known of; one seen full from anywhere
         assertFalse(BeeNest.rather(nest(1, 290, -1, BeeNest.REFILL), here));
         assertTrue(BeeNest.rather(nest(1, 290, -1, BeeNest.REFILL), BeeNest.rank(0, -1)));
+        // a server that runs five chunks round a player: one 137 off has stood still
+        assertFalse(BeeNest.rather(nest(1, 137, -1, BeeNest.REFILL), here, BeeNest.reach(5)));
+        assertTrue(BeeNest.rather(nest(1, 70, -1, BeeNest.REFILL), here, BeeNest.reach(5)));
+        assertEquals(BeeNest.REACH, BeeNest.reach(12), 0);
+        assertEquals(BeeNest.REACH, BeeNest.reach(0), 0);
     }
 
     // cells from right under the nest down: '.' open, '#' ground, 'x' in the way and no ground (a fence, water)

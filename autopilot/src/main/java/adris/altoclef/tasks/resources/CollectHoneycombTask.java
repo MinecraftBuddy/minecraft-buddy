@@ -126,7 +126,7 @@ public class CollectHoneycombTask extends ResourceTask {
                 BeeNest.notFull(_nest, mod.getWorld().getGameTime());
                 int here = BeeNest.rank(state.getValue(BlockStateProperties.LEVEL_HONEY), BeeNest.since(_nest, mod.getWorld().getGameTime()));
                 BeeNest.Nest other = BeeNest.best(nests(mod));
-                if (BeeNest.rather(other, here) && !other.pos().equals(_nest)) {
+                if (BeeNest.rather(other, here, BeeNest.reach(mod.getWorld().getServerSimulationDistance())) && !other.pos().equals(_nest)) {
                     take(other);
                     return null;
                 }
