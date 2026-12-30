@@ -48,9 +48,12 @@ public final class LavaShore {
 
     public static final String WALK_AGAIN_SWITCH = "shore_walk_again";
     public static final int WALKS_AGAIN = 4;
+    // a foe close by gets more of them, not all of them: with a blaze three below a ledge no swing ever came between a walk and the
+    // next approach. walks of the usual length run into the tick cap well before this one
+    public static final int WALKS_AGAIN_NEAR = 8;
 
     public static boolean walksSpent(int again, double foeDist, double foeRange) {
-        return again > WALKS_AGAIN && foeDist > foeRange;
+        return again > (foeDist > foeRange ? WALKS_AGAIN : WALKS_AGAIN_NEAR);
     }
 
     // how close lava has to be (horizontally) for a spot to count as a shore

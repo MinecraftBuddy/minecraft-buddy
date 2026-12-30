@@ -816,6 +816,8 @@ public class LavaShoreTest {
         assertFalse("the first walks are the point of it", LavaShore.walksSpent(LavaShore.WALKS_AGAIN, 12, 3.5));
         assertTrue(LavaShore.walksSpent(LavaShore.WALKS_AGAIN + 1, 12, 3.5));
         assertFalse("a foe on us is walked away from the lava with", LavaShore.walksSpent(LavaShore.WALKS_AGAIN + 1, 3, 3.5));
+        assertFalse(LavaShore.walksSpent(LavaShore.WALKS_AGAIN_NEAR, 3, 3.5));
+        assertTrue("not for ever, it may stand under a ledge", LavaShore.walksSpent(LavaShore.WALKS_AGAIN_NEAR + 1, 3, 3.5));
     }
 
     // (lava_hold_range) lava on a long walk is the path's to go round, the hold is for a foe near enough to knock us in
