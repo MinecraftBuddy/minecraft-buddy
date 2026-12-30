@@ -36,6 +36,16 @@ public final class LowRoof {
     // 0.875 blocks of sinking at no sprint in water, same budget as SwimEscape.SINK_TICKS. the room is about 0.6 lower at most
     static final int LIP_TICKS = 40;
 
+    // (Tuning low_roof_bob, a fault fix of 30 Dec 2026, on) the same with the swim setting off. the old bob holds jump until the feet
+    // are 0.6 over dest's block, so at the lip of a two high passage with a block of water in it the head hits the roof, whichever
+    // cell of it the path picks. a walk home went to and fro before one for twenty minutes: seventy steps in, all timed out
+    static final String BOB_SWITCH = "low_roof_bob";
+
+    // a pillar keeps its own keys (it says no to the swim), with the swim setting off it's the switch that decides
+    static boolean asked(boolean movementSwims, boolean swimOn, boolean bobOn, boolean inWater) {
+        return movementSwims && inWater && (swimOn || bobOn);
+    }
+
     enum Forward {
         GO, HOLD, GIVE_UP
     }

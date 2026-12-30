@@ -913,6 +913,9 @@ public final class Tuning {
             java.util.Map.entry("perch_climb_on", 1.0),
             java.util.Map.entry("shore_walk_again", 1.0),
             java.util.Map.entry("lava_hold_range", 1.0),
+            // (30 Dec 2026, a fault fix) at a passage two high with water in it the walk sinks before it goes in, instead of holding jump
+            // with the head against the roof (LowRoof.asked)
+            java.util.Map.entry("low_roof_bob", 1.0),
             java.util.Map.entry(PerchRules.SETTLE_SWITCH, 1.0),
             // (13 Dec 2026, same) the edge brake holds whoever has the wheel and whether a path runs, while no move key of ours or
             // Baritone's is down: a fight's paused path kept it off and a cube's leftover push slid the body off a one-wide

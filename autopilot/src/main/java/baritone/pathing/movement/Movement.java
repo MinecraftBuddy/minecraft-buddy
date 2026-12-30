@@ -460,7 +460,7 @@ public abstract class Movement implements IMovement, MovementHelper {
     private void checkLowRoof() {
         lowRoofOwn = false;
         lowRoofDest = false;
-        if (!swimAllowed() || !ExperimentalMovement.allowSwimming() || !ctx.player().isInWater()) {
+        if (!LowRoof.asked(swimAllowed(), ExperimentalMovement.allowSwimming(), Tuning.get(LowRoof.BOB_SWITCH, 0) > 0, ctx.player().isInWater())) {
             return;
         }
         int feet = Mth.floor(ctx.player().getY());

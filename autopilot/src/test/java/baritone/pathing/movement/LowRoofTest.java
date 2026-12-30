@@ -135,6 +135,16 @@ public class LowRoofTest {
         return LowRoof.tooLow(column(room), Y);
     }
 
+    // (low_roof_bob) the bob needs the roof watched as much as the swim does
+    @Test
+    public void theRoofIsWatchedWithTheSwimSettingOff() {
+        assertTrue(LowRoof.asked(true, false, true, true));
+        assertTrue(LowRoof.asked(true, true, false, true));
+        assertFalse("switched off, the old bob", LowRoof.asked(true, false, false, true));
+        assertFalse("a pillar keeps its keys", LowRoof.asked(false, true, true, true));
+        assertFalse("on dry land", LowRoof.asked(true, true, true, false));
+    }
+
     @Test
     public void oneAirCellOverTheWaterIsTheRoomFromTheBug() {
         assertTrue(tooLow(new Room().set(Y, water()).set(Y + 2, stone())));
