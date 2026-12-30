@@ -196,7 +196,7 @@ public class HomeShoreTest {
     @Test
     public void aWardenDoesNotSpendTheWayBackUp() {
         assertTrue(HomeShore.askAgain(0));
-        assertTrue(HomeShore.askAgain(2));
-        assertFalse(HomeShore.askAgain(3));
+        // but one met on it does
+        assertFalse(HomeShore.askAgain(1));
     }
 }

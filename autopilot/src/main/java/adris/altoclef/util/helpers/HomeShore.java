@@ -151,12 +151,12 @@ public final class HomeShore {
 
     // (Tuning home_trail_again, a fault fix of 30 Dec 2026, on) the way back up the way down, refused for a warden seen by it in the last
     // five minutes, counted as tried: the three legs to land ran out one after another, and the one dry way up was never asked
-    // for again (realfort-trekzo5 run 2, 40 minutes under a base in a frozen sea with the goods). so a refusal does not spend it,
-    // and a walk on it given up for a warden spends it only the third time.
-    // no leg to land is broken off for it: a warden's minute of quiet runs only with a player near, so far from it nobody knows that it
-    // is gone, and a leg was dropped after 184 s for a warden that sat there still (realfort-gangweer2-proef run 7)
+    // for again (realfort-trekzo5 run 2, 40 minutes under a base in a frozen sea with the goods). so a refusal does not spend it;
+    // a walk on it given up for a warden does: six such walks were begun again and the warden sat there each time, the last one
+    // killed the buddy (realfort-gangweer-proef r6 and r7, gangweer2 r7). its minute of quiet, after which it digs itself away, runs
+    // only with a player near, so far from it nobody knows that it is gone
     public static final String AGAIN_SWITCH = "home_trail_again";
-    static final int WARDEN_WALKS = 3;
+    static final int WARDEN_WALKS = 1;
 
     /** Whether the way back up may be asked for again after a warden kept the buddy off it, given up wardens times on the walk. */
     public static boolean askAgain(int wardens) {
