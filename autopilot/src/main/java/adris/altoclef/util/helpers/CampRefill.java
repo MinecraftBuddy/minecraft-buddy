@@ -58,6 +58,15 @@ public final class CampRefill {
         return columns((x, y, z) -> SeaStuck.overSea(cells, false, x, y, z, true), x0, y0, z0, x1, y1, z1) + Math.max(0, y1 - y0);
     }
 
+    // the columns over the sea or a deep drop alone, on the way back to a place to dig, and whether they are a crossing. pure
+    public static int sea(CliffAvoidance.Cells cells, int x0, int y0, int z0, int x1, int y1, int z1) {
+        return columns((x, y, z) -> SeaStuck.overSea(cells, false, x, y, z, true), x0, y0, z0, x1, y1, z1);
+    }
+
+    public static boolean across(int sea) {
+        return sea > LAST;
+    }
+
     // a column of that way, the feet at y
     interface Column {
         boolean counts(int x, int y, int z);

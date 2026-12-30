@@ -815,6 +815,9 @@ public final class Tuning {
             // (18 Dec 2026, with camp_refill; on since 21 Dec 2026, brug2) before the camp walk's bridge leaves firm ground: the
             // blocks its path will place, and some spare, against the bag; short, the difference is dug there first (CampRefill.gate)
             java.util.Map.entry("camp_bank_gate", 1.0),
+            // (30 Dec 2026, a fault fix, on) that check never sends the walk back over the sea to dig: the first ground with room on this
+            // side of it (CampRefillStep.gate)
+            java.util.Map.entry("camp_gate_across", 1.0),
             // (18 Dec 2026, a fix) the obsidian of a lit nether portal's frame is never broken by a path or a mine
             // (MovementHelper.portalFrame): a path to a stem under the base portal's nether side broke its frame
             java.util.Map.entry("portal_frame_keep", 1.0),

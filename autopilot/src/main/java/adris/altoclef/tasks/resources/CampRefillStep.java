@@ -205,6 +205,22 @@ final class CampRefillStep {
                     + " blocks in the bag, " + places + " to place (" + count + "), the end " + tipOver + " over the spawner at "
                     + spawner.toShortString() + " (too high over " + CampRefill.TOO_HIGH + "), refills " + _refills + ", reached " + _reached);
         }
+        BlockPos last = _firm.isEmpty() ? null : _firm.get(_firm.size() - 1);
+        boolean here = last != null && last.closerThan(feet, 3) && _room.contains(last);
+        // (Tuning camp_gate_across, a fault fix of 30 Dec 2026, on) the place to dig is back over the sea: the shore said no with 95
+        // blocks or more, the bridge took them, and on the far land's edge, with no room there, the last place with room was the shore
+        // 57 back. 5 of 7 refills at one fortress went back like that, 88 to 181 s each. Not now: the first ground with room on this side
+        int place = here || _firm.isEmpty() ? -1 : inlandAt(CampRefill.INLAND);
+        if (place >= 0 && adris.altoclef.util.helpers.Tuning.get("camp_gate_across", 0) > 0) {
+            BlockPos back = _firm.get(place);
+            int sea = CampRefill.sea(CliffAvoidance.of(new BlockStateInterface(mod.getClientBaritone().getPlayerContext(), true)),
+                    feet.getX(), feet.getY(), feet.getZ(), back.getX(), back.getY(), back.getZ());
+            if (CampRefill.across(sea)) {
+                return gateWhy(now, "across", "the ground for the dig at " + back.toShortString() + " is back over " + sea + " blocks of sea from "
+                        + feet.toShortString() + ": on till there is room on this side, " + spare + " blocks in the bag, " + places
+                        + " to place (camp_gate_across)");
+            }
+        }
         _gateWhyKind = null;
         _gated = true;
         _gating = true;
@@ -214,8 +230,6 @@ final class CampRefillStep {
         clock(now);
         // (no step further back after a dry dig here: the walk goes on, and the refill on the bridge is still there)
         _further = true;
-        BlockPos last = _firm.isEmpty() ? null : _firm.get(_firm.size() - 1);
-        boolean here = last != null && last.closerThan(feet, 3) && _room.contains(last);
         _back = here || _firm.isEmpty() ? feet.immutable() : inland(CampRefill.INLAND);
         if (_back == null) _back = feet.immutable();
         _backWalk = new GetWithinRangeOfBlockTask(_back, 2);
@@ -278,14 +292,18 @@ final class CampRefillStep {
     }
 
     // some way in from the shore's edge, over the ground the walk came
-    private BlockPos inland(int apart) {
+    private int inlandAt(int apart) {
         BlockPos last = _firm.get(_firm.size() - 1);
         boolean[] room = new boolean[_firm.size()];
         for (int k = 0; k < room.length; k++) room[k] = _room.contains(_firm.get(k));
-        int i = CampRefill.inland(_firm.stream().mapToDouble(p -> Math.sqrt(p.distSqr(last))).toArray(), room, apart);
+        return CampRefill.inland(_firm.stream().mapToDouble(p -> Math.sqrt(p.distSqr(last))).toArray(), room, apart);
+    }
+
+    private BlockPos inland(int apart) {
+        int i = inlandAt(apart);
         if (i < 0) return null;
-        log("ground for the dig at " + _firm.get(i).toShortString() + (room[i] ? ", room on all sides" : ", near a drop, none with room known")
-                + " (" + _room.size() + " of " + room.length + " places with room)");
+        log("ground for the dig at " + _firm.get(i).toShortString() + (_room.contains(_firm.get(i)) ? ", room on all sides" : ", near a drop, none with room known")
+                + " (" + _room.size() + " of " + _firm.size() + " places with room)");
         return _firm.get(i);
     }
 

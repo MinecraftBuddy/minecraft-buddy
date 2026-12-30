@@ -119,4 +119,22 @@ public class CampRefillTest {
         assertFalse(CampRefill.gateWaits(CampRefill.TOO_HIGH));
         assertFalse(CampRefill.gateWaits(-20));
     }
+
+    // (camp_gate_across) the far land's edge of 30 Dec 2026: the last ground with room is the shore, the sea between; the buddy's own
+    // bridge on it, one block thick at y 63, is no ground
+    @Test
+    public void aPlaceToDigBackOverTheSeaIsAcross() {
+        baritone.pathing.movement.CliffAvoidance.Cells cells = (x, y, z) -> {
+            if (x <= 0 || x >= 51) return y <= 63 ? baritone.pathing.movement.CliffAvoidance.Cell.SOLID : baritone.pathing.movement.CliffAvoidance.Cell.OPEN;
+            if (y == 63 && z == 0) return baritone.pathing.movement.CliffAvoidance.Cell.SOLID;
+            return y <= 30 ? baritone.pathing.movement.CliffAvoidance.Cell.LAVA : baritone.pathing.movement.CliffAvoidance.Cell.OPEN;
+        };
+        assertEquals(50, CampRefill.sea(cells, 52, 64, 0, -6, 64, 0));
+        // up two blocks to the shore: where the line is a block or two over the bridge, its block is in the way of the sea under it
+        int back = CampRefill.sea(cells, 52, 64, 0, -6, 66, 0);
+        assertTrue(String.valueOf(back), back >= 30 && CampRefill.across(back));
+        // further in on the same land, over a gap of a few blocks too
+        assertFalse(CampRefill.across(CampRefill.sea(cells, 52, 64, 0, 70, 70, 12)));
+        assertFalse(CampRefill.across(CampRefill.LAST));
+    }
 }
