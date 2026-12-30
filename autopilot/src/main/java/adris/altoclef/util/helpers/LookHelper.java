@@ -542,7 +542,7 @@ public interface LookHelper {
         }
 
         // Set the player's yaw and pitch (whole: the callers act on this look in the same tick; turn_cap is for Baritone's own)
-        mod.getPlayer().setYRot(rotation.getYaw());
+        mod.getPlayer().setYRot(TurnCap.near(mod.getPlayer().getYRot(), rotation.getYaw()));
         mod.getPlayer().setXRot(rotation.getPitch());
     }
 
@@ -557,7 +557,7 @@ public interface LookHelper {
         mod.getClientBaritone().getLookBehavior().updateTargetFull(rotation, true);
 
         // Set the player's yaw and pitch (whole: the callers act on this look in the same tick; turn_cap is for Baritone's own)
-        mod.getPlayer().setYRot(rotation.getYaw());
+        mod.getPlayer().setYRot(TurnCap.near(mod.getPlayer().getYRot(), rotation.getYaw()));
         mod.getPlayer().setXRot(rotation.getPitch());
     }
 

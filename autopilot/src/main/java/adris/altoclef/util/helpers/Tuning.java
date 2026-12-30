@@ -752,6 +752,7 @@ public final class Tuning {
             // (19 Dec 2026, a fix) and on the ground the walk keys wait for such a look, two ticks at most (TurnCap.holdsWalk): a dig on the
             // walk pushed the body off its own bridge while the head was still turning
             java.util.Map.entry(TurnCap.WALK_HOLD, 1.0),
+            java.util.Map.entry(TurnCap.SHORT_WAY, 1.0),
             // (19 Dec 2026, a fix) a bridge whose next block lies in the bag swaps it into the hand standing on its last block, not
             // hanging over the drop, where no swap goes out (MovementTraverse.waitForSwap)
             java.util.Map.entry("bridge_swap_first", 1.0),

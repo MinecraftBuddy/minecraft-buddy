@@ -322,7 +322,7 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
         public final Rotation peekRotation(final Rotation rotation) {
             final Rotation prev = this.getPrevRotation();
 
-            float desiredYaw = rotation.getYaw();
+            float desiredYaw = adris.altoclef.util.helpers.TurnCap.near(prev.getYaw(), rotation.getYaw());
             float desiredPitch = rotation.getPitch();
 
             // In other words, the target doesn't care about the pitch, so it used playerRotations().getPitch()
@@ -344,7 +344,7 @@ public final class LookBehavior extends Behavior implements ILookBehavior {
         final Rotation peekPlain(final Rotation rotation) {
             final Rotation prev = this.getPrevRotation();
             return new Rotation(
-                    this.calculateMouseMove(prev.getYaw(), rotation.getYaw()),
+                    this.calculateMouseMove(prev.getYaw(), adris.altoclef.util.helpers.TurnCap.near(prev.getYaw(), rotation.getYaw())),
                     this.calculateMouseMove(prev.getPitch(), rotation.getPitch())
             ).clamp();
         }

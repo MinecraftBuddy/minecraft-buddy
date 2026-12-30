@@ -233,7 +233,7 @@ final class Water {
 		}
 		if (inv.getSelectedSlot() != bucketSlot) inv.setSelectedSlot(bucketSlot);
 		if (!p.getMainHandItem().is(Items.WATER_BUCKET)) { putBack(mc, p); return false; }
-		p.setYRot(yaw);
+		p.setYRot(p.getYRot() + Mth.wrapDegrees(yaw - p.getYRot()));   // the short way round, as a mouse turns
 		p.setXRot(pitch);
 		InteractionResult r = mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
 		if (!r.consumesAction()) { putBack(mc, p); return false; }
@@ -297,7 +297,7 @@ final class Water {
 		Vec3 view = Vec3.directionFromRotation(pitch, yaw);
 		BlockHitResult seen = level.clip(new ClipContext(eye, eye.add(view.scale(p.blockInteractionRange())), ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, p));
 		if (seen.getType() != HitResult.Type.BLOCK || !seen.getBlockPos().equals(poured)) return;
-		p.setYRot(yaw);
+		p.setYRot(p.getYRot() + Mth.wrapDegrees(yaw - p.getYRot()));   // the short way round, as a mouse turns
 		p.setXRot(pitch);
 		InteractionResult r = mc.gameMode.useItem(p, InteractionHand.MAIN_HAND);
 		if (!r.consumesAction() || !p.getMainHandItem().is(Items.WATER_BUCKET)) return;

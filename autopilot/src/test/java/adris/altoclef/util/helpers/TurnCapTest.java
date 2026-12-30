@@ -82,6 +82,18 @@ public class TurnCapTest {
     }
 
     @Test
+    public void aYawIsSetTheShortWayRound() {
+        float a = TurnCap.shortWay(720.007f, 180f);
+        assertTrue("a half turn at most, not a turn and a half: " + a, Math.abs(a - 720.007f) <= 180f);
+        assertEquals("the same heading", 180.0, ((a % 360) + 360) % 360, 0.001);
+        assertEquals("no turn when the head is there already", 720f, TurnCap.shortWay(720f, 0f), 0.001f);
+        assertEquals("over the north", 190f, TurnCap.shortWay(170f, -170f), 0.001f);
+        assertEquals("far round the other way", -6200f + 10f, TurnCap.shortWay(-6200f, -6200f % 360f + 10f), 0.01f);
+        assertEquals("within half a turn it stays itself", 90.3f, TurnCap.shortWay(-20f, 90.3f), 0f);
+        assertEquals(180f, TurnCap.shortWay(0f, 180f), 0f);
+    }
+
+    @Test
     public void onlyALookThatClicksIsCapped() {
         assertTrue(TurnCap.free(false));
         assertFalse(TurnCap.free(true));

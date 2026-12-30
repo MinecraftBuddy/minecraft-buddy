@@ -54,6 +54,23 @@ public final class TurnCap {
         return new float[]{(float) (fromYaw + dy * k), (float) (fromPitch + dp * k)};
     }
 
+    // (Tuning turn_short_way, a fix of 30 Dec 2026, on) a look set as a compass yaw (0 to 360) on a head that had gone round twice turned it
+    // back round in one tick: from 720 to 180, a turn and a half. No mouse does that, and Vulcan then went on with the old yaw:
+    // the walk after it kept its look exactly, so no further turn was sent, and Sprint A flagged it 20 times as a sprint backwards
+    // (half of that check's flags since November stand at such an exact half turn). So a yaw is set as the same heading nearest
+    // the head's own yaw
+    public static final String SHORT_WAY = "turn_short_way";
+
+    public static float near(float from, float to) {
+        return Tuning.get(SHORT_WAY, 0) > 0 ? shortWay(from, to) : to;
+    }
+
+    // the heading `to` as the yaw nearest `from`; `to` itself when it is within half a turn already
+    static float shortWay(float from, float to) {
+        float d = to - from;
+        return d >= -180f && d <= 180f ? to : (float) (from + wrap(d));
+    }
+
     // degrees into [-180, 180)
     static double wrap(double d) {
         double w = d % 360.0;

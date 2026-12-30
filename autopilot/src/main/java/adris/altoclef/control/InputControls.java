@@ -209,8 +209,9 @@ public class InputControls {
 
     public void forceLook(float yaw, float pitch) {
         if (Minecraft.getInstance().player != null) {
-            Minecraft.getInstance().player.setYRot(yaw);
-            Minecraft.getInstance().player.setXRot(pitch);
+            var player = Minecraft.getInstance().player;
+            player.setYRot(adris.altoclef.util.helpers.TurnCap.near(player.getYRot(), yaw));
+            player.setXRot(pitch);
         }
     }
 
