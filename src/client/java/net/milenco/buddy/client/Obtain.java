@@ -2003,7 +2003,7 @@ final class Obtain {
 		if (brewingHome()) return false;
 		if (ObtainSteps.count(p, item) < count || Alto.routeExitHolds(p, item)) return false;
 		if (!homeWalks()) return true;
-		if (!atHome(p)) return false;
+		if (!homeArrived(homeDist(p), p.blockPosition().getY() - homeBed.getY())) return false;
 		Exchange.emit("obtain", "action", "home", "item", item, "have", ObtainSteps.count(p, item), "dist", Math.round(homeDist(p) * 10) / 10.0,
 			"s", (System.currentTimeMillis() - since) / 1000);
 		return true;
@@ -2355,7 +2355,7 @@ final class Obtain {
 		step = null;
 		if (finished(p)) return finish(p);
 		// by the bed short of the count (some of it eaten or placed on the way): the rest got again, a try
-		if (atHome(p)) {
+		if (atHome(p) && ObtainSteps.count(p, item) < count) {
 			gotSaid = false;
 			homeTry(p, "home with " + ObtainSteps.count(p, item) + " of " + count, "home short");
 		}
@@ -2459,6 +2459,15 @@ final class Obtain {
 	/** The height is said: the bed is off the base's level (IN_BASE_DY), and the way along the ground is at most four times it. */
 	static boolean heightSaid(double flat, int up) {
 		return Math.abs(up) > IN_BASE_DY && flat <= 4.0 * Math.abs(up);
+	}
+
+	/**
+	 * Home with the goods: by the bed (Base.HOME_NEAR) and not under the base's floor. At the top of a vine four blocks under
+	 * the bed the walk ended as home, just before it would have gone up beside the base, and no chest could be reached from
+	 * there. Higher than the bed is home, on an upper floor.
+	 */
+	static boolean homeArrived(double dist, int dy) {
+		return dist >= 0 && dist <= Base.HOME_NEAR && dy >= -HOME_LEVEL;
 	}
 
 	/**

@@ -98,6 +98,17 @@ class ObtainHomeFirstTest {
 	}
 
 	@Test
+	void underTheBasesFloorIsNotHomeWithTheGoods() {
+		assertTrue(Obtain.homeArrived(2.5, 0));
+		assertTrue(Obtain.homeArrived(3.2, -3));
+		assertTrue(Obtain.homeArrived(5.5, 5));
+		// the top of a vine under the floor: 4.5 off, four under the bed
+		assertFalse(Obtain.homeArrived(4.5, -4));
+		assertFalse(Obtain.homeArrived(7, 0));
+		assertFalse(Obtain.homeArrived(-1, 0));
+	}
+
+	@Test
 	void homeFirstEndsOnlyByTheBed() {
 		assertTrue(Obtain.homeFirstOver(2.5, 0));
 		assertTrue(Obtain.homeFirstOver(6, 3));
