@@ -17,8 +17,8 @@ public final class HomeShore {
     // (Tuning home_shore_solid, a fix of 25 Dec 2026, on) and none this far under the sea's level, nor air between the top and that level:
     // a base's pad 9 over the open sea passed for land, and three legs of four minutes each went there or to a cell beside it
     static final int UNDER_SEA = 12;
-    // a leg takes this long at most, and a walk makes so many (the ones that got there took 92 to 133 s, 17 others 240 for nothing)
-    public static final int LEG_TICKS = 150 * 20;
+    // a leg takes this long at most, and a walk makes so many (the ones that got there took 92, 121, 133 and 227 s)
+    public static final int LEG_TICKS = 4 * 1200;
     public static final int MAX_LEGS = 3;
     // a place tried before is not near the next
     static final int APART = 24;
