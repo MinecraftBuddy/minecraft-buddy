@@ -77,6 +77,8 @@ public class HomeWalkTask extends Task {
     private TrailBackTask _trail;
     private long _trailSince;
     private boolean _trailTried;
+    // (home_trail_again) how often that way was given up on the walk for a warden ahead
+    private int _trailWardens;
     // (home_trail_dry) where the walk beside the base last stalled with no water over it, null before the first
     private int[] _dryStall;
     private boolean _trailDry;
@@ -313,6 +315,7 @@ public class HomeWalkTask extends Task {
                     _trail.left(), mod.getPlayer().blockPosition().toShortString()));
             // (warden_trail) given up for a warden: straight on with what comes after a stall, not the plain way again
             _stalled = _trail.wardenAhead() && !_trailFirst;
+            if (_trail.wardenAhead() && HomeShore.askAgain(++_trailWardens)) _trailTried = false;
             _trail = null;
             // (from up there the plain walk's nearest way may go down the shaft again)
             if (_trailFirst && box != null) _beside = true;
@@ -347,7 +350,10 @@ public class HomeWalkTask extends Task {
         if (!_trailTried) {
             _trailTried = true;
             java.util.List<int[]> way = adris.altoclef.util.helpers.DownTrail.wayHome();
-            if (way != null && !wardenOn(mod, way, "home_trail_back")) {
+            boolean warden = way != null && wardenOn(mod, way, "home_trail_back");
+            // (home_trail_again) not walked, so not tried: asked again at the next stall, the warden may have dug itself away
+            if (warden && HomeShore.askAgain(_trailWardens)) _trailTried = false;
+            if (way != null && !warden) {
                 int[] open = way.get(way.size() - 1);
                 Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s %s: back up the way down first, %d cells to the open at %d, %d, %d (home_trail_back)",
                         at.toShortString(), dry ? "twice (home_trail_dry)" : "with the sea over it", way.size(), open[0], open[1], open[2]));

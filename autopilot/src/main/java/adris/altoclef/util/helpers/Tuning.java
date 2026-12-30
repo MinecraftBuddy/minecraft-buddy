@@ -1729,6 +1729,8 @@ public final class Tuning {
             // (27 Dec 2026) from a mine to a base that stands in the sea: up the own way down first, then over the water (HomeWalkTask,
             // HomeShore.inSea)
             java.util.Map.entry("home_trail_first", 1.0),
+            // (30 Dec 2026) that way refused for a warden is asked for again later, it was not tried (HomeShore.askAgain)
+            java.util.Map.entry("home_trail_again", 1.0),
             java.util.Map.entry("home_shore_ground", 1.0),
             // (27 Dec 2026, a fix) the sea over the way home counts under its ice too (HomeShore.underIce)
             java.util.Map.entry("home_shore_ice", 1.0),

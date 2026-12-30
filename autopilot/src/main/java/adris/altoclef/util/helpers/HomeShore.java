@@ -148,6 +148,18 @@ public final class HomeShore {
     // came down is asked. A trial chamber's ceiling in the base's grounds, never broken, stopped the climb at one cell in twelve
     // rounds of ten minutes (cascade, realfort-honing7-kaars run 1)
     public static final String DRY_SWITCH = "home_trail_dry";
+
+    // (Tuning home_trail_again, a fault fix of 30 Dec 2026, on) the way back up the way down, refused for a warden seen by it in the last
+    // five minutes, counted as tried: the three legs to land ran out one after another, and the one dry way up was never asked
+    // for again (realfort-trekzo5 run 2, 40 minutes under a base in a frozen sea with the goods). so a refusal does not spend it,
+    // and a walk on it given up for a warden spends it only the third time
+    public static final String AGAIN_SWITCH = "home_trail_again";
+    static final int WARDEN_WALKS = 3;
+
+    /** Whether the way back up may be asked for again after a warden kept the buddy off it, given up wardens times on the walk. */
+    public static boolean askAgain(int wardens) {
+        return Tuning.get(AGAIN_SWITCH, 0) > 0 && wardens < WARDEN_WALKS;
+    }
     static final int DRY_SAME = 8;
     static final int DRY_DEEP = 12;
 

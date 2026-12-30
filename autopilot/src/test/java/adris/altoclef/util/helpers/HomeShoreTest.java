@@ -191,4 +191,12 @@ public class HomeShoreTest {
         assertFalse(HomeShore.dryAgain(a, new int[]{36018, -6, -7960}, 116));
         assertFalse(HomeShore.dryAgain(a, b, 3));
     }
+
+    // trekzo5 run 2: refused for a warden, the way back up was never asked for again
+    @Test
+    public void aWardenDoesNotSpendTheWayBackUp() {
+        assertTrue(HomeShore.askAgain(0));
+        assertTrue(HomeShore.askAgain(2));
+        assertFalse(HomeShore.askAgain(3));
+    }
 }
