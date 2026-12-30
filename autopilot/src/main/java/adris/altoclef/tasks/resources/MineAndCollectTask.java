@@ -418,6 +418,8 @@ public class MineAndCollectTask extends ResourceTask {
                 Debug.logInternal("no hoe for the leaves after " + HOE_SECONDS + " s, on with what is in the bag");
             }
             _hoeTask = null;
+            // (the text stays till the next one is set: half an hour of breaking leaves read as making a hoe)
+            setDebugState("Breaking leaves");
         }
         if (_hoeGivenUp) {
             HotbarTools.bringDown(mod, "hoe");
