@@ -235,6 +235,30 @@ public final class HomeShore {
         return Tuning.get(AFLOAT_SWITCH, 0) > 0 && inWater && feetY >= seaLevel - 3 && feetY <= seaLevel && bedY - feetY >= AFLOAT_UNDER;
     }
 
+    // the sea's floor SHOAL_DEEP or less under the surface, under the open sky and SHOAL_NEAR or less from the bed: a pillar goes up from
+    // there. The land nearest the bed came out on the side the buddy had swum from, and the walk went back into the same deep water
+    // under the pad's edge (zeebasis2 run 3); the runs that got up did so from a shoal at the pad's other side
+    static final int SHOAL_DEEP = 3;
+    static final int SHOAL_NEAR = 40;
+
+    /** The shoal nearest the bed {x, the surface's y, z}, not near a place tried before; null when none is loaded. */
+    public static int[] shoal(int bedX, int bedZ, int seaLevel, Iterable<int[]> tried, Columns columns) {
+        int[] best = null;
+        long bestD = (long) SHOAL_NEAR * SHOAL_NEAR + 1;
+        for (int x = bedX - SHOAL_NEAR; x <= bedX + SHOAL_NEAR; x++) {
+            for (int z = bedZ - SHOAL_NEAR; z <= bedZ + SHOAL_NEAR; z++) {
+                long d = (long) (x - bedX) * (x - bedX) + (long) (z - bedZ) * (z - bedZ);
+                if (d >= bestD || near(tried, x, z) || columns.top(x, z) != seaLevel || !columns.fluid(x, seaLevel - 1, z)) continue;
+                int y = seaLevel - 2;
+                while (y >= seaLevel - 1 - SHOAL_DEEP && columns.fluid(x, y, z)) y--;
+                if (y < seaLevel - 1 - SHOAL_DEEP) continue;
+                best = new int[]{x, seaLevel - 1, z};
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
     private static boolean dry(int x, int top, int z, int seaLevel, Columns columns) {
         // (Tuning home_shore_ground, a fix of 26 Dec 2026, on) nor the base's own floor lying on an iceberg: three legs of four
         // minutes each went under that floor (realfort-ijszee-proef r3)

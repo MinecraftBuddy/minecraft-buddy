@@ -209,4 +209,22 @@ public class HomeShoreTest {
         assertFalse(HomeShore.afloat(true, 47, 73, 63));
         assertFalse(HomeShore.afloat(true, 62, 64, 63));
     }
+
+    @Test
+    public void afloatToTheShoalNearestTheBed() {
+        // a floor (top 68) over a deep sea round the bed at 0 0, a shoal of 60 north of it, one of 58 nearer, too deep to build up from
+        HomeShore.Columns c = new HomeShore.Columns() {
+            public int top(int x, int z) {
+                return Math.abs(x) <= 12 && Math.abs(z) <= 12 ? 68 : 63;
+            }
+
+            public boolean fluid(int x, int y, int z) {
+                int floor = x == 9 && z >= -20 && z <= -11 ? 60 : x == 14 ? 58 : 47;
+                return y > floor && y <= 62;
+            }
+        };
+        assertArrayEquals(new int[]{9, 62, -13}, HomeShore.shoal(0, 0, 63, List.of(), c));
+        assertNull(HomeShore.shoal(0, 0, 63, List.of(new int[]{9, 62, -13}), c));
+        assertNull(HomeShore.shoal(0, 80, 63, List.of(), c));
+    }
 }

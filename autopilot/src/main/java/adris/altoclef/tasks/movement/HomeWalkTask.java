@@ -360,14 +360,15 @@ public class HomeWalkTask extends Task {
         // (the legs to land are for the sea alone)
         if (dry) return null;
         if (_shores.size() >= HomeShore.MAX_LEGS) return null;
-        int[] land = HomeShore.nearest(afloat ? _bed.getX() : at.getX(), afloat ? _bed.getZ() : at.getZ(), _bed.getX(), _bed.getZ(), box.r(), world.getSeaLevel(), _shores, columns);
+        int[] shoal = afloat ? HomeShore.shoal(_bed.getX(), _bed.getZ(), world.getSeaLevel(), _shores, columns) : null;
+        int[] land = shoal != null ? shoal : HomeShore.nearest(afloat ? _bed.getX() : at.getX(), afloat ? _bed.getZ() : at.getZ(), _bed.getX(), _bed.getZ(), box.r(), world.getSeaLevel(), _shores, columns);
         if (land == null) return null;
         _shores.add(land);
         _stalled = false;
         _shoreTicks = 0;
         BlockPos to = new BlockPos(land[0], land[1], land[2]);
-        Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s %s: to land at %s first, %.0f across (leg %d, home_climb_shore)",
-                at.toShortString(), afloat ? "afloat beside the base (home_shore_afloat)" : "with the sea over it", to.toShortString(), Math.hypot(land[0] - at.getX(), land[2] - at.getZ()), _shores.size()));
+        Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s %s: to %s at %s first, %.0f across (leg %d, home_climb_shore)",
+                at.toShortString(), afloat ? "afloat beside the base (home_shore_afloat)" : "with the sea over it", shoal != null ? "the shoal" : "land", to.toShortString(), Math.hypot(land[0] - at.getX(), land[2] - at.getZ()), _shores.size()));
         _shore = new GetWithinRangeOfBlockTask(to, 2);
         return _shore;
     }
