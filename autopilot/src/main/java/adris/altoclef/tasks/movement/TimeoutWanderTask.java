@@ -211,7 +211,8 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
         }
         _seaCheck.reset();
         Optional<BlockPos> dry = mod.getMiscBlockTracker().getLastDryLand(WorldHelper.getCurrentDimension());
-        double distToDry = dry.map(p -> Math.sqrt(me.distSqr(p))).orElse(Double.POSITIVE_INFINITY);
+        double distToDry = dry.map(p -> LandFrontier.distToDry(me.getX(), me.getY(), me.getZ(), p.getX(), p.getY(), p.getZ(),
+                adris.altoclef.util.helpers.Tuning.get("wander_dry_flat", 1) > 0)).orElse(Double.POSITIVE_INFINITY);
         // the shore scan is thousands of block reads, so it only gets asked once everything else already says open water
         if (!LandFrontier.openWater(player.isInWater(), player.onGround(), distToDry, false) || PlaceStationTask.shoreNear(mod).isPresent()) {
             return null;

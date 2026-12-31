@@ -41,6 +41,13 @@ public final class LandFrontier {
         return inWater && !onGround && distToDry >= OPEN_WATER_BLOCKS && !shoreFound;
     }
 
+    // (Tuning wander_dry_flat, a fix of 31 Dec 2026, on) over the ground, not down: a jump off a 34 block cliff into the sea read
+    // as 34 blocks out at sea right under that cliff, the walk went back up and jumped again, 28 times in 12 minutes
+    public static double distToDry(int meX, int meY, int meZ, int dryX, int dryY, int dryZ, boolean flat) {
+        double across = Math.hypot(meX - dryX, meZ - dryZ);
+        return flat ? across : Math.hypot(across, meY - dryY);
+    }
+
     // a wander of a few blocks is someone getting unstuck. it has no business swimming a minute back to land, and
     // GetToBlockTask hangs one of those under itself so it would turn back inside its own turn back
     public static boolean turnsBack(float distanceToWander) {

@@ -1247,6 +1247,9 @@ public final class Tuning {
             // (28 Dec 2026, a fix, on) and in place of those 3 s: only once the last fifty client ticks took a player's time together
             // (TickPace), a freeze from before the boat trip counted too
             java.util.Map.entry("boat_board_pace", 1.0),
+            // (31 Dec 2026, a fix, on) how far out at sea a wander is counts over the ground, not the drop from the cliff it jumped
+            // off (LandFrontier.distToDry)
+            java.util.Map.entry("wander_dry_flat", 1.0),
             // (10 Dec 2026, a fix) a boarding in the water holds the jump and boards at once with the eyes under, a boarding given
             // up hits its boat back into the bag, and the walk to air breaks a boat over the feet first (BoatSink): the board
             // sank the buddy 14 s with no key held and left the boat over its head, and the buddy drowned at full health

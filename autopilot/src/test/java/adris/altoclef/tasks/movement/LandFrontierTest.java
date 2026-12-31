@@ -45,6 +45,14 @@ public class LandFrontierTest {
     }
 
     @Test
+    public void aJumpOffACliffIsNotOutAtSea() {
+        assertFalse(LandFrontier.openWater(true, false, LandFrontier.distToDry(100, 55, 200, 100, 89, 200, true), false));
+        // the old count
+        assertTrue(LandFrontier.openWater(true, false, LandFrontier.distToDry(100, 55, 200, 100, 89, 200, false), false));
+        assertTrue(LandFrontier.openWater(true, false, LandFrontier.distToDry(135, 62, 200, 100, 89, 200, true), false));
+    }
+
+    @Test
     public void aRiverWithAShoreInRangeIsNoTurnBack() {
         assertFalse(LandFrontier.openWater(true, false, 40, true));
     }

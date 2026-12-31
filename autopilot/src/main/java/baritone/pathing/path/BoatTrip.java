@@ -814,7 +814,7 @@ public final class BoatTrip implements Helper {
 
     private Result board() {
         if (ctx.player().getVehicle() == boat) {
-            logDebug("all aboard. row row row your boat");
+            logDebug("all aboard. row row row your boat (fifty ticks in " + adris.altoclef.util.helpers.TickPace.leastMillis() + " ms)");
             enter(Phase.RIDE);
             return Result.CONTINUE;
         }

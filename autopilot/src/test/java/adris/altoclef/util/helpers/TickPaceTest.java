@@ -42,7 +42,10 @@ public class TickPaceTest {
         assertTrue(pace.quick());
         ticks(1, 50);
         assertTrue(pace.quick());
-        ticks(5, 50);
+        // with no tick to come two of them are still in the sample, then one
+        ticks(8, 50);
+        assertTrue(pace.quick());
+        ticks(1, 50);
         assertFalse(pace.quick());
     }
 
