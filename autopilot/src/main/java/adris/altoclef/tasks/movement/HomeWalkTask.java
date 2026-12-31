@@ -340,14 +340,16 @@ public class HomeWalkTask extends Task {
         net.minecraft.world.level.Level world = mod.getWorld();
         HomeShore.Columns columns = HomeShore.columns(world, box);
         BlockPos at = mod.getPlayer().blockPosition();
-        boolean dry = !HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns);
+        boolean afloat = HomeShore.afloat(mod.getPlayer().isInWater(), feet, _bed.getY(), world.getSeaLevel());
+        boolean dry = !afloat && !HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns);
         if (dry) {
             int[] last = _dryStall, here = {at.getX(), at.getY(), at.getZ()};
             _dryStall = here;
             int surface = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
             if (_trailTried || Tuning.get(HomeShore.DRY_SWITCH, 0) <= 0 || !HomeShore.dryAgain(last, here, surface)) return null;
         }
-        if (!_trailTried) {
+        // (afloat on the open sea the way down begins on a shore far off: the trail goes nowhere better)
+        if (!_trailTried && !afloat) {
             _trailTried = true;
             java.util.List<int[]> way = adris.altoclef.util.helpers.DownTrail.wayHome();
             boolean warden = way != null && wardenOn(mod, way, "home_trail_back");
@@ -358,14 +360,14 @@ public class HomeWalkTask extends Task {
         // (the legs to land are for the sea alone)
         if (dry) return null;
         if (_shores.size() >= HomeShore.MAX_LEGS) return null;
-        int[] land = HomeShore.nearest(at.getX(), at.getZ(), _bed.getX(), _bed.getZ(), box.r(), world.getSeaLevel(), _shores, columns);
+        int[] land = HomeShore.nearest(afloat ? _bed.getX() : at.getX(), afloat ? _bed.getZ() : at.getZ(), _bed.getX(), _bed.getZ(), box.r(), world.getSeaLevel(), _shores, columns);
         if (land == null) return null;
         _shores.add(land);
         _stalled = false;
         _shoreTicks = 0;
         BlockPos to = new BlockPos(land[0], land[1], land[2]);
-        Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s with the sea over it: to land at %s first, %.0f across (leg %d, home_climb_shore)",
-                at.toShortString(), to.toShortString(), Math.hypot(land[0] - at.getX(), land[2] - at.getZ()), _shores.size()));
+        Debug.logInternal(String.format(Locale.ROOT, "home climb: no way up from %s %s: to land at %s first, %.0f across (leg %d, home_climb_shore)",
+                at.toShortString(), afloat ? "afloat beside the base (home_shore_afloat)" : "with the sea over it", to.toShortString(), Math.hypot(land[0] - at.getX(), land[2] - at.getZ()), _shores.size()));
         _shore = new GetWithinRangeOfBlockTask(to, 2);
         return _shore;
     }

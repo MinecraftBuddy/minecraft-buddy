@@ -199,4 +199,14 @@ public class HomeShoreTest {
         // but one met on it does
         assertFalse(HomeShore.askAgain(1));
     }
+
+    @Test
+    public void afloatBesideABaseHighOverTheSea() {
+        assertTrue(HomeShore.afloat(true, 61, 73, 63));
+        assertTrue(HomeShore.afloat(true, 62, 73, 63));
+        // on dry ground, deep under the sea, or a bed one jump up: the other rules' cases
+        assertFalse(HomeShore.afloat(false, 62, 73, 63));
+        assertFalse(HomeShore.afloat(true, 47, 73, 63));
+        assertFalse(HomeShore.afloat(true, 62, 64, 63));
+    }
 }

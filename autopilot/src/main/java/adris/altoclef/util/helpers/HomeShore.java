@@ -223,6 +223,18 @@ public final class HomeShore {
         return best;
     }
 
+    // (Tuning home_shore_afloat, a fault fix of 31 Dec 2026, on) the walk beside the base stalled in the water at the sea's own level,
+    // the bed AFLOAT_UNDER or more above: no pillar goes up out of deep water, and waterOver asks for water over the feet, so no leg
+    // to land began. 13 minutes beside a pad 11 over the sea with the goods in the bag, until a wander came by chance to the land on
+    // the base's other side, from where the walk went up at once (realfort-trekzo5 r45). so to the land nearest the bed: the
+    // nearest to the feet was the shore the buddy had swum from
+    public static final String AFLOAT_SWITCH = "home_shore_afloat";
+    static final int AFLOAT_UNDER = 6;
+
+    public static boolean afloat(boolean inWater, int feetY, int bedY, int seaLevel) {
+        return Tuning.get(AFLOAT_SWITCH, 0) > 0 && inWater && feetY >= seaLevel - 3 && feetY <= seaLevel && bedY - feetY >= AFLOAT_UNDER;
+    }
+
     private static boolean dry(int x, int top, int z, int seaLevel, Columns columns) {
         // (Tuning home_shore_ground, a fix of 26 Dec 2026, on) nor the base's own floor lying on an iceberg: three legs of four
         // minutes each went under that floor (realfort-ijszee-proef r3)

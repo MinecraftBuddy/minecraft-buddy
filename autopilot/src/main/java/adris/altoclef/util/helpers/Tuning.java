@@ -1741,6 +1741,9 @@ public final class Tuning {
             java.util.Map.entry("home_trail_first", 1.0),
             // (30 Dec 2026) that way refused for a warden is asked for again later, it was not tried (HomeShore.askAgain)
             java.util.Map.entry("home_trail_again", 1.0),
+            // (31 Dec 2026, a fault fix) the walk home stalled afloat beside a base high over the sea goes to the land nearest the bed
+            // and up from there (HomeShore.afloat, HomeWalkTask.shore): 13 minutes of swimming back to the water under its edge
+            java.util.Map.entry("home_shore_afloat", 1.0),
             java.util.Map.entry("home_shore_ground", 1.0),
             // (27 Dec 2026, a fix) the sea over the way home counts under its ice too (HomeShore.underIce)
             java.util.Map.entry("home_shore_ice", 1.0),
