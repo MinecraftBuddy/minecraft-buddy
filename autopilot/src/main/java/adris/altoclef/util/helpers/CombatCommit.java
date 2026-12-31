@@ -1326,9 +1326,11 @@ public final class CombatCommit {
                 && (wardenAngry <= WARDEN_ANGRY || wardenAgitated <= WARDEN_CLOSE) && Tuning.get(WardenSpot.RUN_ON_SWITCH, 0) > 0;
     }
 
+    boolean noPerchForTest;
+
     // (warden_no_perch) its boom reaches up a pillar, and up there the buddy stands still
     private boolean wardenNoPerch() {
-        return wardenAngry <= WARDEN_ANGRY && Tuning.get(WardenSpot.PERCH_SWITCH, 0) > 0;
+        return wardenAngry <= WARDEN_ANGRY && (noPerchForTest || Tuning.get(WardenSpot.PERCH_SWITCH, 0) > 0);
     }
 
     // a run is not clear with this warden about

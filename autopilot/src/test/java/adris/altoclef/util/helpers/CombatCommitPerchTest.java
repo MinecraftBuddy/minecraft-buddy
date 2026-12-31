@@ -175,11 +175,13 @@ public class CombatCommitPerchTest {
     public void anAngryWardenMeansNoPillar() {
         double far = Double.POSITIVE_INFINITY;
         CombatCommit c = new CombatCommit();
+        c.noPerchForTest = true;
         c.perchFacts(facts(heights(PIGLIN, 1, 2, 3)));
         c.wardenFacts(20, far, far);
         assertTrue(perchStart(c, NOW) != Event.PERCH_START);
         // one held is left when an angry one comes, not for a calm one
         CombatCommit held = new CombatCommit();
+        held.noPerchForTest = true;
         held.perchFacts(facts(heights(PIGLIN, 1, 2, 3)));
         assertEquals(Event.PERCH_START, perchStart(held, NOW));
         held.wardenFacts(far, far, 20);
