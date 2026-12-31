@@ -593,6 +593,7 @@ public class MineAndCollectTask extends ResourceTask {
         private int _stallFeetAt;
         private int _stallStill;
         // (nopath_cluster) the block the last timed-out search was for, and its tick
+        private final NoPathScope.WaterTopRow _waterTopRow = new NoPathScope.WaterTopRow();
         private BlockPos _timedOutPos;
         private int _timedOutAt;
         private Task _pickupTask;
@@ -2300,6 +2301,29 @@ public class MineAndCollectTask extends ResourceTask {
             return again;
         }
 
+        // (Tuning water_top_scope, a fix of 31 Dec 2026, on) the third timed-out search in a row from the water's top for a block
+        // under water (NoPathScope.WaterTopRow); stone and logs keep their own rules
+        private boolean waterTopRepeat(AltoClef mod, BlockPos stuck, NoPathScope.Verdict verdict) {
+            if (verdict != NoPathScope.Verdict.TIMED_OUT || _stoneOnly || _logsOnly || !NoPathScope.waterTopOn()) return false;
+            BlockPos feet = mod.getPlayer().blockPosition();
+            int top = waterTop(mod, feet);
+            boolean afloat = top != Integer.MIN_VALUE && Math.abs(feet.getY() - top) <= 1 && underWater(mod, stuck);
+            return _waterTopRow.timedOut(afloat, WorldHelper.getTicks());
+        }
+
+        private static boolean underWater(AltoClef mod, BlockPos pos) {
+            int top = waterTop(mod, pos);
+            return top != Integer.MIN_VALUE && pos.getY() < top;
+        }
+
+        // the y of the water a column ends in, MIN_VALUE for land, ice or a column out of view
+        private static int waterTop(AltoClef mod, BlockPos pos) {
+            var level = mod.getWorld();
+            if (!mod.getChunkTracker().isChunkLoaded(pos)) return Integer.MIN_VALUE;
+            int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, pos.getX(), pos.getZ()) - 1;
+            return level.getFluidState(new BlockPos(pos.getX(), top, pos.getZ())).is(net.minecraft.tags.FluidTags.WATER) ? top : Integer.MIN_VALUE;
+        }
+
         static boolean sameSpot(BlockPos a, BlockPos b) {
             return Math.abs(a.getX() - b.getX()) <= 3 && Math.abs(a.getY() - b.getY()) <= 3 && Math.abs(a.getZ() - b.getZ()) <= 3;
         }
@@ -2382,7 +2406,9 @@ public class MineAndCollectTask extends ResourceTask {
             // stone and logs have no veins to speak of (a hillside, a tree with its own rules)
             boolean veins = verdict == NoPathScope.Verdict.EXHAUSTED && !_stoneOnly && !_logsOnly;
             boolean cluster = clusterRepeat(stuck, verdict);
-            List<BlockPos> cells = cluster ? NoPathScope.clusterCells(stuck, mod.getBlockTracker().getKnownLocations(_blocks))
+            boolean waterTop = waterTopRepeat(mod, stuck, verdict);
+            List<BlockPos> cells = waterTop ? NoPathScope.underWater(stuck, mod.getBlockTracker().getKnownLocations(_blocks), pos -> underWater(mod, pos))
+                    : cluster ? NoPathScope.clusterCells(stuck, mod.getBlockTracker().getKnownLocations(_blocks))
                     : NoPathScope.cells(stuck, veins ? mod.getBlockTracker().getKnownLocations(_blocks) : List.of(), verdict, veins);
             BanPolicy.noPathBlock(mod.getBans(), dim, stuck.getX(), stuck.getY(), stuck.getZ());
             Set<Bans.Key> vein = new LinkedHashSet<>();
@@ -2390,7 +2416,9 @@ public class MineAndCollectTask extends ResourceTask {
                 BlockPos cell = cells.get(i);
                 vein.add(Bans.Key.block(dim, cell.getX(), cell.getY(), cell.getZ()));
             }
-            if (!vein.isEmpty() && cluster) {
+            if (!vein.isEmpty() && waterTop) {
+                BanPolicy.noPathUnderWater(mod.getBans(), vein, stuck.getX(), stuck.getY(), stuck.getZ());
+            } else if (!vein.isEmpty() && cluster) {
                 BanPolicy.noPathCluster(mod.getBans(), vein, stuck.getX(), stuck.getY(), stuck.getZ());
             } else if (!vein.isEmpty()) {
                 BanPolicy.noPathVein(mod.getBans(), vein, stuck.getX(), stuck.getY(), stuck.getZ());
@@ -2406,7 +2434,8 @@ public class MineAndCollectTask extends ResourceTask {
             }
             Debug.logMessage("No way to the block at " + stuck.getX() + " " + stuck.getY() + " " + stuck.getZ()
                     + (verdict == NoPathScope.Verdict.EXHAUSTED ? " (searched it all)" : " (search timed out)")
-                    + (vein.isEmpty() ? "" : cluster ? ", skipping its patch for five minutes (" + vein.size() + " cells, nopath_cluster)"
+                    + (vein.isEmpty() ? "" : waterTop ? ", skipping what lies under water for five minutes (" + vein.size() + " cells, water_top_scope)"
+                    : cluster ? ", skipping its patch for five minutes (" + vein.size() + " cells, nopath_cluster)"
                     : ", skipping its vein too") + ".");
             // (Tuning tunnel_no_fakes) a band whose picks end no path, BAND_NO_PATH in a row, is let go: a latch keeps the pit away
             // (StoneDigRank.pitWanted), and its band's stones won every pick over any other

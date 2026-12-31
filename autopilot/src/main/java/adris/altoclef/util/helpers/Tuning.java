@@ -1362,6 +1362,10 @@ public final class Tuning {
             // patch's known cells out for five minutes (MineAndCollectTask, NoPathScope.clusterRepeat): one cell at a time, a
             // cluster of obsidian 117 below a lake kept the buddy afloat among drowned (six deaths), soul sand got 405 bans
             java.util.Map.entry("nopath_cluster", 1.0),
+            // (31 Dec 2026, a fix) the third timed-out search in a row from the water's top for a block under that water takes all
+            // that is known under water out for five minutes (MineAndCollectTask, NoPathScope.WaterTopRow): on a wide river, which
+            // the ocean rule does not cover, the buddy floated from iron to iron for four minutes, 43 bans
+            java.util.Map.entry("water_top_scope", 1.0),
             // (3 Dec 2026, a fix) in the nether, two or more wither skeletons on the buddy's floor within 8 with a line to it, the
             // nearest 1.5 blocks or more closer by its own feet over the last second: the run starts then, from nothing
             // committed or from a fight on something else (a cube it cannot reach, a blaze), not at 4 (PackRunEarly). In the

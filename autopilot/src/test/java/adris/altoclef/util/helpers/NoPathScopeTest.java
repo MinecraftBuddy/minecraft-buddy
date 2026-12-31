@@ -203,4 +203,28 @@ public class NoPathScopeTest {
         // a vein's cap stays its own
         assertEquals(NoPathScope.VEIN_CAP, NoPathScope.cells(T, sheet, Verdict.EXHAUSTED, true).size());
     }
+
+    @Test
+    public void theThirdTimeOutFromTheWatersTopSpeaksForAllUnderWater() {
+        NoPathScope.WaterTopRow row = new NoPathScope.WaterTopRow();
+        assertFalse(row.timedOut(true, 100));
+        assertFalse(row.timedOut(true, 200));
+        assertTrue(row.timedOut(true, 300));
+        // and begins anew
+        assertFalse(row.timedOut(true, 400));
+        // one on land breaks the row, and so does a long gap
+        assertFalse(row.timedOut(false, 500));
+        assertFalse(row.timedOut(true, 600));
+        assertFalse(row.timedOut(true, 700));
+        assertFalse(row.timedOut(true, 700 + NoPathScope.CLUSTER_TICKS + 1));
+        assertFalse(row.timedOut(true, 800 + NoPathScope.CLUSTER_TICKS));
+        // a clock that went back: another world
+        assertFalse(row.timedOut(true, 5));
+    }
+
+    @Test
+    public void onlyWhatLiesUnderWaterGoes() {
+        List<BlockPos> known = List.of(T, T.offset(30, 0, 0), T.offset(-30, 0, 0));
+        assertEquals(List.of(T, T.offset(30, 0, 0)), NoPathScope.underWater(T, known, pos -> pos.getX() >= T.getX()));
+    }
 }

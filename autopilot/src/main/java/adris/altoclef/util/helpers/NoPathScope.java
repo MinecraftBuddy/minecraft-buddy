@@ -50,6 +50,47 @@ public final class NoPathScope {
                 && Math.abs(last.getZ() - now.getZ()) <= CLUSTER_GAP;
     }
 
+    // (Tuning water_top_scope, a fix of 31 Dec 2026, on) a search from the water's top for a block under that water times out (no path
+    // breaks a block under water). the ocean rule leaves such blocks alone in an ocean's biomes only, so on a wide river the buddy
+    // floated from iron to iron for four minutes, 43 bans, one ore at a time. the third such time-out in a row, no two more than
+    // CLUSTER_TICKS apart, speaks for everything known under water: that is out for five minutes, and the ore under land is next
+    public static final int WATER_TOP_ROW = 3;
+    public static final int WATER_TOP_CAP = 512;
+
+    public static boolean waterTopOn() {
+        return Tuning.get("water_top_scope", 0) > 0;
+    }
+
+    public static final class WaterTopRow {
+        private int row;
+        private int at;
+
+        // a timed-out search at tick `now`; afloat: the feet at the water's top and the block under water. true: the row is full
+        // (and begins anew)
+        public boolean timedOut(boolean afloat, int now) {
+            if (!afloat) {
+                row = 0;
+                return false;
+            }
+            row = row > 0 && now >= at && now - at <= CLUSTER_TICKS ? row + 1 : 1;
+            at = now;
+            if (row < WATER_TOP_ROW) return false;
+            row = 0;
+            return true;
+        }
+    }
+
+    // the block first, then what of `known` lies under water, up to the cap
+    public static List<BlockPos> underWater(BlockPos target, Collection<BlockPos> known, java.util.function.Predicate<BlockPos> under) {
+        List<BlockPos> out = new ArrayList<>();
+        out.add(target.immutable());
+        for (BlockPos pos : known) {
+            if (out.size() >= WATER_TOP_CAP) break;
+            if (!pos.equals(target) && under.test(pos)) out.add(pos.immutable());
+        }
+        return out;
+    }
+
     // baritone only counts empty searches (and, separately, the ones that ran out of nodes). this turns the two counters into
     // "did one come back since I handed over my goal", once per failure
     public static final class Watch {

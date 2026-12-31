@@ -207,6 +207,12 @@ public final class BanPolicy {
         return bans.banAll(cells, "no path twice in one patch", TREE_GAVE_UP, "cells of the patch near " + x + " " + y + " " + z);
     }
 
+    // MineAndCollectTask's search timed out three times in a row from the water's top for a block under it (Tuning water_top_scope):
+    // all that is known under water is out for five minutes
+    public static int noPathUnderWater(Bans bans, Iterable<Key> cells, int x, int y, int z) {
+        return bans.banAll(cells, "no path three times from the water's top", TREE_GAVE_UP, "cells under water, the last " + x + " " + y + " " + z);
+    }
+
     // MineAndCollectTask got nowhere twice from one spot (Tuning stall_vein_still): the vein's known cells are out for five
     // minutes, like a tree's logs. one cell a minute at a time let a pond's sand under water come round for five minutes
     public static int stallVeinStill(Bans bans, Iterable<Key> vein, int x, int y, int z) {
