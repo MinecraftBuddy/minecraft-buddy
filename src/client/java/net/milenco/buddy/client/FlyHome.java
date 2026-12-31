@@ -101,6 +101,16 @@ final class FlyHome {
 	 * temperature wave is about 4096 blocks, so a band of another climate can lie 2000 and more away).
 	 */
 	static final int LINE_ROCKETS = 192;
+	/**
+	 * (line_far) Rockets the pass takes, as far as the base holds them, for a block that grows in a few far biomes alone: the
+	 * line then goes out up to FlyLine.MAX_OUT instead of about 3710, on the same heading. Of 535 lines in two weeks 273 saw
+	 * nothing, and past 2400 out they still found theirs; on 55 made worlds 24% of the lines pass the block by 3712 out, 37%
+	 * by 6000. The way home from there: 23 of 24 flights from 3500 to 4160 off came home on 99 to 137 rockets (the other never
+	 * took off), and about 190 are left at 6000.
+	 */
+	static final int FAR_ROCKETS = 320;
+	private static final String[] FAR_ITEMS = { "red_sand", "cactus", "acacia", "cherry", "jungle", "cocoa", "cookie", "mangrove",
+		"dark_oak", "pale_oak", "poplar", "green_", "lime_", "cyan_" };
 	/** Rockets over the reserve a scout needs to begin. */
 	static final int SCOUT_MIN_ROCKETS = 16;
 	/** The first two legs' length; each next pair one more of it (a square spiral), SCOUT_MAX in all. */
@@ -150,6 +160,8 @@ final class FlyHome {
 	private static double oceanSince = Double.NaN;
 	/** The out leg's planned length (FlyLine.length), and whether the sea under it now is crossed (said once a sea). */
 	private static double lineOut;
+	/** (line_far) The out leg LINE_ROCKETS or fewer would give: half of it flown is a line that got going (FlyLine.gotGoing). */
+	private static double linePlain;
 	private static boolean seaCrossing;
 	/** Where the buddy stood, about once a second while the line may take off (FlyLine.wentNowhere). */
 	private static final List<FlyLine.Seen> lineSeen = new ArrayList<>();
@@ -262,11 +274,18 @@ final class FlyHome {
 		return scoutOn && scout ? SCOUT_ROCKETS : ROCKETS;
 	}
 
-	static boolean scoutItem(String item) {
+	/** As rocketsFor(item, scoutOn, lineOn, bound); far: the line_far switch, FAR_ROCKETS for one of FAR_ITEMS. */
+	static int rocketsFor(String item, boolean scoutOn, boolean lineOn, boolean bound, boolean far) {
+		return far && lineOn && named(item, FAR_ITEMS) ? FAR_ROCKETS : rocketsFor(item, scoutOn, lineOn, bound);
+	}
+
+	static boolean scoutItem(String item) { return named(item, SCOUT_ITEMS); }
+
+	private static boolean named(String item, String[] names) {
 		if (item == null) return false;
 		// from the start of a word: "lime_" is in slime_ball too, and that hunt under the ground took the elytra and 192 rockets
 		String words = "_" + item.replace("minecraft:", "");
-		for (String k : SCOUT_ITEMS) if (words.contains("_" + k)) return true;
+		for (String k : names) if (words.contains("_" + k)) return true;
 		return false;
 	}
 
@@ -596,14 +615,15 @@ final class FlyHome {
 			return false;
 		}
 		BlockPos sign = Alto.biomeSign(level, w, p.getX(), p.getZ(), 0);
-		double secs = FlyLine.secondsLeft(dayTime), out = 0;
+		double secs = FlyLine.secondsLeft(dayTime), out = 0, plain = 0;
 		List<Vec3> pts = new ArrayList<>();
 		if (sign != null) {
 			if (Math.hypot(sign.getX() + 0.5 - p.getX(), sign.getZ() + 0.5 - p.getZ()) < Alto.flyHomeMin()) return false;
 			pts.add(Vec3.atBottomCenterOf(sign.above()));
 		} else {
 			out = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, secs);
-			double byRockets = FlyLine.length(rockets, p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, inf), full = byRockets;
+			// (line_far) the day is judged against the line LINE_ROCKETS give, not the longer one: it goes at the hours it went before
+			double byRockets = FlyLine.length(Math.min(rockets, LINE_ROCKETS), p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, inf), full = byRockets;
 			// (steering 235) a line for a place ends PLACE_PAST beyond it; a place too near for MIN_OUT is walked
 			if (place != null) {
 				double d = Math.hypot(place[0] - p.getX(), place[1] - p.getZ());
@@ -621,6 +641,7 @@ final class FlyHome {
 				}
 				return false;
 			}
+			plain = Math.min(out, byRockets);
 			double y = Math.max(FlyLine.Y, p.getY() + 20);
 			for (double[] q : FlyLine.legs(p.getX(), p.getZ(), h.dx(), h.dz(), bedX, bedZ, out)) pts.add(new Vec3(q[0], y, q[1]));
 		}
@@ -664,6 +685,7 @@ final class FlyHome {
 		lineBedX = bedX;
 		lineBedZ = bedZ;
 		lineOut = out;
+		linePlain = plain;
 		lineFar = 0;
 		lineStop = null;
 		lineCut = null;
@@ -926,7 +948,7 @@ final class FlyHome {
 				double far = Math.max(lineFar, FlyLine.along(p.getX(), p.getZ(), lineSx, lineSz, lineHx, lineHz));
 				lineTries++;
 				boolean atOnce = FlyLine.cameDownAtOnce(s, fromTakeoff, found != null);
-				boolean going = !atOnce && FlyLine.gotGoing(far, lineOut, lineCut);
+				boolean going = !atOnce && FlyLine.gotGoing(far, linePlain, lineCut);
 				boolean again = atOnce || (found == null && lineStop != null && !going);
 				if (!FlyLine.usedUp(again, lineTries)) {
 					scouted = false;

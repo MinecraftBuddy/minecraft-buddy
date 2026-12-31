@@ -171,6 +171,14 @@ class FlyLineTest {
 	}
 
 	@Test
+	void moreRocketsReachTheFarEnd() {
+		// (line_far) 500 out east of the bed: the farthest line, and rockets left for a flight home from its end
+		double out = FlyLine.length(FlyHome.FAR_ROCKETS, 500, 0, 1, 0, 0, 0, INF);
+		assertEquals(FlyLine.MAX_OUT, out, FlyLine.STEP);
+		assertTrue(FlyHome.FAR_ROCKETS - FlyLine.CLIMB - out * FlyLine.RATE > 190);
+	}
+
+	@Test
 	void theSeaIsCrossedWhileTheRestOfTheLineFits() {
 		// 192 rockets (the pass's for a line), 500 out east of the bed, all day: 3712 out
 		double out = FlyLine.length(FlyHome.LINE_ROCKETS, 500, 0, 1, 0, 0, 0, INF);

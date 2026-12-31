@@ -256,6 +256,8 @@ public class MobDefenseChain extends SingleTaskChain {
     // the keys carry our name, same as KillAura's: the two shields come and go in the same tick, and a plain release from
     // one used to lift the other's (5 ticks before a raised shield blocks, all over again)
     private void startShielding(AltoClef mod, boolean standStill) {
+        // (boat_shield_no_sneak) the stand's sneak is the key that gets out of a boat
+        standStill = adris.altoclef.util.helpers.WaterShield.standsStill(standStill, inBoat(mod.getPlayer()));
         // (the buddy's fork: no shield while a pillbox goes up, see BlazeShelter.building)
         if (adris.altoclef.util.helpers.BlazeShelter.building(mod)) return;
         // (knock_air_steer: no shield while a knock's steer holds the keys, a raised one cuts the steer to a fifth)
@@ -557,7 +559,7 @@ public class MobDefenseChain extends SingleTaskChain {
                 // it has a target) held the buddy afloat with the shield up for 45 s, 6 blocks, until the shield broke at 12 hp
                 // and three drowned killed it (t1z run 65, 9 Dec 2026)
                 boolean stand = !fighting && !(mode == CombatCommit.Mode.RUN && runShieldNoPause());
-                boolean wet = waterShieldNoPause() && player.isInWater();
+                boolean wet = waterShieldNoPause() && player.isInWater() || inBoat(player);
                 if (!_shielding && stand && wet) Debug.logInternal("combat: shield in the water, no stand (water_shield_no_pause)");
                 boolean stands = adris.altoclef.util.helpers.WaterShield.standsStill(stand, wet);
                 if (stands && drawer instanceof Drowned) {
@@ -1311,6 +1313,15 @@ public class MobDefenseChain extends SingleTaskChain {
         return adris.altoclef.util.helpers.Tuning.get("land_trident_limit", 0) > 0;
     }
 
+    /**
+     * (Tuning boat_shield_no_sneak, a fix of 31 Dec 2026, on) Seated in a boat the shield goes up without the stand: its sneak
+     * got the buddy out of its own boat at sea, 169 of 172 falls out of one in three days, two of them killed by drowned.
+     */
+    public static boolean inBoat(net.minecraft.world.entity.player.Player player) {
+        return adris.altoclef.util.helpers.Tuning.get("boat_shield_no_sneak", 0) > 0
+                && player.getVehicle() instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+    }
+
     static boolean waterShieldNoPause() {
         return adris.altoclef.util.helpers.Tuning.get("water_shield_no_pause", 0) > 0;
     }
@@ -1341,6 +1352,8 @@ public class MobDefenseChain extends SingleTaskChain {
             boolean trident = e instanceof Drowned && ((Mob) e).getUseItem().is(Items.TRIDENT);
             if (!bow && !trident) continue;
             if (adris.altoclef.util.helpers.WaterShield.tridentSkipped(waterShieldNoPause(), trident, player.isInWater(), mod.getClientBaritone().getPathingBehavior().isPathing())) continue;
+            // in a boat it rows on: out of a trident's reach in two seconds
+            if (trident && inBoat(player)) continue;
             // (land_trident_limit: hasPath and not isPathing, the stand itself pauses the path)
             if (adris.altoclef.util.helpers.WaterShield.landTridentSkipped(landTridentLimit(), trident, mode != CombatCommit.Mode.NONE,
                     mod.getClientBaritone().getPathingBehavior().hasPath(), _tridentStood, mod.getWorld().getGameTime() - _tridentStoodAt)) continue;

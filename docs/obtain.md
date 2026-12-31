@@ -96,7 +96,9 @@ on a server it does not play on, an order is not asked.
 oak, poplar, spruce or birch wood, stripped or not, apples and oak saplings, cactus, lily pads, red sand, and with `fish_swim` cod, by the beach of a sea) is looked for on foot round
 the base first, for about 12 game minutes. With an elytra and
 rockets in the base's chests, the buddy then flies out in a line, lands by the block it sees and flies home with the goods;
-nothing seen, it comes home and gives the order up with the reason (for spruce, birch, apples and oak saplings it lands and looks on from there on foot). Without an elytra and rockets it walks on (the switch
+nothing seen, it comes home and gives the order up with the reason (for spruce, birch, apples and oak saplings it lands and looks on from there on foot). With the switch
+`line_far` (off) the buddy takes 320 rockets instead of 192 for wood, cactus and sand of the far biomes, and flies out up to 6,000 blocks
+instead of about 3,700. Without an elytra and rockets it walks on (the switch
 `fly_line`, on by default). The flight leaves in the morning, so that a whole line fits in the day. With `fly_rings_floor`
 (minutes, off by default) it leaves on the first morning after that much looking on foot, without waiting for all 12
 minutes. With `fly_second_line` (off by default), nothing seen on the first line sends the buddy home

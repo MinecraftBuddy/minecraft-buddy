@@ -1187,7 +1187,8 @@ final class Alto {
 				&& ObtainCostly.on(ObtainCostly.Thing.ELYTRA)) {
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("elytra", java.util.List.of("elytra"), 1));
 			lines.add(new adris.altoclef.util.helpers.BasePack.Line("firework rockets", java.util.List.of("firework_rocket"),
-				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn(), biomeBound(Obtain.item()))));
+				FlyHome.rocketsFor(Obtain.item(), flyScoutOn() || biomeLineOn() || flyLineOn(), flyLineOn(), biomeBound(Obtain.item()),
+					adris.altoclef.util.helpers.Tuning.get("line_far", 0) > 0)));
 		}
 		java.util.function.Supplier<java.util.function.ToIntFunction<String>> bag = () -> {
 			var p = net.minecraft.client.Minecraft.getInstance().player;

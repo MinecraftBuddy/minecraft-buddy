@@ -164,6 +164,13 @@ class FlyHomeTest {
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("orange_tulip", true, true, true));
 		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("cherry_log", true, true));
 		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("diamond", true, true));
+		// (line_far) the far biomes alone, and only with the line flown
+		assertEquals(FlyHome.FAR_ROCKETS, FlyHome.rocketsFor("cherry_boat", true, true, true, true));
+		assertEquals(FlyHome.FAR_ROCKETS, FlyHome.rocketsFor("cactus", true, true, true, true));
+		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("cherry_boat", true, true, true, false));
+		assertEquals(FlyHome.LINE_ROCKETS, FlyHome.rocketsFor("cooked_cod", true, true, true, true));
+		assertEquals(FlyHome.SCOUT_ROCKETS, FlyHome.rocketsFor("cherry_boat", true, false, true, true));
+		assertEquals(FlyHome.ROCKETS, FlyHome.rocketsFor("slime_ball", true, true, false, true));
 		assertEquals(FlyHome.SCOUT_ROCKETS, FlyHome.rocketsFor("cherry_log", true, false));
 	}
 }

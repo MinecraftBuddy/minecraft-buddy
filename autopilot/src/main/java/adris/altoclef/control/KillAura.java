@@ -366,7 +366,9 @@ public class KillAura {
         // (the buddy's fork, Tuning rod_snowball: no held use key with a snowball in the main hand, ShieldRaise.handClear)
         if (!adris.altoclef.util.helpers.ShieldRaise.handClear(mod)) return;
         _shielding = true;
-        boolean standStill = CombatRules.auraShieldStandsStill(_fighting);
+        // (boat_shield_no_sneak) never seated in a boat: the sneak gets out of it
+        boolean standStill = adris.altoclef.util.helpers.WaterShield.standsStill(CombatRules.auraShieldStandsStill(_fighting),
+                adris.altoclef.chains.MobDefenseChain.inBoat(mod.getPlayer()));
         // the rim guard handed over to a fight with its sneak still down. the magma pin has its own owner, so this only lifts ours
         if (_stoodStill && !standStill) {
             mod.getInputControls().releaseOwnedBy(_owner);

@@ -1474,6 +1474,9 @@ public final class Tuning {
             // far-biome orders home flying against 31 walking, z 1.96 of 2.00, no harm): with an elytra and rockets at hand the
             // buddy flies out to a far biome; without them (FlyHome.scoutNo: elytra and rockets above the reserve) it walks
             java.util.Map.entry("fly_line", 1.0),
+            // (31 Dec 2026, off: its test runs) more rockets for a block of a few far biomes, so the line flies out up to 6000 instead of
+            // about 3710 (FlyHome.FAR_ROCKETS)
+            java.util.Map.entry("line_far", 0.0),
             // (20 Dec 2026, off: the critic's change of 20 Dec) with fly_line, the minutes of rings after which the flight may leave,
             // the day and the rockets allowing, rather than after all twelve (BiomeLine.FLOOR_SWITCH); 0 as before
             java.util.Map.entry(BiomeLine.FLOOR_SWITCH, 0.0),
@@ -2311,6 +2314,8 @@ public final class Tuning {
             // on dry land, nothing committed and a path waiting, the stand for a drowned's raised trident lasts three seconds, then
             // the path goes on for ten: it stood two and a half minutes for one in the water ten blocks off, WaterShield (17 Dec 2026)
             java.util.Map.entry("land_trident_limit", 1.0),
+            // (31 Dec 2026, a fix, on) the shield seated in a boat without sneak, which gets out of the boat (MobDefenseChain.inBoat)
+            java.util.Map.entry("boat_shield_no_sneak", 1.0),
             // in the nether the scaffold a placing task collects is netherrack alone: the squashed dirt-first task wandered the
             // nether for dirt while the frame home waited on one cell, PlaceBlockTask (10 Dec 2026)
             java.util.Map.entry("nether_scaffold_netherrack", 1.0),
