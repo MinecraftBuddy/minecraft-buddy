@@ -340,7 +340,9 @@ public class HomeWalkTask extends Task {
         net.minecraft.world.level.Level world = mod.getWorld();
         HomeShore.Columns columns = HomeShore.columns(world, box);
         BlockPos at = mod.getPlayer().blockPosition();
-        boolean afloat = HomeShore.afloat(mod.getPlayer().isInWater(), feet, _bed.getY(), world.getSeaLevel());
+        // (rowed there: sitting in its boat the buddy is not in the water itself, and each later stall went off on a wander)
+        boolean rowing = mod.getPlayer().getVehicle() instanceof net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+        boolean afloat = HomeShore.afloat(mod.getPlayer().isInWater() || rowing, feet, _bed.getY(), world.getSeaLevel());
         boolean dry = !afloat && !HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns);
         if (dry) {
             int[] last = _dryStall, here = {at.getX(), at.getY(), at.getZ()};
