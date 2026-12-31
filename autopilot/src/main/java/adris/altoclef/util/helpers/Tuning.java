@@ -351,6 +351,9 @@ public final class Tuning {
             // past 120; the land walked to from open water is one 48 from every such spot when one lies within 64; the place watch
             // and its fires are kept over a task made anew, BranchMineTask, MineLeave, LandFinder
             java.util.Map.entry("mine_leave_dry", 1.0),
+            // (31 Dec 2026, a fault fix) on the water at the end of such a stretch, the leave goes to the nearest dry land in view that is
+            // 48 from every spot given up before it goes on along the way (BranchMineTask.leaveToLand)
+            java.util.Map.entry("mine_leave_land", 1.0),
             // (fixes of 14 Nov 2026, a live look at the test heel's night start with an empty bag on bare stone, a stony shore rim:
             // no ground the hand digs, no hole, three tries elsewhere at the same feet and then a wait in the open till morning; a
             // second night on a snowy slope, a wall cell over a drop that would not shut, the hand dig elsewhere 2 min 20 s after

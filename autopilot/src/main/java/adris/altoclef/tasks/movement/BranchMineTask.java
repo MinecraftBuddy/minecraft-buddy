@@ -257,6 +257,9 @@ public class BranchMineTask extends Task {
     private int[] _leaveTarget;
     private int _leaveReach;
     private boolean _leaveFarSaid;
+    // (mine_leave_land) the goal is dry land in view and not the way's own, and the lands gone to on this leave
+    private boolean _leaveLand;
+    private final java.util.List<int[]> _leaveLands = new java.util.ArrayList<>();
     private double _leaveBest;
     private long _leaveBestAt;
     // the spots this task has left, or gave up leaving: once each
@@ -1389,6 +1392,8 @@ public class BranchMineTask extends Task {
             _leaveTask = null;
             _leaveTarget = null;
             _leaveFarSaid = false;
+            _leaveLand = false;
+            _leaveLands.clear();
             adris.altoclef.Debug.logInternal("branch mine: " + Math.round(Math.hypot(feet.getX() - spot.x(), feet.getZ() - spot.z())) + " blocks from "
                     + spot.x() + ", " + spot.z() + ", where a mine gave its depth up " + (now - spot.at()) / 20 + " s ago: "
                     + (int) MineLeave.FAR + " blocks away from there first (mine_leave_given_up)");
@@ -1413,19 +1418,24 @@ public class BranchMineTask extends Task {
             adris.altoclef.Debug.logInternal("branch mine: " + Math.round(d) + " blocks from " + _leaveFrom.x() + ", " + _leaveFrom.z()
                     + " at " + feet.toShortString() + " but " + (!dry ? "not on dry ground" : "within " + (int) MineLeave.FAR
                     + " of another spot a mine gave up") + ", on along the way (mine_leave_dry)");
+            if (!dry) leaveToLand(mod, feet, now);
         }
         // (mine_leave_dry) the way's goal reached and the leave not over: the goal EXTEND further along the same way, past
         // REACH_MAX the next way
         boolean nextWay = false;
         if (dryOn && _leaveWay >= 0 && _leaveTarget != null
-                && Math.hypot(feet.getX() - _leaveTarget[0], feet.getZ() - _leaveTarget[1]) <= MineLeave.TARGET_RADIUS + 1) {
+                && Math.hypot(feet.getX() - _leaveTarget[0], feet.getZ() - _leaveTarget[1]) <= (_leaveLand ? 1.5 : MineLeave.TARGET_RADIUS + 1)) {
             int reach = MineLeave.nextReach(_leaveReach);
-            if (reach < 0) {
+            if (!dry && leaveToLand(mod, feet, now)) {
+                // (mine_leave_land) the land in view before the next stretch of the same way
+            } else if (reach < 0) {
                 nextWay = true;
                 adris.altoclef.Debug.logInternal("branch mine: no dry ground clear of the spots given up within " + MineLeave.REACH_MAX
                         + " of " + _leaveFrom.x() + ", " + _leaveFrom.z() + " that way, the next way (mine_leave_dry)");
             } else {
                 _leaveReach = reach;
+                if (_leaveLand) _leaveBest = d;
+                _leaveLand = false;
                 _leaveTarget = MineLeave.target(_leaveFrom.x(), _leaveFrom.z(), _leaveWay, reach);
                 _leaveTask = new GetToXZTask(_leaveTarget[0], _leaveTarget[1], MineLeave.TARGET_RADIUS);
                 _leaveBestAt = now;
@@ -1454,6 +1464,7 @@ public class BranchMineTask extends Task {
             _leaveWay = way;
             int[] t = MineLeave.target(_leaveFrom.x(), _leaveFrom.z(), way);
             _leaveReach = MineLeave.TARGET;
+            _leaveLand = false;
             _leaveTarget = t;
             _leaveTask = new GetToXZTask(t[0], t[1], MineLeave.TARGET_RADIUS);
             _leaveBest = d;
@@ -1461,8 +1472,10 @@ public class BranchMineTask extends Task {
             adris.altoclef.Debug.logInternal("branch mine: away from " + _leaveFrom.x() + ", " + _leaveFrom.z() + " to " + t[0] + ", " + t[1]
                     + ", way " + _leaveWays + " of " + LEAVE_WAYS + ", " + water[way] + " water blocks seen that way (mine_leave_given_up)");
         }
-        if (d > _leaveBest + 2) {
-            _leaveBest = d;
+        // (mine_leave_land) on the way to land the headway is toward it, which need not be away from the spot
+        double headway = _leaveLand ? -Math.hypot(feet.getX() - _leaveTarget[0], feet.getZ() - _leaveTarget[1]) : d;
+        if (headway > _leaveBest + 2) {
+            _leaveBest = headway;
             _leaveBestAt = now;
         }
         stopMine(mod);
@@ -2397,6 +2410,31 @@ public class BranchMineTask extends Task {
             if (adris.altoclef.util.helpers.LandFinder.ice(level.getBlockState(feet.below(i)))) return true;
         }
         return false;
+    }
+
+    // (Tuning mine_leave_land, a fault fix of 31 Dec 2026, on) far enough from the spot but on the water, the leave goes to the nearest
+    // dry land in view that is FAR from every spot given up: three straight ways out from a base in the sea met water alone, the land
+    // beside them never looked for, and the mine began again at the base (15 to 33 minutes, five orders in six days). each land once
+    private boolean leaveToLand(AltoClef mod, BlockPos feet, long now) {
+        if (adris.altoclef.util.helpers.Tuning.get("mine_leave_land", 0) <= 0
+                || adris.altoclef.util.helpers.WorldHelper.getCurrentDimension() != baritone.api.utils.Dimension.OVERWORLD) return false;
+        var level = mod.getWorld();
+        adris.altoclef.util.helpers.BaseGuard.Box box = offBox();
+        String dim = dimension();
+        BlockPos land = adris.altoclef.util.helpers.LandFinder.nearestLand(mod, feet, ICE_LAND_REACH, iceSameLandOn(),
+                p -> dryGround(level::getBlockState, p) && offTheBase(box, p) && !baseFloorOverAir(box, level::getBlockState, p)
+                        && MineLeave.GIVEN_UP.clearOf(dim, p.getX(), p.getZ(), now, MineLeave.FAR, MineLeave.FRESH)
+                        && MineLeave.newLand(_leaveLands, p.getX(), p.getZ()), null);
+        if (land == null) return false;
+        _leaveLands.add(new int[]{land.getX(), land.getZ()});
+        _leaveLand = true;
+        _leaveTarget = new int[]{land.getX(), land.getZ()};
+        _leaveTask = new GetToXZTask(land.getX(), land.getZ(), 0);
+        _leaveBest = -Math.hypot(feet.getX() - land.getX(), feet.getZ() - land.getZ());
+        _leaveBestAt = now;
+        adris.altoclef.Debug.logInternal("branch mine: on the water at " + feet.toShortString() + ", to the dry land at " + land.toShortString()
+                + ", " + Math.round(-_leaveBest) + " blocks off (mine_leave_land)");
+        return true;
     }
 
     // (mine_leave_dry) the nearest land FAR from every spot given up within FRESH, else the nearest: the nearest lay back toward

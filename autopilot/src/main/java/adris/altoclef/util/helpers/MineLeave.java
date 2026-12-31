@@ -162,6 +162,14 @@ public final class MineLeave {
         return next > REACH_MAX ? -1 : next;
     }
 
+    // (mine_leave_land) a land less than LAND_APART from one gone to on this leave is the same land
+    static final int LAND_APART = 24;
+
+    public static boolean newLand(java.util.List<int[]> gone, int x, int z) {
+        for (int[] g : gone) if (Math.hypot(g[0] - x, g[1] - z) < LAND_APART) return false;
+        return true;
+    }
+
     // the goal of a leave by that way, reach blocks from the spot
     public static int[] target(int spotX, int spotZ, int way, int reach) {
         double len = Math.hypot(WAYS[way][0], WAYS[way][1]);

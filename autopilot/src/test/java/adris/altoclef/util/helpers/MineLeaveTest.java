@@ -202,4 +202,13 @@ public class MineLeaveTest {
         spots.left(new MineLeave.Spot("OVERWORLD", 5, 5, 1));
         assertEquals(0, spots.leftAnd(null).size());
     }
+
+    // (mine_leave_land)
+    @Test
+    public void aLandGoneToIsNotGoneToAgain() {
+        java.util.List<int[]> gone = java.util.List.of(new int[]{100, 100});
+        org.junit.Assert.assertFalse(MineLeave.newLand(gone, 110, 110));
+        org.junit.Assert.assertTrue(MineLeave.newLand(gone, 100, 124));
+        org.junit.Assert.assertTrue(MineLeave.newLand(java.util.List.of(), 100, 100));
+    }
 }
