@@ -4,6 +4,8 @@ import adris.altoclef.util.helpers.Tuning;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 // (clear_aim_settled, diagonal_door_z) the pitches a look may settle at after the aim processor's nudge, and both on by default
 public class ClearAimSettledTest {
@@ -34,5 +36,14 @@ public class ClearAimSettledTest {
         assertEquals(0, ClearAim.settledPitches(5f).length);
         assertEquals(0, ClearAim.settledPitches(-20f).length);
         assertEquals(0, ClearAim.settledPitches(10f).length);
+    }
+
+    // realfort-terugweg-anker-proef run 2: the ray went past the brewing stand and the same aim came back every tick
+    @Test
+    public void thePlainAimIsLeftOnceItsRayWentPast() {
+        assertTrue(ClearAim.stockAlone(false, false, false));
+        assertFalse(ClearAim.stockAlone(false, false, true));
+        assertFalse(ClearAim.stockAlone(false, true, false));
+        assertFalse(ClearAim.stockAlone(true, false, false));
     }
 }

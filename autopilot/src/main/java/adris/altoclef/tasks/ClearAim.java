@@ -123,6 +123,14 @@ public final class ClearAim {
         return (shape.isEmpty() ? Shapes.block() : shape).bounds().move(pos);
     }
 
+    // (a fault fix of 31 Dec 2026) the stock aim as it is, no search: nothing in front of the container, and that aim neither opened
+    // another one nor had its ray go past (rayOff). that last was left out: rayOff said "another point" and with no entity near the
+    // same aim came back every tick. a brewing stand between two furnaces was given up after two minutes with the potions unbrewed,
+    // and the buddy died in the nether without fire resistance (realfort-terugweg-anker-proef run 2)
+    static boolean stockAlone(boolean entitiesNear, boolean stockWrong, boolean stockBad) {
+        return !entitiesNear && !stockWrong && !stockBad;
+    }
+
     /** The turn to click the target with, see the class; empty when there is none from here. */
     public Optional<Rotation> reach(AltoClef mod, BlockPos target) {
         if (!target.equals(_for)) {
@@ -150,7 +158,7 @@ public final class ClearAim {
         List<AABB> entities = entityBoxes(level, p, span(eye, box).inflate(1.0));
         _entitiesNear = !entities.isEmpty();
         Optional<Rotation> stock = LookHelper.getReach(target, null);
-        if (!_entitiesNear && !_stockWrong) {
+        if (stockAlone(_entitiesNear, _stockWrong, _stockBad)) {
             _point = null;
             return aimed(target, null, stock);
         }
@@ -199,14 +207,14 @@ public final class ClearAim {
         if (best == null) {
             if (!_toldNone) {
                 _toldNone = true;
-                Debug.logInternal("click: no point of " + target.toShortString() + " clear of the entities in front of it from "
+                Debug.logInternal("click: no point of " + target.toShortString() + (_entitiesNear ? " clear of the entities in front of it from " : " in sight from ")
                         + p.blockPosition().toShortString() + " (container_click_clear)");
             }
             return Optional.empty();
         }
         if (!_toldAim) {
             _toldAim = true;
-            Debug.logInternal("click: " + target.toShortString() + " has an entity in front of it, aiming at "
+            Debug.logInternal("click: " + target.toShortString() + (_entitiesNear ? " has an entity in front of it, aiming at " : " is missed by the plain aim, aiming at ")
                     + String.format(java.util.Locale.ROOT, "%.2f, %.2f, %.2f", best.x, best.y, best.z) + " (container_click_clear)");
         }
         return aimed(target, best, Optional.of(RotationUtils.calcRotationFromVec3d(eye, best, current)));
