@@ -178,9 +178,22 @@ public final class HomeShore {
     static final int DRY_SAME = 8;
     static final int DRY_DEEP = 12;
 
-    public static boolean dryAgain(int[] last, int[] at, int surface) {
-        return last != null && surface - at[1] >= DRY_DEEP
-                && Math.max(Math.max(Math.abs(last[0] - at[0]), Math.abs(last[1] - at[1])), Math.abs(last[2] - at[2])) <= DRY_SAME;
+    // (31 Dec 2026) and DRY_SHALLOW or more under it from the DRY_TIMES'th stall at one place: two walks of 1,831 came back to one cell
+    // 3 or 4 under the ground beside the base 8 and 19 times, 10 and 28 minutes (realfort-terugweg-mobs-proef run 6, wardenregels-proef run 9)
+    static final int DRY_SHALLOW = 2;
+    static final int DRY_TIMES = 3;
+
+    /** The stalls in one place so far, this one counted: before the count up to the last stall (null: none yet). */
+    public static int dryTimes(int[] last, int[] at, int before) {
+        return last != null && samePlace(last, at) ? before + 1 : 1;
+    }
+
+    private static boolean samePlace(int[] a, int[] b) {
+        return Math.max(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])), Math.abs(a[2] - b[2])) <= DRY_SAME;
+    }
+
+    public static boolean dryAgain(int times, int feetY, int surface) {
+        return times >= 2 && surface - feetY >= DRY_DEEP || times >= DRY_TIMES && surface - feetY >= DRY_SHALLOW;
     }
 
     // the columns looked at for water this far round the feet

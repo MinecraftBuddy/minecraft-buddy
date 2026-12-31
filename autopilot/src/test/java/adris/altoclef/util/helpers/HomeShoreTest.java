@@ -192,11 +192,17 @@ public class HomeShoreTest {
     @Test
     public void aSecondDryStallAtOnePlaceAsksForTheWayDown() {
         int[] a = {36018, -6, -7980}, b = {36016, -8, -7980};
-        assertFalse(HomeShore.dryAgain(null, a, 116));
-        assertTrue(HomeShore.dryAgain(a, b, 116));
-        // another place, or hardly under the ground
-        assertFalse(HomeShore.dryAgain(a, new int[]{36018, -6, -7960}, 116));
-        assertFalse(HomeShore.dryAgain(a, b, 3));
+        assertEquals(1, HomeShore.dryTimes(null, a, 0));
+        assertEquals(2, HomeShore.dryTimes(a, b, 1));
+        // another place begins anew
+        assertEquals(1, HomeShore.dryTimes(a, new int[]{36018, -6, -7960}, 2));
+        assertFalse(HomeShore.dryAgain(1, -6, 116));
+        assertTrue(HomeShore.dryAgain(2, -8, 116));
+        // terugweg-mobs run 6: 3 under the ground at 101219 60 -9824, eight times; from the third stall on
+        assertFalse(HomeShore.dryAgain(2, 60, 63));
+        assertTrue(HomeShore.dryAgain(3, 60, 63));
+        // on the ground, never
+        assertFalse(HomeShore.dryAgain(9, 63, 63));
     }
 
     // trekzo5 run 2: refused for a warden, the way back up was never asked for again

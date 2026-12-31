@@ -81,6 +81,8 @@ public class HomeWalkTask extends Task {
     private int _trailWardens;
     // (home_trail_dry) where the walk beside the base last stalled with no water over it, null before the first
     private int[] _dryStall;
+    // the stalls in that place so far
+    private int _dryTimes;
     private boolean _trailDry;
     // (home_trail_first) asked at the walk's first tick in the overworld; whether the way back up under way is that one
     private boolean _firstAsked;
@@ -350,10 +352,11 @@ public class HomeWalkTask extends Task {
         boolean afloat = HomeShore.afloat(mod.getPlayer().isInWater() || rowing, feet, _bed.getY(), world.getSeaLevel());
         boolean dry = !afloat && !HomeShore.waterOver(at.getX(), feet, at.getZ(), world.getSeaLevel(), columns);
         if (dry) {
-            int[] last = _dryStall, here = {at.getX(), at.getY(), at.getZ()};
+            int[] here = {at.getX(), at.getY(), at.getZ()};
+            _dryTimes = HomeShore.dryTimes(_dryStall, here, _dryTimes);
             _dryStall = here;
             int surface = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
-            if (_trailTried || Tuning.get(HomeShore.DRY_SWITCH, 0) <= 0 || !HomeShore.dryAgain(last, here, surface)) return null;
+            if (_trailTried || Tuning.get(HomeShore.DRY_SWITCH, 0) <= 0 || !HomeShore.dryAgain(_dryTimes, at.getY(), surface)) return null;
         }
         // (afloat on the open sea the way down begins on a shore far off: the trail goes nowhere better)
         if (!_trailTried && !afloat) {
@@ -362,7 +365,7 @@ public class HomeWalkTask extends Task {
             boolean warden = way != null && wardenOn(mod, way, "home_trail_back");
             // (home_trail_again) not walked, so not tried: asked again at the next stall, the warden may have dug itself away
             if (warden && HomeShore.askAgain(_trailWardens)) _trailTried = false;
-            if (way != null && !warden) return trailBack(mod, way, dry, dry ? "twice (home_trail_dry)" : "with the sea over it");
+            if (way != null && !warden) return trailBack(mod, way, dry, dry ? _dryTimes + " times (home_trail_dry)" : "with the sea over it");
         }
         // (the legs to land are for the sea alone)
         if (dry) return null;
