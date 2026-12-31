@@ -2316,6 +2316,8 @@ public final class Tuning {
             java.util.Map.entry("land_trident_limit", 1.0),
             // (31 Dec 2026, a fix, on) the shield seated in a boat without sneak, which gets out of the boat (MobDefenseChain.inBoat)
             java.util.Map.entry("boat_shield_no_sneak", 1.0),
+            // (31 Dec 2026, a fix, on) an item into the off hand by one swap, the shield with the most uses left (SlotHandler)
+            java.util.Map.entry("offhand_one_click", 1.0),
             // in the nether the scaffold a placing task collects is netherrack alone: the squashed dirt-first task wandered the
             // nether for dirt while the frame home waited on one cell, PlaceBlockTask (10 Dec 2026)
             java.util.Map.entry("nether_scaffold_netherrack", 1.0),

@@ -175,6 +175,25 @@ public class SlotHandler {
         }
         List<Slot> currentItemSlot = _mod.getItemStorage().getSlotsWithItemPlayerInventory(false,
                 toEquip);
+        // (Tuning offhand_one_click, a fix of 31 Dec 2026, on) one swap with the off hand, as the F key over the slot, in place of a pick
+        // up and a put down four ticks apart: a shield blocks only five ticks after it goes up, and a creeper went off four ticks
+        // after the spare came into the off hand of a broken one. the piece with the most uses left first
+        if (adris.altoclef.util.helpers.Tuning.get("offhand_one_click", 0) > 0 && StorageHelper.getItemStackInCursorSlot().isEmpty()) {
+            Slot best = null;
+            int most = -1;
+            for (Slot slot : currentItemSlot) {
+                if (Slot.isCursor(slot)) continue;
+                ItemStack stack = StorageHelper.getItemStackInSlot(slot);
+                int left = stack.getMaxDamage() - stack.getDamageValue();
+                if (left > most) {
+                    most = left;
+                    best = slot;
+                }
+            }
+            if (best != null && clickSlot(best, net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND, ContainerInput.SWAP))
+                Debug.logInternal("slot: " + ItemHelper.stripItemName(toEquip) + " into the off hand in one click, " + most + " uses left");
+            return;
+        }
         for (Slot CurrentItemSlot : currentItemSlot) {
             if (!Slot.isCursor(CurrentItemSlot)) {
                 _mod.getSlotHandler().clickSlot(CurrentItemSlot, 0, ContainerInput.PICKUP);

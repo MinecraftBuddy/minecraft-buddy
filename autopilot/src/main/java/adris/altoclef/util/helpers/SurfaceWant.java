@@ -21,7 +21,7 @@ import java.util.Set;
  * CollectCropTask's for a crop), with the
  * switch off too: the wander's depth line says what it wanders for either way. It lapses HOLD_TICKS after the last tick.
  * <p>
- * Surface only: the small and tall flowers, sugar cane, cactus, pumpkin, melon, bamboo, sweet berries, cocoa, the fields' crops
+ * Surface only: the small and tall flowers, sugar cane, cactus, red sand and red sandstone, pumpkin, melon, bamboo, sweet berries, cocoa, the fields' crops
  * and hay, and the logs,
  * wood, leaves and saplings of the trees that grow in some biomes only (BiomeWant: acacia, cherry, jungle, mangrove, dark oak,
  * pale oak, poplar, spruce, birch), and oak leaves and saplings. Not grass, ferns or azalea (lush caves have them), not oak logs (every run's first wood: LogReach,
@@ -53,6 +53,9 @@ public final class SurfaceWant {
             "cocoa_beans", "lily_pad", "bush", "firefly_bush", "red_shrub", "short_dry_grass", "tall_dry_grass", "snow", "snow_block", "snowball",
             // (28 Dec 2026) for apples and saplings, with their want (BiomeWant.OAK): 47 of 52 searches of such an order began in caves
             "oak_leaves", "oak_sapling",
+            // (31 Dec 2026) the badlands' own ground: such an order's flight came due in a cave, where the search went on for 13 minutes
+            // until a warden killed the buddy
+            "red_sand", "red_sandstone",
             // the poplar has leaves in three autumn colours and none plain
             "orange_poplar_leaves", "red_poplar_leaves", "yellow_poplar_leaves");
     // (19 Dec 2026) the fields' crops and hay: villages and outposts, never under the ground. a search for wheat spent at least

@@ -46,6 +46,8 @@ public class SurfaceWantTest {
     public void oakLeavesAreAndTheAnyLogSearchIsNot() {
         assertTrue(SurfaceWant.surfaceOnly("minecraft:oak_leaves"));
         assertTrue(SurfaceWant.surfaceOnly("oak_sapling"));
+        assertTrue(SurfaceWant.surfaceOnly("red_sand"));
+        assertTrue(SurfaceWant.surfaceOnly("minecraft:red_sandstone"));
         assertNull(SurfaceWant.firstIfAll("oak_log", "birch_log"));
     }
 
@@ -57,7 +59,7 @@ public class SurfaceWantTest {
                 "oak_log", "oak_wood", "stripped_oak_log", "minecraft:oak_log",
                 "glow_berries", "cave_vines", "moss_block", "moss_carpet", "pointed_dripstone", "dripstone_block", "red_mushroom",
                 "brown_mushroom", "spore_blossom", "big_dripleaf", "small_dripleaf", "iron_ore", "stone", "rotten_flesh", "crimson_stem",
-                "warped_stem", "red_sand", "wheat_seeds", "nether_wart"}) {
+                "warped_stem", "sand", "sandstone", "wheat_seeds", "nether_wart"}) {
             assertFalse(id, SurfaceWant.surfaceOnly(id));
         }
     }
