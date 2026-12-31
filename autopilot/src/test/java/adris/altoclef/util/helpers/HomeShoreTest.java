@@ -1,6 +1,7 @@
 package adris.altoclef.util.helpers;
 
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -178,7 +179,13 @@ public class HomeShoreTest {
         assertFalse(HomeShore.trailFirst(new int[]{0, 0, 60}, bed, 63, 63, way));
         // far off, but on the way to the bed
         assertTrue(HomeShore.trailFirst(new int[]{150, 0, 0}, bed, 63, 63, way));
-        assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, java.util.Collections.nCopies(121, new int[]{96, 64, 0})));
+        assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, java.util.Collections.nCopies(181, new int[]{96, 64, 0})));
+        assertTrue(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, java.util.Collections.nCopies(180, new int[]{96, 64, 0})));
+        assertEquals("181 cells", HomeShore.firstRefused(new int[]{96, 0, 0}, bed, 63, 63, java.util.Collections.nCopies(181, new int[]{96, 64, 0})));
+        // a dip in the land just under the sea's level, a ravine's floor
+        assertTrue(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, List.of(new int[]{96, 0, 0}, new int[]{96, 58, 0})));
+        assertFalse(HomeShore.trailFirst(new int[]{96, 0, 0}, bed, 63, 63, List.of(new int[]{96, 0, 0}, new int[]{96, 44, 0})));
+        assertEquals("not deep", HomeShore.firstRefused(new int[]{96, 50, 0}, bed, 63, 63, null));
     }
 
     // honing7-kaars run 1: the climb ended under the trial chamber at 36018 -6 and 36016 -8, twelve times, the ground at y 116

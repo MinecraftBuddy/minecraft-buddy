@@ -276,8 +276,13 @@ public class HomeWalkTask extends Task {
         int surface = mod.getWorld().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ());
         // (at the foot of the own shaft the column is the shaft: the sea's level is the ground's then)
         surface = Math.max(surface, mod.getWorld().getSeaLevel());
-        if (!HomeShore.trailFirst(new int[]{at.getX(), at.getY(), at.getZ()}, new int[]{_bed.getX(), _bed.getY(), _bed.getZ()}, surface,
-                mod.getWorld().getSeaLevel(), way)) return;
+        String refused = HomeShore.firstRefused(new int[]{at.getX(), at.getY(), at.getZ()}, new int[]{_bed.getX(), _bed.getY(), _bed.getZ()},
+                surface, mod.getWorld().getSeaLevel(), way);
+        if (refused != null) {
+            Debug.logInternal(String.format(Locale.ROOT, "home climb: the base stands in the sea, no way back up first from %s: %s (home_trail_first)",
+                    at.toShortString(), refused));
+            return;
+        }
         if (_surfaceHolds.getAsBoolean()) {
             Debug.logInternal("home climb: the base stands in the sea, but the night up there holds the buddy: no way back up first (home_trail_first)");
             return;

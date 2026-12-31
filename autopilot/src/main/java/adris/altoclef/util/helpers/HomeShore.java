@@ -128,19 +128,32 @@ public final class HomeShore {
     }
 
     // the way back up first: from FIRST_DEEP under the bed and under the ground overhead, FIRST_ACROSS or more from the bed, by a
-    // trail of FIRST_CELLS at most whose open end is not under the sea, and within FIRST_ACROSS of the feet or nearer the bed than they
-    // are (a mine entered beside the base and followed away from it: realfort-ijszee4 run 1); FIRST_TICKS at most
+    // trail of FIRST_CELLS at most whose open end is no more than FIRST_LOW under the sea's level, and within FIRST_ACROSS of the
+    // feet or nearer the bed than they are (a mine entered beside the base and followed away from it: realfort-ijszee4 run 1); FIRST_TICKS at most.
+    // (31 Dec 2026: FIRST_CELLS was 120, and 10 of 18 walks that climbed under the base first had a way of 125 to 162 cells: 630 s home at
+    // the median against 140 with the way back first. a cell takes about 1.5 s. FIRST_LOW was 2: an open end has the sky over it, never
+    // water, and three ways walked late to a dip at y 58 stood on the land at 65 half a minute later)
     static final int FIRST_DEEP = 20;
     static final int FIRST_ACROSS = 48;
-    static final int FIRST_CELLS = 120;
-    public static final int FIRST_TICKS = 4 * 1200;
+    static final int FIRST_CELLS = 180;
+    static final int FIRST_LOW = 6;
+    public static final int FIRST_TICKS = 6 * 1200;
 
     public static boolean trailFirst(int[] feet, int[] bed, int surface, int seaLevel, java.util.List<int[]> way) {
-        if (way == null || way.isEmpty() || way.size() > FIRST_CELLS || bed[1] - feet[1] < FIRST_DEEP || surface - feet[1] < FIRST_DEEP) return false;
-        int[] open = way.get(way.size() - 1);
+        return firstRefused(feet, bed, surface, seaLevel, way) == null;
+    }
+
+    /** Why the way back up is not taken first, in a few words for the log; null when it is. */
+    public static String firstRefused(int[] feet, int[] bed, int surface, int seaLevel, java.util.List<int[]> way) {
+        if (bed[1] - feet[1] < FIRST_DEEP || surface - feet[1] < FIRST_DEEP) return "not deep";
+        if (way == null || way.isEmpty()) return "no way down known";
         double across = Math.hypot(feet[0] - bed[0], feet[2] - bed[2]);
-        return across >= FIRST_ACROSS && open[1] >= seaLevel - 2 && (Math.hypot(open[0] - feet[0], open[2] - feet[2]) <= FIRST_ACROSS
-                || Math.hypot(open[0] - bed[0], open[2] - bed[2]) < across);
+        if (across < FIRST_ACROSS) return String.format(java.util.Locale.ROOT, "%.0f across to the bed", across);
+        if (way.size() > FIRST_CELLS) return way.size() + " cells";
+        int[] open = way.get(way.size() - 1);
+        if (open[1] < seaLevel - FIRST_LOW) return "its open end at y " + open[1];
+        return Math.hypot(open[0] - feet[0], open[2] - feet[2]) <= FIRST_ACROSS || Math.hypot(open[0] - bed[0], open[2] - bed[2]) < across
+                ? null : "its open end farther off than the bed";
     }
 
     // (Tuning home_trail_dry, a fault fix of 28 Dec 2026, on) the walk beside the base stalled again within DRY_SAME of its last stall
