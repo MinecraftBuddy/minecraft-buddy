@@ -61,13 +61,13 @@ public final class WardenSpot {
     // the same shaft past two of them (realfort-mobs42 r51)
     public static final String WAY_SWITCH = "warden_way";
 
-    // (Tuning warden_ore, a fix of 31 Dec 2026, on) no ore is mined this near to where a warden was in the last RECENT ticks, whatever its
+    // (Tuning warden_ore, 31 Dec 2026, off till a trial beside its own without) no ore is mined this near to where a warden was in the last RECENT ticks, whatever its
     // mood, and a branch mine there first walks AWAY blocks off. calm ones 10 to 20 off were mined and fought beside until three noises
     // had them angry: three dead of eight (realfort-gangweer2-proef r1, r4, r9). it hears 16 off and smells 24
     public static final String ORE_SWITCH = "warden_ore";
     static final double ORE_OFF = 24;
     public static final int AWAY = 48;
-    // (Tuning warden_no_perch, a fix of 31 Dec 2026, on) no pillar with an angry warden about, and one held is left: ten seconds up there
+    // (Tuning warden_no_perch, 31 Dec 2026, off till the same trial) no pillar with an angry warden about, and one held is left: ten seconds up there
     // against zombies were two booms (r1)
     public static final String PERCH_SWITCH = "warden_no_perch";
 
@@ -287,7 +287,8 @@ public final class WardenSpot {
         double best = Double.POSITIVE_INFINITY;
         for (double[] p : places) {
             double across = Math.hypot(p[0] - x, p[2] - z);
-            if (across > ORE_OFF || Math.abs(p[1] - y) > ORE_OFF || across >= best) continue;
+            // (any depth under it: the shaft down to ore 27 below went past the warden, realfort-wardenerts-proef r4 and r5)
+            if (across > ORE_OFF || y - p[1] > ORE_OFF || across >= best) continue;
             best = across;
             nearest = p;
         }

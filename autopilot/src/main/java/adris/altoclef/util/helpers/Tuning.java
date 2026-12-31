@@ -1698,10 +1698,10 @@ public final class Tuning {
             java.util.Map.entry(WardenSpot.TRAIL_SWITCH, 1.0),
             // (29 Dec 2026, a fix) nor is a mob hunted whose way leads by there (WardenSpot.refusesWay)
             java.util.Map.entry(WardenSpot.WAY_SWITCH, 1.0),
-            // (31 Dec 2026) no ore within 24 of a warden seen in the last five minutes and the mine walks off it first, and no pillar
+            // (31 Dec 2026, off: 3 dead in 8 runs, with wardens left by earlier runs about) no ore within 24 of a warden seen in the last five minutes and the mine walks off it first, and no pillar
             // with an angry one about (CombatCommit.wardenNoPerch)
-            java.util.Map.entry(WardenSpot.ORE_SWITCH, 1.0),
-            java.util.Map.entry(WardenSpot.PERCH_SWITCH, 1.0),
+            java.util.Map.entry(WardenSpot.ORE_SWITCH, 0.0),
+            java.util.Map.entry(WardenSpot.PERCH_SWITCH, 0.0),
             // (31 Dec 2026, off till its own smoke) the legs of a run end 32 across from a roused warden
             java.util.Map.entry(WardenSpot.FAR_SWITCH, 0.0),
             java.util.Map.entry(WardenSpot.PATH_SWITCH, 1.0),

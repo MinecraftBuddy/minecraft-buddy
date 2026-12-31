@@ -192,6 +192,8 @@ public class WardenSpotTest {
         assertEquals(30, WardenSpot.byOre(seen, 20, -20, 0)[0], 0);
         assertTrue(WardenSpot.byOre(seen, -25, -30, 0) == null);
         assertTrue(WardenSpot.byOre(seen, 0, -5, 0) == null);
+        // the way down to ore far under it leads past it
+        assertEquals(0, WardenSpot.byOre(seen, 0, -60, 0)[0], 0);
         // five minutes on it may be gone
         assertTrue(WardenSpot.byOre(WardenSpot.recent("o", 100 + WardenSpot.RECENT + 1), 0, -30, 0) == null);
     }
