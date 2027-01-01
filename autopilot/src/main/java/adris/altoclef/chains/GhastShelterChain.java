@@ -139,6 +139,9 @@ public class GhastShelterChain extends SingleTaskChain {
     private long _clearSince = Long.MIN_VALUE;
     // waiting before a crossing (any ghast near) rather than hiding from one that sees us
     private boolean _before;
+    // the crossing's cells at the take: (Tuning ghast_before_sight, a fault fix of 1 Jan 2027, on) the shelter begins for a ghast with a line to
+    // the buddy or to them, and waits for that line to go. it waited for no ghast within NEAR at all, one behind a wall too, up to STAY_TICKS
+    private List<BlockPos> _ahead = List.of();
     // the cover is the blaze fight's corner: the walk is round by a standing pillbox's door (BoxWay), and the ghast's own cover
     // once that had its time
     private boolean _fightCorner;
@@ -317,19 +320,21 @@ public class GhastShelterChain extends SingleTaskChain {
                 boolean dbl = GhastCover.doubleOn();
                 long hold = dbl ? GhastCover.holdTicks(HOLD_TICKS, _streak) : HOLD_TICKS;
                 boolean gone = dbl && _coverGhast != null && GhastCover.ghastGone(_coverGhast.isAlive() && !_coverGhast.isRemoved(), _coverGhast.distanceTo(player))
-                        && (!_before || nearestGhast(mod, NEAR) == null);
+                        && (!_before || !crossingWaits(mod));
                 if (gone) {
                     Debug.logInternal("ghast shelter: the ghast " + (_coverGhast.isAlive() && !_coverGhast.isRemoved() ? Math.round(_coverGhast.distanceTo(player)) + " off" : "dead")
                             + ", the " + (_before ? "crossing" : "order") + " goes on");
                     release(now);
                     return Float.NEGATIVE_INFINITY;
                 }
-                if (_before && nearestGhast(mod, NEAR) != null) {
+                if (_before && crossingWaits(mod)) {
                     _clearSince = Long.MIN_VALUE;
                 } else if (_clearSince == Long.MIN_VALUE) {
                     _clearSince = now;
                 } else if (now - _clearSince >= hold) {
-                    Debug.logInternal(_before ? "ghast shelter: no ghast near for " + hold / 20 + " game seconds, the crossing goes on"
+                    Ghast hidden = _before ? nearestGhast(mod, NEAR) : null;
+                    Debug.logInternal(_before ? "ghast shelter: no ghast " + (hidden == null ? "near" : "with a line to the crossing") + " for " + hold / 20
+                            + " game seconds, the crossing goes on" + (hidden == null ? "" : ", one " + Math.round(hidden.distanceTo(player)) + " off without one (ghast_before_sight)")
                             : "ghast shelter: out of its sight for " + hold / 20 + " game seconds, the order goes on");
                     release(now);
                     return Float.NEGATIVE_INFINITY;
@@ -424,6 +429,7 @@ public class GhastShelterChain extends SingleTaskChain {
         if (cover == null || resting && restRefuses(cover, _restedFrom, back && adris.altoclef.util.helpers.Tuning.get("ghast_rest_near", 0) > 0))
             return Float.NEGATIVE_INFINITY;
         _before = before;
+        _ahead = ahead;
         _since = now;
         walkTo(cover, fightCorner, now);
         _coverGhast = near;
@@ -677,6 +683,11 @@ public class GhastShelterChain extends SingleTaskChain {
         _restUntil = now + REST_TICKS;
     }
 
+    // whether the shelter before a crossing still has a ghast to wait for
+    private boolean crossingWaits(AltoClef mod) {
+        return (adris.altoclef.util.helpers.Tuning.get("ghast_before_sight", 0) > 0 ? watching(mod, NEAR, _ahead) : nearestGhast(mod, NEAR)) != null;
+    }
+
     // the nearest ghast within range with a line to our eyes or to a cell of the crossing ahead
     private static Ghast watching(AltoClef mod, double range, List<BlockPos> cells) {
         var player = mod.getPlayer();
@@ -747,6 +758,7 @@ public class GhastShelterChain extends SingleTaskChain {
         _since = Long.MIN_VALUE;
         _clearSince = Long.MIN_VALUE;
         _before = false;
+        _ahead = List.of();
         _fightCorner = false;
         _stayingSeen = false;
         _floorRefused = false;

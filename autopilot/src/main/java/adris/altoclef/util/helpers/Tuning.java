@@ -2601,6 +2601,8 @@ public final class Tuning {
             java.util.Map.entry("ghast_still_bow", 1.0),
             // (1 Jan 2027) a stay in a ghast's sight, no cover from it: after three seconds the bow from the stand, with a lead (StayBow)
             java.util.Map.entry("ghast_stay_bow", 1.0),
+            // (1 Jan 2027, a fault fix) the shelter before a crossing ends on what it begins on: a ghast with a line to the buddy or the crossing
+            java.util.Map.entry("ghast_before_sight", 1.0),
             // (25 Dec 2026, a fix: the fish hunt's water has a height, FishSwim.under)
             java.util.Map.entry("fish_hop_height", 1.0),
             // (23 Dec 2026, a fault fix) a shore to flee or heal on is no cliff top: 6 above the feet at most (RunShore.low)
