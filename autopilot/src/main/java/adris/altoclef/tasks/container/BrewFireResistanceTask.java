@@ -84,6 +84,11 @@ public class BrewFireResistanceTask extends ResourceTask {
         return _short;
     }
 
+    // the stand's fuel as last read: with our bottles in it, or at home once it was looked into. -1: not seen
+    private int knownFuel() {
+        return pending() || _home != null && _homeChecked && BrewRules.standFuelOn() ? _standFuel : -1;
+    }
+
     private Task homeShort(String why) {
         if (_short == null) Debug.logInternal("brew at home: " + why + ", the brew ends");
         _short = why;
@@ -233,7 +238,7 @@ public class BrewFireResistanceTask extends ResourceTask {
             var bag = mod.getItemStorage();
             if (!HomeBrew.creamOn() || !bag.hasItem(Items.SLIME_BALL)) return homeShort("no magma cream");
             if (_creamAsked) {
-                boolean fuelWanted = BrewRules.needsFuel(pending() ? _standFuel : -1, stage, bag.hasItem(Items.REDSTONE));
+                boolean fuelWanted = BrewRules.needsFuel(knownFuel(), stage, bag.hasItem(Items.REDSTONE));
                 String no = HomeBrew.craftCream(bag.getItemCount(Items.SLIME_BALL), bag.getItemCount(Items.BLAZE_POWDER), fuelWanted);
                 if (no != null) return homeShort(no);
                 // (never a craft with danger near: the defence chain fights meanwhile, and the brew's clock gives up after two minutes)
@@ -245,7 +250,9 @@ public class BrewFireResistanceTask extends ResourceTask {
                 return new adris.altoclef.tasks.CraftInInventoryTask(new adris.altoclef.util.RecipeTarget(Items.MAGMA_CREAM, 1, CREAM_FROM_BALL));
             }
         }
-        if (BrewRules.needsFuel(pending() ? _standFuel : -1, stage, mod.getItemStorage().hasItem(Items.REDSTONE)) && !mod.getItemStorage().hasItem(Items.BLAZE_POWDER)) {
+        // (Tuning home_stand_fuel) at home with no powder the stand itself is looked into first: a used one often has fuel left
+        if (BrewRules.needsFuel(knownFuel(), stage, mod.getItemStorage().hasItem(Items.REDSTONE)) && !mod.getItemStorage().hasItem(Items.BLAZE_POWDER)
+                && !BrewRules.looksFirst(_home != null, _homeChecked)) {
             if (_home != null) return homeShort("no blaze powder for the stand");
             setDebugState("Getting blaze powder for the stand");
             return TaskCatalogue.getItemTask("blaze_powder", 1);
@@ -427,6 +434,9 @@ public class BrewFireResistanceTask extends ResourceTask {
                     return null;
                 }
                 _homeChecked = true;
+                if (!mod.getItemStorage().hasItem(Items.BLAZE_POWDER)) {
+                    Debug.logInternal("brew at home: no blaze powder in the bag, the stand has fuel for " + fuel + " brews (home_stand_fuel)");
+                }
             }
             if (ours > 0 && at != null) {
                 _stand = at;

@@ -50,6 +50,13 @@ public class BrewRulesTest {
     }
 
     @Test
+    public void theBasesStandIsLookedIntoBeforeTheBrewIsGivenUp() {
+        assertEquals(true, BrewRules.looksFirst(true, false));
+        assertEquals(false, BrewRules.looksFirst(true, true));
+        assertEquals(false, BrewRules.looksFirst(false, false));
+    }
+
+    @Test
     public void creamWhileAnyBottleIsBeforeFire() {
         assertEquals(true, BrewRules.needsCream(BrewRules.Stage.WATER));
         assertEquals(true, BrewRules.needsCream(BrewRules.Stage.AWKWARD));

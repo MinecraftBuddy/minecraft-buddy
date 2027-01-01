@@ -34,6 +34,17 @@ public final class BrewRules {
         return stepLeft && knownFuel <= 0;
     }
 
+    // (Tuning home_stand_fuel, a fix of 1 Jan 2027, on) the base's stand not looked into yet: its fuel is not known, so a bag
+    // with no powder is no reason to give the brew up. an order of blaze powder leaves a base without any, and went for twenty
+    // minutes of gold and piglins instead
+    public static boolean looksFirst(boolean home, boolean looked) {
+        return home && !looked && standFuelOn();
+    }
+
+    public static boolean standFuelOn() {
+        return Tuning.get("home_stand_fuel", 1) > 0;
+    }
+
     public enum Ingredient { WART, CREAM, REDSTONE }
 
     // what the bottles will be once the ingredient in the stand has brewed: a wart over water makes awkward, a cream over

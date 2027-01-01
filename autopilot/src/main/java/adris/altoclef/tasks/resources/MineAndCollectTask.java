@@ -622,6 +622,8 @@ public class MineAndCollectTask extends ResourceTask {
         private static final TreeStrikes STRIKES = new TreeStrikes();
         private final TreeReachScan _scan = new TreeReachScan();
         private final BuriedLogs _buried = new BuriedLogs();
+        // the blocks seen hanging in the nether (FloatingBlock.Seen)
+        private final FloatingBlock.Seen<BlockPos> _hanging = new FloatingBlock.Seen<>();
         // (Tuning built_log_skip) the logs of something built found so far (the same latch as the buried ones)
         private final BuriedLogs _built = new BuriedLogs();
         // no digging for dirt before this tick. static for the same reason as the strikes, a rebuilt task would start another trip
@@ -2049,9 +2051,11 @@ public class MineAndCollectTask extends ResourceTask {
         }
 
         // the nether has no floating blocks of its own, so one over a drop is a bridge of ours (or a ledge) and stays up
-        private static boolean hangsInTheNether(AltoClef mod, BlockPos at) {
+        private boolean hangsInTheNether(AltoClef mod, BlockPos at) {
             if (WorldHelper.getCurrentDimension() != Dimension.NETHER) return false;
-            return FloatingBlock.floating(k -> {
+            boolean inView = mod.getChunkTracker().isChunkLoaded(at)
+                    || adris.altoclef.util.helpers.Tuning.get("hang_in_view", 1) <= 0;
+            return _hanging.hangs(at.immutable(), inView, k -> {
                 BlockState below = mod.getWorld().getBlockState(at.below(k));
                 return below.isAir() || below.getFluidState().is(FluidTags.LAVA);
             });
