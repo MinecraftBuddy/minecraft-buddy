@@ -2593,8 +2593,10 @@ public final class Tuning {
             java.util.Map.entry("stair_off_base", 1.0),
             // (1 Jan 2027, a fault fix) and off the base's own floor where that is wider than the box (BranchMineTask.offFloor)
             java.util.Map.entry("stair_off_floor", 1.0),
-            // (1 Jan 2027, a fault fix) two rim fights in a row with magma cubes below the edge and no blow: all of them are let go (RimChain)
-            java.util.Map.entry("rim_chain_let_go", 1.0),
+            // (1 Jan 2027, off) two rim fights in a row with magma cubes below the edge and no blow: all of them are let go (RimChain). the
+            // stand it ends was seen once in some 200 games and no drill brought it back, and in the drill a walk on above cubes let go
+            // alive ended in the lava once in four runs: nothing shows it is safe
+            java.util.Map.entry("rim_chain_let_go", 0.0),
             // (1 Jan 2027) the third shelter from a ghast that never moves: four arrows at it from safe ground first (StillGhast)
             java.util.Map.entry("ghast_still_bow", 1.0),
             // (25 Dec 2026, a fix: the fish hunt's water has a height, FishSwim.under)

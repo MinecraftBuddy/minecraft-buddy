@@ -10,12 +10,37 @@ import adris.altoclef.util.helpers.CombatCommit.Foe;
 import adris.altoclef.util.helpers.CombatCommit.Mode;
 import adris.altoclef.util.helpers.CombatCommit.Tick;
 import adris.altoclef.util.helpers.CombatCommit.Way;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 
 // (rim_chain_let_go) a row of rim fights with magma cubes out of reach below the edge ends as a whole
 public class RimChainTest {
+
+    // (off by default: on for these, by a settings file of their own)
+    private String was;
+    private Path file;
+
+    @Before
+    public void on() throws Exception {
+        was = System.getProperty("buddy.tuning");
+        file = Files.createTempFile("tuning", ".properties");
+        Files.writeString(file, "rim_chain_let_go=1\n");
+        System.setProperty("buddy.tuning", file.toString());
+        assertEquals(1, Tuning.now("rim_chain_let_go", 0), 0);
+    }
+
+    @After
+    public void off() throws Exception {
+        Files.deleteIfExists(file);
+        if (was == null) System.clearProperty("buddy.tuning");
+        else System.setProperty("buddy.tuning", was);
+        Tuning.now("rim_chain_let_go", 0);
+    }
 
     private static final long NEVER = CombatCommit.NEVER;
     private static final Way RIM = new Way(Set.of(), true, 64).withRim(true);

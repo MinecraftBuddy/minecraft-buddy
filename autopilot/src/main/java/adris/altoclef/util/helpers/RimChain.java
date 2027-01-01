@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
-// (Tuning rim_chain_let_go, a fault fix of 1 Jan 2027, on) a row of fights on a rim with magma cubes that hang out of reach below the
+// (Tuning rim_chain_let_go, 1 Jan 2027, off) a row of fights on a rim with magma cubes that hang out of reach below the
 // edge. each cube has its own limit, and the next one was taken the same second: ten fights and four minutes on one spot with no blow
 // either way. two such fights in a row with no blow let go of every cube down there at once, and the route walks on. whether a cube could
 // reach us is no part of it: a size 2 one can from three below, so the evidence is the time without a blow. pure
