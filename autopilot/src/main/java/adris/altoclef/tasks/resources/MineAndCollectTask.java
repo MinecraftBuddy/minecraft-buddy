@@ -2236,7 +2236,7 @@ public class MineAndCollectTask extends ResourceTask {
                 Task forest = forestSweep(mod);
                 if (forest != null) return forest;
             }
-            // (Tuning forest_line, off) or a wander that goes one way out after its rings: it is told which forest (ForestLine)
+            // (Tuning forest_line, on) or a wander that goes one way out after its rings: it is told which forest (ForestLine)
             if (adris.altoclef.util.helpers.ForestLine.on() && WorldHelper.getCurrentDimension() == Dimension.NETHER) {
                 List<String> paths = new ArrayList<>();
                 for (Block b : _blocks) {

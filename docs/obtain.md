@@ -118,6 +118,10 @@ fetched too.
 **Copper**: cut copper, its stairs and slabs, chiseled copper and grates, waxed or not, are made at a stonecutter: four
 waxed stairs take 9 copper ingots and one honeycomb there, 72 and four at a crafting table.
 
+**Nether forests**: for something that grows only in a crimson or warped forest the buddy circles the portal for three
+minutes, then walks one way out, with a turn after 900 blocks or where the way is shut. After a fight or a meal the buddy
+goes on the same way (the switch `forest_line`, on).
+
 **Places**: going to a far biome together once is enough. Whatever it is doing, the buddy remembers the biome of the land
 it sees, per server. An order for something of a far biome then skips the search (the switch `places_known` in the
 autopilot's `tuning.properties`, on by default): it heads straight for the nearest place the buddy knows of a biome where

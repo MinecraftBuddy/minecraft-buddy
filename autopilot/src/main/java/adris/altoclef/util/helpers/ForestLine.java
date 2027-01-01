@@ -1,6 +1,6 @@
 package adris.altoclef.util.helpers;
 
-// (Tuning forest_line, 1 Jan 2027, off until its trial) a search in the nether for a block of one of its forests: the rings for
+// (Tuning forest_line, 1 Jan 2027, on) a search in the nether for a block of one of its forests: the rings for
 // three minutes of wandering, then one way out, the same after every fight, shelter or meal. the rings began again round the
 // buddy after each of those, so 38 minutes of walking ended 576 blocks from the portal (realfort-wide7 r103); on the saved chunks
 // of fifteen bases a line with a turn sees a far forest after some 1,000 to 1,500 blocks, rings after 2,000 to 6,000

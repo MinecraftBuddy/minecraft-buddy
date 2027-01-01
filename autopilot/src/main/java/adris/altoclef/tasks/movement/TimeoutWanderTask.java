@@ -78,7 +78,7 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     // starts again round the new one
     private boolean _onLine;
     private boolean _lineMoved;
-    // (Tuning forest_line, off) the point of the nether forest's line, null for the rings (ForestLine)
+    // (Tuning forest_line, on) the point of the nether forest's line, null for the rings (ForestLine)
     private int[] _forestAt;
     // (surface_wander's measurement) when the depth line was written last, by the game clock
     private long _depthLogAt = Long.MIN_VALUE;
@@ -333,7 +333,7 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
         if (was && !_onLine) _lineMoved = true;
     }
 
-    // (Tuning forest_line, off) an endless wander in the nether for a forest's block: where the explore goes round
+    // (Tuning forest_line, on) an endless wander in the nether for a forest's block: where the explore goes round
     private void forestTick(AltoClef mod) {
         int[] was = _forestAt;
         _forestAt = null;
