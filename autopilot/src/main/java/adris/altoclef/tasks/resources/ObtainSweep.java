@@ -80,6 +80,10 @@ public final class ObtainSweep {
     static final long WALK_GAP_TICKS = 100;
     // (Tuning sweep_walk_gaps) the walk is given up at this many gaps in a row with no new closest distance between them
     static final int WALK_MAX_GAPS = 3;
+    // (Tuning sweep_shelter_gaps, a fix of 1 Jan 2027, on) a gap the ghast shelter made is not one of those: a ghast over the lava sea
+    // broke the walk three times in 80 s, twice, and the only fortress near was given up after 57 s of walking (realfort-t3k run
+    // 91, a stall with no rod). it stops neither the stall clock nor the cap; this many of them in a row end the walk
+    static final int WALK_MAX_SHELTERS = 8;
     // how many cells out from the portal's own cell the sweep walks (chebyshev): its 3x3. an offline check of 15 rig starts
     // found every fortress in the start's own cell or one ring out
     static final int RINGS = 1;
@@ -350,6 +354,7 @@ public final class ObtainSweep {
                 walk.reset();
                 return null;
             }
+            walk.sheltered(shelterTicks(mod));
             boolean stalled = adris.altoclef.util.helpers.Tuning.get("sweep_walk_detour", 1) > 0
                     ? walk.stalled(f, d, mod.getPlayer().getX(), mod.getPlayer().getZ(), now) : walk.stalled(f, d, now);
             if (!stalled) return new GetToXZTask(f.x, f.z, FOREST_ARRIVE);
@@ -403,11 +408,13 @@ public final class ObtainSweep {
                         + Math.round(d) + " blocks off (" + hand.takeBacks() + " of " + HandOver.MAX_TAKE_BACKS + ")");
             }
             handed = null;
+            walk.sheltered(shelterTicks(mod));
             boolean stalled = adris.altoclef.util.helpers.Tuning.get("sweep_walk_detour", 1) > 0
                     ? walk.stalled(f, d, mod.getPlayer().getX(), mod.getPlayer().getZ(), now) : walk.stalled(f, d, now);
             if (!stalled) return new GetToXZTask(f.x, f.z);
             String why = "the walk to it came no closer than " + Math.round(walk.best()) + " blocks "
-                    + (walk.gaps() >= WALK_MAX_GAPS ? "between " + walk.gaps() + " breaks in a row (sweep_walk_gaps)"
+                    + (walk.shelters() >= WALK_MAX_SHELTERS ? "between " + walk.shelters() + " ghast shelters in a row (sweep_shelter_gaps)"
+                    : walk.gaps() >= WALK_MAX_GAPS ? "between " + walk.gaps() + " breaks in a row (sweep_walk_gaps)"
                     : walk.capped() ? "in " + WALK_CAP_TICKS / 20 / 60 + " minutes of walking (sweep_walk_detour)"
                     : "in " + WALK_STALL_TICKS / 20 + " s")
                     + ", " + Math.round(d) + " blocks off";
@@ -428,6 +435,12 @@ public final class ObtainSweep {
         handed = null;
         if (find.failure() != null) return null;
         return find;
+    }
+
+    // (sweep_shelter_gaps) the ticks the ghast shelter has held the wheel, for the walk's clock; 0 switched off
+    private static long shelterTicks(AltoClef mod) {
+        return adris.altoclef.util.helpers.Tuning.get("sweep_shelter_gaps", 0) <= 0 || mod.getGhastShelterChain() == null ? 0
+                : mod.getGhastShelterChain().heldTicks();
     }
 
     // the portal the buddy came in by is the sweep's anchor (state.netherPortal, kept in the memory): its cells nearest it
@@ -543,6 +556,10 @@ public final class ObtainSweep {
         private long stall;
         private long at;
         private int gaps;
+        // (sweep_shelter_gaps) the shelter's ticks as of this tick and of the walk's last one, and the gaps it made in a row
+        private long sheltered;
+        private long shelteredAt;
+        private int shelters;
         // (sweep_walk_detour) the window the detour is judged over: where and when it began, the stall ticks inside it, and the
         // walking ticks since the last new best (the cap)
         private double wx = Double.NaN;
@@ -560,6 +577,15 @@ public final class ObtainSweep {
             this.gapsKept = gapsKept;
         }
 
+        // the ghast shelter's ticks so far, told before each tick of the walk
+        void sheltered(long ticks) {
+            sheltered = ticks;
+        }
+
+        int shelters() {
+            return shelters;
+        }
+
         // one tick of the walk to target, d blocks off at game tick now. true once it has stalled
         boolean stalled(Object target, double d, long now) {
             return stalled(target, d, Double.NaN, Double.NaN, now);
@@ -573,12 +599,15 @@ public final class ObtainSweep {
         // position (NaN) the clock is as before
         boolean stalled(Object target, double d, double x, double z, long now) {
             boolean detour = !Double.isNaN(x) && !Double.isNaN(z);
+            long inShelter = sheltered - shelteredAt;
+            shelteredAt = sheltered;
             if (!target.equals(this.target)) {
                 this.target = target;
                 best = d;
                 stall = 0;
                 at = now;
                 gaps = 0;
+                shelters = 0;
                 window(x, z, now);
                 sinceBest = 0;
                 capped = false;
@@ -592,6 +621,8 @@ public final class ObtainSweep {
                     best = d;
                     return false;
                 }
+                // (sweep_shelter_gaps) most of the gap was the ghast shelter's: the stall clock goes on from where it was
+                if (step > 0 && inShelter * 2 >= step) return ++shelters >= WALK_MAX_SHELTERS;
                 stall = 0;
                 return ++gaps >= WALK_MAX_GAPS;
             }
@@ -599,6 +630,7 @@ public final class ObtainSweep {
                 best = d;
                 stall = 0;
                 gaps = 0;
+                shelters = 0;
                 window(x, z, now);
                 sinceBest = 0;
                 return false;

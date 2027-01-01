@@ -77,6 +77,33 @@ public class ObtainSweepWalkTest {
         assertEquals(ObtainSweep.WALK_MAX_GAPS, w.gaps());
     }
 
+    // (sweep_shelter_gaps) a ghast over the lava sea: 30 s in the shelter, 10 s of walking, over and over
+    @Test
+    public void breaksOfTheGhastShelterHaveTheirOwnCount() {
+        ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
+        long t = 0, held = 5000;
+        w.sheltered(held);
+        w.stalled(FORT, 150, 0, 0, t);
+        for (int round = 1; round <= ObtainSweep.WALK_MAX_SHELTERS; round++) {
+            t += 600;
+            held += 580;
+            w.sheltered(held);
+            assertEquals(round == ObtainSweep.WALK_MAX_SHELTERS, w.stalled(FORT, 155, 0, 0, t));
+            assertEquals(0, w.gaps());
+            if (round == ObtainSweep.WALK_MAX_SHELTERS) break;
+            // the walk goes round the sea: it moves, and comes no closer
+            for (int i = 1; i <= 200; i++) assertFalse(w.stalled(FORT, 155, i * 0.2, 0, ++t));
+        }
+        // another one's break still counts as before
+        ObtainSweep.WalkClock v = new ObtainSweep.WalkClock(true);
+        v.sheltered(held);
+        v.stalled(FORT, 150, 0, 0, 0);
+        v.sheltered(held + 20);
+        assertFalse(v.stalled(FORT, 155, 0, 0, 600));
+        assertEquals(1, v.gaps());
+        assertEquals(0, v.shelters());
+    }
+
     @Test
     public void aBreakAfterWhichTheWalkGetsCloserCountsNoMore() {
         ObtainSweep.WalkClock w = new ObtainSweep.WalkClock(true);
