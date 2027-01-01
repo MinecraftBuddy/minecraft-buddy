@@ -2213,6 +2213,18 @@ public class MineAndCollectTask extends ResourceTask {
                 Task forest = forestSweep(mod);
                 if (forest != null) return forest;
             }
+            // (Tuning forest_line, off) or a wander that goes one way out after its rings: it is told which forest (ForestLine)
+            if (adris.altoclef.util.helpers.ForestLine.on() && WorldHelper.getCurrentDimension() == Dimension.NETHER) {
+                List<String> paths = new ArrayList<>();
+                for (Block b : _blocks) {
+                    paths.add(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).getPath());
+                }
+                NetherSweepPlanner.Goal goal = ObtainSweep.forestFor(paths);
+                if (goal != null) {
+                    adris.altoclef.util.helpers.ForestLine.ORDER.want(goal.name().toLowerCase(java.util.Locale.ROOT),
+                            mod.getWorld().getGameTime(), mod.getPlayer().getX(), mod.getPlayer().getZ());
+                }
+            }
             // the buddy's fork: with ores hidden from the client (legitMine) a walk over the ground never shows one. down to
             // the ore's height and a branch mine there instead
             if (Baritone.settings().legitMine.value && WorldHelper.getCurrentDimension() == Dimension.OVERWORLD) {

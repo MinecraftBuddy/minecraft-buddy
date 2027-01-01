@@ -78,6 +78,8 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     // starts again round the new one
     private boolean _onLine;
     private boolean _lineMoved;
+    // (Tuning forest_line, off) the point of the nether forest's line, null for the rings (ForestLine)
+    private int[] _forestAt;
     // (surface_wander's measurement) when the depth line was written last, by the game clock
     private long _depthLogAt = Long.MIN_VALUE;
     // (Tuning surface_wander, off) the climb out under way. static: the mine task makes a new wander each time it comes back
@@ -269,6 +271,10 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     private void startExplore(AltoClef mod) {
         LandMemory land = mod.getLandMemory();
         land.sweep();
+        if (_forestAt != null) {
+            mod.getClientBaritone().getExploreProcess().explore(_forestAt[0], _forestAt[1], land);
+            return;
+        }
         int[] line = _onLine ? adris.altoclef.util.helpers.BiomeLine.ORDER.target() : null;
         if (line != null) {
             mod.getClientBaritone().getExploreProcess().explore(line[0], line[1], land);
@@ -325,6 +331,20 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
         }
         // off the line (the want went stale): the explore goes back round _exploreFrom
         if (was && !_onLine) _lineMoved = true;
+    }
+
+    // (Tuning forest_line, off) an endless wander in the nether for a forest's block: where the explore goes round
+    private void forestTick(AltoClef mod) {
+        int[] was = _forestAt;
+        _forestAt = null;
+        if (Float.isInfinite(_distanceToWander) && adris.altoclef.util.helpers.ForestLine.on()
+                && WorldHelper.getCurrentDimension() == baritone.api.utils.Dimension.NETHER) {
+            Vec3 me = mod.getPlayer().position();
+            _forestAt = adris.altoclef.util.helpers.ForestLine.ORDER.tick(mod.getWorld().getGameTime(), me.x(), me.z());
+            String said = adris.altoclef.util.helpers.ForestLine.ORDER.log();
+            if (said != null) Debug.logInternal(said);
+        }
+        if (was != _forestAt) _lineMoved = true;
     }
 
     // (surface_wander's measurement, written with the switch off too: 18 Dec 2026) in the overworld, at the wander's start and
@@ -444,6 +464,7 @@ public class TimeoutWanderTask extends Task implements ITaskRequiresGrounded {
     protected Task onTick(AltoClef mod) {
         boolean failing = checkFailing(mod);
         lineTick(mod);
+        forestTick(mod);
         depthLog(mod, false);
         if (mod.getClientBaritone().getPathingBehavior().isPathing()) {
             _progressChecker.reset();
