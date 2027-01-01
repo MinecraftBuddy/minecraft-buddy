@@ -37,6 +37,17 @@ public final class WalkCost {
         return on && underWay ? budget * KEEP_FACTOR : budget;
     }
 
+    // (Tuning drop_keep_start, a fix of 1 Jan 2027, on) a pickup under way also keeps a drop that was worth the walk from where it began. the
+    // way to a bone 29 off on the same height climbed 6 first: 29 at its foot, 50 at the top, past the wider budget of 48 too, and it was let
+    // go and begun again every 7 s for near three minutes (realfort-hok16-bot-proef run 10). a drop that falls down a cave is let go as before
+    public static final String START_SWITCH = "drop_keep_start";
+
+    /** Whether a drop is worth it from here, or was from where its pickup began (from null: none under way). {x, y, z}, pure. */
+    public static boolean keepsDrop(double[] drop, double[] me, double[] from, double budget, double startBudget) {
+        return within(drop[0] - me[0], drop[1] - me[1], drop[2] - me[2], budget)
+                || from != null && within(drop[0] - from[0], drop[1] - from[1], drop[2] - from[2], startBudget);
+    }
+
     public static double dropBudget(boolean craftableNow) {
         return craftableNow ? DROP_BUDGET_CRAFTABLE : DROP_BUDGET;
     }

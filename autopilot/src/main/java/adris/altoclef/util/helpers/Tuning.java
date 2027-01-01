@@ -731,6 +731,7 @@ public final class Tuning {
             // 27-40 minutes with no cow or sheep till the rig stopped them (MobSearch, KillAndLootTask)
             java.util.Map.entry(MobSearch.SWITCH, 1.0),
             java.util.Map.entry(WalkCost.KEEP_SWITCH, 1.0),
+            java.util.Map.entry(WalkCost.START_SWITCH, 1.0),
             java.util.Map.entry("sweep_shelter_gaps", 1.0),
             // (16 Dec 2026, a fix, steering 243 (1)) the calm slot of a dig with no better tool than the hand is never food: bread
             // there and the shield's raise swapped hand and sword every second, each swap starting the break over (MineStick.calmSlot,

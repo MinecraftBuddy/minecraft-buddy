@@ -149,4 +149,15 @@ public class WalkCostTest {
         // one that got far away is still let go
         assertFalse(WalkCost.dropWorthWalking(-40, -5, 0, WalkCost.keptBudget(WalkCost.DROP_BUDGET, true, true)));
     }
+
+    // (drop_keep_start) the climb on the way to a drop does not end its pickup; the drop that falls away does
+    @Test
+    public void aPickupKeepsTheDropItBeganFor() {
+        double[] foot = {89684, 95, -3248}, top = {89684, 101, -3245}, bone = {89683, 95, -3219};
+        assertTrue(WalkCost.keepsDrop(bone, foot, null, WalkCost.DROP_BUDGET, WalkCost.DROP_BUDGET));
+        double kept = WalkCost.keptBudget(WalkCost.DROP_BUDGET, true, true);
+        assertFalse("the wider budget alone", WalkCost.keepsDrop(bone, top, null, kept, WalkCost.DROP_BUDGET));
+        assertTrue(WalkCost.keepsDrop(bone, top, foot, kept, WalkCost.DROP_BUDGET));
+        assertFalse("fallen down a cave", WalkCost.keepsDrop(new double[]{89683, 70, -3219}, top, foot, kept, WalkCost.DROP_BUDGET));
+    }
 }

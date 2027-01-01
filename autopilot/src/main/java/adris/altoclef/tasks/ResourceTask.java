@@ -53,6 +53,8 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
     protected final ItemTarget[] _itemTargets;
 
     private final PickupDroppedItemTask _pickupTask;
+    // (drop_keep_start) where the pickup under way began, {x, y, z}
+    private double[] _pickupFrom;
     private final EnsureFreePlayerCraftingGridTask _ensureFreeCraftingGridTask = new EnsureFreePlayerCraftingGridTask();
     // one instance so its throw-next-tick memory lives through the swap
     private final EnsureFreeCursorSlotTask _cursorTask = new EnsureFreeCursorSlotTask();
@@ -237,7 +239,12 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
                 // we can craft right now is not worth leaving the hole for). asking for the closest of the OK ones also
                 // means the pickup task stops chasing once the near drops are gone
                 Vec3 me = mod.getPlayer().position();
-                double budget = WalkCost.keptBudget(dropBudget(mod), _pickupTask.isActive() && !_pickupTask.isFinished(mod),
+                boolean underWay = _pickupTask.isActive() && !_pickupTask.isFinished(mod);
+                double startBudget = dropBudget(mod);
+                double[] at = {me.x, me.y, me.z};
+                if (!underWay) _pickupFrom = null;
+                double[] from = adris.altoclef.util.helpers.Tuning.get(WalkCost.START_SWITCH, 0) > 0 ? _pickupFrom : null;
+                double budget = WalkCost.keptBudget(startBudget, underWay,
                         adris.altoclef.util.helpers.Tuning.get(WalkCost.KEEP_SWITCH, 0) > 0);
                 // a miner below us sweeps its own drops (tree first, then the floor). grabbing those from up here stopped it,
                 // and its restart forgot the tree, so every cobble that fell was a new path search. only the items it collects
@@ -248,9 +255,10 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
                 Optional<ItemEntity> closest = mod.getEntityTracker().getClosestItemDrop(me,
                         drop -> !contains(owned, drop.getItem().getItem()) && !landsByItself(mod, me, drop)
                                 && !adris.altoclef.util.helpers.WardenSpot.refusesDrop(drop, mod.getPlayer())
-                                && WalkCost.dropWorthWalking(drop.getX() - me.x, drop.getY() - me.y, drop.getZ() - me.z, budget), _itemTargets);
+                                && WalkCost.keepsDrop(new double[]{drop.getX(), drop.getY(), drop.getZ()}, at, from, budget, startBudget), _itemTargets);
                 if (closest.isPresent() && (range < 0 || closest.get().closerThan(mod.getPlayer(), range) || (_pickupTask.isActive() && !_pickupTask.isFinished(mod)))) {
                     setDebugState("Picking up");
+                    if (!underWay) _pickupFrom = at;
                     return _pickupTask;
                 }
             }
