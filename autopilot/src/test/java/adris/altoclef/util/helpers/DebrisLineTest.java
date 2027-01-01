@@ -56,6 +56,14 @@ public class DebrisLineTest {
     }
 
     @Test
+    public void aShutEndIsNotTriedAgainAfterAStair() {
+        at(0, 15, 0, 1);
+        // the way round led up and back, a stair down again, and not the same leg
+        assertArrayEquals(new int[]{-2, 15, 0}, at(-10, 23, 0, 1));
+        assertArrayEquals(new int[]{22, 15, 3}, at(-2, 15, 0, 1));
+    }
+
+    @Test
     public void noLegEndsByLava() {
         rock = (x, y, z) -> x == 25 && y == 16 ? Cell.LAVA : Cell.SOLID;
         line.tick(++now, 0, 15, 0, rock);

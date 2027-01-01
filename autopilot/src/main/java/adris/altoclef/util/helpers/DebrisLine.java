@@ -22,6 +22,7 @@ public final class DebrisLine {
     static final long FRESH_TICKS = 20;
     // further than this from the leg (a fight's run): a new leg from here, the heading kept
     static final int AWAY = 40;
+    static final int SHUT_KEPT = 32;
     // what an old tunnel's stretch of four weighs against a heading, beside lava over the tunnel (1) and at its height (4)
     static final int OLD_TUNNEL = 4;
     // an opened face can show a hidden block's fake until the server puts it right
@@ -46,6 +47,8 @@ public final class DebrisLine {
     private long _last = Long.MIN_VALUE;
     private int _legs;
     private String _log;
+    // the ends that were not reached
+    private final java.util.List<int[]> _shut = new java.util.ArrayList<>();
     private final java.util.Map<Long, Long> _seen = new java.util.HashMap<>();
 
     public static boolean on() {
@@ -64,13 +67,34 @@ public final class DebrisLine {
         }
         double left = Math.abs(_target[0] - x) + Math.abs(_target[1] - y) + Math.abs(_target[2] - z);
         if (left <= 1) return leg(x, y, z, 0, cells, "dug");
-        if (left > AWAY) return leg(x, y, z, 0, cells, "far off the last one");
+        // (the way round a shut leg led up and off it, and the stair back down ended before the same leg, ten times over in two
+        // minutes: realfort-puin-proef r2)
+        if (left > AWAY) {
+            shut();
+            return leg(x, y, z, 0, cells, "far off the last one");
+        }
         if (left < _best) {
             _best = left;
             _bestAt = _ticks;
         }
-        if (_ticks - _bestAt >= STUCK_TICKS) return leg(x, y, z, _way + 1, cells, "the last one shut with " + (int) left + " to go");
+        if (_ticks - _bestAt >= STUCK_TICKS) {
+            shut();
+            return leg(x, y, z, _way + 1, cells, "the last one shut with " + (int) left + " to go");
+        }
         return _target;
+    }
+
+    private void shut() {
+        _shut.add(new int[]{_target[0], _target[2]});
+        if (_shut.size() > SHUT_KEPT) _shut.remove(0);
+    }
+
+    // an end that was shut, or one beside it
+    private boolean wasShut(int[] t) {
+        for (int[] s : _shut) {
+            if (Math.abs(s[0] - t[0]) < SIDE && Math.abs(s[1] - t[2]) < SIDE) return true;
+        }
+        return false;
     }
 
     // the ways a leg is tried: straight on, a step aside to either hand and on, a quarter turn to either hand; never back
@@ -79,7 +103,7 @@ public final class DebrisLine {
             int h = w == 3 ? _h + 1 & 3 : w == 4 ? _h + 3 & 3 : _h;
             int side = w == 1 ? SIDE : w == 2 ? -SIDE : 0;
             int[] t = end(x, y, z, h, side, cells);
-            if (t == null) continue;
+            if (t == null || wasShut(t)) continue;
             _h = h;
             _way = w < 3 ? w : 0;
             _target = t;
@@ -93,6 +117,7 @@ public final class DebrisLine {
         _target = null;
         _h = -1;
         _restUntil = _ticks + REST_TICKS;
+        _shut.clear();
         _log = "debris tunnel: no leg from " + x + "," + y + "," + z + ", " + why + ": the wander for " + REST_TICKS / 20 + " s (debris_tunnel)";
         return null;
     }
@@ -183,6 +208,7 @@ public final class DebrisLine {
         _restUntil = 0;
         _last = Long.MIN_VALUE;
         _legs = 0;
+        _shut.clear();
         _log = null;
         _seen.clear();
     }
