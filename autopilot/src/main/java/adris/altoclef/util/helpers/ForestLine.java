@@ -11,8 +11,11 @@ public final class ForestLine {
     // the point the explore aims at, out of reach before the turn
     static final double AHEAD = 1024;
     static final double LEG = 900;
-    // no closer along the line for this much wandering (a lava sea, a wall): the turn comes sooner
-    static final long STUCK_TICKS = 3 * 1200;
+    // no closer along the line for this much wandering (a lava sea, a wall): the turn comes sooner. it was three minutes: at a lava
+    // sea two such waits and a third heading straight back over the start cost six (realfort-netherbos-aan r3, 1 Jan 2027)
+    static final long STUCK_TICKS = 1200;
+    // a leg stuck short of this was shut, so the next way is the other side of the one before it, and only then back
+    static final double SHUT = 150;
     static final double GAIN = 16;
     // a start this near the portal says nothing about a way out
     static final double OUT = 48;
@@ -26,6 +29,9 @@ public final class ForestLine {
     private double _x0, _z0;
     private long _ticks, _last;
     private double _hx, _hz;
+    // the heading the sides are tried from, and how many were (0 none, 1 the one, 2 both)
+    private double _mx, _mz;
+    private int _sides;
     private double _fromX, _fromZ;
     private double _best;
     private long _bestAt;
@@ -69,12 +75,29 @@ public final class ForestLine {
         }
         boolean far = along >= LEG;
         if (far || _ticks - _bestAt >= STUCK_TICKS) {
-            double hx = _hx;
-            _hx = -_hz;
-            _hz = hx;
+            turn(far || _best >= SHUT);
             leg(x, z, far ? "the leg walked" : "no further than " + (int) _best + " in " + STUCK_TICKS / 1200 + " min");
         }
         return _target;
+    }
+
+    // a leg that led somewhere: to its one side. a shut one: to the other side of the leg before, then back from that leg
+    private void turn(boolean led) {
+        if (led || _sides == 0) {
+            _mx = _hx;
+            _mz = _hz;
+            _hx = -_mz;
+            _hz = _mx;
+            _sides = 1;
+        } else if (_sides == 1) {
+            _hx = _mz;
+            _hz = -_mx;
+            _sides = 2;
+        } else {
+            _hx = -_mx;
+            _hz = -_mz;
+            _sides = 0;
+        }
     }
 
     private void leg(double x, double z, String why) {
@@ -97,6 +120,7 @@ public final class ForestLine {
     public synchronized void reset() {
         _forest = null;
         _ticks = 0;
+        _sides = 0;
         _target = null;
         _log = null;
     }

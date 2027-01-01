@@ -64,6 +64,27 @@ public class ForestLineTest {
     }
 
     @Test
+    public void aShutSideGivesTheOtherSideAndThenTheWayBack() {
+        at(0, 0, 100);
+        at(0, 100, ForestLine.RINGS_TICKS);
+        at(0, 300, 10);
+        assertArrayEquals(new int[]{-1024, 300}, at(0, 300, ForestLine.STUCK_TICKS + 5));
+        assertArrayEquals(new int[]{1024, 300}, at(0, 300, ForestLine.STUCK_TICKS + 5));
+        assertArrayEquals(new int[]{0, -724}, at(0, 300, ForestLine.STUCK_TICKS + 5));
+        // the way back shut too: its own side next, not the same round again
+        assertArrayEquals(new int[]{1024, 300}, at(0, 300, ForestLine.STUCK_TICKS + 5));
+    }
+
+    @Test
+    public void aSideThatLedSomewhereIsTheWayItTurnsFrom() {
+        at(0, 0, 100);
+        at(0, 100, ForestLine.RINGS_TICKS);
+        at(0, 300, ForestLine.STUCK_TICKS + 5);
+        at(-400, 300, 10);
+        assertArrayEquals(new int[]{-400, -724}, at(-400, 300, ForestLine.STUCK_TICKS + 5));
+    }
+
+    @Test
     public void staleWantIsNoLine() {
         at(0, 0, 100);
         at(0, 100, ForestLine.RINGS_TICKS);
