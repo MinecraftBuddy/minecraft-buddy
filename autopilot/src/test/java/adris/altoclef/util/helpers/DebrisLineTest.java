@@ -87,6 +87,12 @@ public class DebrisLineTest {
     }
 
     @Test
+    public void notAlongAnOldTunnel() {
+        rock = (x, y, z) -> x > 0 && z == 2 && (y == 15 || y == 16) ? Cell.OPEN : Cell.SOLID;
+        assertArrayEquals(new int[]{0, 15, 24}, at(0, 15, 0, 1));
+    }
+
+    @Test
     public void aFreshFaceIsNoDebrisYet() {
         assertFalse(line.settled(7, 100));
         assertFalse(line.settled(7, 104));

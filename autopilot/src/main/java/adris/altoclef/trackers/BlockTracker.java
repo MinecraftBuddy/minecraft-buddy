@@ -288,12 +288,19 @@ public class BlockTracker extends Tracker {
         return id.endsWith("_ore") || id.equals("ancient_debris");
     }
 
+    // air or a fluid, as the server sends it. void air is what the client reads in a chunk it has not loaded: no open face. it
+    // counted as one until 1 Jan 2027, so the anti-xray's fakes along the edge of the loaded land were kept as ores, and a debris
+    // tunnel at y 15 was left for fakes 170 blocks back on a chunk's border (realfort-puin-proef r2)
+    static boolean openFace(BlockState n) {
+        return !n.is(net.minecraft.world.level.block.Blocks.VOID_AIR) && (n.isAir() || !n.getFluidState().isEmpty());
+    }
+
     /** A face of this block touches air or a fluid, so what the client has here is what the server has. */
     static boolean exposed(ClientLevel level, BlockPos pos) {
         if (level == null) return true;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             BlockState n = level.getBlockState(pos.relative(d));
-            if (n.isAir() || !n.getFluidState().isEmpty()) return true;
+            if (openFace(n)) return true;
         }
         return false;
     }
@@ -313,7 +320,7 @@ public class BlockTracker extends Tracker {
                 if (level == null) return true;
                 n = level.getBlockState(at);
             }
-            if (n.isAir() || !n.getFluidState().isEmpty()) return true;
+            if (openFace(n)) return true;
         }
         return false;
     }

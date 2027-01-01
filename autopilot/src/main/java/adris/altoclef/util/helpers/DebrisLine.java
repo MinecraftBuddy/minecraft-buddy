@@ -22,6 +22,8 @@ public final class DebrisLine {
     static final long FRESH_TICKS = 20;
     // further than this from the leg (a fight's run): a new leg from here, the heading kept
     static final int AWAY = 40;
+    // what an old tunnel's stretch of four weighs against a heading, beside lava over the tunnel (1) and at its height (4)
+    static final int OLD_TUNNEL = 4;
     // an opened face can show a hidden block's fake until the server puts it right
     public static final long REVEAL_TICKS = 5;
 
@@ -127,12 +129,14 @@ public final class DebrisLine {
         return c == Cell.LAVA || c == Cell.UNKNOWN;
     }
 
-    // the heading with the least lava at the tunnel's height and over it, 48 blocks out: under land, not under the sea's deeps
+    // the heading with the least lava at the tunnel's height and over it, 48 blocks out: under land, not under the sea's deeps. and
+    // not along a tunnel of an order before, whose walls are emptied
     private static int drySide(int x, int z, Cells cells) {
         int best = 0, least = Integer.MAX_VALUE;
         for (int h = 0; h < 4; h++) {
             int lava = 0;
             for (int d = 4; d <= 48; d += 4) {
+                if (dug(x + DX[h] * d, z + DZ[h] * d, h, cells)) lava += OLD_TUNNEL;
                 for (int y = Y - 1; y <= Y + 21; y += 2) {
                     Cell c = cells.at(x + DX[h] * d, y, z + DZ[h] * d);
                     if (c == Cell.LAVA) lava += y <= Y + 5 ? 4 : 1;
@@ -145,6 +149,15 @@ public final class DebrisLine {
             }
         }
         return best;
+    }
+
+    // open at the tunnel's height within three to either side, under a roof two up
+    private static boolean dug(int x, int z, int h, Cells cells) {
+        for (int s = -3; s <= 3; s++) {
+            int cx = x - DZ[h] * s, cz = z + DX[h] * s;
+            if (cells.at(cx, Y, cz) == Cell.OPEN && cells.at(cx, Y + 1, cz) == Cell.OPEN && cells.at(cx, Y + 2, cz) == Cell.SOLID) return true;
+        }
+        return false;
     }
 
     /** A debris with an open face, seen now: true once it has been seen that long that it is no fake about to go. */
