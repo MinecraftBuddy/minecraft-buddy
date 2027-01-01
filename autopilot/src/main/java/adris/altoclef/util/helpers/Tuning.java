@@ -2567,8 +2567,9 @@ public final class Tuning {
             java.util.Map.entry("pillbox_ledge_fill", 1.0),
             // (23 Dec 2026, a fault fix) a torch that keeps a side of the pillbox open is broken (SkelCoverTask.torchCell)
             java.util.Map.entry("pillbox_break_torch", 1.0),
-            // (1 Jan 2027, a fault fix) a mob in the pillbox's last open side is struck out of it, not waited for (SkelCoverTask.strikeOut)
-            java.util.Map.entry("box_strike_cell", 1.0),
+            // (1 Jan 2027, off) a mob in the pillbox's last open side is struck out of it, not waited for (SkelCoverTask.strikeOut): in
+            // trial runs 5 of 8 such boxes were shut, one was left for a fight; six and none were asked for
+            java.util.Map.entry("box_strike_cell", 0.0),
             // (1 Jan 2027, a fault fix) no pillbox around a cell with no floor, the body on the edge of the block beside it: it goes up on
             // that block (SkelCoverTask.carrier)
             java.util.Map.entry("box_own_floor", 1.0),

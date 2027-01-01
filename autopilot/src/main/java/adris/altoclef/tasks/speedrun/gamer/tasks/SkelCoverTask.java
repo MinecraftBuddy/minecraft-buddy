@@ -743,7 +743,7 @@ public final class SkelCoverTask extends Task {
             return null;
         }
         BlockPos next = blocks && boxClicks < BOX_MAX_CLICKS ? nextBoxCell(level, player) : null;
-        // (Tuning box_strike_cell, a fault fix of 1 Jan 2027, on) a side whose cell only a mob keeps open: the mob is struck out of it.
+        // (Tuning box_strike_cell, 1 Jan 2027, off) a side whose cell only a mob keeps open: the mob is struck out of it.
         // the box waited a second a round for it to leave, and its blows, or a witch's splash past it, came in through that side: two
         // deaths in '4 of 5 cells shut'
         if (next == null && blocks && boxClicks < BOX_MAX_CLICKS && strikeCellOn() && strikeTicks < STRIKE_TICKS
