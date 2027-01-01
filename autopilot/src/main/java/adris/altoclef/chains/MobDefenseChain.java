@@ -945,7 +945,7 @@ public class MobDefenseChain extends SingleTaskChain {
 
     // (ghast_ball_plan) a ghast's ball within PLAN_WATCH coming at us: the meal's stand down waits for it, as no bite
     // outlasts a ball, and while it stands down neither the punch nor the shield runs
-    private static boolean ghastBallComing(AltoClef mod) {
+    public static boolean ghastBallComing(AltoClef mod) {
         Vec3 eye = mod.getPlayer().getEyePosition();
         for (LargeFireball ball : mod.getEntityTracker().getTrackedEntities(LargeFireball.class)) {
             if (!ball.isAlive()) continue;

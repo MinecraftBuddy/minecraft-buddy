@@ -55,6 +55,8 @@ public class ForcedBowTask extends Task {
     // (creeper_bow_hunt) no arrow through another body: a player, an animal or another mob on the way to the target is a
     // missing line (CreeperBowHuntTask; the forced fight's and the blaze fight's bows go as before)
     private boolean _spareOthers;
+    // (ghast_stay_bow) the aim ahead of a target that drifts, and no draw begun with a ghast's ball on its way
+    private adris.altoclef.util.helpers.StayBow.Lead _lead;
 
     public ForcedBowTask(Entity target) {
         _target = target;
@@ -62,6 +64,12 @@ public class ForcedBowTask extends Task {
 
     public ForcedBowTask spareOthers() {
         _spareOthers = true;
+        return this;
+    }
+
+    // the aim ahead of the target by its drift (StayBow.Lead)
+    public ForcedBowTask lead() {
+        _lead = new adris.altoclef.util.helpers.StayBow.Lead();
         return this;
     }
 
@@ -117,7 +125,11 @@ public class ForcedBowTask extends Task {
     // and with spareOthers no other body on the way to the aim point. onTick draws only with this line; the creeper hunt reads its
     // line by the same test (CreeperBowHunt.bowLineOn), so a hunt that sees the middle never holds a bow that sees no shot
     public static boolean shotLine(AltoClef mod, Vec3 eye, Entity target, boolean spareOthers) {
-        AABB box = target.getBoundingBox();
+        return shotLine(mod, eye, target, target.getBoundingBox(), spareOthers);
+    }
+
+    // the same to where the target will be (its box moved by the lead)
+    private static boolean shotLine(AltoClef mod, Vec3 eye, Entity target, AABB box, boolean spareOthers) {
         Vec3 c = box.getCenter();
         double[] point = aimPoint(new double[]{eye.x, eye.y, eye.z}, new double[]{c.x, c.y, c.z}, box.maxY);
         Vec3 aim = new Vec3(point[0], point[1], point[2]);
@@ -193,6 +205,7 @@ public class ForcedBowTask extends Task {
         LocalPlayer player = mod.getPlayer();
         // (the target gone: nothing loosed; the chain picks the next one)
         if (player == null || !_target.isAlive()) return null;
+        if (_lead != null) _lead.note(mod.getWorld().getGameTime(), _target.getX(), _target.getY(), _target.getZ());
         // (Tuning ghast_ball_plan) a ghast's ball the shield takes: the bow out of the hand and no draw till it is past, else
         // the held key draws the bow and the shield never comes up (MobDefenseChain.clearHandForBall)
         if (mod.getMobDefenseChain().ballShieldNow(mod)) {
@@ -210,10 +223,18 @@ public class ForcedBowTask extends Task {
         Vec3 eyeV = player.getEyePosition();
         double[] eye = {eyeV.x, eyeV.y, eyeV.z};
         AABB box = _target.getBoundingBox();
+        double[] ahead = new double[3];
+        if (_lead != null) {
+            Vec3 at = box.getCenter();
+            ahead = _lead.ahead(Math.hypot(at.x - eye[0], at.z - eye[2]) / ARROW_SPEED);
+            box = box.move(ahead[0], ahead[1], ahead[2]);
+        }
         Vec3 c = box.getCenter();
         double[] point = aimPoint(eye, new double[]{c.x, c.y, c.z}, box.maxY);
         Vec3 aim = new Vec3(point[0], point[1], point[2]);
-        mod.getControllerExtras().aimAt(_target, CombatAim.Priority.KILL_TASK, aim);
+        // (ahead of a drifting mob the very point counts: the plain ask leaves a look alone that is on the mob's box already)
+        if (_lead != null) mod.getControllerExtras().aimAtOverPath(_target, aim);
+        else mod.getControllerExtras().aimAt(_target, CombatAim.Priority.KILL_TASK, aim);
         // (Tuning bow_draw_other_use) another item in use, the shield a fight raised before this: the key up for this tick, so
         // the game lets that item go (it lets one go only with the key up) and the next press draws the bow
         if (otherInUse(player.isUsingItem(), player.getUseItem().is(Items.BOW))) {
@@ -231,7 +252,7 @@ public class ForcedBowTask extends Task {
         boolean drawing = player.isUsingItem() && player.getUseItem().is(Items.BOW);
         if (drawing && !_wasDrawing) _draws++;
         _wasDrawing = drawing;
-        if (!shotLine(mod, eyeV, _target, _spareOthers)) {
+        if (!shotLine(mod, eyeV, _target, box, _spareOthers)) {
             // no line: no draw begun and none loosed (a draw under way stays held); the chain closes in after a while
             setDebugState("no line");
             // (bow_draw_stall) a wait for the line is no stalled draw: the count starts again with the next press
@@ -239,7 +260,9 @@ public class ForcedBowTask extends Task {
             return null;
         }
         if (!drawing) {
-            if (now < _restUntil) {
+            if (now < _restUntil || _lead != null && adris.altoclef.chains.MobDefenseChain.ghastBallComing(mod)) {
+                // (a key already down would begin the draw all the same)
+                if (_lead != null) mod.getInputControls().releaseOwnedBy(this);
                 _pressSince = Long.MIN_VALUE;
                 return null;
             }
@@ -271,7 +294,8 @@ public class ForcedBowTask extends Task {
         _restUntil = now + REST_TICKS;
         _shots++;
         Debug.logInternal("danger: bow shot " + _shots + " at " + BuiltInRegistries.ENTITY_TYPE.getKey(_target.getType()).getPath()
-                + " " + DangerMeter.num(eyeV.distanceTo(c)) + " off, " + _draws + " draws");
+                + " " + DangerMeter.num(eyeV.distanceTo(c)) + " off, " + _draws + " draws" + (_lead == null ? "" : ", "
+                + DangerMeter.num(Math.sqrt(ahead[0] * ahead[0] + ahead[1] * ahead[1] + ahead[2] * ahead[2])) + " ahead of it"));
         setDebugState("loosed");
         return null;
     }

@@ -157,6 +157,11 @@ public class GhastShelterChain extends SingleTaskChain {
     private Task _bowWalk;
     private adris.altoclef.tasks.entity.ForcedBowTask _bow;
 
+    // (ghast_stay_bow) the bow from a stay in a ghast's sight: the rules, and the bout's ghast and bow
+    private final adris.altoclef.util.helpers.StayBow _stayBow = new adris.altoclef.util.helpers.StayBow();
+    private Ghast _stayGhast;
+    private adris.altoclef.tasks.entity.ForcedBowTask _stayShots;
+
     public GhastShelterChain(TaskRunner runner) {
         super(runner);
     }
@@ -235,6 +240,7 @@ public class GhastShelterChain extends SingleTaskChain {
                     return Float.NEGATIVE_INFINITY;
                 }
             }
+            if (_stayBow.under() && stayBout(mod, there, now)) return PRIORITY;
             if (there && ghast != null) {
                 // (still in a ghast's sight there: from where it is now that cell is no cover, so the next one. the idle there held
                 // the buddy in its sight up to STAY_TICKS)
@@ -285,6 +291,7 @@ public class GhastShelterChain extends SingleTaskChain {
                                         + ", no other cover; solid ground with room, the buddy stays till the ghast is out of sight for " + HOLD_TICKS / 20 + " s");
                             }
                             _clearSince = Long.MIN_VALUE;
+                            if (stayBegins(mod, ghast, now) && stayBout(mod, true, now)) return PRIORITY;
                             setTask(_stay);
                             return PRIORITY;
                         }
@@ -492,7 +499,7 @@ public class GhastShelterChain extends SingleTaskChain {
             if (best != null && at.distSqr(cover) >= best.distSqr(cover)) continue;
             if (!GhastCover.safeGround(walk, body, at.getX(), at.getY(), at.getZ())
                     || !GhastCover.floorHolds(mod.getWorld(), body, at.getX(), at.getY(), at.getZ())) continue;
-            if (!adris.altoclef.tasks.entity.ForcedBowTask.shotLine(mod, new net.minecraft.world.phys.Vec3(at.getX() + 0.5, at.getY() + 1.62, at.getZ() + 0.5), ghast, true)) continue;
+            if (!lineFromAll(mod, at, ghast)) continue;
             best = at.immutable();
         }
         String what = String.format(java.util.Locale.ROOT, "ghast shelter: take %d from a ghast that stays at %s, %.0f off: ", _still.takes(), ghast.blockPosition().toShortString(), off);
@@ -508,6 +515,16 @@ public class GhastShelterChain extends SingleTaskChain {
         _bowAt = -1;
         _bowWalk = new GetToBlockTask(best);
         _bow = new adris.altoclef.tasks.entity.ForcedBowTask(ghast).spareOthers();
+        return true;
+    }
+
+    // the bow's line from wherever in the cell the buddy comes to stand, its middle and near its four corners: with the middle alone a stand
+    // by a wall had no line from where the walk ended, and the bout went by without an arrow (drill stillghast, 1 Jan 2027)
+    private static boolean lineFromAll(AltoClef mod, BlockPos at, Ghast ghast) {
+        for (double[] o : new double[][]{{0, 0}, {-0.45, -0.45}, {-0.45, 0.45}, {0.45, -0.45}, {0.45, 0.45}}) {
+            if (!adris.altoclef.tasks.entity.ForcedBowTask.shotLine(mod,
+                    new net.minecraft.world.phys.Vec3(at.getX() + 0.5 + o[0], at.getY() + 1.62, at.getZ() + 0.5 + o[1]), ghast, true)) return false;
+        }
         return true;
     }
 
@@ -529,6 +546,69 @@ public class GhastShelterChain extends SingleTaskChain {
         if (_cover != null) {
             _since = now;
             walkTo(_cover, _fightCorner, now);
+        }
+        return false;
+    }
+
+    // (ghast_stay_bow) whether the bow begins at the ghast that sees this stay: long enough in its sight, near enough, fit, the shield in the
+    // off hand for its balls, none of them on its way, arrows to spare, a line from this very cell and no zombified piglin by the line
+    private boolean stayBegins(AltoClef mod, Ghast ghast, long now) {
+        if (!adris.altoclef.util.helpers.StayBow.on() || !_stayBow.seen(ghast.getId(), now)) return false;
+        var player = mod.getPlayer();
+        double off = ghast.distanceTo(player);
+        if (off > adris.altoclef.util.helpers.StayBow.RANGE || player.getHealth() < adris.altoclef.util.helpers.StayBow.MIN_HP || !player.onGround()
+                || !player.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) || !adris.altoclef.tasks.entity.ForcedBowTask.canShoot(mod)
+                || mod.getItemStorage().getItemCount(net.minecraft.world.item.Items.ARROW) <= adris.altoclef.util.helpers.StayBow.ARROWS_KEPT
+                || MobDefenseChain.ghastBallComing(mod)
+                || !adris.altoclef.tasks.entity.ForcedBowTask.shotLine(mod, player.getEyePosition(), ghast, true) || piglinByLine(mod, ghast)) return false;
+        _stayGhast = ghast;
+        // (the kill ends the shelter at once: the ghast it is for is the one shot at)
+        _coverGhast = ghast;
+        _stayShots = new adris.altoclef.tasks.entity.ForcedBowTask(ghast).spareOthers().lead();
+        _stayBow.begin(now, ghast.getHealth());
+        Debug.logInternal(String.format(java.util.Locale.ROOT, "ghast shelter: the stay in the sight of a ghast at %s, %.0f off: the bow (ghast_stay_bow)",
+                ghast.blockPosition().toShortString(), off));
+        return true;
+    }
+
+    // a tick of that bout: false once it is over, and the stay goes on as before, its clock (STAY_TICKS) never stopped
+    private boolean stayBout(AltoClef mod, boolean there, long now) {
+        var player = mod.getPlayer();
+        var level = mod.getWorld();
+        boolean dead = !_stayGhast.isAlive();
+        if (!dead && GhastCover.clear(level, _stayGhast.getEyePosition(), player.getEyePosition(), player)) _stayBow.seen(_stayGhast.getId(), now);
+        int x = player.getBlockX(), y = (int) Math.ceil(player.getY() - 0.01), z = player.getBlockZ();
+        boolean floor = !player.onGround() || GhastCover.stayHolds(GhastCover.walkCells(mod), adris.altoclef.util.helpers.SafeStand.cells(level),
+                GhastCover.resistUnder(level, x, y, z), x, y, z);
+        String over = _stayBow.over(dead, _stayShots.shots(), now, player.getHealth(), _stayGhast.distanceTo(player), floor);
+        if (over == null && !there) over = "off the stand";
+        if (over == null && piglinByLine(mod, _stayGhast)) over = "a zombified piglin by the line";
+        if (over == null) {
+            _clearSince = Long.MIN_VALUE;
+            setTask(_stayShots);
+            return true;
+        }
+        stayEnds(over, now);
+        return false;
+    }
+
+    private void stayEnds(String why, long now) {
+        long lasted = _stayBow.lasted(now);
+        float lost = _stayBow.end(now, _stayShots.shots(), _stayGhast.isAlive() ? _stayGhast.getHealth() : 0);
+        Debug.logInternal(String.format(java.util.Locale.ROOT, "ghast shelter: the bow from the stay over after %d s, %d arrows, %.0f hp off it: %s (ghast_stay_bow)",
+                lasted / 20, _stayShots.shots(), lost, why));
+        _stayGhast = null;
+        _stayShots = null;
+    }
+
+    // a zombified piglin by the arrow's way to the ghast and on past it: an arrow that hits one brings its pack
+    private static boolean piglinByLine(AltoClef mod, Ghast ghast) {
+        var eye = mod.getPlayer().getEyePosition();
+        var to = ghast.getBoundingBox().getCenter().subtract(eye);
+        for (var zp : mod.getEntityTracker().getTrackedEntities(net.minecraft.world.entity.monster.zombie.ZombifiedPiglin.class)) {
+            var c = zp.getBoundingBox().getCenter();
+            if (zp.isAlive() && adris.altoclef.util.helpers.PunchLine.near(eye.x, eye.y, eye.z, to.x, to.y, to.z,
+                    adris.altoclef.util.helpers.PunchLine.LENGTH, adris.altoclef.util.helpers.PunchLine.RADIUS, c.x, c.y, c.z)) return true;
         }
         return false;
     }
@@ -672,6 +752,10 @@ public class GhastShelterChain extends SingleTaskChain {
         _coverGhast = null;
         _streak = 0;
         _bowGhast = null;
+        if (_stayBow.under()) {
+            var level = net.minecraft.client.Minecraft.getInstance().level;
+            stayEnds("the shelter is over", level == null ? 0 : level.getGameTime());
+        }
     }
 
     // the ticks this chain has held the wheel, ever counting up: the blaze camp's give-up leaves them out (CampStallRules.shelterOff)
