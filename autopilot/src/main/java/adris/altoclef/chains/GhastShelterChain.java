@@ -514,7 +514,8 @@ public class GhastShelterChain extends SingleTaskChain {
         _bowSince = now;
         _bowAt = -1;
         _bowWalk = new GetToBlockTask(best);
-        _bow = new adris.altoclef.tasks.entity.ForcedBowTask(ghast).spareOthers();
+        // (with the lead as well: a ghast taken as still that drifts after all was missed by half the arrows, drill stayghast30)
+        _bow = new adris.altoclef.tasks.entity.ForcedBowTask(ghast).spareOthers().lead();
         return true;
     }
 
