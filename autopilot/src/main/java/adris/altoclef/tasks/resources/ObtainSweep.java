@@ -408,9 +408,14 @@ public final class ObtainSweep {
                         + Math.round(d) + " blocks off (" + hand.takeBacks() + " of " + HandOver.MAX_TAKE_BACKS + ")");
             }
             handed = null;
+            int before = walk.shelters();
             walk.sheltered(shelterTicks(mod));
             boolean stalled = adris.altoclef.util.helpers.Tuning.get("sweep_walk_detour", 1) > 0
                     ? walk.stalled(f, d, mod.getPlayer().getX(), mod.getPlayer().getZ(), now) : walk.stalled(f, d, now);
+            if (walk.shelters() > before) {
+                Debug.logInternal("fortress sweep: the walk to the fortress at " + f.x + " " + f.y + " " + f.z + " broken by the ghast shelter, "
+                        + walk.shelters() + " of " + WALK_MAX_SHELTERS + " in a row, " + Math.round(d) + " blocks off (sweep_shelter_gaps)");
+            }
             if (!stalled) return new GetToXZTask(f.x, f.z);
             String why = "the walk to it came no closer than " + Math.round(walk.best()) + " blocks "
                     + (walk.shelters() >= WALK_MAX_SHELTERS ? "between " + walk.shelters() + " ghast shelters in a row (sweep_shelter_gaps)"
