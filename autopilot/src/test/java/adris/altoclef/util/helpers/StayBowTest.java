@@ -59,6 +59,19 @@ public class StayBowTest {
     }
 
     @Test
+    public void aBoutWithoutAnArrowIsNone() {
+        StayBow s = new StayBow();
+        seenTill(s, 7, 0, 60);
+        for (int i = 0; i < 4; i++) {
+            long at = 60 + 61 * i;
+            s.begin(at, 10);
+            s.end(at + 1, 0, 10);
+            assertFalse(seenTill(s, 7, at + 2, at + 60));
+            assertTrue(s.seen(7, at + 61));
+        }
+    }
+
+    @Test
     public void theBoutEnds() {
         StayBow s = new StayBow();
         seenTill(s, 7, 0, 60);

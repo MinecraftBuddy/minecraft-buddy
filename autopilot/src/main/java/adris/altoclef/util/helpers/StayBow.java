@@ -75,7 +75,13 @@ public final class StayBow {
         float lost = hpAtBegin - ghastHp;
         if (shots > 0 && lost <= 0) missed = true;
         begunAt = -1;
-        endedAt = now;
+        if (shots > 0) {
+            endedAt = now;
+        } else {
+            // (broken off before an arrow, the ghast drifted behind something: no bout, its sight is counted anew)
+            bouts--;
+            from = now;
+        }
         return lost;
     }
 
