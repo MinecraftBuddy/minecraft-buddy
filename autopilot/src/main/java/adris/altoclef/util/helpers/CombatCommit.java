@@ -2612,6 +2612,7 @@ public final class CombatCommit {
         wayGapSince = -1;
         letGoId = -1;
         ignored.clear();
+        rimChain.reset();
         lavaLetGo.clear();
         ranFrom.clear();
         ranAgain.clear();
@@ -2700,6 +2701,7 @@ public final class CombatCommit {
         noteMeleeHit(t, lastTick != Long.MIN_VALUE && t.now() - lastTick <= HIT_WATCH_GAP ? lastHp - t.health() : 0);
         t = t.withNextHit(watchHits(t));
         stepFoes = t.foes();
+        rimChainStep(t);
         if (mode != Mode.NONE) {
             runMaxHit = Math.max(runMaxHit, t.nextHit());
             // whoever joins the chase is part of it: the hit was theirs as much as the first lot's. a tick late on purpose, the ones
@@ -4363,6 +4365,48 @@ public final class CombatCommit {
         return at != null && now - at <= LAVA_LET_GO_TICKS && target.sinceHit() < now - at;
     }
 
+    private final RimChain rimChain = new RimChain();
+
+    // (rim_chain_let_go) a swing of ours went out
+    public void struck() {
+        rimChain.blow();
+    }
+
+    // (rim_chain_let_go) a fight on a rim with a magma cube ended as a stall: with the row long enough all those below are let go
+    private void rimStall(Tick t, Foe target) {
+        if (why != Why.RIM || !"magma_cube".equals(target.splitType()) || !RimChain.on()) return;
+        long now = t.now();
+        if (!rimChain.stalled(startTick, now, t.x(), t.way().y(), t.z())) return;
+        StringBuilder who = new StringBuilder();
+        int n = 0;
+        for (Foe foe : t.foes()) {
+            double flat = Math.hypot(foe.x() - t.x(), foe.z() - t.z()), lower = t.way().y() - foe.y();
+            if (!"magma_cube".equals(foe.splitType())
+                    || !rimChain.goes(flat, lower, Math.min(foe.sinceHit(), sinceShieldBlock(foe.id(), now)), now)) continue;
+            ignored.put(foe.id(), now);
+            rimChain.letGo(foe.id());
+            n++;
+            who.append(who.isEmpty() ? "" : ", ").append(String.format(java.util.Locale.ROOT, "#%d %.1f lower %.1f beside%s", foe.id(), lower, flat,
+                    foe.splits() ? "" : " small"));
+        }
+        idleNote = String.format(java.util.Locale.ROOT, "rim_chain_let_go: %d rim fights in a row with no blow in %d s, %d magma cubes below let go (%s; hp %.1f)",
+                rimChain.stalls(), rimChain.lasted(now) / 20, n, who, t.health());
+    }
+
+    // (rim_chain_let_go) a blow either way ends the row, and a cube let go that has come up to us counts again
+    private void rimChainStep(Tick t) {
+        if (rimChain.stalls() > 0) {
+            for (Foe foe : t.foes()) {
+                if (foe.splitType() != null && Math.min(foe.sinceHit(), sinceShieldBlock(foe.id(), t.now())) <= 1) rimChain.blow();
+            }
+        }
+        if (!rimChain.holdsAny()) return;
+        rimChain.keep(ignored.keySet());
+        for (Foe foe : t.foes()) {
+            if (rimChain.climbedUp(foe.id(), t.way().y() - foe.y(), t.now())) ignored.remove(foe.id());
+        }
+    }
+
     // the fight goes on with this target: whether it is over (let go by lava, stepped out of the way, drifted off, lost, stalled)
     private Event fightOn(Tick t, Foe target) {
         if (letGoId >= 0) {
@@ -4371,6 +4415,7 @@ public final class CombatCommit {
             if (now) {
                 ignored.put(target.id(), t.now());
                 if (atRange) giveUpOn(target, t.now());
+                rimStall(t, target);
                 return end(t, Event.FIGHT_STALLED);
             }
         }
@@ -4487,6 +4532,7 @@ public final class CombatCommit {
         if (t.now() - progressAt >= STALL_TICKS) {
             ignored.put(target.id(), t.now());
             if (atRange) giveUpOn(target, t.now());
+            rimStall(t, target);
             return end(t, Event.FIGHT_STALLED);
         }
         return Event.NONE;
@@ -4640,6 +4686,7 @@ public final class CombatCommit {
             if (back != null) return startFight(t, back, cornered ? boxed : Why.HIT, Event.FIGHT_NEXT, cornered);
             if (t.now() - splitGoneAt <= ENDER_WAIT_TICKS) return Event.NONE;
         }
+        rimChain.blow();
         return end(t, Event.FIGHT_DEAD);
     }
 

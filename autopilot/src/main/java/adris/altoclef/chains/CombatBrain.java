@@ -187,6 +187,7 @@ final class CombatBrain {
     // in cover), and this tick's look at the skeletons about
     private final SkelCover.Hold _cover = new SkelCover.Hold();
     private SkelCoverTask _coverTask;
+    private long _swingsSeen;
     // (pillbox_hold_melee) the buddy stands shut in the cover (asked once a tick with the key on, false otherwise)
     private boolean _shutIn;
     private SkelCoverTask.Seen _seen = SkelCoverTask.Seen.NONE;
@@ -1749,6 +1750,10 @@ final class CombatBrain {
             WitherGapRules.Plan slot = _commit.mode() == Mode.NONE && dimension == Dimension.NETHER && adris.altoclef.util.helpers.PackNotch.on()
                     && adris.altoclef.util.helpers.PackNotch.first() ? notchPlan(mod, player, now, rim) : null;
             _commit.notchHold(slot != null);
+            // (rim_chain_let_go) a swing that went out is a blow given
+            long swings = mod.getControllerExtras().swings();
+            if (swings != _swingsSeen) _commit.struck();
+            _swingsSeen = swings;
             Event event = _commit.step(tick);
             boolean mountTook = _commit.takeMountTook();
             String note = _commit.takeNote();

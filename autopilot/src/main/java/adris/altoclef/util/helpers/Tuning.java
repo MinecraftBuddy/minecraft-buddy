@@ -2593,6 +2593,8 @@ public final class Tuning {
             java.util.Map.entry("stair_off_base", 1.0),
             // (1 Jan 2027, a fault fix) and off the base's own floor where that is wider than the box (BranchMineTask.offFloor)
             java.util.Map.entry("stair_off_floor", 1.0),
+            // (1 Jan 2027, a fault fix) two rim fights in a row with magma cubes below the edge and no blow: all of them are let go (RimChain)
+            java.util.Map.entry("rim_chain_let_go", 1.0),
             // (25 Dec 2026, a fix: the fish hunt's water has a height, FishSwim.under)
             java.util.Map.entry("fish_hop_height", 1.0),
             // (23 Dec 2026, a fault fix) a shore to flee or heal on is no cliff top: 6 above the feet at most (RunShore.low)
