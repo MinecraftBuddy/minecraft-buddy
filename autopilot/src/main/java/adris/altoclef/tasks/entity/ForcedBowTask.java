@@ -74,6 +74,11 @@ public class ForcedBowTask extends Task {
         return _target;
     }
 
+    // arrows let go so far
+    public int shots() {
+        return _shots;
+    }
+
     // a bow and an arrow in the bag (and the bow not switched off: tuning key danger_bow=0, melee only and the meter's K
     // without it, should the bow misbehave in a drill)
     public static boolean canShoot(AltoClef mod) {

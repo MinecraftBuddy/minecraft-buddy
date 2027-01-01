@@ -147,6 +147,16 @@ public class GhastShelterChain extends SingleTaskChain {
     static final int STAND_RADIUS = 8;
     private final StandPick _stand = new StandPick("ghast shelter");
 
+    // (ghast_still_bow) the ghasts that never move, and the bout with the bow under way: its ghast, the stand, when its walk began, when the
+    // buddy stood there (-1: not yet), the two tasks
+    private final adris.altoclef.util.helpers.StillGhast _still = new adris.altoclef.util.helpers.StillGhast();
+    private Ghast _bowGhast;
+    private BlockPos _bowStand;
+    private long _bowSince;
+    private long _bowAt;
+    private Task _bowWalk;
+    private adris.altoclef.tasks.entity.ForcedBowTask _bow;
+
     public GhastShelterChain(TaskRunner runner) {
         super(runner);
     }
@@ -182,6 +192,7 @@ public class GhastShelterChain extends SingleTaskChain {
             }
             noteGround(mod, now);
         }
+        if (_bowGhast != null && bowBout(mod, now)) return PRIORITY;
         if (_cover != null) {
             if (now < _since || player.isInLava()) {
                 reset();
@@ -416,6 +427,8 @@ public class GhastShelterChain extends SingleTaskChain {
                         : "on a rim or over the sea in the sight of a ghast at ")
                 + near.blockPosition().toShortString() + (exposed && ghast == null ? " (seen " + (now - _seenAt) / 20.0 + " s ago)" : "")
                 + (back ? ", no cover from it within " + GhastCover.RADIUS + ", back to solid ground at " : ", into cover at ") + cover.toShortString());
+        if (adris.altoclef.util.helpers.StillGhast.on() && _still.take(near.getX(), near.getY(), near.getZ(), now) && bowBegins(mod, near, cover, now)
+                && bowBout(mod, now)) return PRIORITY;
         setTask(_go);
         return PRIORITY;
     }
@@ -462,6 +475,62 @@ public class GhastShelterChain extends SingleTaskChain {
             if (c != null) return c;
         }
         return GhastCover.cover(mod, ghast);
+    }
+
+    // (ghast_still_bow) the third take from a ghast that stays put: the nearest cell to the cover with no drop by it, a floor a ball does not
+    // break and the bow's line to the ghast. none, no bow, too hurt or too far: the shelter as it is, and not asked again for a far one only
+    private boolean bowBegins(AltoClef mod, Ghast ghast, BlockPos cover, long now) {
+        var player = mod.getPlayer();
+        double off = ghast.distanceTo(player);
+        if (off > adris.altoclef.util.helpers.StillGhast.RANGE || player.getHealth() < adris.altoclef.util.helpers.StillGhast.MIN_HP
+                || !adris.altoclef.tasks.entity.ForcedBowTask.canShoot(mod)) return false;
+        CliffAvoidance.Cells walk = GhastCover.walkCells(mod);
+        CliffAvoidance.Cells body = adris.altoclef.util.helpers.SafeStand.cells(mod.getWorld());
+        int r = adris.altoclef.util.helpers.StillGhast.STAND_RADIUS, up = adris.altoclef.util.helpers.StillGhast.STAND_UP;
+        BlockPos best = null;
+        for (BlockPos at : BlockPos.betweenClosed(cover.offset(-r, -up, -r), cover.offset(r, up, r))) {
+            if (best != null && at.distSqr(cover) >= best.distSqr(cover)) continue;
+            if (!GhastCover.safeGround(walk, body, at.getX(), at.getY(), at.getZ())
+                    || !GhastCover.floorHolds(mod.getWorld(), body, at.getX(), at.getY(), at.getZ())) continue;
+            if (!adris.altoclef.tasks.entity.ForcedBowTask.shotLine(mod, new net.minecraft.world.phys.Vec3(at.getX() + 0.5, at.getY() + 1.62, at.getZ() + 0.5), ghast, true)) continue;
+            best = at.immutable();
+        }
+        String what = String.format(java.util.Locale.ROOT, "ghast shelter: take %d from a ghast that stays at %s, %.0f off: ", _still.takes(), ghast.blockPosition().toShortString(), off);
+        if (best == null) {
+            _still.tried(ghast.getX(), ghast.getY(), ghast.getZ());
+            Debug.logInternal(what + "no safe ground with a line to it by the cover, no bow (ghast_still_bow)");
+            return false;
+        }
+        Debug.logInternal(what + "the bow from " + best.toShortString() + " (ghast_still_bow)");
+        _bowGhast = ghast;
+        _bowStand = best;
+        _bowSince = now;
+        _bowAt = -1;
+        _bowWalk = new GetToBlockTask(best);
+        _bow = new adris.altoclef.tasks.entity.ForcedBowTask(ghast).spareOthers();
+        return true;
+    }
+
+    // a tick of the bout: false once it is over, and the shelter goes on as before (the cover it was for is still set)
+    private boolean bowBout(AltoClef mod, long now) {
+        var player = mod.getPlayer();
+        if (_bowAt < 0 && player.onGround() && player.blockPosition().equals(_bowStand)) _bowAt = now;
+        boolean dead = !_bowGhast.isAlive();
+        String over = player.isInLava() ? "in lava" : adris.altoclef.util.helpers.StillGhast.over(dead, _bow.shots(), _bowSince, _bowAt, now, player.getHealth());
+        if (over == null) {
+            setTask(_bowAt < 0 ? _bowWalk : _bow);
+            return true;
+        }
+        Debug.logInternal(String.format(java.util.Locale.ROOT, "ghast shelter: the bow's bout over after %d s, %d arrows: %s (hp %.1f, ghast_still_bow)",
+                (now - _bowSince) / 20, _bow.shots(), over, player.getHealth()));
+        if (!dead) _still.tried(_bowGhast.getX(), _bowGhast.getY(), _bowGhast.getZ());
+        _bowGhast = null;
+        // (the walk to the cover and the stay begin their clocks now)
+        if (_cover != null) {
+            _since = now;
+            walkTo(_cover, _fightCorner, now);
+        }
+        return false;
     }
 
     // the walk to a cover cell, its own clock (WALK_TICKS); the stay's clock (STAY_TICKS) goes on
@@ -602,6 +671,7 @@ public class GhastShelterChain extends SingleTaskChain {
         _floorRefused = false;
         _coverGhast = null;
         _streak = 0;
+        _bowGhast = null;
     }
 
     // the ticks this chain has held the wheel, ever counting up: the blaze camp's give-up leaves them out (CampStallRules.shelterOff)
