@@ -2148,6 +2148,9 @@ public class MineAndCollectTask extends ResourceTask {
         // through the caves without armour, for its shield's smelting, the runner, 2 Nov 2026, attempt 87)
         static boolean nearUnarmoured(AltoClef mod, BlockPos pos, Block[] blocks) {
             if (!Baritone.settings().legitMine.value || mod.getPlayer() == null) return true;
+            // (debris_tunnel) a debris the tunnel has just opened counts once the server has had time to put a fake right
+            if (adris.altoclef.util.helpers.DebrisLine.on() && mod.getWorld().getBlockState(pos).is(net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS)
+                    && !adris.altoclef.util.helpers.DebrisLine.ORDER.settled(pos.asLong(), mod.getWorld().getGameTime())) return false;
             boolean ore = false, gold = false;
             for (Block b : blocks) {
                 String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).getPath();
@@ -2187,6 +2190,26 @@ public class MineAndCollectTask extends ResourceTask {
             return near;
         }
 
+        // (debris_tunnel) the tunnel's next leg, or null while there is none
+        private static Task debrisTunnel(AltoClef mod) {
+            net.minecraft.world.level.Level world = mod.getWorld();
+            BlockPos feet = mod.getPlayer().blockPosition();
+            int[] to = adris.altoclef.util.helpers.DebrisLine.ORDER.tick(world.getGameTime(), feet.getX(), feet.getY(), feet.getZ(), (x, y, z) -> {
+                if (!world.hasChunk(x >> 4, z >> 4)) return adris.altoclef.util.helpers.DebrisLine.Cell.UNKNOWN;
+                BlockPos at = new BlockPos(x, y, z);
+                net.minecraft.world.level.block.state.BlockState st = world.getBlockState(at);
+                if (st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return adris.altoclef.util.helpers.DebrisLine.Cell.LAVA;
+                return st.getCollisionShape(world, at).isEmpty() ? adris.altoclef.util.helpers.DebrisLine.Cell.OPEN
+                        : adris.altoclef.util.helpers.DebrisLine.Cell.SOLID;
+            });
+            String said = adris.altoclef.util.helpers.DebrisLine.ORDER.log();
+            if (said != null) adris.altoclef.Debug.logInternal(said);
+            if (to == null) return null;
+            // the diamond pickaxe is for the debris while an iron one in the hotbar digs the netherrack
+            adris.altoclef.util.helpers.ToolPick.kitOffRock(System.currentTimeMillis() + 30_000);
+            return new adris.altoclef.tasks.movement.GetToBlockTask(new BlockPos(to[0], to[1], to[2]));
+        }
+
         @Override
         protected Task getWanderTask(AltoClef mod) {
             // (Tuning fly_scout, off) a wander for a block that grows in some biomes only is said to the buddy, whose
@@ -2224,6 +2247,12 @@ public class MineAndCollectTask extends ResourceTask {
                     adris.altoclef.util.helpers.ForestLine.ORDER.want(goal.name().toLowerCase(java.util.Locale.ROOT),
                             mod.getWorld().getGameTime(), mod.getPlayer().getX(), mod.getPlayer().getZ());
                 }
+            }
+            // (Tuning debris_tunnel, off) ancient debris is dug for: a stair down to its height and a tunnel there (DebrisLine)
+            if (adris.altoclef.util.helpers.DebrisLine.on() && WorldHelper.getCurrentDimension() == Dimension.NETHER
+                    && Arrays.asList(_blocks).contains(net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS)) {
+                Task dig = debrisTunnel(mod);
+                if (dig != null) return dig;
             }
             // the buddy's fork: with ores hidden from the client (legitMine) a walk over the ground never shows one. down to
             // the ore's height and a branch mine there instead

@@ -93,7 +93,7 @@ public final class RunMemory {
     public static Map<String, Object> orderStart(String source) {
         // the order's own tallies start from nothing, fresh run or not (the creeper hunt's blasts and minutes, CreeperBowHunt; the
         // wheat field's site, clocks and give-up, WheatField; the slime hunt's dry clock, SlimeHunt; the animal search's, MobSearch;
-        // the wander's lines, BiomeLine and ForestLine), and what an order stopped half-way leaves behind that would act on the next one: the gold
+        // the wander's lines, BiomeLine and ForestLine; the debris tunnel, DebrisLine), and what an order stopped half-way leaves behind that would act on the next one: the gold
         // ore kept from breaking for a piglin, the bans counted against blazes above, a climb for logs and the trees given up, a climb
         // out of a cave and the wait after one given up
         CreeperBowHunt.orderStart();
@@ -102,6 +102,7 @@ public final class RunMemory {
         MobSearch.orderStart();
         BiomeLine.orderStart();
         ForestLine.orderStart();
+        DebrisLine.orderStart();
         adris.altoclef.tasks.resources.FireResTrade.forgetGoldGuard();
         BlazeAboveHold.clear();
         CampWalkHold.clear();
