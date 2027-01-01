@@ -948,6 +948,9 @@ public final class Tuning {
             java.util.Map.entry("drown_hanging_water", 1.0),
             // the swim to air goes to a low doorway's height instead of holding the jump against the roof beside it (LowDoor)
             java.util.Map.entry("drown_low_door", 1.0),
+            // (1 Jan 2027, a fault fix) no air over an open column: the way through the water to air round a corner, before the dig of
+            // the block overhead (AirWay, SwimWayTask)
+            java.util.Map.entry("drown_air_way", 1.0),
             // a bite in a boat: the oars rest till it has begun, and the wait for it is a second (BiteRules.oarsRest)
             java.util.Map.entry("boat_bite", 1.0),
             // a flight for cod lands by a beach with cod's water within 96 blocks only (BiomeWant.signNear)

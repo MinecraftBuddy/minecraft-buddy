@@ -1221,6 +1221,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             _toAirBanned.clear();
             _lidBoatId = -1;
             _toAirSwam = false;
+            _airWay = null;
             return null;
         }
         var level = mod.getWorld();
@@ -1239,6 +1240,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
         Task lidBoat = lidBoatBreak(mod, now);
         if (lidBoat != null) {
             return lidBoat;
+        }
+        // (drown_air_way) a way begun is kept until the head is out or the way is gone
+        if (_airWay != null) {
+            Task way = airWay(mod);
+            if (way != null) return way;
         }
         if (_toAirCell != null) {
             double d = player.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(_toAirCell));
@@ -1289,7 +1295,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
             double cur = dx * dx + dz * dz + dy * dy * 0.5;
             if (best == null || bestD > cur - TO_AIR_KEEP) best = _toAirCell;
         }
-        if (best == null) return null;
+        // (drown_air_way) no air over an open column: round the corner, before any dig
+        if (best == null) return airWay(mod);
         if (!best.equals(_toAirCell)) {
             _toAirCell = best;
             _toAir = new adris.altoclef.tasks.movement.GetToBlockTask(best);
@@ -1302,12 +1309,37 @@ public class WorldSurvivalChain extends SingleTaskChain {
         if (swimStraight(drownSwimStraightOn(), player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER),
                 _toAir instanceof adris.altoclef.tasks.movement.SwimToAirTask, now - _toAirPick, _toAirSwam,
                 _toAirBest >= _toAirStartD)) {
+            Task way = airWay(mod);
+            if (way != null) return way;
             Debug.logInternal("to air: the head under water and no closer to " + _toAirCell.toShortString() + " in " + (now - _toAirPick)
                     + " ticks, swims straight to it");
             _toAir = new adris.altoclef.tasks.movement.SwimToAirTask(_toAirCell);
             _toAirSwam = true;
         }
         return _toAir;
+    }
+
+    // ---- (Tuning drown_air_way) the swim cell by cell to the nearest air the water leads to, or null (AirWay)
+    private adris.altoclef.tasks.movement.SwimWayTask _airWay;
+
+    private Task airWay(AltoClef mod) {
+        var player = mod.getPlayer();
+        java.util.List<BlockPos> way = adris.altoclef.util.helpers.AirWay.on() && player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)
+                ? adris.altoclef.util.helpers.AirWay.from(player) : null;
+        if (way == null) {
+            _airWay = null;
+            return null;
+        }
+        if (_airWay == null) {
+            Debug.logInternal("to air: through the water to " + way.get(way.size() - 1).toShortString() + ", " + way.size()
+                    + " cells from " + player.blockPosition().toShortString() + ", air " + player.getAirSupply() + " (drown_air_way)");
+            _airWay = new adris.altoclef.tasks.movement.SwimWayTask(way);
+        } else {
+            _airWay.way(way);
+        }
+        _toAir = null;
+        _toAirCell = null;
+        return _airWay;
     }
 
     // ---- (Tuning drown_swim_straight, a fault fix of 14 Dec 2026, on) the walk to air from under water: a water cell with water
@@ -1592,6 +1624,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
             boolean lidStand = lidStands(drownLidOn(), lidWas, floor);
             if ((!mod.getClientBaritone().getPathingBehavior().isPathing() || lowAir) && !lidStand
                     && adris.altoclef.util.helpers.HangingWater.stand(mod.getPlayer()) == null
+                    // (drown_air_way) that swim holds its own height
+                    && _airWay == null
                     // (drown_low_door) the swim to a low doorway holds its own height
                     && !(_toAir instanceof adris.altoclef.tasks.movement.SwimToAirTask s
                     && adris.altoclef.util.helpers.LowDoor.toward(mod.getPlayer(), s.cell()) != null)) {
