@@ -62,6 +62,19 @@ public class SkelCoverWitchTest {
         assertFalse(h.on());
     }
 
+    // (box_strike_cell) a box a mob kept open, that mob gone: half a second once in 10 s, then 10 s
+    @Test
+    public void aBoxAMobKeptOpenIsAskedAgainOnce() {
+        SkelCover.Hold h = taken();
+        String mob = SkelCover.MOB_IN_SIDE + ", now gone: arrows in the pillbox at 1, 2, 3";
+        fails(h, 121, mob);
+        assertTrue(h.soon(122));
+        assertTrue(h.takes(121 + SkelCover.GROUND_RETRY_TICKS, true, true));
+        fails(h, 160, mob);
+        assertFalse(h.soon(161));
+        assertFalse(h.takes(160 + SkelCover.RETRY_FAILED_TICKS - 1, true, true));
+    }
+
     // (cover_ground_retry) off the ground rests half a second, twice in 10 s, then 10 s; any other failure 10 s at once
     @Test
     public void offTheGroundIsAskedAgainSoon() {

@@ -31,6 +31,8 @@ public final class SkelCover {
     public static final long GROUND_RETRY_TICKS = 10;
     public static final int GROUND_TRIES = 2;
     public static final String OFF_GROUND = "off the ground";
+    // (box_strike_cell) a pillbox given up that a mob in a side's cell had kept open: the same short rest, once in RETRY_FAILED_TICKS
+    public static final String MOB_IN_SIDE = "a mob kept a side open";
 
     public static boolean coverOn() {
         return Tuning.get("skel_cover", 0) > 0;
@@ -664,7 +666,14 @@ public final class SkelCover {
         private int groundTries;
         private long soonUntil = Long.MIN_VALUE / 2;
 
+        private long mobFrom = Long.MIN_VALUE / 2;
+
         private long failRetry(long now, String failed) {
+            if (failed.startsWith(MOB_IN_SIDE) && (now < mobFrom || now - mobFrom > RETRY_FAILED_TICKS)) {
+                mobFrom = now;
+                soonUntil = now + GROUND_RETRY_TICKS;
+                return GROUND_RETRY_TICKS;
+            }
             if (!failed.startsWith(OFF_GROUND) || Tuning.get("cover_ground_retry", 0) <= 0) return RETRY_FAILED_TICKS;
             if (now < groundFrom || now - groundFrom > RETRY_FAILED_TICKS) {
                 groundFrom = now;

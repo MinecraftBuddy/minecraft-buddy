@@ -2566,6 +2566,11 @@ public final class Tuning {
             java.util.Map.entry("pillbox_ledge_fill", 1.0),
             // (23 Dec 2026, a fault fix) a torch that keeps a side of the pillbox open is broken (SkelCoverTask.torchCell)
             java.util.Map.entry("pillbox_break_torch", 1.0),
+            // (1 Jan 2027, a fault fix) a mob in the pillbox's last open side is struck out of it, not waited for (SkelCoverTask.strikeOut)
+            java.util.Map.entry("box_strike_cell", 1.0),
+            // (1 Jan 2027, a fault fix) no pillbox around a cell with no floor, the body on the edge of the block beside it: it goes up on
+            // that block (SkelCoverTask.carrier)
+            java.util.Map.entry("box_own_floor", 1.0),
             // (23 Dec 2026, a fault fix) a witch's pillbox is shut at the feet's height too (SkelCoverTask.nextBoxCell, sideOpen)
             java.util.Map.entry("pillbox_feet_too", 1.0),
             // (23 Dec 2026, a fault fix) a wall's block goes into a cell with grass in it: the click stops on the grass (CornerWallTask)
@@ -2586,6 +2591,8 @@ public final class Tuning {
             java.util.Map.entry("pack_dress_first", 1.0),
             // (25 Dec 2026, a fix: off the base's box before a staircase down is cut, BranchMineTask.offBase)
             java.util.Map.entry("stair_off_base", 1.0),
+            // (1 Jan 2027, a fault fix) and off the base's own floor where that is wider than the box (BranchMineTask.offFloor)
+            java.util.Map.entry("stair_off_floor", 1.0),
             // (25 Dec 2026, a fix: the fish hunt's water has a height, FishSwim.under)
             java.util.Map.entry("fish_hop_height", 1.0),
             // (23 Dec 2026, a fault fix) a shore to flee or heal on is no cliff top: 6 above the feet at most (RunShore.low)

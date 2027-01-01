@@ -212,6 +212,19 @@ public final class SkelCoverTask extends Task {
     private int torchTicks;
     private static final int TORCH_TICKS = 40;
     private int centreTicks;
+    // (box_strike_cell) the mob struck out of a side's cell: its id while the sword is asked for (-1 for none), the ticks this box
+    // spent on it, the ticks since the mob under way was begun, and the last punch
+    private int strikeId = -1;
+    private int struckId = -1;
+    private int strikeTicks;
+    private int strikeSince;
+    private long punchAt = Long.MIN_VALUE / 2;
+    static final int STRIKE_TICKS = 60;
+    static final int PUNCH_TICKS = 12;
+    private static final long PUNCH_GAP = 10;
+    // (box_own_floor) the ticks this cover spent stepping onto the block that carries the body
+    private int floorTicks;
+    private static final int FLOOR_TICKS = 30;
     // a jump leaves the ground within this long of the press; back on the ground after it, the try is over
     private static final long JUMP_START_TICKS = 2;
     // the step to the middle gets this long at most at one pillbox
@@ -326,6 +339,12 @@ public final class SkelCoverTask extends Task {
     protected void onStop(AltoClef mod, Task interruptTask) {
         mod.getInputControls().releaseOwnedBy(keys);
         placing = false;
+        strikeId = -1;
+    }
+
+    // (box_strike_cell) the mob in the pillbox's side the sword is wanted for, -1 for none
+    public int strikeId() {
+        return failed == null && boxing ? strikeId : -1;
     }
 
     @Override
@@ -343,6 +362,7 @@ public final class SkelCoverTask extends Task {
     @Override
     protected Task onTick(AltoClef mod) {
         placing = false;
+        strikeId = -1;
         LocalPlayer player = mod.getPlayer();
         Level level = mod.getWorld();
         long now = level.getGameTime();
@@ -498,7 +518,16 @@ public final class SkelCoverTask extends Task {
             mod.getClientBaritone().getPathingBehavior().cancelEverything();
             return dig;
         }
+        // (box_strike_cell) the box a mob kept open, its cell free again: the cover may be asked for once more soon (SkelCover.failRetry)
+        if (strikeTicks > 0 && boxFeet != null && !anyInSide(mod, player, mod.getWorld())) why = SkelCover.MOB_IN_SIDE + ", now gone: " + why;
         return fail(mod, why);
+    }
+
+    private boolean anyInSide(AltoClef mod, LocalPlayer player, Level level) {
+        for (int i = 0; i < 4 && i < boxCells.size(); i++) {
+            if (inSide(mod, player, level, boxCells.get(i)) != null || inSide(mod, player, level, boxCells.get(i).below()) != null) return true;
+        }
+        return false;
     }
 
     // ---- (skel_cover_dig_first) dig first, else the pillbox
@@ -582,6 +611,9 @@ public final class SkelCoverTask extends Task {
         torchAt = null;
         torchTicks = 0;
         centreTicks = 0;
+        struckId = -1;
+        strikeTicks = 0;
+        strikeSince = 0;
         // (witch_cover: the witch's side first in a witch's cover)
         List<Mob> first = witch && !s.witchLines().isEmpty() ? s.witchLines() : s.lines();
         Mob toward = first.isEmpty() ? null : first.get(0);
@@ -604,6 +636,25 @@ public final class SkelCoverTask extends Task {
             }
         }
         if (!player.onGround() || mod.getFoodChain().isTryingToEat()) return stand(mod);
+        // (Tuning box_own_floor, a fault fix of 1 Jan 2027, on) the feet's cell over air, the body held up by the edge of the block
+        // beside it: the sneaking step to the cell's middle stops at that edge, and the body stays in that side's cell, where no block
+        // goes. seven of the nine boxes of four days with the body in a side stood so, every round of them. the box goes up on the
+        // block that carries the body
+        if (ownFloorOn() && !boxDone && floorTicks < FLOOR_TICKS) {
+            BlockPos on = carrier(level, player, boxFeet);
+            if (on != null) {
+                if (floorTicks++ == 0) Debug.logInternal("combat: " + boxLead + "box_own_floor: no floor under " + boxFeet.toShortString()
+                        + ", the pillbox at " + on.toShortString() + " instead");
+                if (player.blockPosition().equals(on)) {
+                    startBox(player, s);
+                } else {
+                    mod.getInputControls().releaseOwnedBy(keys);
+                    mod.getClientBaritone().getPathingBehavior().requestPause();
+                    centreOn(mod, player, on);
+                }
+                return null;
+            }
+        }
         if (!player.blockPosition().equals(boxFeet)) {
             // (Tuning pillbox_no_block_give_up, a fix of 20 Nov 2026, on) knocked off the spot again with no cell shut: the box cannot
             // go up here. three skeletons 1.3 to 2.1 off knocked the buddy off its cell with each arrow, the box began three times
@@ -692,6 +743,11 @@ public final class SkelCoverTask extends Task {
             return null;
         }
         BlockPos next = blocks && boxClicks < BOX_MAX_CLICKS ? nextBoxCell(level, player) : null;
+        // (Tuning box_strike_cell, a fault fix of 1 Jan 2027, on) a side whose cell only a mob keeps open: the mob is struck out of it.
+        // the box waited a second a round for it to leave, and its blows, or a witch's splash past it, came in through that side: two
+        // deaths in '4 of 5 cells shut'
+        if (next == null && blocks && boxClicks < BOX_MAX_CLICKS && strikeCellOn() && strikeTicks < STRIKE_TICKS
+                && strikeOut(mod, player, level, now)) return null;
         // (Tuning pillbox_break_torch, a fault fix of 23 Dec 2026, on) a side still open over a torch: nothing can be clicked against a
         // torch and no block goes into its cell, so the side stayed open through every round, three boxes of the last four that did.
         // the other sides first, then the torch is broken (one hit) and the side is built from its cell
@@ -811,6 +867,98 @@ public final class SkelCoverTask extends Task {
             }
         }
         return best;
+    }
+
+    static boolean strikeCellOn() {
+        return adris.altoclef.util.helpers.Tuning.get("box_strike_cell", 0) > 0;
+    }
+
+    static boolean ownFloorOn() {
+        return adris.altoclef.util.helpers.Tuning.get("box_own_floor", 0) > 0;
+    }
+
+    // (box_own_floor) the cell over the block that carries the body, when that is not the feet's own cell and there is room to stand
+    // in it; null with a floor under the feet's cell
+    private static BlockPos carrier(Level level, LocalPlayer player, BlockPos feet) {
+        if (!level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
+                || !level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty()) return null;
+        BlockPos on = player.getOnPos().above(), at = player.blockPosition();
+        if (on.equals(feet) || !at.equals(feet) && !at.equals(on) || on.getY() != feet.getY() || on.distManhattan(feet) > 2) return null;
+        return CornerWallTask.takesBlock(level, on.below(), Direction.UP)
+                && level.getBlockState(on).getCollisionShape(level, on).isEmpty()
+                && level.getBlockState(on.above()).getCollisionShape(level, on.above()).isEmpty() ? on : null;
+    }
+
+    // (box_strike_cell) one tick of it: the first side a mob alone keeps open, a punch at the mob with the wall's block in hand (the
+    // knock is the same whatever is held, and the block goes in as soon as the cell is free), the sword once that did not do. true
+    // while there is such a side
+    private boolean strikeOut(AltoClef mod, LocalPlayer player, Level level, long now) {
+        Mob mob = null;
+        for (int i = 0; i < 4 && i < boxCells.size() && mob == null; i++) {
+            BlockPos cell = boxCells.get(i);
+            if (!CornerWallTask.solid(level, cell)) mob = inSide(mod, player, level, cell);
+            if (mob == null && (!CornerWallTask.solid(level, cell) || witch && feetTooOn())) mob = inSide(mod, player, level, cell.below());
+        }
+        if (mob == null) return false;
+        if (mob.getId() != struckId) {
+            struckId = mob.getId();
+            strikeSince = 0;
+            Debug.logInternal("combat: " + boxLead + "box_strike_cell: "
+                    + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath() + " #" + struckId
+                    + " keeps a side open, striking it out");
+        }
+        strikeTicks++;
+        strikeSince++;
+        mod.getInputControls().releaseOwnedBy(keys);
+        mod.getClientBaritone().getPathingBehavior().requestPause();
+        // (totem_hand) the next blow kills: the shield stays up for it
+        if (adris.altoclef.control.TotemHand.holdsThrough()) return true;
+        if (wantsSword(strikeSince, player.hasEffect(net.minecraft.world.effect.MobEffects.WEAKNESS))) {
+            strikeId = mob.getId();
+            return true;
+        }
+        placing = true;
+        var extras = mod.getControllerExtras();
+        extras.aimAtOverPath(mob);
+        if (!player.isUsingItem() && (now < punchAt || now - punchAt >= PUNCH_GAP) && extras.onTarget(mob) && extras.attack(mob)) punchAt = now;
+        return true;
+    }
+
+    // a punch does no damage under Weakness, and so no knock; and one that left the cell taken for so long will not do
+    static boolean wantsSword(int ticks, boolean weak) {
+        return weak || ticks > PUNCH_TICKS;
+    }
+
+    // the mob to strike in this cell, a mount for its rider; null when a block goes in as it is, when something else keeps it out
+    // too, or when one in it is better left
+    private Mob inSide(AltoClef mod, LocalPlayer player, Level level, BlockPos cell) {
+        if (!level.getBlockState(cell).canBeReplaced() || !level.getFluidState(cell).isEmpty()
+                || CornerWallTask.support(level, player, cell, CornerWallTask.BESIDE_SUPPORT) == null) return null;
+        AABB box = new AABB(cell);
+        if (player.getBoundingBox().intersects(box)) return null;
+        Mob out = null;
+        for (net.minecraft.world.entity.Entity e : level.getEntities(player, box)) {
+            if (!e.blocksBuilding) continue;
+            if (!(e.getRootVehicle() instanceof Mob root) || !root.isAlive()) return null;
+            boolean enemy = false;
+            for (net.minecraft.world.entity.Entity part : (Iterable<net.minecraft.world.entity.Entity>) root.getSelfAndPassengers()::iterator) {
+                if (part instanceof net.minecraft.world.entity.player.Player || leave(part)
+                        || part instanceof Mob m && adris.altoclef.util.helpers.EntityHelper.isCalmNeutral(mod, m)) return null;
+                enemy |= part instanceof net.minecraft.world.entity.monster.Enemy;
+            }
+            if (!enemy) return null;
+            if (out == null) out = root;
+        }
+        return out;
+    }
+
+    // never struck for a wall: a punch lights no creeper but keeps it near, and wakes an enderman or a warden
+    private static boolean leave(net.minecraft.world.entity.Entity e) {
+        return leave(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath());
+    }
+
+    static boolean leave(String type) {
+        return type.equals("creeper") || type.equals("enderman") || type.equals("warden");
     }
 
     static boolean ledgeFillOn() {

@@ -2164,15 +2164,49 @@ public class BranchMineTask extends Task {
         if (_offTicks >= OFF_BASE) return null;
         adris.altoclef.util.helpers.BaseGuard.Box box = offBox();
         int[] to = box == null ? null : box.wayOff(feet.getX(), feet.getY(), feet.getZ());
+        if (to == null) to = offFloor(mod, box, feet);
         if (to == null) {
             _offWay = null;
             return null;
         }
-        if (_offTicks++ == 0) adris.altoclef.Debug.logInternal("branch mine: the feet at " + feet.toShortString() + " are in the base's box, off it to "
+        if (_offTicks++ == 0 && !_offFloor) adris.altoclef.Debug.logInternal("branch mine: the feet at " + feet.toShortString() + " are in the base's box, off it to "
                 + to[0] + ", " + to[1] + " before the staircase (stair_off_base)");
         // (kept till it ends: the nearest side may change on the way)
         if (_offWay == null || _offWay.stopped() || _offWay.isFinished(mod)) _offWay = new GetToXZTask(to[0], to[1]);
         return _offWay;
+    }
+
+    // (Tuning stair_off_floor, a fault fix of 1 Jan 2027, on) the base's own floor may be wider than its box: on a mountain side, stone
+    // bricks 15 and more from the bed. nothing of it is broken either (base_grounds), so every step down failed after two seconds, for
+    // eleven minutes of a slime order, and three minutes of one before it. from such a floor to the nearest ground that may be dug
+    private int[] offFloor(AltoClef mod, adris.altoclef.util.helpers.BaseGuard.Box box, BlockPos feet) {
+        boolean was = _offFloor;
+        _offFloor = false;
+        if (box == null || adris.altoclef.util.helpers.Tuning.get("stair_off_floor", 0) <= 0
+                || !box.inGrounds(feet.getX(), feet.getY(), feet.getZ()) || digsUnder(mod, feet)) return null;
+        // (the walk once begun goes on to its end, one look for the ground each)
+        if (!was || _offWay == null || _offWay.stopped() || _offWay.isFinished(mod)) {
+            _offGround = adris.altoclef.util.helpers.LandFinder.nearestLand(mod, feet, adris.altoclef.util.helpers.BaseGuard.GROUNDS * 2, iceSameLandOn(),
+                    p -> offTheBase(box, p) && digsUnder(mod, p) && digsUnder(mod, p.below()), null);
+            _offWay = null;
+            adris.altoclef.Debug.logInternal("branch mine: the feet at " + feet.toShortString() + " are on the base's own floor, "
+                    + (_offGround == null ? "no ground to dig in view" : "off it to " + _offGround.toShortString() + " before the staircase") + " (stair_off_floor)");
+        }
+        if (_offGround == null) {
+            // (none in view: looked for again a few times, not every tick)
+            _offTicks += 200;
+            return null;
+        }
+        _offFloor = true;
+        return new int[]{_offGround.getX(), _offGround.getZ()};
+    }
+
+    private boolean _offFloor;
+    private BlockPos _offGround;
+
+    // the block under this cell is none the base's guard keeps from being broken; air counts as free
+    private static boolean digsUnder(AltoClef mod, BlockPos cell) {
+        return !mod.getExtraBaritoneSettings().shouldAvoidBreaking(cell.below());
     }
 
     // (Tuning base_pick_digs, a fix of 30 Nov 2026, on) on an order from a base (BaseGuard holds its box) with an iron, diamond or
