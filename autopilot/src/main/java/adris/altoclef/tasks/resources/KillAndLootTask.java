@@ -33,6 +33,9 @@ public class KillAndLootTask extends ResourceTask {
     private Entity _watched;
     private Vec3 _diedAt;
     private int _diedTick;
+    // (hunt_under_sea) when its line was last said
+    private static final int SEA_SAID_TICKS = 600;
+    private int _seaSaid = -SEA_SAID_TICKS;
 
     public KillAndLootTask(Class<?> toKill, Predicate<Entity> shouldKill, ItemTarget... itemTargets) {
         super(itemTargets.clone());
@@ -79,6 +82,11 @@ public class KillAndLootTask extends ResourceTask {
     // group of rabbits all but the first are young: an order for 16 hides had 2 after twelve kills (realfort-herkans5 run 8). Slimes
     // and magma cubes are of this class too but never young; a baby zombie does drop and is not of it
     static boolean givesLoot(Entity entity) {
+        // (hunt_under_sea) nor one in a cave under the sea bed, which no way leads to
+        return !adris.altoclef.util.helpers.UnderSea.skips(entity, net.minecraft.client.Minecraft.getInstance().player) && dropsSomething(entity);
+    }
+
+    private static boolean dropsSomething(Entity entity) {
         return !youngWithoutLoot(entity instanceof net.minecraft.world.entity.AgeableMob,
                 entity instanceof net.minecraft.world.entity.LivingEntity living && living.isBaby(),
                 adris.altoclef.util.helpers.Tuning.get("loot_no_baby", 0) > 0);
@@ -172,6 +180,11 @@ public class KillAndLootTask extends ResourceTask {
             return null;
         }
         boolean chase = mod.getEntityTracker().entityFound(this::huntable, _toKill) && slimeChaseWanted(mod);
+        if (!chase && _onlyId < 0 && WorldHelper.getTicks() - _seaSaid >= SEA_SAID_TICKS
+                && mod.getEntityTracker().entityFound(KillAndLootTask::dropsSomething, _toKill)) {
+            _seaSaid = WorldHelper.getTicks();
+            adris.altoclef.Debug.logInternal("hunt: each " + _toKill.getSimpleName() + " in view is in a cave under the sea bed, the search goes on (hunt_under_sea)");
+        }
         slimeDryTick(mod, chase);
         if (mobSearchTick(mod, chase)) {
             setDebugState("Given up: no " + adris.altoclef.util.helpers.MobSearch.kindName(_toKill) + " in sight, the order ends");

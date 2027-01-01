@@ -1254,6 +1254,8 @@ public final class Tuning {
             java.util.Map.entry("hang_in_view", 1.0),
             // (a fix of 1 Jan 2027) at home with no blaze powder the stand is looked into for fuel left in it (BrewRules.looksFirst)
             java.util.Map.entry("home_stand_fuel", 1.0),
+            // (a fix of 1 Jan 2027) a mob in a cave under the open sea's bed is no target of a hunt from above (UnderSea)
+            java.util.Map.entry("hunt_under_sea", 1.0),
             // (10 Dec 2026, a fix) a boarding in the water holds the jump and boards at once with the eyes under, a boarding given
             // up hits its boat back into the bag, and the walk to air breaks a boat over the feet first (BoatSink): the board
             // sank the buddy 14 s with no key held and left the boat over its head, and the buddy drowned at full health
