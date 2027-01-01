@@ -62,6 +62,19 @@ public final class FireDanger {
         return Tuning.get("fire_loop_punch", 0) > 0;
     }
 
+    // (Tuning fire_loop_near, a fault fix of 1 Jan 2027, on) the path that cuts the corner of a fire cell: the server burns the body
+    // as it brushes past, and by the time the client hears of it no cell of the body holds fire, so the hold never began: 65 step
+    // outs in 2.8 minutes from one fire diagonally beside the way home (realfort-netherbos-uit r3), each cutting the drink begun in
+    // it. the hold counts and punches the fires in the cells beside the body too
+    public static boolean loopNearOn() {
+        return Tuning.get("fire_loop_near", 0) > 0;
+    }
+
+    // pure: the box whose cells are looked through for the loop's fire: the body's, or a block wider to the sides, no higher or lower
+    public static net.minecraft.world.phys.AABB loopBox(net.minecraft.world.phys.AABB body, boolean beside) {
+        return beside ? body.inflate(1, 0, 1) : body;
+    }
+
     // (Tuning fire_step_reset, a fault fix of 16 Dec 2026, on) a step out or a punch hold belongs to the level and the body it
     // began with: in another level, after a death (a new player), or with the game clock behind its start, it is dropped. its
     // clock is the old level's game time, so a run that began in a new world with an earlier clock walked toward the dead

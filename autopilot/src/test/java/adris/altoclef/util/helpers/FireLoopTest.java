@@ -56,4 +56,25 @@ public class FireLoopTest {
         loop.clear();
         assertFalse(loop.repeat(120, 5, 64, 5));
     }
+
+    // (fire_loop_near) realfort-netherbos-uit r3: the body in 11444 66 906, the fire in 11443 66 907
+    private static boolean holds(net.minecraft.world.phys.AABB b, int x, int y, int z) {
+        return x >= Math.floor(b.minX) && x <= Math.floor(b.maxX) && y >= Math.floor(b.minY) && y <= Math.floor(b.maxY)
+                && z >= Math.floor(b.minZ) && z <= Math.floor(b.maxZ);
+    }
+
+    @Test
+    public void aFireDiagonallyBesideCountsOnlyWithTheWiderBox() {
+        net.minecraft.world.phys.AABB body = new net.minecraft.world.phys.AABB(11444.1, 66, 906.2, 11444.7, 67.8, 906.8);
+        assertFalse(holds(FireDanger.loopBox(body, false), 11443, 66, 907));
+        assertTrue(holds(FireDanger.loopBox(body, true), 11443, 66, 907));
+        assertFalse(holds(FireDanger.loopBox(body, true), 11442, 66, 907));
+        assertFalse(holds(FireDanger.loopBox(body, true), 11443, 65, 907));
+        assertFalse(holds(FireDanger.loopBox(body, true), 11443, 68, 907));
+    }
+
+    @Test
+    public void onByDefault() {
+        assertTrue(FireDanger.loopNearOn());
+    }
 }

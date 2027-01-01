@@ -880,6 +880,9 @@ public final class Tuning {
             // punches the fire out: the way home walked back into one burning cell 279 times in ten minutes with all nine rods and
             // stalled (FireDanger.Loop, WorldSurvivalChain.fireStep)
             java.util.Map.entry("fire_loop_punch", 1.0),
+            // (1 Jan 2027, a fault fix) that hold for a fire beside the body too: 65 step outs from a fire the path only brushed
+            // (FireDanger.loopNearOn)
+            java.util.Map.entry("fire_loop_near", 1.0),
             // (13 Dec 2026, a fault fix) a poison tick is no new hit by a witch: only a harmful effect gained or the poison
             // lengthened by a new throw blames the nearest witch (lifts its no-path ban, counts as its hit); a tick lifted the
             // ban and the path led out of a shut hole at 5 hp to the witch (FoeRules.witchBlame)

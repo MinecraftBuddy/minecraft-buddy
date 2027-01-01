@@ -1792,11 +1792,12 @@ public class WorldSurvivalChain extends SingleTaskChain {
     // standing still we turn to the nearest one; a walking path keeps the head (movement goes where the yaw points), and
     // the escape or the dunk gets us out of the fire instead
     private void breakFireWeTouch(AltoClef mod) {
-        if (!mod.getPlayer().isOnFire() || adris.altoclef.util.helpers.FireRes.has(mod.getPlayer())) return;
+        // (fire_loop_near) in the hold against a loop a fire beside the body counts too, burning or not: a brush past sets nobody alight
+        boolean beside = _firePunch != null && FireDanger.loopNearOn();
+        if (!mod.getPlayer().isOnFire() && !beside || adris.altoclef.util.helpers.FireRes.has(mod.getPlayer())) return;
         MultiPlayerGameMode controller = mod.getController();
         if (controller == null) return;
-        List<BlockPos> fires = allMatches(WorldHelper.getBlocksTouchingPlayer(mod),
-                pos -> mod.getWorld().getBlockState(pos).getBlock() instanceof BaseFireBlock);
+        List<BlockPos> fires = loopFires(mod, beside);
         if (fires.isEmpty()) return;
         HitResult hit = mod.getClientBaritone().getPlayerContext().objectMouseOver();
         if (hit instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && fires.contains(b.getBlockPos())) {
@@ -1806,7 +1807,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
             controller.startDestroyBlock(b.getBlockPos(), b.getDirection());
             // (the buddy's fork, upstream bug, PR #6: a dig goes to the server with its punch, or Vulcan sees a dig nobody swung)
             baritone.behavior.LegacyCombat.swing(mod.getPlayer(), net.minecraft.world.InteractionHand.MAIN_HAND);
-            Debug.logInternal("fire: broke 1 of " + fires.size() + " touching, using=" + mod.getPlayer().isUsingItem());
+            Debug.logInternal("fire: broke 1 of " + fires.size() + (beside ? " touching or beside" : " touching") + ", using=" + mod.getPlayer().isUsingItem());
             return;
         }
         if (mod.getClientBaritone().getPathingBehavior().isPathing()) return;
@@ -1860,7 +1861,7 @@ public class WorldSurvivalChain extends SingleTaskChain {
         }
         // (fire_loop_punch) the hold under way: standing still while breakFireWeTouch turns to the fire and punches it out
         if (_firePunch != null) {
-            boolean touching = fireTouching(mod);
+            boolean touching = !loopFires(mod, FireDanger.loopNearOn()).isEmpty();
             if (touching && now < _firePunchUntil && FireDanger.on() && !adris.altoclef.util.helpers.FireRes.has(player)) return _firePunch;
             Debug.logInternal("fire: punch hold over after " + (now - _firePunchSince) / 20.0 + " s ("
                     + (touching ? "the time up, still in fire" : "no fire touching") + ")");
@@ -1881,7 +1882,8 @@ public class WorldSurvivalChain extends SingleTaskChain {
         // (fire_loop_punch) the third step out from the same cell in a minute: the path keeps walking back into this fire, so stand
         // and punch it out (only a fire block the buddy's box touches, which the client sees)
         int bx = player.getBlockX(), by = player.getBlockY(), bz = player.getBlockZ();
-        if (FireDanger.loopPunchOn() && now >= _firePunchNextAt && _fireLoop.repeat(now, bx, by, bz) && fireTouching(mod)) {
+        if (FireDanger.loopPunchOn() && now >= _firePunchNextAt && _fireLoop.repeat(now, bx, by, bz)
+                && !loopFires(mod, FireDanger.loopNearOn()).isEmpty()) {
             _firePunch = new IdleTask();
             _firePunchSince = now;
             _firePunchUntil = now + FireDanger.PUNCH_TICKS;
@@ -1905,10 +1907,11 @@ public class WorldSurvivalChain extends SingleTaskChain {
         return _fireStep;
     }
 
-    // (fire_loop_punch) a fire block in a cell the body box touches, as breakFireWeTouch finds them
-    private static boolean fireTouching(AltoClef mod) {
-        return !allMatches(WorldHelper.getBlocksTouchingPlayer(mod),
-                pos -> mod.getWorld().getBlockState(pos).getBlock() instanceof BaseFireBlock).isEmpty();
+    // (fire_loop_punch) the fire blocks in the cells the body box touches; (fire_loop_near) beside: and in those round it at the
+    // body's height
+    private static List<BlockPos> loopFires(AltoClef mod, boolean beside) {
+        return allMatches(WorldHelper.getBlocksTouchingBox(mod, FireDanger.loopBox(mod.getPlayer().getBoundingBox(), beside)),
+                pos -> mod.getWorld().getBlockState(pos).getBlock() instanceof BaseFireBlock);
     }
 
     // (fire_avoid_cells) the body box's cells at the hit kept out of the paths for BURNT_MS; the predicate goes into the running
