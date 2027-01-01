@@ -237,7 +237,8 @@ public abstract class ResourceTask extends Task implements ITaskCanForce {
                 // we can craft right now is not worth leaving the hole for). asking for the closest of the OK ones also
                 // means the pickup task stops chasing once the near drops are gone
                 Vec3 me = mod.getPlayer().position();
-                double budget = dropBudget(mod);
+                double budget = WalkCost.keptBudget(dropBudget(mod), _pickupTask.isActive() && !_pickupTask.isFinished(mod),
+                        adris.altoclef.util.helpers.Tuning.get(WalkCost.KEEP_SWITCH, 0) > 0);
                 // a miner below us sweeps its own drops (tree first, then the floor). grabbing those from up here stopped it,
                 // and its restart forgot the tree, so every cobble that fell was a new path search. only the items it collects
                 // though: the sticks a dead bush drops are not the bush miner's business, those are still ours. the price:

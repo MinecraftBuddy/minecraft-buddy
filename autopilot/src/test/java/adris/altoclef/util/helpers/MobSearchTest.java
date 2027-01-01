@@ -75,6 +75,18 @@ public class MobSearchTest {
     }
 
     @Test
+    public void eachKindHasItsOwnClock() {
+        MobSearch.Order o = new MobSearch.Order();
+        for (long t = 0; t <= 100; t++) o.tick(t, false, "rabbit", LIMIT);
+        assertEquals(100, o.dry());
+        o.tick(101, true, "sheep", LIMIT);
+        assertEquals(0, o.dry());
+        o.tick(102, false, "rabbit", LIMIT);
+        assertEquals(101, o.dry());
+        assertEquals("rabbit", o.kind());
+    }
+
+    @Test
     public void theKindInWords() {
         assertEquals("cow", MobSearch.kindName("Cow"));
         assertEquals("glow squid", MobSearch.kindName("GlowSquid"));

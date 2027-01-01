@@ -23,7 +23,18 @@ public final class WalkCost {
     // they lay 7 under the buddy, right on the edge of 32, and three were left there (nestvlucht run 23)
     public static final double DROP_BUDGET_COMB = 72.0;
 
+    // (Tuning drop_keep_going, a fix of 1 Jan 2027, on) a pickup under way keeps its drop this much further out. the way to a bone 3
+    // lower began with a climb of 2: 28 at the foot and 34 at the top, so the pickup was let go and begun again 43 times in 1.6
+    // minutes (realfort-bodem13-bot-proef run 12)
+    public static final String KEEP_SWITCH = "drop_keep_going";
+    public static final double KEEP_FACTOR = 1.5;
+
     private WalkCost() {
+    }
+
+    /** The budget for a drop: wider while its pickup is under way, so a step of the way there does not end it. Pure. */
+    public static double keptBudget(double budget, boolean underWay, boolean on) {
+        return on && underWay ? budget * KEEP_FACTOR : budget;
     }
 
     public static double dropBudget(boolean craftableNow) {

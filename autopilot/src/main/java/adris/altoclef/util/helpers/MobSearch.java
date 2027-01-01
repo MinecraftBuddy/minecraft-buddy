@@ -68,12 +68,16 @@ public final class MobSearch {
     }
 
     public static final class Order {
+        // a clock per kind (a fix of 1 Jan 2027): a sheep seen by the night's hunt for a bed's wool started the clock of an order for
+        // rabbit hides again every evening (realfort-wide7 run 67)
+        private final java.util.Map<String, Long> _dryOf = new java.util.HashMap<>();
         private long _dry;
         private long _last = Long.MIN_VALUE;
         private String _kind;
         private boolean _said;
 
         public void reset() {
+            _dryOf.clear();
             _dry = 0;
             _last = Long.MIN_VALUE;
             _kind = null;
@@ -86,7 +90,12 @@ public final class MobSearch {
         public long tick(long now, boolean seen, String kind, long limit) {
             long step = _last == Long.MIN_VALUE ? 0 : Math.max(0, Math.min(GAP_TICKS, now - _last));
             _last = now;
-            if (kind != null) _kind = kind;
+            if (kind != null && !kind.equals(_kind)) {
+                if (_kind != null) _dryOf.put(_kind, _dry);
+                _dry = _dryOf.getOrDefault(kind, 0L);
+                _kind = kind;
+                _said = false;
+            }
             if (seen) {
                 long was = _dry;
                 _dry = 0;

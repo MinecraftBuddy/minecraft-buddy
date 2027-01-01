@@ -138,4 +138,15 @@ public class WalkCostTest {
         assertTrue(WalkCost.dropWorthWalking(8, -15, 0, WalkCost.DROP_BUDGET_COMB));
         assertFalse(WalkCost.dropWorthWalking(80, 0, 0, WalkCost.DROP_BUDGET_COMB));
     }
+
+    @Test
+    public void aPickupUnderWayKeepsItsDropOverAStepUp() {
+        // the bone of bodem13-bot run 12: from the foot of the climb, and from its top
+        assertTrue(WalkCost.dropWorthWalking(-14, -3, -8, WalkCost.keptBudget(WalkCost.DROP_BUDGET, false, true)));
+        assertFalse(WalkCost.dropWorthWalking(-12, -5, -8, WalkCost.keptBudget(WalkCost.DROP_BUDGET, false, true)));
+        assertTrue(WalkCost.dropWorthWalking(-12, -5, -8, WalkCost.keptBudget(WalkCost.DROP_BUDGET, true, true)));
+        assertFalse(WalkCost.dropWorthWalking(-12, -5, -8, WalkCost.keptBudget(WalkCost.DROP_BUDGET, true, false)));
+        // one that got far away is still let go
+        assertFalse(WalkCost.dropWorthWalking(-40, -5, 0, WalkCost.keptBudget(WalkCost.DROP_BUDGET, true, true)));
+    }
 }
