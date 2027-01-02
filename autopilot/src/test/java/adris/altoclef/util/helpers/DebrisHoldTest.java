@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 
 public class DebrisHoldTest {
     private static DebrisHold.View see(boolean drop, boolean blocked, boolean reach, boolean lavaIn, int had) {
-        return new DebrisHold.View(drop, blocked, reach, 15.2, lavaIn, false, false, had);
+        return new DebrisHold.View(drop, blocked, reach, 15.2, lavaIn, false, false, had, false);
     }
 
     private static DebrisHold begun() {
@@ -63,9 +63,9 @@ public class DebrisHoldTest {
     public void dangerAndLavaAtUsEndIt() {
         DebrisHold h = begun();
         assertTrue(h.hold(102, see(true, true, true, false, 1)));
-        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, true, false, 1)));
+        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, true, false, 1, false)));
         h = begun();
-        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, false, true, 1)));
+        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, false, true, 1, false)));
     }
 
     @Test
@@ -74,5 +74,47 @@ public class DebrisHoldTest {
         assertTrue(h.hold(105, see(false, false, false, false, 1)));
         assertFalse(h.hold(106, see(false, false, false, false, 1)));
         assertNull(h.log());
+    }
+
+    private static DebrisHold.View over(boolean drop, boolean blocked, boolean reach, boolean lavaIn, boolean under) {
+        return new DebrisHold.View(drop, blocked, reach, 14.2, lavaIn, false, false, 1, under);
+    }
+
+    @Test
+    public void overLavaABlockGoesUnderItAndTheDropGetsItsTime() {
+        DebrisHold h = begun();
+        assertTrue(h.hold(100, over(false, false, false, false, true)));
+        assertTrue(h.plug());
+        assertTrue(h.hold(112, over(true, true, false, false, true)));
+        // the block is in: out of reach still, and time for it to come up
+        assertTrue(h.hold(113, over(true, true, false, false, false)));
+        assertFalse(h.plug());
+        assertTrue(h.hold(132, over(true, true, false, false, false)));
+        assertFalse(h.hold(133, over(true, true, false, false, false)));
+        assertTrue(h.log().contains("a block under it after 13 ticks"));
+    }
+
+    @Test
+    public void withTheLavaShutOffThePickupTakesIt() {
+        DebrisHold h = begun();
+        assertTrue(h.hold(103, over(true, true, false, false, true)));
+        assertFalse(h.hold(106, over(true, false, true, false, false)));
+        assertFalse(h.isLive());
+        assertTrue(h.log().contains("an ordinary pickup now"));
+    }
+
+    @Test
+    public void lavaInTheEmptiedCellCutsThePlugShort() {
+        DebrisHold h = begun();
+        assertTrue(h.hold(114, over(true, true, false, true, true)));
+        assertFalse(h.hold(115, over(true, true, false, true, true)));
+        assertFalse(h.plug());
+    }
+
+    @Test
+    public void noClickWithoutLavaUnderIt() {
+        DebrisHold h = begun();
+        assertTrue(h.hold(105, over(true, true, true, false, false)));
+        assertFalse(h.plug());
     }
 }

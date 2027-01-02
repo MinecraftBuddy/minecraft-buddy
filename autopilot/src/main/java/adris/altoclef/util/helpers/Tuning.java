@@ -961,6 +961,8 @@ public final class Tuning {
             java.util.Map.entry("debris_tunnel", 1.0),
             // and debris mined beside lava is waited for on the spot, a second at most, till the drop comes to us (DebrisHold)
             java.util.Map.entry("debris_lava_hold", 1.0),
+            // and a block goes into the lava under it, so the drop does not sink (DebrisHold)
+            java.util.Map.entry("debris_lava_plug", 1.0),
             // a bite in a boat: the oars rest till it has begun, and the wait for it is a second (BiteRules.oarsRest)
             java.util.Map.entry("boat_bite", 1.0),
             // a flight for cod lands by a beach with cod's water within 96 blocks only (BiomeWant.signNear)

@@ -2,6 +2,7 @@ package adris.altoclef.tasks.resources;
 
 import adris.altoclef.AltoClef;
 import adris.altoclef.Debug;
+import adris.altoclef.tasks.speedrun.gamer.tasks.CornerWallTask;
 import adris.altoclef.TaskCatalogue;
 import adris.altoclef.tasks.AbstractDoToClosestObjectTask;
 import adris.altoclef.tasks.ResourceTask;
@@ -1837,9 +1838,14 @@ public class MineAndCollectTask extends ResourceTask {
         // (debris_lava_hold) the debris just mined, and the wait for its drop beside lava (DebrisHold)
         private final adris.altoclef.util.helpers.DebrisHold _debrisHold = new adris.altoclef.util.helpers.DebrisHold();
         private BlockPos _debrisAt;
+        // who holds the sneak of the block put into the lava (debris_lava_plug)
+        private final Object _plugKeys = new Object();
 
         private boolean debrisHold(AltoClef mod) {
-            if (!_debrisHold.isLive()) return false;
+            if (!_debrisHold.isLive()) {
+                mod.getInputControls().releaseOwnedBy(_plugKeys);
+                return false;
+            }
             net.minecraft.client.player.LocalPlayer me = mod.getPlayer();
             net.minecraft.world.level.Level world = mod.getWorld();
             ItemEntity drop = null;
@@ -1856,10 +1862,19 @@ public class MineAndCollectTask extends ResourceTask {
             boolean danger = me.hurtTime > 0 || TradeGold.dangerNear(mod)
                     || !world.getEntitiesOfClass(net.minecraft.world.entity.monster.Ghast.class, me.getBoundingBox().inflate(48),
                             g -> g.isAlive() && g.hasLineOfSight(me)).isEmpty();
+            BlockPos low = _debrisAt.below();
+            boolean under = adris.altoclef.util.helpers.DebrisHold.plugOn() && lava.at(low.getX(), low.getY(), low.getZ())
+                    && CornerWallTask.wallItems(mod, low).length > 0
+                    && CornerWallTask.support(world, me, low, CornerWallTask.BESIDE_SUPPORT) != null;
             boolean hold = _debrisHold.hold(WorldHelper.getTicks(), new adris.altoclef.util.helpers.DebrisHold.View(drop != null,
                     drop != null && ItemPickupRules.lavaBlocksPickup(drop), reach, drop == null ? 0 : drop.getY(),
                     lava.at(_debrisAt.getX(), _debrisAt.getY(), _debrisAt.getZ()), atUs, danger,
-                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS)));
+                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS), under));
+            if (hold && _debrisHold.plug()) {
+                CornerWallTask.click(mod, me, world, low, CornerWallTask.BESIDE_SUPPORT, _plugKeys);
+            } else {
+                mod.getInputControls().releaseOwnedBy(_plugKeys);
+            }
             String said = _debrisHold.log();
             if (said != null) Debug.logInternal(said);
             return hold;
@@ -2769,6 +2784,8 @@ public class MineAndCollectTask extends ResourceTask {
 
         @Override
         protected void onStop(AltoClef mod, Task interruptTask) {
+            _debrisHold.clear();
+            mod.getInputControls().releaseOwnedBy(_plugKeys);
             // (wart_fortress_search) the sweep's structure blocks are tracked only while the search may want them
             if (_wartSweepTracking) {
                 ObtainSweep.track(mod, false);
