@@ -62,7 +62,26 @@ public final class FlowEscape {
     // the feet in a current: water that flows or has a current beside it, as the search's own test reads it
     public static boolean inCurrent(BlockStateInterface bsi, int x, int y, int z) {
         BlockState feet = bsi.get0(x, y, z);
-        return isWater(feet) && MovementHelper.isFlowing(x, y, z, feet, bsi);
+        if (!isWater(feet)) {
+            return false;
+        }
+        return MovementHelper.isFlowing(x, y, z, feet, bsi) || fallsOn() && falling(bsi, x, y, z, feet);
+    }
+
+    public static boolean fallsOn() {
+        return adris.altoclef.util.helpers.Tuning.get("flow_escape_falls", 0) > 0;
+    }
+
+    // (Tuning flow_escape_falls, a fix of 2 Jan 2027, on) water that falls is a current too. it has the full amount of a source,
+    // so isFlowing takes it for still water, and at the foot of the buddy's own flooded shaft, with water falling on the feet or
+    // the head and stone round it, no box was noted once the first had lapsed: every search failed for five minutes and the run
+    // stalled (realfort-trekzo7 r3). flowing water at the head over a source at the feet counts as well
+    static boolean falling(BlockStateInterface bsi, int x, int y, int z, BlockState feet) {
+        if (!feet.getFluidState().isSource()) {
+            return true;
+        }
+        BlockState head = bsi.get0(x, y + 1, z);
+        return isWater(head) && !head.getFluidState().isSource();
     }
 
     // a search starts at (x, y, z) with the feet in a current: note it. true when the spot is new or the last note had lapsed

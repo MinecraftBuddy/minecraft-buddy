@@ -76,6 +76,25 @@ public class FlowEscapeTest {
         }
     }
 
+    // the foot of a flooded shaft: falling water has a source's full amount and nothing flows beside it
+    @Test
+    public void fallingWaterIsACurrent() {
+        BlockState source = Blocks.WATER.defaultBlockState();
+        BlockState falls = source.setValue(LiquidBlock.LEVEL, 8);
+        MapWorld w = new MapWorld();
+        w.set(0, 10, 0, falls);
+        w.set(5, 10, 0, source);
+        w.set(5, 11, 0, falls);
+        w.set(9, 10, 0, source);
+        w.set(9, 11, 0, source);
+        assertTrue(FlowEscape.inCurrent(w, 0, 10, 0));
+        assertTrue(FlowEscape.inCurrent(w, 5, 10, 0));
+        // still water stays still
+        assertFalse(FlowEscape.inCurrent(w, 9, 10, 0));
+        // dry feet under a fall are no swim
+        assertFalse(FlowEscape.inCurrent(w, 5, 9, 0));
+    }
+
     private static final class Ctx extends CalculationContext {
         Ctx(BlockStateInterface bsi) {
             super(null, true, null, null, bsi, new ToolSet(null) {

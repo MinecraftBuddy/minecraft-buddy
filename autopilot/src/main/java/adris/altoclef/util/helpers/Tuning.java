@@ -2285,6 +2285,9 @@ public final class Tuning {
             // executor wades through water instead of clicking at it: in a current with water on every side the search had no
             // first move, 14 minutes beside lava on an obsidian floor and the run stalled, FlowEscape (look 135)
             java.util.Map.entry("flow_escape", 1.0),
+            // water falling on the feet or the head is a current too: in a flooded shaft no search found a way for five minutes,
+            // FlowEscape.falling (realfort-trekzo7 r3, 2 Jan 2027)
+            java.util.Map.entry("flow_escape_falls", 1.0),
             // (the buddy's route, ObtainRoute's M3.4 piece "raw gold") once no more gold is mined, the raw gold in the bag is
             // smelted before the portal: a piglin trades only ingots, and a run went through with 27 ingots and 12 raw gold
             // (goudsmoke3 run 4, 19 Nov 2026)
