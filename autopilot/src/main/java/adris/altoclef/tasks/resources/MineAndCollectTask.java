@@ -2205,8 +2205,11 @@ public class MineAndCollectTask extends ResourceTask {
             String said = adris.altoclef.util.helpers.DebrisLine.ORDER.log();
             if (said != null) adris.altoclef.Debug.logInternal(said);
             if (to == null) return null;
-            // the diamond pickaxe is for the debris while an iron one in the hotbar digs the netherrack
+            // the diamond pickaxe is for the debris while a cheaper one digs the netherrack, brought from the bag into the hotbar,
+            // where baritone's tools look. with the iron one left in the bag 600 blocks of tunnel wore the diamond one through,
+            // and a new one took a quarter of an hour in the overworld
             adris.altoclef.util.helpers.ToolPick.kitOffRock(System.currentTimeMillis() + 30_000);
+            adris.altoclef.util.helpers.HotbarTools.forBlocks(mod, net.minecraft.world.level.block.Blocks.NETHERRACK);
             return new adris.altoclef.tasks.movement.GetToBlockTask(new BlockPos(to[0], to[1], to[2]));
         }
 
