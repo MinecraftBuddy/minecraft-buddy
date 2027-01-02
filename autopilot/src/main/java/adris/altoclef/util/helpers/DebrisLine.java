@@ -1,6 +1,6 @@
 package adris.altoclef.util.helpers;
 
-// (Tuning debris_tunnel, 1 Jan 2027, off until its trial) ancient debris is dug for: a stair down to y 15 and a straight tunnel
+// (Tuning debris_tunnel, on since 2 Jan 2027: 12 of 12 orders home against 7 without) ancient debris is dug for: a stair down to y 15 and a straight tunnel
 // there. debris never generates touching air, so a walk over the nether's ground finds only what lies against lava
 // (realfort-wide7 r115: 36 of 40 minutes walked, never under y 37). the debris the tunnel opens touches air and is the mine
 // task's target like any other ore. the line is the order's, not the task's: each ore, fight or meal ends the wander, and a new

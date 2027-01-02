@@ -957,8 +957,8 @@ public final class Tuning {
             // (1 Jan 2027, on since its trial: 11 of 12 home against 9, the first block sooner in 10 of 12) a nether forest's search goes
             // one way out after three minutes of rings (ForestLine)
             java.util.Map.entry("forest_line", 1.0),
-            // (1 Jan 2027, off until its trial) ancient debris is dug for, a stair to y 15 and a tunnel there (DebrisLine)
-            java.util.Map.entry("debris_tunnel", 0.0),
+            // (on since 2 Jan 2027, its trial: 12 of 12 home against 7) ancient debris is dug for, a stair to y 15 and a tunnel there (DebrisLine)
+            java.util.Map.entry("debris_tunnel", 1.0),
             // a bite in a boat: the oars rest till it has begun, and the wait for it is a second (BiteRules.oarsRest)
             java.util.Map.entry("boat_bite", 1.0),
             // a flight for cod lands by a beach with cod's water within 96 blocks only (BiomeWant.signNear)

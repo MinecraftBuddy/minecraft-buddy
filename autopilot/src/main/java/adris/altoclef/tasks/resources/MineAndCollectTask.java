@@ -2251,7 +2251,7 @@ public class MineAndCollectTask extends ResourceTask {
                             mod.getWorld().getGameTime(), mod.getPlayer().getX(), mod.getPlayer().getZ());
                 }
             }
-            // (Tuning debris_tunnel, off) ancient debris is dug for: a stair down to its height and a tunnel there (DebrisLine)
+            // (Tuning debris_tunnel, on) ancient debris is dug for: a stair down to its height and a tunnel there (DebrisLine)
             if (adris.altoclef.util.helpers.DebrisLine.on() && WorldHelper.getCurrentDimension() == Dimension.NETHER
                     && Arrays.asList(_blocks).contains(net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS)) {
                 Task dig = debrisTunnel(mod);
