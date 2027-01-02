@@ -1804,7 +1804,10 @@ final class Obtain {
 	private static boolean deepNightTold;
 
 	private static boolean holeNight(LocalPlayer p) {
-		if (!dark(p)) deepNightTold = false;
+		if (!dark(p)) {
+			deepNightTold = false;
+			lateHoleTold = false;
+		}
 		// (a bed Soprano has just put down counts too: it puts its bed down to sleep, the bag held none that moment, and the
 		// hole shut it in for the night with the bed beside it, over a quarter of an order in holes)
 		// (and a bed on the ground Soprano is taking back: ObtainSafe.bedDropNear)
@@ -1831,7 +1834,26 @@ final class Obtain {
 		// (11520: the client's clock steps back a tick or two when the server's time comes in, and a hole begun at 11500 read
 		// 11498 the next tick, was no night any more and ended at once; the hole itself keeps the night from 11500,
 		// ObtainSafe.night)
-		return p.level().isThundering() || t >= 11520 && t < 23300;
+		if (p.level().isThundering()) return true;
+		if (t < 11520 || t >= 23300) return false;
+		if (!holeWaits(p, t)) return true;
+		if (!lateHoleTold) {
+			lateHoleTold = true;
+			Exchange.emit("obtain", "action", "no hole yet", "why", "only the phantoms ask for it, and they come later (night_hole_late)",
+				"time", t, "armour", p.getArmorValue(), "bed", Alto.standingBedWhy());
+			routeLine("night hole: waits, only the phantoms ask for it; " + Alto.standingBedWhy() + " (night_hole_late)");
+		}
+		return false;
+	}
+
+	/** The wait of the night's hole was told once (night_hole_late); told again the next night. */
+	private static boolean lateHoleTold;
+
+	/** (night_hole_late) the night's hole still waits for its phantoms, or for the bed the autopilot goes to. */
+	private static boolean holeWaits(LocalPlayer p, long t) {
+		if (!Alto.nightHoleLate()) return false;
+		boolean phantomsOnly = ObtainSafe.kitArmour(p) >= 15 && !routeNightStretch(p);
+		return ObtainSafe.holeWaits(t, phantomsOnly, p.getHealth(), Alto.bedTrip(p), t >= ObtainSafe.HOLE_PHANTOMS && Alto.standingBed(p));
 	}
 
 	/**

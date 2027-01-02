@@ -124,7 +124,8 @@ goes on the same way (the switch `forest_line`, on).
 
 **Ancient debris**: when none is in view the buddy digs for it: a stair down to y 15 in the nether, then a straight tunnel,
 turning aside for lava. Debris counts only once it is laid bare. An iron pickaxe digs the tunnel while there is one; the
-diamond one is kept for the debris (the switch `debris_tunnel`, on).
+diamond one is kept for the debris (the switch `debris_tunnel`, on). Debris mined beside lava is not left behind: the
+buddy puts a block into the lava under it, makes room in a full bag and, where no lava is near, steps up to it.
 
 **Places**: going to a far biome together once is enough. Whatever it is doing, the buddy remembers the biome of the land
 it sees, per server. An order for something of a far biome then skips the search (the switch `places_known` in the
@@ -200,7 +201,8 @@ early, the order goes on from the nether. With neither, the order finds its way 
 `base_portal_cast`, on by default). Under the base's ground with no blocks to climb out with, the buddy may break natural
 blocks of the base's ground after 30 seconds without a way out. The base's bed, or any bed in
 the loaded world around the buddy, counts for the night's sleep in the same way (the switch `base_bed_known`, on by
-default). With the count in the bag the buddy goes back to the bed, through the portal it
+default). Away from a bed the buddy digs in for the night: before sunset in armour under 15 points, and in better armour only
+when phantoms are due, just before they fly, so a bed within 49 blocks goes first (`night_hole_late`, on by default). With the count in the bag the buddy goes back to the bed, through the portal it
 came by when needed, and the order is done once it stands within six blocks of the bed. With nobody to hand the goods to
 (nobody named, or that player not online), and always for an order that was asked first (the player who asked and the
 one who gets the goods only hear where they are), the buddy first puts them into the base's chests: the ordered count, every

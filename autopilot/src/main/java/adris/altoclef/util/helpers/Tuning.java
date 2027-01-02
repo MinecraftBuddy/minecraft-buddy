@@ -1811,6 +1811,9 @@ public final class Tuning {
             // night is the bed's, no hole (Obtain.holeNight; 16 before): in a large base the hole held the buddy still until
             // the morning after the bed refused its first try at dusk, 10 and 6 minutes of two orders
             java.util.Map.entry("base_night_reach", 1.0),
+            // (2 Jan 2027, on; read by the buddy's order) the night's hole begins with the phantoms' dark, not before sunset, when only
+            // the phantoms ask for it: a bed standing near gets its turn first (Obtain.holeWaits)
+            java.util.Map.entry("night_hole_late", 1.0),
             // (29 Nov 2026, a fix) during an order from a base the cells in which the buddy broke or put a block are free of
             // base_no_break (BaseGuard.own): the night's shelter dug and walled by the base left every way out guarded,
             // the pillar up as well, and two runs stayed shut in for 25 and 45 minutes

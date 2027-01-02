@@ -1681,6 +1681,34 @@ final class Alto {
 		return !present() || !adris.altoclef.util.helpers.NightSleepHook.bedGaveUpTonight(p.level().getGameTime(), NIGHT_SPAN);
 	}
 
+	/** (the autopilot's night_hole_late, on) the night's hole waits for the dark when only the phantoms ask for it (ObtainSafe.holeWaits). */
+	static boolean nightHoleLate() {
+		return up && present() && adris.altoclef.util.helpers.Tuning.get("night_hole_late", 0) > 0;
+	}
+
+	/** The autopilot is on its way to a bed for the night, or in it. */
+	static boolean bedTrip(net.minecraft.client.player.LocalPlayer p) {
+		return present() && adris.altoclef.util.helpers.NightSleepHook.stage(p.level().getGameTime()) != null;
+	}
+
+	/** A bed stands within the autopilot's reach for the night that it would sleep in, and no bed of tonight was given up. */
+	static boolean standingBed(net.minecraft.client.player.LocalPlayer p) {
+		var mod = instance();
+		return mod != null && mod.getPlayer() != null
+			&& !adris.altoclef.util.helpers.NightSleepHook.bedGaveUpTonight(p.level().getGameTime(), NIGHT_SPAN)
+			&& adris.altoclef.tasks.speedrun.gamer.tasks.NightBeds.find(mod, BED_REACH) != null;
+	}
+
+	/** BuildNightSleep.BASE_BED_RADIUS. */
+	private static final int BED_REACH = 49;
+
+	/** The nearest bed the autopilot knows, and what it thinks of it, for the log. */
+	static String standingBedWhy() {
+		var mod = instance();
+		return mod == null || mod.getPlayer() == null ? "no bed known"
+			: adris.altoclef.tasks.speedrun.gamer.tasks.NightBeds.nearestWhy(mod, BED_REACH);
+	}
+
 	/** Longer than one night's dark (11520 to 23300) and shorter than a day: a give-up counts for the night it fell in. */
 	static final long NIGHT_SPAN = 12_000;
 

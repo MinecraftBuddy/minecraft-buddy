@@ -75,6 +75,22 @@ final class ObtainSafe {
 		return goldenBoots ? armour + 1 : armour;
 	}
 
+	/** From here on the night's first phantoms can come (sky darkness 5, clock 12687 when clear); a bed takes a sleeper from 12523. */
+	static final long HOLE_PHANTOMS = 12_680;
+	/** And so long the hole still waits for the autopilot to set out to a bed it has found. */
+	static final long HOLE_BED = 13_000;
+
+	/**
+	 * (The autopilot's night_hole_late, 2 Jan 2027, on) Whether the night's hole still waits: in armour of 15 and more only the
+	 * phantoms ask for it, and it began 1100 ticks before they fly, so before any bed takes a sleeper. 94 of 94 holes of three
+	 * days were such ones, 20 of them with a usable bed within 48 blocks that the autopilot's night would have slept in; a hole
+	 * is 8 minutes, a night in bed seconds, and lying down sets the phantoms' count back even where the night does not pass.
+	 */
+	static boolean holeWaits(long t, boolean phantomsOnly, float hp, boolean bedTrip, boolean bedFound) {
+		if (!phantomsOnly || hp < 16 || t < 11_500) return false;
+		return t < HOLE_PHANTOMS || bedTrip || bedFound && t < HOLE_BED;
+	}
+
 	/** The server's phantoms come for a player whose time since rest is past three game days (PhantomSpawner). */
 	static final int PHANTOM_TICKS = 72_000;
 
