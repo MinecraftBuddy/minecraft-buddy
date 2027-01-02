@@ -242,6 +242,18 @@ public final class ItemPickupRules {
         return best;
     }
 
+    // (Tuning debris_lava_step) the cell to stand in square to a drop's cell (c), at the feet's own height (f): ours when it shares a side
+    // with it, else the one a straight step off that does. dry, standable and no lava in, over, under or beside it. null with none
+    public static int[] squareStand(Terrain t, Lava lava, int cx, int cy, int cz, int fx, int fy, int fz) {
+        if (fy != cy) return null;
+        int[][] tries = {{fx, fz}, {cx, fz}, {fx, cz}, {(cx + fx) / 2, (cz + fz) / 2}};
+        for (int[] s : tries) {
+            if (Math.abs(s[0] - cx) + Math.abs(s[1] - cz) != 1 || Math.abs(s[0] - fx) + Math.abs(s[1] - fz) > 1) continue;
+            if (standable(t, s[0], fy, s[1]) && edgeSafe(lava, s[0], fy, s[1])) return new int[]{s[0], fy, s[1]};
+        }
+        return null;
+    }
+
     // no lava in the cell, under it, or a step beside it (feet level and the floor's level)
     static boolean edgeSafe(Lava lava, int x, int y, int z) {
         if (lava.at(x, y, z) || lava.at(x, y - 1, z) || lava.at(x, y + 1, z)) return false;

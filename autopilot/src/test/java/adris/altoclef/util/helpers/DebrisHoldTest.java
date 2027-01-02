@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 
 public class DebrisHoldTest {
     private static DebrisHold.View see(boolean drop, boolean blocked, boolean reach, boolean lavaIn, int had) {
-        return new DebrisHold.View(drop, blocked, reach, 15.2, lavaIn, false, null, had, false, lavaIn);
+        return new DebrisHold.View(drop, blocked, reach, 15.2, lavaIn, false, null, had, false, lavaIn, false);
     }
 
     private static DebrisHold begun() {
@@ -63,9 +63,9 @@ public class DebrisHoldTest {
     public void dangerAndLavaAtUsEndIt() {
         DebrisHold h = begun();
         assertTrue(h.hold(102, see(true, true, true, false, 1)));
-        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, true, null, 1, false, true)));
+        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, true, null, 1, false, true, false)));
         h = begun();
-        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, false, "hit", 1, false, false)));
+        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, false, "hit", 1, false, false, false)));
     }
 
     @Test
@@ -77,7 +77,7 @@ public class DebrisHoldTest {
     }
 
     private static DebrisHold.View over(boolean drop, boolean blocked, boolean reach, boolean lavaIn, boolean under) {
-        return new DebrisHold.View(drop, blocked, reach, 14.2, lavaIn, false, null, 1, under, true);
+        return new DebrisHold.View(drop, blocked, reach, 14.2, lavaIn, false, null, 1, under, true, false);
     }
 
     @Test
@@ -122,14 +122,77 @@ public class DebrisHoldTest {
     @Test
     public void everyEndByLavaIsSaid() {
         DebrisHold h = begun();
-        assertFalse(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, "magma_cube 3.0 off", 1, false, true)));
+        assertFalse(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, "magma_cube 3.0 off", 1, false, true, false)));
         assertTrue(h.log().contains("danger: magma_cube 3.0 off"));
         h = begun();
-        assertTrue(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, null, 1, false, true)));
+        assertTrue(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, null, 1, false, true, false)));
         h.clear();
         assertTrue(h.log().contains("cut off"));
         h = begun();
         h.clear();
         assertNull(h.log());
+    }
+
+    private static DebrisHold.View stuck(boolean under, boolean lavaIn, boolean step, int had) {
+        return new DebrisHold.View(had == 1, had == 1, false, 15.0, lavaIn, false, null, had, under, true, step);
+    }
+
+    @Test
+    public void aDropThatStaysLyingGetsAStep() {
+        DebrisHold h = begun();
+        assertTrue(h.hold(100, stuck(true, false, true, 1)));
+        for (int t = 103; t < 114; t++) {
+            assertTrue(h.hold(t, stuck(false, false, true, 1)));
+            assertFalse(h.step());
+        }
+        assertTrue(h.hold(114, stuck(false, false, true, 1)));
+        assertTrue(h.step());
+        assertFalse(h.hold(120, stuck(false, false, true, 2)));
+        assertFalse(h.step());
+        assertTrue(h.log().contains("a step to it from tick 14"));
+    }
+
+    @Test
+    public void theStepHasItsEnd() {
+        DebrisHold h = begun();
+        assertTrue(h.hold(100, stuck(true, false, true, 1)));
+        assertTrue(h.hold(103, stuck(false, false, true, 1)));
+        assertTrue(h.hold(142, stuck(false, false, true, 1)));
+        assertFalse(h.hold(143, stuck(false, false, true, 1)));
+        // lava in the emptied cell: no step
+        h = begun();
+        assertTrue(h.hold(100, stuck(true, false, true, 1)));
+        assertFalse(h.hold(116, stuck(false, true, true, 1)));
+        assertFalse(h.step());
+    }
+
+    // 5485 19 471 of the run that lost it: netherrack round it, lava under the cells from x 5485 on, mined from 5484 19 472
+    private static int[] stand(int fx, int fz, java.util.Set<String> lava, java.util.Set<String> rock) {
+        ItemPickupRules.Terrain t = new ItemPickupRules.Terrain() {
+            public boolean water(int x, int y, int z) {
+                return false;
+            }
+
+            public boolean solid(int x, int y, int z) {
+                return (y < 19 || rock.contains(x + " " + z)) && !lava.contains(x + " " + y + " " + z);
+            }
+
+            public boolean open(int x, int y, int z) {
+                return y >= 19 && !rock.contains(x + " " + z) && !lava.contains(x + " " + y + " " + z);
+            }
+        };
+        return ItemPickupRules.squareStand(t, (x, y, z) -> lava.contains(x + " " + y + " " + z), 5485, 19, 471, fx, 19, fz);
+    }
+
+    @Test
+    public void theSquareCellWithNoLavaByIt() {
+        java.util.Set<String> lava = java.util.Set.of("5485 18 472", "5486 18 471");
+        java.util.Set<String> rock = java.util.Set.of("5485 472", "5486 471");
+        assertArrayEquals(new int[]{5484, 19, 471}, stand(5484, 472, lava, rock));
+        assertArrayEquals(new int[]{5484, 19, 471}, stand(5484, 471, lava, rock));
+        assertArrayEquals(new int[]{5484, 19, 471}, stand(5483, 471, lava, rock));
+        // the lava under the drop still open: no step
+        assertNull(stand(5484, 472, java.util.Set.of("5485 18 471", "5485 18 472"), rock));
+        assertNull(stand(5482, 471, lava, rock));
     }
 }

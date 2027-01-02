@@ -1872,17 +1872,37 @@ public class MineAndCollectTask extends ResourceTask {
             boolean under = adris.altoclef.util.helpers.DebrisHold.plugOn() && lava.at(low.getX(), low.getY(), low.getZ())
                     && CornerWallTask.wallItems(mod, low).length > 0
                     && CornerWallTask.support(world, me, low, CornerWallTask.BESIDE_SUPPORT) != null;
+            int[] stand = drop == null || !adris.altoclef.util.helpers.DebrisHold.stepOn()
+                    || mod.getItemStorage().getSlotsThatCanFitInPlayerInventory(drop.getItem(), false).isEmpty() ? null
+                    : ItemPickupRules.squareStand(ItemPickupRules.terrain(world), lava, _debrisAt.getX(), _debrisAt.getY(), _debrisAt.getZ(),
+                    feet.getX(), feet.getY(), feet.getZ());
             boolean hold = _debrisHold.hold(WorldHelper.getTicks(), new adris.altoclef.util.helpers.DebrisHold.View(drop != null,
                     drop != null && ItemPickupRules.lavaBlocksPickup(drop), reach, drop == null ? 0 : drop.getY(),
                     lava.at(_debrisAt.getX(), _debrisAt.getY(), _debrisAt.getZ()), atUs, danger,
-                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS), under, near));
+                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS), under, near, stand != null));
             if (hold && _debrisHold.plug()) {
                 CornerWallTask.click(mod, me, world, low, CornerWallTask.BESIDE_SUPPORT, _plugKeys);
             } else {
                 mod.getInputControls().releaseOwnedBy(_plugKeys);
+                if (hold && _debrisHold.step() && stand != null) debrisStep(mod, me, stand);
             }
-            debrisSaid();
+            String said = _debrisHold.log();
+            if (said != null) {
+                Debug.logInternal(said + String.format(java.util.Locale.ROOT, "; the buddy at %.2f %.2f %.2f", me.getX(), me.getY(), me.getZ())
+                        + (drop == null ? "" : String.format(java.util.Locale.ROOT, ", the drop at %.2f %.2f %.2f%s", drop.getX(), drop.getY(), drop.getZ(),
+                        mod.getItemStorage().getSlotsThatCanFitInPlayerInventory(drop.getItem(), false).isEmpty() ? ", no room in the bag" : "")));
+            }
             return hold;
+        }
+
+        // (debris_lava_step) creep to the middle of the cell square to the drop: sneaking never goes over an edge, nor past the middle
+        private void debrisStep(AltoClef mod, net.minecraft.client.player.LocalPlayer me, int[] stand) {
+            double x = stand[0] + 0.5, z = stand[2] + 0.5;
+            mod.getClientBaritone().getPathingBehavior().requestPause();
+            mod.getInputControls().hold(baritone.api.utils.input.Input.SNEAK, _plugKeys);
+            if (Math.hypot(me.getX() - x, me.getZ() - z) < 0.12) return;
+            LookHelper.lookAt(mod, new Vec3(x, me.getEyeY(), z));
+            mod.getInputControls().hold(baritone.api.utils.input.Input.MOVE_FORWARD, _plugKeys);
         }
 
         // what cuts the wait for a debris' drop short: a hit, a ghast in sight, or a foe that can get at us in that second. one behind

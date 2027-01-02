@@ -9,7 +9,13 @@ package adris.altoclef.util.helpers;
 // (Tuning debris_lava_plug, 2 Jan 2027, on) over lava the drop sinks: a block down after ten ticks, under the pickup's box, and
 // left for good (realfort-lava22-puin-proef r1 and r5, both of its losses). so a block goes into the lava under the emptied cell
 // from the same stand, at once: the drop lies on it, or is pushed up out of it, and comes to us or is an ordinary pickup
+// (Tuning debris_lava_step, 2 Jan 2027, on) the drop lies on the block and lava under the next cells still keeps the pickup off it, and
+// mined from a diagonal it can be a hair out of reach: left for good (realfort-lava22c-puin-proef r2). so past the pickup delay a
+// sneaking step to the cell square to it (ItemPickupRules.squareStand, no lava in, under or beside it), its middle, two seconds at most
 public final class DebrisHold {
+    // the pickup delay and the way of the packets: the drop had its time to come by itself
+    public static final int STEP_FROM = 14;
+    public static final int STEP_TICKS = 40;
     public static final int TICKS = 20;
     public static final int TICKS_LAVA_IN = 15;
     // the pickup delay: from here on a drop out of reach is not waited for
@@ -25,15 +31,19 @@ public final class DebrisHold {
     // what the caller sees: drop = it lies there, blocked = the pickup leaves it for the lava, reach = it is in pickup range,
     // lavaIn = lava in the emptied cell, lavaAtUs = lava at our feet, head or right above, danger = what it is (hit, or a
     // foe in sight or close), null for none, had = debris in the bag, under = lava in the cell under the emptied one and a block
-    // that can go into it from here, near = lava in the emptied cell, under it or beside it (for the log alone)
+    // that can go into it from here, near = lava in the emptied cell, under it or beside it (for the log alone),
+    // step = a safe cell square to the drop's is ours or one step off
     public record View(boolean drop, boolean blocked, boolean reach, double dropY, boolean lavaIn, boolean lavaAtUs,
-                       String danger, int had, boolean under, boolean near) {
+                       String danger, int had, boolean under, boolean near,
+                       boolean step) {
     }
 
     private boolean live;
     private boolean told;
     private boolean nearLava;
     private boolean plugging;
+    private boolean stepping;
+    private long stepped;
     private long plugged;
     private long since;
     private int had;
@@ -49,6 +59,8 @@ public final class DebrisHold {
         told = false;
         nearLava = false;
         plugging = false;
+        stepping = false;
+        stepped = -1;
         plugged = -1;
         since = now;
         this.had = had;
@@ -63,6 +75,15 @@ public final class DebrisHold {
     // true: this tick's click puts the block into the lava under the emptied cell. asked after hold() said to stand still
     public boolean plug() {
         return live && plugging;
+    }
+
+    public static boolean stepOn() {
+        return Tuning.get("debris_lava_step", 0) > 0;
+    }
+
+    // true: this tick goes into the step to the square cell. asked after hold() said to stay
+    public boolean step() {
+        return live && stepping;
     }
 
     public void clear() {
@@ -87,6 +108,7 @@ public final class DebrisHold {
         if (!live) return false;
         long t = now - since;
         nearLava |= v.near();
+        stepping = false;
         if (v.had() > had) return end(t, v, "picked up");
         if (v.lavaAtUs()) return end(t, v, "let go, lava at the feet");
         if (v.danger() != null) return end(t, v, "let go, danger: " + v.danger());
@@ -110,6 +132,13 @@ public final class DebrisHold {
         }
         told = true;
         long p = plugged < 0 ? -1 : now - plugged;
+        if (v.step() && !v.lavaIn() && t >= STEP_FROM && (p < 0 ? t : p) < STEP_TICKS) {
+            stepping = true;
+            if (stepped < 0) stepped = now;
+            return true;
+        }
+        // on the way there the drop waits for its clock: out of reach now is what the step is for
+        if (v.step() && !v.lavaIn() && t < STEP_FROM) return true;
         if (p < 0 ? t >= DELAY && !v.reach() : p >= PLUGGED_TICKS && !v.reach()) return end(t, v, "out of reach");
         if (v.lavaIn() ? t >= TICKS_LAVA_IN : p < 0 ? t >= TICKS : p >= PLUGGED_TICKS) return end(t, v, "not picked up");
         return true;
@@ -122,6 +151,7 @@ public final class DebrisHold {
             log = "debris by lava at " + where + ": " + how + " after " + t + " ticks" + (v.drop() ? String.format(java.util.Locale.ROOT,
                     ", the drop at y %.2f%s", v.dropY(), v.reach() ? "" : ", out of reach") : "")
                     + (v.lavaIn() ? ", lava in the emptied cell" : "")
+                    + (stepped >= 0 ? ", a step to it from tick " + (stepped - since) : "")
                     + (plugged >= 0 ? ", a block under it after " + (plugged - since) + " ticks" : "") + " (debris_lava_hold)";
         }
         return false;

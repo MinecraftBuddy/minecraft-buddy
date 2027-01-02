@@ -963,6 +963,8 @@ public final class Tuning {
             java.util.Map.entry("debris_lava_hold", 1.0),
             // and a block goes into the lava under it, so the drop does not sink (DebrisHold)
             java.util.Map.entry("debris_lava_plug", 1.0),
+            // and a drop that stays lying there gets one sneaking step to the cell square to it, where no lava is by (DebrisHold)
+            java.util.Map.entry("debris_lava_step", 1.0),
             // a bite in a boat: the oars rest till it has begun, and the wait for it is a second (BiteRules.oarsRest)
             java.util.Map.entry("boat_bite", 1.0),
             // a flight for cod lands by a beach with cod's water within 96 blocks only (BiomeWant.signNear)
