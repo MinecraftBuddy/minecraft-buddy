@@ -959,6 +959,8 @@ public final class Tuning {
             java.util.Map.entry("forest_line", 1.0),
             // (on since 2 Jan 2027, its trial: 12 of 12 home against 7) ancient debris is dug for, a stair to y 15 and a tunnel there (DebrisLine)
             java.util.Map.entry("debris_tunnel", 1.0),
+            // and debris mined beside lava is waited for on the spot, a second at most, till the drop comes to us (DebrisHold)
+            java.util.Map.entry("debris_lava_hold", 1.0),
             // a bite in a boat: the oars rest till it has begun, and the wait for it is a second (BiteRules.oarsRest)
             java.util.Map.entry("boat_bite", 1.0),
             // a flight for cod lands by a beach with cod's water within 96 blocks only (BiomeWant.signNear)

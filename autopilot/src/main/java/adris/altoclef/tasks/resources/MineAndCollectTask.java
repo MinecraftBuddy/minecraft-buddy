@@ -1828,6 +1828,41 @@ public class MineAndCollectTask extends ResourceTask {
             _miningPos = null;
             _progressChecker.reset();
             expectDrop(false, spot);
+            if (adris.altoclef.util.helpers.DebrisHold.on() && Arrays.asList(_blocks).contains(net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS)) {
+                _debrisAt = pos.immutable();
+                _debrisHold.begin(WorldHelper.getTicks(), mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS), pos.toShortString());
+            }
+        }
+
+        // (debris_lava_hold) the debris just mined, and the wait for its drop beside lava (DebrisHold)
+        private final adris.altoclef.util.helpers.DebrisHold _debrisHold = new adris.altoclef.util.helpers.DebrisHold();
+        private BlockPos _debrisAt;
+
+        private boolean debrisHold(AltoClef mod) {
+            if (!_debrisHold.isLive()) return false;
+            net.minecraft.client.player.LocalPlayer me = mod.getPlayer();
+            net.minecraft.world.level.Level world = mod.getWorld();
+            ItemEntity drop = null;
+            for (ItemEntity e : world.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(_debrisAt).inflate(1.5),
+                    e -> e.isAlive() && e.getItem().is(Items.ANCIENT_DEBRIS))) {
+                if (drop == null || e.distanceToSqr(me) < drop.distanceToSqr(me)) drop = e;
+            }
+            ItemPickupRules.Lava lava = ItemPickupRules.lava(world);
+            BlockPos feet = me.blockPosition();
+            boolean atUs = false;
+            for (int up = 0; up <= 2; up++) atUs |= lava.at(feet.getX(), feet.getY() + up, feet.getZ());
+            // the game's own pickup box (Player.aiStep)
+            boolean reach = drop != null && me.getBoundingBox().inflate(1.0, 0.5, 1.0).intersects(drop.getBoundingBox());
+            boolean danger = me.hurtTime > 0 || TradeGold.dangerNear(mod)
+                    || !world.getEntitiesOfClass(net.minecraft.world.entity.monster.Ghast.class, me.getBoundingBox().inflate(48),
+                            g -> g.isAlive() && g.hasLineOfSight(me)).isEmpty();
+            boolean hold = _debrisHold.hold(WorldHelper.getTicks(), new adris.altoclef.util.helpers.DebrisHold.View(drop != null,
+                    drop != null && ItemPickupRules.lavaBlocksPickup(drop), reach, drop == null ? 0 : drop.getY(),
+                    lava.at(_debrisAt.getX(), _debrisAt.getY(), _debrisAt.getZ()), atUs, danger,
+                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS)));
+            String said = _debrisHold.log();
+            if (said != null) Debug.logInternal(said);
+            return hold;
         }
 
         // the block we were on, of kinds the anti-xray hides alone, is another solid block now (see AntiXray.revealedFake)
@@ -2119,6 +2154,7 @@ public class MineAndCollectTask extends ResourceTask {
 
         private void forgetFocus() {
             forgetDropExpect();
+            _debrisHold.clear();
             _anchor = null;
             _anchorAnnounced = false;
             _lockedDrop = null;
@@ -2279,6 +2315,10 @@ public class MineAndCollectTask extends ResourceTask {
             if (_miningPos != null) {
                 _targetNow = _miningPos.immutable();
                 _targetAt = WorldHelper.getTicks();
+            }
+            if (debrisHold(mod)) {
+                setDebugState("Standing still for the debris beside lava");
+                return null;
             }
             // (Tuning stone_pit_first) the pit first, ahead of the pursuit's watches: what it digs is no stone of ours
             Task pit = stonePit(mod);
