@@ -1822,6 +1822,9 @@ public class MineAndCollectTask extends ResourceTask {
             }
             Vec3 spot = Vec3.atCenterOf(pos);
             if (mod.getPlayer().getEyePosition().distanceToSqr(spot) > HOLD_REACH_SQ) {
+                if (Arrays.asList(_blocks).contains(net.minecraft.world.level.block.Blocks.ANCIENT_DEBRIS)) {
+                    Debug.logInternal("debris gone at " + pos.toShortString() + ", too far off to wait for its drop (debris_lava_hold)");
+                }
                 return;
             }
             // the break is booked (anchor and all) now, the wait must not look like a block we are failing to mine
@@ -1859,25 +1862,52 @@ public class MineAndCollectTask extends ResourceTask {
             for (int up = 0; up <= 2; up++) atUs |= lava.at(feet.getX(), feet.getY() + up, feet.getZ());
             // the game's own pickup box (Player.aiStep)
             boolean reach = drop != null && me.getBoundingBox().inflate(1.0, 0.5, 1.0).intersects(drop.getBoundingBox());
-            boolean danger = me.hurtTime > 0 || TradeGold.dangerNear(mod)
-                    || !world.getEntitiesOfClass(net.minecraft.world.entity.monster.Ghast.class, me.getBoundingBox().inflate(48),
-                            g -> g.isAlive() && g.hasLineOfSight(me)).isEmpty();
+            String danger = debrisDanger(me, world);
             BlockPos low = _debrisAt.below();
+            boolean near = lava.at(_debrisAt.getX(), _debrisAt.getY(), _debrisAt.getZ()) || lava.at(low.getX(), low.getY(), low.getZ());
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos side = _debrisAt.relative(d);
+                near |= lava.at(side.getX(), side.getY(), side.getZ());
+            }
             boolean under = adris.altoclef.util.helpers.DebrisHold.plugOn() && lava.at(low.getX(), low.getY(), low.getZ())
                     && CornerWallTask.wallItems(mod, low).length > 0
                     && CornerWallTask.support(world, me, low, CornerWallTask.BESIDE_SUPPORT) != null;
             boolean hold = _debrisHold.hold(WorldHelper.getTicks(), new adris.altoclef.util.helpers.DebrisHold.View(drop != null,
                     drop != null && ItemPickupRules.lavaBlocksPickup(drop), reach, drop == null ? 0 : drop.getY(),
                     lava.at(_debrisAt.getX(), _debrisAt.getY(), _debrisAt.getZ()), atUs, danger,
-                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS), under));
+                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS), under, near));
             if (hold && _debrisHold.plug()) {
                 CornerWallTask.click(mod, me, world, low, CornerWallTask.BESIDE_SUPPORT, _plugKeys);
             } else {
                 mod.getInputControls().releaseOwnedBy(_plugKeys);
             }
+            debrisSaid();
+            return hold;
+        }
+
+        // what cuts the wait for a debris' drop short: a hit, a ghast in sight, or a foe that can get at us in that second. one behind
+        // rock is none of them: a deep tunnel in the deltas has a magma cube within 12 blocks nearly always
+        private String debrisDanger(net.minecraft.client.player.LocalPlayer me, net.minecraft.world.level.Level world) {
+            if (me.hurtTime > 0) return "hit";
+            for (net.minecraft.world.entity.Entity e : world.getEntities(me, me.getBoundingBox().inflate(48), e -> e.isAlive()
+                    && e instanceof net.minecraft.world.entity.monster.Enemy
+                    && !(e instanceof net.minecraft.world.entity.monster.zombie.ZombifiedPiglin)
+                    && !(e instanceof net.minecraft.world.entity.monster.piglin.Piglin))) {
+                double d = Math.sqrt(e.distanceToSqr(me));
+                boolean counts = e instanceof net.minecraft.world.entity.monster.Ghast || d <= adris.altoclef.util.helpers.TradeGoldRules.DANGER_BLOCKS;
+                if (d <= DEBRIS_FOE_CLOSE || counts && me.hasLineOfSight(e)) {
+                    return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath()
+                            + String.format(java.util.Locale.ROOT, " %.1f off", d);
+                }
+            }
+            return null;
+        }
+
+        private static final double DEBRIS_FOE_CLOSE = 4;
+
+        private void debrisSaid() {
             String said = _debrisHold.log();
             if (said != null) Debug.logInternal(said);
-            return hold;
         }
 
         // the block we were on, of kinds the anti-xray hides alone, is another solid block now (see AntiXray.revealedFake)
@@ -2170,6 +2200,7 @@ public class MineAndCollectTask extends ResourceTask {
         private void forgetFocus() {
             forgetDropExpect();
             _debrisHold.clear();
+            debrisSaid();
             _anchor = null;
             _anchorAnnounced = false;
             _lockedDrop = null;
@@ -2785,6 +2816,7 @@ public class MineAndCollectTask extends ResourceTask {
         @Override
         protected void onStop(AltoClef mod, Task interruptTask) {
             _debrisHold.clear();
+            debrisSaid();
             mod.getInputControls().releaseOwnedBy(_plugKeys);
             // (wart_fortress_search) the sweep's structure blocks are tracked only while the search may want them
             if (_wartSweepTracking) {

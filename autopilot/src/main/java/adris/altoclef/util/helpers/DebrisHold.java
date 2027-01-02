@@ -14,22 +14,25 @@ public final class DebrisHold {
     public static final int TICKS_LAVA_IN = 15;
     // the pickup delay: from here on a drop out of reach is not waited for
     public static final int DELAY = 10;
-    // the entity's packet is a tick or two behind the break, a few more with lag
-    public static final int SHOW = 6;
+    // the entity's packet is a tick or two behind the break, a few more with lag: as long as the task's own wait for a drop
+    // (DropExpect.BREAK_TICKS), so this one never ends before it
+    public static final int SHOW = DropExpect.BREAK_TICKS;
 
     // over lava with a block to put into it: this long for the click, and for the drop to come up after it
     public static final int PLUG_TICKS = 30;
     public static final int PLUGGED_TICKS = 20;
 
     // what the caller sees: drop = it lies there, blocked = the pickup leaves it for the lava, reach = it is in pickup range,
-    // lavaIn = lava in the emptied cell, lavaAtUs = lava at our feet, head or right above, danger = hit, or a foe near,
-    // had = debris in the bag, under = lava in the cell under the emptied one and a block that can go into it from here
+    // lavaIn = lava in the emptied cell, lavaAtUs = lava at our feet, head or right above, danger = what it is (hit, or a
+    // foe in sight or close), null for none, had = debris in the bag, under = lava in the cell under the emptied one and a block
+    // that can go into it from here, near = lava in the emptied cell, under it or beside it (for the log alone)
     public record View(boolean drop, boolean blocked, boolean reach, double dropY, boolean lavaIn, boolean lavaAtUs,
-                       boolean danger, int had, boolean under) {
+                       String danger, int had, boolean under, boolean near) {
     }
 
     private boolean live;
     private boolean told;
+    private boolean nearLava;
     private boolean plugging;
     private long plugged;
     private long since;
@@ -44,6 +47,7 @@ public final class DebrisHold {
     public void begin(long now, int had, String where) {
         live = true;
         told = false;
+        nearLava = false;
         plugging = false;
         plugged = -1;
         since = now;
@@ -62,6 +66,8 @@ public final class DebrisHold {
     }
 
     public void clear() {
+        // cut off by the task above: said too, a debris by lava lost with no line is not to be explained afterwards
+        if (live && (told || nearLava)) log = "debris by lava at " + where + ": cut off, the task stopped (debris_lava_hold)";
         live = false;
     }
 
@@ -80,9 +86,10 @@ public final class DebrisHold {
     public boolean hold(long now, View v) {
         if (!live) return false;
         long t = now - since;
+        nearLava |= v.near();
         if (v.had() > had) return end(t, v, "picked up");
         if (v.lavaAtUs()) return end(t, v, "let go, lava at the feet");
-        if (v.danger()) return end(t, v, "let go, danger");
+        if (v.danger() != null) return end(t, v, "let go, danger: " + v.danger());
         boolean was = plugging;
         plugging = v.under() && t < (v.lavaIn() ? TICKS_LAVA_IN : PLUG_TICKS);
         if (plugging) {
@@ -110,8 +117,8 @@ public final class DebrisHold {
 
     private boolean end(long t, View v, String how) {
         live = false;
-        // a drop never seen beside lava is no case of this
-        if (told) {
+        // a drop with no lava by it is no case of this
+        if (told || nearLava) {
             log = "debris by lava at " + where + ": " + how + " after " + t + " ticks" + (v.drop() ? String.format(java.util.Locale.ROOT,
                     ", the drop at y %.2f%s", v.dropY(), v.reach() ? "" : ", out of reach") : "")
                     + (v.lavaIn() ? ", lava in the emptied cell" : "")

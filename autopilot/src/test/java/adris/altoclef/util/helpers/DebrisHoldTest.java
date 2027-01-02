@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 
 public class DebrisHoldTest {
     private static DebrisHold.View see(boolean drop, boolean blocked, boolean reach, boolean lavaIn, int had) {
-        return new DebrisHold.View(drop, blocked, reach, 15.2, lavaIn, false, false, had, false);
+        return new DebrisHold.View(drop, blocked, reach, 15.2, lavaIn, false, null, had, false, lavaIn);
     }
 
     private static DebrisHold begun() {
@@ -63,21 +63,21 @@ public class DebrisHoldTest {
     public void dangerAndLavaAtUsEndIt() {
         DebrisHold h = begun();
         assertTrue(h.hold(102, see(true, true, true, false, 1)));
-        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, true, false, 1, false)));
+        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, true, null, 1, false, true)));
         h = begun();
-        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, false, true, 1, false)));
+        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, false, "hit", 1, false, false)));
     }
 
     @Test
     public void noDropNoLongWait() {
         DebrisHold h = begun();
-        assertTrue(h.hold(105, see(false, false, false, false, 1)));
-        assertFalse(h.hold(106, see(false, false, false, false, 1)));
+        assertTrue(h.hold(109, see(false, false, false, false, 1)));
+        assertFalse(h.hold(110, see(false, false, false, false, 1)));
         assertNull(h.log());
     }
 
     private static DebrisHold.View over(boolean drop, boolean blocked, boolean reach, boolean lavaIn, boolean under) {
-        return new DebrisHold.View(drop, blocked, reach, 14.2, lavaIn, false, false, 1, under);
+        return new DebrisHold.View(drop, blocked, reach, 14.2, lavaIn, false, null, 1, under, true);
     }
 
     @Test
@@ -116,5 +116,20 @@ public class DebrisHoldTest {
         DebrisHold h = begun();
         assertTrue(h.hold(105, over(true, true, true, false, false)));
         assertFalse(h.plug());
+    }
+
+    // a debris by lava let go before its drop showed said nothing (realfort-lava22c-puin-proef r1)
+    @Test
+    public void everyEndByLavaIsSaid() {
+        DebrisHold h = begun();
+        assertFalse(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, "magma_cube 3.0 off", 1, false, true)));
+        assertTrue(h.log().contains("danger: magma_cube 3.0 off"));
+        h = begun();
+        assertTrue(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, null, 1, false, true)));
+        h.clear();
+        assertTrue(h.log().contains("cut off"));
+        h = begun();
+        h.clear();
+        assertNull(h.log());
     }
 }
