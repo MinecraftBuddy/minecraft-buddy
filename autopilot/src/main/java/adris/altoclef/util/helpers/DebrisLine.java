@@ -49,6 +49,10 @@ public final class DebrisLine {
     private String _log;
     // the ends that were not reached
     private final java.util.List<int[]> _shut = new java.util.ArrayList<>();
+    // (Tuning debris_fresh_line, 2 Jan 2027, on) where this order's tunnel has been, in columns of four. two quarter turns the same way led
+    // back beside it, the path took the old tunnel itself and 350 blocks went by with no new rock (realfort-steen23-puin-proef r1):
+    // a leg along it comes after every other way
+    private final java.util.Set<Long> _been = new java.util.HashSet<>();
     private final java.util.Map<Long, Long> _seen = new java.util.HashMap<>();
 
     public static boolean on() {
@@ -65,6 +69,7 @@ public final class DebrisLine {
             if (_h < 0) _h = drySide(x, z, cells);
             return leg(x, y, z, 0, cells, "begun");
         }
+        if (Math.abs(y - Y) <= OFF) _been.add(column(x >> 2, z >> 2));
         double left = Math.abs(_target[0] - x) + Math.abs(_target[1] - y) + Math.abs(_target[2] - z);
         if (left <= 1) return leg(x, y, z, 0, cells, "dug");
         // (the way round a shut leg led up and off it, and the stair back down ended before the same leg, ten times over in two
@@ -99,11 +104,20 @@ public final class DebrisLine {
 
     // the ways a leg is tried: straight on, a step aside to either hand and on, a quarter turn to either hand; never back
     private int[] leg(int x, int y, int z, int way, Cells cells, String why) {
-        for (int w = way; w < 5; w++) {
+        boolean fresh = Tuning.get("debris_fresh_line", 0) > 0;
+        boolean old = false;
+        for (int i = way; i < (fresh ? 10 : 5); i++) {
+            int w = i % 5;
+            // the second round: one along the old tunnel, for want of another
+            if (i >= 5 && (!old || w < way)) continue;
             int h = w == 3 ? _h + 1 & 3 : w == 4 ? _h + 3 & 3 : _h;
             int side = w == 1 ? SIDE : w == 2 ? -SIDE : 0;
             int[] t = end(x, y, z, h, side, cells);
             if (t == null || wasShut(t)) continue;
+            if (fresh && i < 5 && along(x - DZ[h] * side, z + DX[h] * side, h)) {
+                old = true;
+                continue;
+            }
             _h = h;
             _way = w < 3 ? w : 0;
             _target = t;
@@ -111,7 +125,8 @@ public final class DebrisLine {
             _bestAt = _ticks;
             _legs++;
             _log = "debris tunnel: leg " + _legs + " from " + x + "," + y + "," + z + " to " + t[0] + "," + t[1] + "," + t[2] + ", " + why
-                    + (w == 0 ? "" : w < 3 ? ", a step aside" : ", a quarter turn") + " (debris_tunnel)";
+                    + (w == 0 ? "" : w < 3 ? ", a step aside" : ", a quarter turn")
+                    + (old ? i < 5 ? ", off the old tunnel" : ", along the old tunnel" : "") + " (debris_tunnel)";
             return t;
         }
         _target = null;
@@ -120,6 +135,24 @@ public final class DebrisLine {
         _shut.clear();
         _log = "debris tunnel: no leg from " + x + "," + y + "," + z + ", " + why + ": the wander for " + REST_TICKS / 20 + " s (debris_tunnel)";
         return null;
+    }
+
+    private static long column(int cx, int cz) {
+        return ((long) cx << 32) ^ (cz & 0xffffffffL);
+    }
+
+    // most of the way from 12 to 40 blocks on lies within about ten of where the tunnel has been. one it only crosses is not
+    private boolean along(int x, int z, int h) {
+        int near = 0;
+        for (int d = 12; d <= 40; d += 4) {
+            int cx = x + DX[h] * d >> 2, cz = z + DZ[h] * d >> 2;
+            boolean hit = false;
+            for (int i = -2; i <= 2 && !hit; i++) {
+                for (int j = -2; j <= 2 && !hit; j++) hit = _been.contains(column(cx + i, cz + j));
+            }
+            if (hit) near++;
+        }
+        return near >= 6;
     }
 
     // where a leg this way ends, or null: eight on and eight down above the tunnel's height, else the longest of 24 to 8 on at it
@@ -209,6 +242,7 @@ public final class DebrisLine {
         _last = Long.MIN_VALUE;
         _legs = 0;
         _shut.clear();
+        _been.clear();
         _log = null;
         _seen.clear();
     }

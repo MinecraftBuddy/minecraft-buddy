@@ -106,4 +106,30 @@ public class DebrisLineTest {
         assertFalse(line.settled(7, 104));
         assertTrue(line.settled(7, 105));
     }
+
+    // the tunnel east, a turn south, and the next turn is not back west beside it but east
+    @Test
+    public void noTurnBackAlongItsOwnTunnel() {
+        for (int x = 0; x <= 120; x++) at(x, 15, 0, 1);
+        // shut ahead and to both sides: a quarter turn
+        at(120, 15, 0, 3 * DebrisLine.STUCK_TICKS + 10);
+        int[] t = at(120, 15, 0, 1);
+        assertArrayEquals(new int[]{120, 15, 24}, t);
+        for (int z = 1; z <= 6; z++) at(120, 15, z, 1);
+        line.log();
+        t = at(120, 15, 6, 3 * DebrisLine.STUCK_TICKS + 10);
+        assertArrayEquals(new int[]{144, 15, 6}, t);
+        assertTrue(line.log().contains("off the old tunnel"));
+    }
+
+    @Test
+    public void neverBackAlsoWithNothingElseOpen() {
+        for (int x = 0; x <= 120; x++) at(x, 15, 0, 1);
+        rock = (x, y, z) -> x > 121 || z > 8 || z < -8 ? Cell.LAVA : Cell.SOLID;
+        int[] t = null;
+        for (int z = 1; z <= 6; z++) t = at(120, 15, z, 1);
+        for (int i = 0; i < 40 && t != null; i++) t = at(120, 15, 6, 50);
+        // never back is the rule still: with nothing left the wander takes over
+        assertNull(t);
+    }
 }
