@@ -6,7 +6,7 @@ import static org.junit.Assert.*;
 
 public class DebrisHoldTest {
     private static DebrisHold.View see(boolean drop, boolean blocked, boolean reach, boolean lavaIn, int had) {
-        return new DebrisHold.View(drop, blocked, reach, 15.2, lavaIn, false, null, had, false, lavaIn, false);
+        return new DebrisHold.View(drop, blocked, reach, 15.2, lavaIn, false, null, had, false, lavaIn, false, false);
     }
 
     private static DebrisHold begun() {
@@ -63,9 +63,9 @@ public class DebrisHoldTest {
     public void dangerAndLavaAtUsEndIt() {
         DebrisHold h = begun();
         assertTrue(h.hold(102, see(true, true, true, false, 1)));
-        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, true, null, 1, false, true, false)));
+        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, true, null, 1, false, true, false, false)));
         h = begun();
-        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, false, "hit", 1, false, false, false)));
+        assertFalse(h.hold(103, new DebrisHold.View(true, true, true, 15, false, false, "hit", 1, false, false, false, false)));
     }
 
     @Test
@@ -77,7 +77,7 @@ public class DebrisHoldTest {
     }
 
     private static DebrisHold.View over(boolean drop, boolean blocked, boolean reach, boolean lavaIn, boolean under) {
-        return new DebrisHold.View(drop, blocked, reach, 14.2, lavaIn, false, null, 1, under, true, false);
+        return new DebrisHold.View(drop, blocked, reach, 14.2, lavaIn, false, null, 1, under, true, false, false);
     }
 
     @Test
@@ -122,10 +122,10 @@ public class DebrisHoldTest {
     @Test
     public void everyEndByLavaIsSaid() {
         DebrisHold h = begun();
-        assertFalse(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, "magma_cube 3.0 off", 1, false, true, false)));
+        assertFalse(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, "magma_cube 3.0 off", 1, false, true, false, false)));
         assertTrue(h.log().contains("danger: magma_cube 3.0 off"));
         h = begun();
-        assertTrue(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, null, 1, false, true, false)));
+        assertTrue(h.hold(101, new DebrisHold.View(false, false, false, 0, false, false, null, 1, false, true, false, false)));
         h.clear();
         assertTrue(h.log().contains("cut off"));
         h = begun();
@@ -134,7 +134,7 @@ public class DebrisHoldTest {
     }
 
     private static DebrisHold.View stuck(boolean under, boolean lavaIn, boolean step, int had) {
-        return new DebrisHold.View(had == 1, had == 1, false, 15.0, lavaIn, false, null, had, under, true, step);
+        return new DebrisHold.View(had == 1, had == 1, false, 15.0, lavaIn, false, null, had, under, true, step, false);
     }
 
     @Test
@@ -194,5 +194,30 @@ public class DebrisHoldTest {
         // the lava under the drop still open: no step
         assertNull(stand(5484, 472, java.util.Set.of("5485 18 471", "5485 18 472"), rock));
         assertNull(stand(5482, 471, lava, rock));
+    }
+
+    private static DebrisHold.View full(boolean full, boolean under) {
+        return new DebrisHold.View(true, true, true, 15.0, false, false, null, 1, under, true, false, full);
+    }
+
+    // a tunnel's bag is full of netherrack: a stack goes out, and then the drop gets its time
+    @Test
+    public void aFullBagMakesRoomFirst() {
+        DebrisHold h = begun();
+        assertTrue(h.hold(100, full(true, true)));
+        assertFalse(h.makeRoom());
+        assertTrue(h.hold(103, full(true, false)));
+        assertTrue(h.makeRoom());
+        assertTrue(h.hold(130, full(true, false)));
+        assertTrue(h.hold(131, full(false, false)));
+        assertFalse(h.makeRoom());
+        assertTrue(h.hold(150, full(false, false)));
+        assertFalse(h.hold(151, full(false, false)));
+        assertTrue(h.log().contains("room made by tick 31"));
+        // never done with it: an end all the same
+        h = begun();
+        assertTrue(h.hold(100, full(true, true)));
+        assertTrue(h.hold(103, full(true, false)));
+        assertFalse(h.hold(143, full(true, false)) && h.makeRoom());
     }
 }

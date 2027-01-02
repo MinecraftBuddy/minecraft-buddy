@@ -32,10 +32,10 @@ public final class DebrisHold {
     // lavaIn = lava in the emptied cell, lavaAtUs = lava at our feet, head or right above, danger = what it is (hit, or a
     // foe in sight or close), null for none, had = debris in the bag, under = lava in the cell under the emptied one and a block
     // that can go into it from here, near = lava in the emptied cell, under it or beside it (for the log alone),
-    // step = a safe cell square to the drop's is ours or one step off
+    // step = a safe cell square to the drop's is ours or one step off, full = no room in the bag for it and a stack that may go
     public record View(boolean drop, boolean blocked, boolean reach, double dropY, boolean lavaIn, boolean lavaAtUs,
                        String danger, int had, boolean under, boolean near,
-                       boolean step) {
+                       boolean step, boolean full) {
     }
 
     private boolean live;
@@ -44,6 +44,10 @@ public final class DebrisHold {
     private boolean plugging;
     private boolean stepping;
     private long stepped;
+    // (2 Jan 2027) a tunnel fills the bag with netherrack, and with no room a drop at our feet stays lying: a stack goes out first, and
+    // the drop's clock starts again
+    private boolean making;
+    private long freed;
     private long plugged;
     private long since;
     private int had;
@@ -61,6 +65,8 @@ public final class DebrisHold {
         plugging = false;
         stepping = false;
         stepped = -1;
+        making = false;
+        freed = -1;
         plugged = -1;
         since = now;
         this.had = had;
@@ -75,6 +81,11 @@ public final class DebrisHold {
     // true: this tick's click puts the block into the lava under the emptied cell. asked after hold() said to stand still
     public boolean plug() {
         return live && plugging;
+    }
+
+    // true: this tick throws a stack out for the drop. asked after hold() said to stay
+    public boolean makeRoom() {
+        return live && making;
     }
 
     public static boolean stepOn() {
@@ -132,6 +143,11 @@ public final class DebrisHold {
         }
         told = true;
         long p = plugged < 0 ? -1 : now - plugged;
+        boolean wasMaking = making;
+        making = v.full() && !v.lavaIn() && (p < 0 ? t : p) < STEP_TICKS;
+        if (making) return true;
+        if (wasMaking) freed = now;
+        if (freed >= 0) p = now - freed;
         if (v.step() && !v.lavaIn() && t >= STEP_FROM && (p < 0 ? t : p) < STEP_TICKS) {
             stepping = true;
             if (stepped < 0) stepped = now;
@@ -151,6 +167,7 @@ public final class DebrisHold {
             log = "debris by lava at " + where + ": " + how + " after " + t + " ticks" + (v.drop() ? String.format(java.util.Locale.ROOT,
                     ", the drop at y %.2f%s", v.dropY(), v.reach() ? "" : ", out of reach") : "")
                     + (v.lavaIn() ? ", lava in the emptied cell" : "")
+                    + (freed >= 0 ? ", room made by tick " + (freed - since) : "")
                     + (stepped >= 0 ? ", a step to it from tick " + (stepped - since) : "")
                     + (plugged >= 0 ? ", a block under it after " + (plugged - since) + " ticks" : "") + " (debris_lava_hold)";
         }

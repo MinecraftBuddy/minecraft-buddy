@@ -1844,7 +1844,11 @@ public class MineAndCollectTask extends ResourceTask {
         // who holds the sneak of the block put into the lava (debris_lava_plug)
         private final Object _plugKeys = new Object();
 
+        // the stack going out for it, null while there is room
+        private Task _roomForDebris;
+
         private boolean debrisHold(AltoClef mod) {
+            _roomForDebris = null;
             if (!_debrisHold.isLive()) {
                 mod.getInputControls().releaseOwnedBy(_plugKeys);
                 return false;
@@ -1872,6 +1876,11 @@ public class MineAndCollectTask extends ResourceTask {
             boolean under = adris.altoclef.util.helpers.DebrisHold.plugOn() && lava.at(low.getX(), low.getY(), low.getZ())
                     && CornerWallTask.wallItems(mod, low).length > 0
                     && CornerWallTask.support(world, me, low, CornerWallTask.BESIDE_SUPPORT) != null;
+            StorageHelper.Room room = null;
+            if (drop != null && mod.getItemStorage().getSlotsThatCanFitInPlayerInventory(drop.getItem(), false).isEmpty()) {
+                StorageHelper.Room r = StorageHelper.garbageView(mod).room(drop.getItem());
+                if (r.kind() == adris.altoclef.util.helpers.DropRoom.Kind.EVICT) room = r;
+            }
             int[] stand = drop == null || !adris.altoclef.util.helpers.DebrisHold.stepOn()
                     || mod.getItemStorage().getSlotsThatCanFitInPlayerInventory(drop.getItem(), false).isEmpty() ? null
                     : ItemPickupRules.squareStand(ItemPickupRules.terrain(world), lava, _debrisAt.getX(), _debrisAt.getY(), _debrisAt.getZ(),
@@ -1879,12 +1888,15 @@ public class MineAndCollectTask extends ResourceTask {
             boolean hold = _debrisHold.hold(WorldHelper.getTicks(), new adris.altoclef.util.helpers.DebrisHold.View(drop != null,
                     drop != null && ItemPickupRules.lavaBlocksPickup(drop), reach, drop == null ? 0 : drop.getY(),
                     lava.at(_debrisAt.getX(), _debrisAt.getY(), _debrisAt.getZ()), atUs, danger,
-                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS), under, near, stand != null));
+                    mod.getItemStorage().getItemCount(Items.ANCIENT_DEBRIS), under, near, stand != null, room != null));
             if (hold && _debrisHold.plug()) {
                 CornerWallTask.click(mod, me, world, low, CornerWallTask.BESIDE_SUPPORT, _plugKeys);
             } else {
                 mod.getInputControls().releaseOwnedBy(_plugKeys);
                 if (hold && _debrisHold.step() && stand != null) debrisStep(mod, me, stand);
+                if (hold && _debrisHold.makeRoom() && room != null) {
+                    _roomForDebris = new adris.altoclef.tasks.slot.EnsureFreeInventorySlotTask(room.slot().get(), room.victim());
+                }
             }
             String said = _debrisHold.log();
             if (said != null) {
@@ -2384,7 +2396,7 @@ public class MineAndCollectTask extends ResourceTask {
             }
             if (debrisHold(mod)) {
                 setDebugState("Standing still for the debris beside lava");
-                return null;
+                return _roomForDebris;
             }
             // (Tuning stone_pit_first) the pit first, ahead of the pursuit's watches: what it digs is no stone of ours
             Task pit = stonePit(mod);
